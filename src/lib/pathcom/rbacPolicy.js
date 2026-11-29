@@ -93,7 +93,12 @@ export const PATHCOM_TOOL_REGISTRY = {
       get_formalia_summary: {
         allowedRoles: ['collaborator', 'admin'],
         requiresApproval: false,
-        description: 'Consulta resúmenes internos de expedientes de Formalia.'
+        description: 'Inspecciona todos los lienzos y expedientes de Formalia (métricas, ranking por extensión, roles y flujo de pasos).'
+      },
+      get_my_formalia_canvases: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Lista e inspecciona únicamente los lienzos de Formalia propios del usuario autenticado.'
       }
     }
   },
@@ -337,8 +342,8 @@ export function getQuickActionsForRole(roleCode = 'guest') {
       },
       {
         id: 'qa_formalia',
-        label: 'Ver expedientes Formalia',
-        prompt: 'Muéstrame el resumen de los expedientes recientes de Formalia'
+        label: 'Lienzo Formalia más extenso',
+        prompt: 'Dame el lienzo de Formalia más extenso y detalla sus roles, pasos y cuellos de botella'
       },
       ...memberActions,
       ...base

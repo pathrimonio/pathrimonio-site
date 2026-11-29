@@ -48,6 +48,120 @@ export function formatPathTimestamp(isoString, clientTimezone = 'America/Lima') 
   };
 }
 
+/**
+ * Normaliza un lienzo o sesión de Formalia con métricas de extensión y vista previa estructural.
+ * Acepta tanto registros crudos de formalia_sessions/canvases como resúmenes precalculados.
+ */
+export function normalizeFormaliaCanvasSummary(session = {}, { includePlantUml = false } = {}) {
+  const s = session || {};
+  const graph = s.process_graph || s.process_graph_json || {};
+  const actors = Array.isArray(graph.actors) ? graph.actors : [];
+  const steps = Array.isArray(graph.steps) ? graph.steps : [];
+  const edges = Array.isArray(graph.edges) ? graph.edges : [];
+  const entities = Array.isArray(graph.entities) ? graph.entities : (Array.isArray(s.entities) ? s.entities : []);
+  const apis = Array.isArray(graph.apis_or_capabilities)
+    ? graph.apis_or_capabilities
+    : (Array.isArray(s.apis_or_capabilities) ? s.apis_or_capabilities : []);
+  const versions = Array.isArray(s.versions) ? s.versions : [];
+  const artifacts = Array.isArray(s.generated_files) ? s.generated_files : [];
+  const messages = Array.isArray(s.messages) ? s.messages : [];
+
+  const actorsById = Object.fromEntries(actors.map((a) => [a.id, a.name || a.id]));
+  const actorNames =
+    actors.length > 0
+      ? actors.map((a) => a.name).filter(Boolean)
+      : (Array.isArray(s.actor_names) ? s.actor_names : []);
+
+  const stepsPreview =
+    steps.length > 0
+      ? steps.map((st, idx) => ({
+          order: idx + 1,
+          id: st.id || `stp_${idx + 1}`,
+          label: st.label || 'Paso sin etiqueta',
+          actor_id: st.actor_id || null,
+          actor_name: actorsById[st.actor_id] || st.actor_id || 'Sin rol',
+          step_type: st.step_type || 'TASK',
+          channel: st.channel || null,
+          is_manual_bottleneck: Boolean(st.is_manual_bottleneck),
+          automation_opportunity: st.automation_opportunity || null
+        }))
+      : (Array.isArray(s.steps_preview) ? s.steps_preview : []);
+
+  const edgesPreview =
+    edges.length > 0
+      ? edges.map((e) => ({ from: e.from, to: e.to, condition: e.condition || null }))
+      : (Array.isArray(s.edges_preview) ? s.edges_preview : []);
+
+  const stepsCount = steps.length > 0 ? steps.length : (Number(s.steps_count) || stepsPreview.length);
+  const actorsCount = actors.length > 0 ? actors.length : (Number(s.actors_count) || actorNames.length);
+  const edgesCount = edges.length > 0 ? edges.length : (Number(s.edges_count) || edgesPreview.length);
+  const bottlenecksCount =
+    steps.length > 0
+      ? steps.filter((st) => Boolean(st?.is_manual_bottleneck)).length
+      : (Number(s.bottlenecks_count) || 0);
+  const entitiesCount = entities.length > 0 ? entities.length : (Number(s.entities_count) || 0);
+  const turnsCount = Number(s.turns_count) || messages.filter((m) => m?.role === 'user').length || 0;
+  const versionsCount = versions.length > 0 ? versions.length : (Number(s.versions_count) || 0);
+  const artifactsCount = artifacts.length > 0 ? artifacts.length : (Number(s.artifacts_count) || 0);
+  const completenessScore = Number(s.completeness_score ?? graph.completeness_score ?? 0);
+
+  const computedComplexity =
+    stepsCount * 10 +
+    edgesCount * 4 +
+    actorsCount * 4 +
+    bottlenecksCount * 2 +
+    entitiesCount * 2 +
+    turnsCount * 2 +
+    versionsCount;
+  const complexityScore = Number(s.complexity_score) || computedComplexity;
+
+  const latestPlantUml =
+    s.plantuml ||
+    (versions.length > 0 ? versions[versions.length - 1]?.plantuml : null) ||
+    artifacts.find((a) => a?.artifact_kind === 'puml' && a?.content_text)?.content_text ||
+    null;
+
+  const canvasTitle =
+    s.canvas_title ||
+    s.title ||
+    graph?.workspace_meta?.canvas_title ||
+    s.process_name ||
+    graph?.business_context?.process_name ||
+    'Lienzo sin título';
+
+  return {
+    session_id: s.session_id || s.id,
+    canvas_title: canvasTitle,
+    process_name: s.process_name || graph?.business_context?.process_name || canvasTitle,
+    company_name: s.company_name || graph?.business_context?.company_name || null,
+    industry: s.industry || graph?.business_context?.industry || null,
+    workspace_id: s.workspace_id || graph?.workspace_meta?.workspace_id || null,
+    workspace_name: s.workspace_name || graph?.workspace_meta?.workspace_name || 'Sin espacio',
+    project_id: s.project_id ?? graph?.workspace_meta?.project_id ?? null,
+    user_id: s.user_id || null,
+    owner_email: s.owner_email || s.user_email || null,
+    owner_name: s.owner_name || s.user_name || null,
+    saved_to_account: Boolean(s.saved_to_account),
+    steps_count: stepsCount,
+    actors_count: actorsCount,
+    edges_count: edgesCount,
+    bottlenecks_count: bottlenecksCount,
+    entities_count: entitiesCount,
+    turns_count: turnsCount,
+    versions_count: versionsCount,
+    artifacts_count: artifactsCount,
+    completeness_score: completenessScore,
+    complexity_score: complexityScore,
+    actor_names: actorNames,
+    steps_preview: stepsPreview,
+    edges_preview: edgesPreview,
+    entities,
+    apis_or_capabilities: apis,
+    ...(includePlantUml && latestPlantUml ? { plantuml: latestPlantUml } : {}),
+    updated_at: s.updated_at || s.created_at || null
+  };
+}
+
 function makeId(prefix) {
   const stamp = Date.now().toString(36).toUpperCase().slice(-5);
   const rand = Math.floor(100 + Math.random() * 900);
@@ -454,14 +568,112 @@ async function handleProjectsOpsTool({ actor, operation, args, repo }) {
     };
   }
 
-  if (operation === 'get_formalia_summary') {
-    const sessions = await repo.listFormaliaSessionsSummary();
+  if (operation === 'get_formalia_summary' || operation === 'get_my_formalia_canvases') {
+    const mineOnly = operation === 'get_my_formalia_canvases';
+    const rawSessions = await repo.listFormaliaSessionsSummary({
+      mineOnly,
+      userId: actor.userId || null,
+      userEmail: actor.userEmail || null
+    });
+
+    const cleanActorEmail = actor.userEmail ? String(actor.userEmail).trim().toLowerCase() : null;
+    let normalized = (Array.isArray(rawSessions) ? rawSessions : [])
+      .map((s) => normalizeFormaliaCanvasSummary(s, { includePlantUml: Boolean(args.include_plantuml || args.session_id) }))
+      .filter((s) => {
+        if (!mineOnly) return true;
+        if (actor.userId && s.user_id && s.user_id === actor.userId) return true;
+        if (cleanActorEmail && s.owner_email && String(s.owner_email).trim().toLowerCase() === cleanActorEmail) {
+          return true;
+        }
+        return false;
+      });
+
+    if (args.session_id) {
+      const targetId = String(args.session_id).trim();
+      normalized = normalized.filter((s) => s.session_id === targetId);
+    }
+
+    if (args.query) {
+      const q = String(args.query).trim().toLowerCase();
+      normalized = normalized.filter((s) =>
+        [s.session_id, s.canvas_title, s.process_name, s.workspace_name, s.company_name, s.owner_email, s.owner_name]
+          .filter(Boolean)
+          .some((field) => String(field).toLowerCase().includes(q))
+      );
+    }
+
+    const totalCount = normalized.length;
+    if (totalCount === 0) {
+      return {
+        ok: true,
+        tool_name: 'projects_ops_tool',
+        operation,
+        summary: args.query || args.session_id
+          ? 'No se encontraron lienzos de Formalia que coincidan con tu búsqueda.'
+          : mineOnly
+            ? 'Aún no tienes lienzos guardados en Formalia.'
+            : 'No hay lienzos o expedientes de Formalia registrados todavía.',
+        data: {
+          total_count: 0,
+          matched_count: 0,
+          sort_by: args.sort_by || 'size',
+          most_extensive_canvas: null,
+          sessions: []
+        }
+      };
+    }
+
+    const bySizeDesc = [...normalized].sort((a, b) => {
+      if (b.complexity_score !== a.complexity_score) return b.complexity_score - a.complexity_score;
+      if (b.steps_count !== a.steps_count) return b.steps_count - a.steps_count;
+      if (b.edges_count !== a.edges_count) return b.edges_count - a.edges_count;
+      return new Date(b.updated_at || 0).getTime() - new Date(a.updated_at || 0).getTime();
+    });
+
+    const mostExtensive = bySizeDesc[0] || null;
+    const sortBy = ['size', 'steps', 'completeness', 'recent'].includes(args.sort_by)
+      ? args.sort_by
+      : 'size';
+
+    const ranked = [...normalized].sort((a, b) => {
+      if (sortBy === 'steps') {
+        if (b.steps_count !== a.steps_count) return b.steps_count - a.steps_count;
+        return b.complexity_score - a.complexity_score;
+      }
+      if (sortBy === 'completeness') {
+        if (b.completeness_score !== a.completeness_score) return b.completeness_score - a.completeness_score;
+        return b.complexity_score - a.complexity_score;
+      }
+      if (sortBy === 'recent') {
+        return new Date(b.updated_at || 0).getTime() - new Date(a.updated_at || 0).getTime();
+      }
+      return b.complexity_score - a.complexity_score;
+    });
+
+    const limit = Math.min(25, Math.max(1, Number(args.limit) || 12));
+    const includeDetails = args.include_canvas_details !== false;
+    const sliced = ranked.slice(0, limit).map((item, idx) => {
+      if (includeDetails && idx < 3) return item;
+      const { steps_preview: _sp, edges_preview: _ep, plantuml: _pu, ...compact } = item;
+      return compact;
+    });
+
+    const lead = sortBy === 'recent' ? sliced[0] : mostExtensive;
     return {
       ok: true,
       tool_name: 'projects_ops_tool',
       operation,
-      summary: `${sessions.length} expediente(s) reciente(s) de Formalia disponibles para revisión.`,
-      data: { sessions }
+      summary:
+        totalCount === 1 && lead
+          ? `1 lienzo de Formalia: "${lead.canvas_title}" (${lead.steps_count} pasos, ${lead.actors_count} roles, ${lead.edges_count} conexiones, ${lead.completeness_score}% completitud · espacio: ${lead.workspace_name}).`
+          : `${totalCount} lienzos de Formalia analizados. Más extenso: "${mostExtensive.canvas_title}" (${mostExtensive.steps_count} pasos, ${mostExtensive.actors_count} roles, ${mostExtensive.edges_count} conexiones · espacio: ${mostExtensive.workspace_name}).`,
+      data: {
+        total_count: totalCount,
+        matched_count: totalCount,
+        sort_by: sortBy,
+        most_extensive_canvas: mostExtensive,
+        sessions: sliced
+      }
     };
   }
 

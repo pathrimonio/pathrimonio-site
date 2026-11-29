@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { normalizeRoleCode } from '../../src/auth/permissionsConfig.js';
 import { DEFAULT_PATHCOM_MODULE_FLAGS } from '../../src/lib/pathcom/rbacPolicy.js';
+import { normalizeFormaliaCanvasSummary } from '../../src/lib/pathcom/toolExecutor.js';
 import { listFormaliaSessionsArchive } from './store.js';
 
 function getSupabaseServerClient() {
@@ -422,8 +423,16 @@ export function createMemoryPathcomRepo(seed = {}) {
       }
       return item;
     },
-    async listFormaliaSessionsSummary() {
-      return formaliaSessions;
+    async listFormaliaSessionsSummary({ mineOnly = false, userId = null, userEmail = null } = {}) {
+      const cleanEmail = userEmail ? String(userEmail).trim().toLowerCase() : null;
+      return formaliaSessions
+        .map((s) => normalizeFormaliaCanvasSummary(s, { includePlantUml: true }))
+        .filter((s) => {
+          if (!mineOnly) return true;
+          if (userId && s.user_id && s.user_id === userId) return true;
+          if (cleanEmail && s.owner_email && String(s.owner_email).trim().toLowerCase() === cleanEmail) return true;
+          return false;
+        });
     },
     async fetchPathwayMilestones({ userId }) {
       return [
@@ -804,16 +813,69 @@ export function getServerPathcomRepo() {
       return memResult;
     },
 
-    async listFormaliaSessionsSummary() {
-      const sessions = await listFormaliaSessionsArchive({ mineOnly: false });
-      return (sessions || []).slice(0, 12).map((s) => ({
-        session_id: s.session_id,
-        process_name: s.process_name || 'Flujo operativo',
-        workspace_name: s.workspace_name || 'Sin espacio',
-        turns_count: s.turns_count || 0,
-        completeness_score: s.completeness_score || 0,
-        updated_at: s.updated_at || s.created_at
-      }));
+    async listFormaliaSessionsSummary({ mineOnly = false, userId = null, userEmail = null } = {}) {
+      const cleanEmail = userEmail ? String(userEmail).trim().toLowerCase() : null;
+      const sessions = await listFormaliaSessionsArchive({
+        mineOnly: Boolean(mineOnly),
+        userId: userId || null,
+        userEmail: cleanEmail
+      });
+
+      const mergedById = new Map();
+      (sessions || []).forEach((s) => {
+        if (!s?.session_id) return;
+        mergedById.set(s.session_id, normalizeFormaliaCanvasSummary(s, { includePlantUml: true }));
+      });
+
+      try {
+        const [{ data: canvasRows }, { data: wsRows }] = await Promise.all([
+          sb
+            .from('canvases')
+            .select('id, workspace_id, session_id, title, process_graph_json, updated_at')
+            .order('updated_at', { ascending: false })
+            .limit(80),
+          sb
+            .from('workspaces')
+            .select('id, owner_user_id, owner_email, name, industry, project_id')
+            .limit(80)
+        ]);
+        const wsById = new Map((wsRows || []).map((w) => [w.id, w]));
+
+        for (const c of canvasRows || []) {
+          const sid = c.session_id || c.id;
+          if (!sid) continue;
+          const ws = wsById.get(c.workspace_id);
+          const norm = normalizeFormaliaCanvasSummary(
+            {
+              session_id: sid,
+              canvas_title: c.title,
+              workspace_id: c.workspace_id,
+              workspace_name: ws?.name || 'Sin espacio',
+              project_id: ws?.project_id ?? null,
+              industry: ws?.industry || null,
+              user_id: ws?.owner_user_id || null,
+              user_email: ws?.owner_email || null,
+              saved_to_account: true,
+              process_graph_json: c.process_graph_json || {},
+              updated_at: c.updated_at
+            },
+            { includePlantUml: true }
+          );
+
+          if (mineOnly) {
+            const ownsById = userId && norm.user_id && norm.user_id === userId;
+            const ownsByEmail = cleanEmail && norm.owner_email && String(norm.owner_email).trim().toLowerCase() === cleanEmail;
+            if (!ownsById && !ownsByEmail) continue;
+          }
+
+          const existing = mergedById.get(sid);
+          if (!existing || norm.complexity_score > existing.complexity_score) {
+            mergedById.set(sid, existing ? { ...existing, ...norm } : norm);
+          }
+        }
+      } catch (_) {}
+
+      return Array.from(mergedById.values());
     },
 
     async fetchPathwayMilestones({ userId, userEmail }) {

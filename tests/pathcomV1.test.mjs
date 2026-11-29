@@ -349,3 +349,213 @@ test('API Handler /api/v1/pathcom bloquea peticiones anónimas con 403 en mutaci
   );
   assert.equal(resApprovals.statusCode, 403);
 });
+
+test('Criterio 6: Pathcom identifica el lienzo de Formalia más extenso (con detalle de roles/pasos) y aísla lienzos propios', async () => {
+  const formaliaSessions = [
+    {
+      session_id: 'FS-SMALL-RECENT',
+      user_id: 'USR-PYME-A',
+      user_email: 'usera@pyme.pe',
+      canvas_title: 'Cobro rápido de mostrador',
+      process_name: 'Cobro rápido de mostrador',
+      workspace_name: 'Minimarket A',
+      turns_count: 1,
+      completeness_score: 30,
+      updated_at: '2026-11-29T00:10:00Z',
+      process_graph: {
+        actors: [
+          { id: 'act_1', name: 'Cliente' },
+          { id: 'act_2', name: 'Cajero' }
+        ],
+        steps: [
+          { id: 's1', actor_id: 'act_1', label: 'Entrega productos en caja', step_type: 'TRIGGER', channel: 'presencial' },
+          { id: 's2', actor_id: 'act_2', label: 'Emite boleta en POS', step_type: 'END', channel: 'sistema_externo' }
+        ],
+        edges: [{ from: 's1', to: 's2' }],
+        entities: ['Boleta']
+      }
+    },
+    {
+      session_id: 'FS-LARGE-OLDER',
+      user_id: 'USR-SOCIO-B',
+      user_email: 'sociob@pyme.pe',
+      canvas_title: 'Despacho Mayorista con Validación de Crédito',
+      process_name: 'Despacho Mayorista con Validación de Crédito',
+      workspace_name: 'Distribuidora Norte',
+      turns_count: 6,
+      completeness_score: 88,
+      updated_at: '2026-11-26T10:00:00Z',
+      process_graph: {
+        actors: [
+          { id: 'a1', name: 'Cliente Mayorista' },
+          { id: 'a2', name: 'Vendedor' },
+          { id: 'a3', name: 'Créditos y Cobranza' },
+          { id: 'a4', name: 'Almacén' }
+        ],
+        steps: [
+          { id: 'st1', actor_id: 'a1', label: 'Envía orden por WhatsApp', step_type: 'TRIGGER', channel: 'whatsapp' },
+          { id: 'st2', actor_id: 'a2', label: 'Cotiza lotes en Excel manual', step_type: 'TASK', channel: 'excel_manual', is_manual_bottleneck: true },
+          { id: 'st3', actor_id: 'a3', label: 'Aprueba línea de crédito', step_type: 'GATEWAY_OR_APPROVAL', channel: 'sistema_externo' },
+          { id: 'st4', actor_id: 'a4', label: 'Prepara picking y guía de remisión', step_type: 'TASK', channel: 'presencial' },
+          { id: 'st5', actor_id: 'a4', label: 'Confirma entrega en ruta', step_type: 'END', channel: 'app_movil' }
+        ],
+        edges: [
+          { from: 'st1', to: 'st2' },
+          { from: 'st2', to: 'st3' },
+          { from: 'st3', to: 'st4' },
+          { from: 'st4', to: 'st5' }
+        ],
+        entities: ['OrdenCompra', 'GuiaRemision', 'LineaCredito']
+      }
+    }
+  ];
+
+  const repo = createMemoryPathcomRepo({ formaliaSessions });
+  const admin = makeActor('admin');
+  const userA = makeActor('user', 'USR-PYME-A', 'usera@pyme.pe');
+
+  // Admin recibe FS-LARGE-OLDER como most_extensive_canvas incluso siendo más antiguo
+  const summaryRes = await executePathcomTool({
+    actor: admin,
+    toolName: 'projects_ops_tool',
+    operation: 'get_formalia_summary',
+    args: { sort_by: 'size', include_canvas_details: true },
+    repo
+  });
+  assert.equal(summaryRes.ok, true);
+  assert.equal(summaryRes.data.total_count, 2);
+  assert.equal(summaryRes.data.most_extensive_canvas.session_id, 'FS-LARGE-OLDER');
+  assert.equal(summaryRes.data.most_extensive_canvas.steps_count, 5);
+  assert.equal(summaryRes.data.most_extensive_canvas.actors_count, 4);
+
+  // Pregunta en chat (respaldo determinista sin API key): entrega detalle completo, nunca solo conteo
+  const turn = await runPathcomAgentTurn({
+    message: 'Dame el lienzo de formalia mas extenso',
+    actor: admin,
+    repo
+  });
+  assert.equal(turn.rbac_denied, false);
+  assert.match(turn.reply_text, /Despacho Mayorista con Validación de Crédito/);
+  assert.match(turn.reply_text, /5 pasos/);
+  assert.match(turn.reply_text, /Cotiza lotes en Excel manual/);
+
+  // Usuario estándar solo ve sus propios lienzos con get_my_formalia_canvases
+  const ownTurn = await runPathcomAgentTurn({
+    message: 'Muéstrame mi lienzo de Formalia más extenso',
+    actor: userA,
+    repo
+  });
+  assert.equal(ownTurn.rbac_denied, false);
+  assert.match(ownTurn.reply_text, /Cobro rápido de mostrador/);
+  assert.doesNotMatch(ownTurn.reply_text, /Distribuidora Norte/);
+});
+
+test('Criterio 7: Bucle multi-turno Gemini envía functionResponse y preserva thoughtSignature para responder con datos reales', async () => {
+  const formaliaSessions = [
+    {
+      session_id: 'FS-100',
+      canvas_title: 'Atención Integral en Clínica Dental',
+      process_name: 'Atención Integral en Clínica Dental',
+      workspace_name: 'Clínica Sonrisa',
+      completeness_score: 92,
+      updated_at: '2026-11-28T15:00:00Z',
+      process_graph: {
+        actors: [{ id: 'p', name: 'Paciente' }, { id: 'm', name: 'Odontólogo' }],
+        steps: [
+          { id: 's1', actor_id: 'p', label: 'Reserva cita por WhatsApp', step_type: 'TRIGGER', channel: 'whatsapp' },
+          { id: 's2', actor_id: 'm', label: 'Registra odontograma y diagnóstico', step_type: 'TASK', channel: 'presencial' },
+          { id: 's3', actor_id: 'p', label: 'Paga consulta en recepción', step_type: 'END', channel: 'presencial' }
+        ],
+        edges: [{ from: 's1', to: 's2' }, { from: 's2', to: 's3' }]
+      }
+    }
+  ];
+
+  const repo = createMemoryPathcomRepo({ formaliaSessions });
+  const admin = makeActor('admin');
+  const prevFetch = globalThis.fetch;
+  const prevKey = process.env.GEMINI_API_KEY;
+  const capturedPayloads = [];
+
+  try {
+    process.env.GEMINI_API_KEY = 'mock-gemini-key-test';
+    globalThis.fetch = async (_url, init) => {
+      const body = JSON.parse(init.body);
+      capturedPayloads.push(body);
+
+      // Hop 1: Gemini solicita herramienta + envía thoughtSignature
+      if (capturedPayloads.length === 1) {
+        return new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  role: 'model',
+                  parts: [
+                    {
+                      functionCall: {
+                        name: 'projects_ops_tool',
+                        args: { operation: 'get_formalia_summary', sort_by: 'size', include_canvas_details: true }
+                      },
+                      thoughtSignature: 'mock-thought-sig-123'
+                    }
+                  ]
+                }
+              }
+            ],
+            usageMetadata: { promptTokenCount: 120, candidatesTokenCount: 25, totalTokenCount: 145 }
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      // Hop 2: Gemini ya recibió functionResponse y responde en lenguaje natural
+      return new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                role: 'model',
+                parts: [
+                  {
+                    text: 'El lienzo de Formalia más extenso es "Atención Integral en Clínica Dental" (Clínica Sonrisa), con 3 pasos y 2 roles (Paciente y Odontólogo).'
+                  }
+                ]
+              }
+            }
+          ],
+          usageMetadata: { promptTokenCount: 380, candidatesTokenCount: 42, totalTokenCount: 422 }
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    };
+
+    const res = await runPathcomAgentTurn({
+      message: 'Dame el lienzo de Formalia más extenso',
+      actor: admin,
+      repo
+    });
+
+    assert.equal(res.engine_source, 'gemini_tool_calling');
+    assert.equal(res.llm_model, 'gemini-3-flash-preview');
+    assert.equal(capturedPayloads.length, 2);
+
+    // Verificar que Hop 2 preservó thoughtSignature y envió functionResponse con most_extensive_canvas
+    const hop2Contents = capturedPayloads[1].contents;
+    const modelTurn = hop2Contents.find((c) => c.role === 'model');
+    assert.equal(modelTurn.parts[0].thoughtSignature, 'mock-thought-sig-123');
+    const fnRespTurn = hop2Contents[hop2Contents.length - 1];
+    assert.equal(fnRespTurn.parts[0].functionResponse.name, 'projects_ops_tool');
+    assert.equal(
+      fnRespTurn.parts[0].functionResponse.response.data.most_extensive_canvas.session_id,
+      'FS-100'
+    );
+
+    assert.match(res.reply_text, /Atención Integral en Clínica Dental/);
+    assert.match(res.reply_text, /3 pasos/);
+  } finally {
+    globalThis.fetch = prevFetch;
+    if (prevKey === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = prevKey;
+  }
+});

@@ -4,7 +4,11 @@ import {
   DEFAULT_PATHCOM_MODULE_FLAGS,
   filterVisibleSiteProjects
 } from '../lib/pathcom/rbacPolicy.js';
-import { executePathcomTool, formatPathTimestamp } from '../lib/pathcom/toolExecutor.js';
+import {
+  executePathcomTool,
+  formatPathTimestamp,
+  normalizeFormaliaCanvasSummary
+} from '../lib/pathcom/toolExecutor.js';
 import { runPathcomAgentTurn } from '../lib/pathcom/agentEngine.js';
 
 const LOCAL_PATHCOM_STATE_KEY = 'pathcom_workspace_state_v1';
@@ -437,8 +441,24 @@ function createLocalBrowserRepo() {
       persist();
       return item;
     },
-    async listFormaliaSessionsSummary() {
-      return [];
+    async listFormaliaSessionsSummary({ mineOnly = false, userId = null, userEmail = null } = {}) {
+      if (typeof localStorage === 'undefined') return [];
+      try {
+        const raw = localStorage.getItem('pathrimonio_formalia_archive_v1');
+        const list = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(list)) return [];
+        const cleanEmail = userEmail ? String(userEmail).trim().toLowerCase() : null;
+        return list
+          .map((s) => normalizeFormaliaCanvasSummary(s, { includePlantUml: true }))
+          .filter((s) => {
+            if (!mineOnly) return true;
+            if (userId && s.user_id && s.user_id === userId) return true;
+            if (cleanEmail && s.owner_email && String(s.owner_email).trim().toLowerCase() === cleanEmail) return true;
+            return false;
+          });
+      } catch (_) {
+        return [];
+      }
     },
     async fetchPathwayMilestones({ userId }) {
       return [
