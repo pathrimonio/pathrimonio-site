@@ -2399,12 +2399,24 @@ function AppContent({ initialPath = '/' }) {
     return matchMod && matchQ;
   });
 
+  const showPortalChatWidget =
+    currentView === 'portal' &&
+    authReady &&
+    !showLogin &&
+    Boolean(currentUser) &&
+    workspaceReady &&
+    activePortalTab !== 'pathcom';
+
   return (
     <div className="min-h-screen bg-background text-on-surface antialiased flex flex-col selection:bg-primary selection:text-on-primary">
 
       {/* ── Toast ── */}
       {toastMessage && (
-        <div className="fixed bottom-[140px] lg:bottom-24 right-4 lg:right-6 z-[95] flex items-center gap-2 px-4 py-2.5 rounded-lg bg-surface-container-high border border-primary text-white text-xs font-space shadow-2xl">
+        <div
+          className={`fixed ${
+            showPortalChatWidget ? 'bottom-24 right-4 lg:right-6' : 'bottom-[88px] lg:bottom-6 right-4 lg:right-6'
+          } z-[95] flex items-center gap-2 px-4 py-2.5 rounded-lg bg-surface-container-high border border-primary text-white text-xs font-space shadow-2xl`}
+        >
           <span className="material-symbols-outlined text-primary text-[18px]">info</span>
           <span>{toastMessage}</span>
           <button onClick={() => setToastMessage(null)} className="ml-2 text-on-surface-variant hover:text-white">
@@ -3142,18 +3154,11 @@ function AppContent({ initialPath = '/' }) {
         </>
       )}
 
-      {/* ── Icono flotante de chat Pathcom (visible fuera de /pathcom y pestaña pathcom del Portal) ── */}
-      {currentView !== 'pathcom' && !(currentView === 'portal' && activePortalTab === 'pathcom') && (
+      {/* ── Icono flotante de chat Pathcom (solo visible en el Portal autenticado, fuera de la pestaña Pathcom) ── */}
+      {showPortalChatWidget && (
         <PathcomChatWidget
           currentUser={currentUser}
-          hasMobileBottomBar={currentView === 'landing'}
-          onOpenFullPathcom={() => {
-            if (currentView === 'portal' && currentUser) {
-              setActivePortalTab('pathcom');
-            } else {
-              navigateToPath('/pathcom');
-            }
-          }}
+          onOpenFullPathcom={() => setActivePortalTab('pathcom')}
           onSiteProjectsChange={(list) =>
             setPublishedSiteProjects((list || []).filter((p) => p.is_published))
           }

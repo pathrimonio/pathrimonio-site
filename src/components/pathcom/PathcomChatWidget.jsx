@@ -20,7 +20,6 @@ const ROLE_DISPLAY = {
  */
 export default function PathcomChatWidget({
   currentUser = null,
-  hasMobileBottomBar = false,
   onOpenFullPathcom,
   onSiteProjectsChange
 }) {
@@ -128,12 +127,8 @@ export default function PathcomChatWidget({
     }
   };
 
-  const anchorClass = hasMobileBottomBar
-    ? 'bottom-[78px] right-4 lg:bottom-6 lg:right-6'
-    : 'bottom-5 right-4 lg:bottom-6 lg:right-6';
-
   return (
-    <div className={`fixed ${anchorClass} z-[75]`}>
+    <div className="fixed bottom-5 right-4 lg:bottom-6 lg:right-6 z-[75]">
       {isOpen ? (
         <section
           role="dialog"
