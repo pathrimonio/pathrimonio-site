@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   Bot,
-  Send,
   Clock,
   Store,
   FolderGit2,
@@ -10,9 +9,7 @@ import {
   Plus,
   Smartphone,
   ArrowLeft,
-  Lock,
-  CheckCircle2,
-  AlertTriangle
+  Lock
 } from 'lucide-react';
 import {
   DEFAULT_PATHCOM_MODULE_FLAGS,
@@ -25,10 +22,10 @@ import {
   syncPathwayLogs,
   validateMarketPath
 } from '../../services/pathcomService';
-import { getQuickActionsForRole } from '../../lib/pathcom/rbacPolicy';
 import PathTimeline from './PathTimeline';
 import PathMarketView from './PathMarketView';
 import PathcomApprovalsQueue from './PathcomApprovalsQueue';
+import PathcomChatPanel from './PathcomChatPanel';
 
 const ROLE_DISPLAY = {
   guest: 'Visitante',
@@ -78,7 +75,6 @@ export default function PathcomConsole({
   const clientTz = detectBrowserTimezone();
   const isStaff = ['collaborator', 'admin'].includes(actor.roleCode);
   const canSyncPathway = ['partner', 'collaborator', 'admin'].includes(actor.roleCode);
-  const quickActions = getQuickActionsForRole(actor.roleCode);
   const pendingCount = approvals.filter((a) => a.status === 'PENDING').length;
 
   const loadBootstrap = async () => {
@@ -341,113 +337,15 @@ export default function PathcomConsole({
             {/* TAB 1: CONSOLA CONVERSACIONAL + TARJETAS COMPACTAS DE HERRAMIENTAS */}
             {activeViewTab === 'console' && (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                <div className="lg:col-span-8 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden flex flex-col">
-                  <div className="px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)] flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
-                      <Bot size={15} className="text-[var(--accent-text)]" />
-                      <span>Consola Conversacional Pathcom</span>
-                    </div>
-                    <span className="font-mono text-[10px] text-[var(--text-muted)]">
-                      Tool Calling + RBAC en servidor
-                    </span>
-                  </div>
-
-                  {/* Mensajes */}
-                  <div className="p-4 sm:p-5 space-y-4 max-h-[460px] overflow-y-auto">
-                    {messages.map((msg) => (
-                      <div
-                        key={msg.id}
-                        className={`flex flex-col gap-2 ${
-                          msg.sender === 'user' ? 'items-end' : 'items-start'
-                        }`}
-                      >
-                        <div
-                          className={`max-w-[90%] sm:max-w-[82%] rounded-[10px] px-4 py-3 text-xs sm:text-sm leading-relaxed whitespace-pre-line ${
-                            msg.sender === 'user'
-                              ? 'bg-[var(--accent-primary)] text-[var(--accent-text-on-solid)] font-medium'
-                              : msg.rbac_denied
-                                ? 'bg-red-500/10 border border-red-500/35 text-[var(--text-primary)]'
-                                : 'bg-[var(--bg-page)] border border-[var(--border-subtle)] text-[var(--text-primary)]'
-                          }`}
-                        >
-                          {msg.content}
-                        </div>
-
-                        {/* Tarjetas compactas de confirmación (cero JSON crudo) */}
-                        {Array.isArray(msg.tool_executions) && msg.tool_executions.length > 0 && (
-                          <div className="flex flex-col gap-1.5 max-w-[90%] sm:max-w-[82%]">
-                            {msg.tool_executions.map((exec, idx) => (
-                              <div
-                                key={`${msg.id}-tool-${idx}`}
-                                className={`px-3 py-2 rounded-[8px] border text-xs flex items-start gap-2 ${
-                                  exec.ok
-                                    ? 'bg-emerald-500/10 border-emerald-500/30 text-[var(--text-primary)]'
-                                    : 'bg-amber-500/10 border-amber-500/35 text-[var(--text-primary)]'
-                                }`}
-                              >
-                                {exec.ok ? (
-                                  <CheckCircle2 size={14} className="text-emerald-400 shrink-0 mt-0.5" />
-                                ) : (
-                                  <AlertTriangle size={14} className="text-amber-400 shrink-0 mt-0.5" />
-                                )}
-                                <div>
-                                  <span className="font-mono text-[10px] uppercase font-bold text-[var(--text-secondary)] block">
-                                    {exec.tool_name} · {exec.operation}
-                                  </span>
-                                  <span>{exec.ok ? exec.summary : exec.error}</span>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Acciones rápidas según rol + Input */}
-                  <div className="p-4 border-t border-[var(--border-subtle)] bg-[var(--bg-page)]/50 flex flex-col gap-3">
-                    <div className="flex flex-wrap gap-1.5">
-                      {quickActions.map((qa) => (
-                        <button
-                          key={qa.id}
-                          type="button"
-                          disabled={chatBusy}
-                          onClick={() => handleSendChat(qa.prompt)}
-                          className="px-2.5 py-1 rounded-[6px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)] text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
-                        >
-                          {qa.label}
-                        </button>
-                      ))}
-                    </div>
-
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        handleSendChat();
-                      }}
-                      className="flex items-center gap-2"
-                    >
-                      <input
-                        type="text"
-                        value={promptInput}
-                        onChange={(e) => setPromptInput(e.target.value)}
-                        placeholder={
-                          actor.authenticated
-                            ? 'Ej: Registrar avance: Cierre de caja por rol completado (40 min, 75%)'
-                            : 'Pregunta sobre rutas del Market o proyectos publicados...'
-                        }
-                        className="flex-1 rounded-[8px] bg-[var(--bg-surface)] border border-[var(--border-strong)] px-3.5 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
-                      />
-                      <button
-                        type="submit"
-                        disabled={chatBusy || !promptInput.trim()}
-                        className="btn-accent inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold cursor-pointer disabled:opacity-50"
-                      >
-                        <Send size={13} />
-                        <span>{chatBusy ? 'Ejecutando...' : 'Enviar'}</span>
-                      </button>
-                    </form>
-                  </div>
+                <div className="lg:col-span-8">
+                  <PathcomChatPanel
+                    actor={actor}
+                    messages={messages}
+                    promptInput={promptInput}
+                    onPromptChange={setPromptInput}
+                    onSendChat={handleSendChat}
+                    chatBusy={chatBusy}
+                  />
                 </div>
 
                 {/* Columna lateral: Resumen rápido de Línea de Tiempo */}
