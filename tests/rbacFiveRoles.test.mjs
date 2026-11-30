@@ -33,7 +33,8 @@ import {
 import {
   buildProjectSyncReports,
   syncProjectFromCodeCatalog,
-  autoSyncExistingCatalogProjects
+  autoSyncExistingCatalogProjects,
+  getCatalogBundleForProject
 } from '../src/services/projectSyncService.js';
 
 test('RBAC 5-Role Quota Policies & Daily Limits (5 / 15 / 45)', async () => {
@@ -322,4 +323,39 @@ test('ProjectSyncService detects outdated catalog specs, auto-upgrades DB projec
   );
   assert.equal(manualCoreSync.projectId, 'core-hub');
   assert.ok(manualCoreSync.nextState.projects.some((p) => p.id === 'core-hub'));
+
+  // No debe degradar una versión superior registrada vía MCP en BD (ej. pathway v1.0.13 > catálogo v1.0.0)
+  const pathwayCatalog = getCatalogBundleForProject('pathway');
+  const pathwayHigherDb = { ...pathwayCatalog.project, version: 'v1.0.13' };
+  const mcpHigherReports = buildProjectSyncReports({
+    dbProjects: [pathwayHigherDb],
+    dbActors: pathwayCatalog.actors,
+    dbStories: pathwayCatalog.stories,
+    dbInterfaces: pathwayCatalog.interfaces,
+    dbDataModels: pathwayCatalog.dataModels,
+    dbFiles: pathwayCatalog.files,
+    implementationRequests: []
+  });
+  const pathwayRep = mcpHigherReports.find((r) => r.id === 'pathway');
+  assert.equal(pathwayRep.statusCode, 'up_to_date');
+  assert.equal(pathwayRep.needsSync, false);
+  assert.equal(pathwayRep.statusLabel, 'Actualizado · v1.0.13');
+
+  const noDowngradeAuto = await autoSyncExistingCatalogProjects(
+    {
+      projects: [pathwayHigherDb],
+      actors: pathwayCatalog.actors,
+      stories: pathwayCatalog.stories,
+      interfaces: pathwayCatalog.interfaces,
+      dataModels: pathwayCatalog.dataModels,
+      files: pathwayCatalog.files,
+      implementationRequests: []
+    },
+    { email: 'admin@pathrimonio.org', role: 'Admin' }
+  );
+  assert.deepEqual(noDowngradeAuto.syncedIds, []);
+  assert.equal(
+    noDowngradeAuto.nextState.projects.find((p) => p.id === 'pathway').version,
+    'v1.0.13'
+  );
 });

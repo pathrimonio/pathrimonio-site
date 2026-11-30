@@ -57,6 +57,24 @@ function normText(v) {
   return String(v || '').replace(/\s+/g, ' ').trim();
 }
 
+export function compareSemver(a, b) {
+  const parse = (v) =>
+    String(v || '')
+      .replace(/^v/i, '')
+      .split('.')
+      .map((n) => Number.parseInt(n.replace(/[^\d].*$/, ''), 10) || 0);
+  const pa = parse(a);
+  const pb = parse(b);
+  const len = Math.max(pa.length, pb.length, 3);
+  for (let i = 0; i < len; i += 1) {
+    const da = pa[i] || 0;
+    const db = pb[i] || 0;
+    if (da > db) return 1;
+    if (da < db) return -1;
+  }
+  return 0;
+}
+
 function computeMissingAndOutdated(codeList = [], dbList = [], isOutdatedFn) {
   const dbMap = new Map((dbList || []).map((item) => [item.id, item]));
   const missing = [];
@@ -118,8 +136,12 @@ function isFileOutdated(codeFile, dbFile) {
 
 function isProjectMetaOutdated(codeProj, dbProj) {
   if (!dbProj) return true;
-  if (normText(codeProj.version) !== normText(dbProj.version)) return true;
-  if (normText(codeProj.status) !== normText(dbProj.status)) return true;
+  if (compareSemver(codeProj.version, dbProj.version) > 0) return true;
+  if (!normText(dbProj.status) && normText(codeProj.status)) return true;
+  // Si la BD no tiene versión superior publicada por MCP, alinear estado si difiere
+  if (compareSemver(dbProj.version, codeProj.version) <= 0 && normText(codeProj.status) !== normText(dbProj.status)) {
+    return true;
+  }
   const codeMods = Array.isArray(codeProj.modules) ? codeProj.modules : [];
   const dbMods = Array.isArray(dbProj.modules) ? dbProj.modules : [];
   if (codeMods.some((m) => !dbMods.includes(m))) return true;
@@ -168,7 +190,10 @@ export function buildProjectSyncReports({
       const fileDiff = computeMissingAndOutdated(codeBundle.files, pFiles, isFileOutdated);
 
       const metaOutdated = isProjectMetaOutdated(codeProject, dbProject);
-      const versionMismatch = Boolean(!dbProject || normText(codeProject.version) !== normText(dbProject.version));
+      const versionMismatch = Boolean(!dbProject || compareSemver(codeProject.version, dbProject.version) > 0);
+      const displayVersion = dbProject && compareSemver(dbProject.version, codeProject.version) > 0
+        ? dbProject.version
+        : (codeProject.version || 'v1.0.0');
       const pendingEntityUpdates =
         actorDiff.missing.length +
         actorDiff.outdated.length +
@@ -223,7 +248,7 @@ export function buildProjectSyncReports({
             ? 'Solo en Código (No inicializado en BD)'
             : statusCode === 'outdated'
               ? 'Desactualizado vs Implementación'
-              : `Actualizado · ${codeProject.version || 'v1.0.0'}`,
+              : `Actualizado · ${displayVersion}`,
         counts: {
           actors: { db: pActors.length, code: codeBundle.actors.length, missing: actorDiff.missing.length, outdated: actorDiff.outdated.length },
           stories: { db: pStories.length, code: codeBundle.stories.length, missing: storyDiff.missing.length, outdated: storyDiff.outdated.length },
@@ -355,9 +380,12 @@ export async function syncProjectFromCodeCatalog(
   const filesToUpsert = [...(report?.diffs?.files?.missing || []), ...(report?.diffs?.files?.outdated || [])];
 
   const existingDbProj = projects.find((p) => p.id === projectId) || null;
+  const dbIsNewer = Boolean(existingDbProj?.version && compareSemver(existingDbProj.version, codeBundle.project.version) > 0);
   const mergedProj = {
     ...(existingDbProj || {}),
     ...codeBundle.project,
+    version: dbIsNewer ? existingDbProj.version : codeBundle.project.version,
+    status: dbIsNewer && existingDbProj?.status ? existingDbProj.status : codeBundle.project.status,
     modules: Array.from(
       new Set([
         ...(Array.isArray(codeBundle.project.modules) ? codeBundle.project.modules : []),
