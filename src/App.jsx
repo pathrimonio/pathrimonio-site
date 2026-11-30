@@ -983,6 +983,49 @@ function AppContent({ initialPath = '/' }) {
     };
   }, [workspaceReady]);
 
+  // ── Supabase: Realtime live sync for projects, actors, stories & data models (MCP updates)
+  useEffect(() => {
+    if (!workspaceReady || !isSupabaseConfigured) {
+      return undefined;
+    }
+
+    let cancelled = false;
+    let wsTimer = null;
+
+    const scheduleWorkspaceRefresh = () => {
+      if (wsTimer) window.clearTimeout(wsTimer);
+      wsTimer = window.setTimeout(() => {
+        fetchWorkspace()
+          .then((data) => {
+            if (cancelled) return;
+            setProjects(data.projects);
+            setActors(data.actors);
+            setStories(data.stories);
+            setDataModels(data.dataModels);
+            setFiles(data.files);
+            if (data.interfaceModules.length > 0) {
+              setInterfaceModules(data.interfaceModules.map((module) => module.name));
+            }
+          })
+          .catch(() => {});
+      }, 350);
+    };
+
+    const workspaceChannel = supabase
+      .channel('workspace-sdd-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'projects' }, scheduleWorkspaceRefresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'actors' }, scheduleWorkspaceRefresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'stories' }, scheduleWorkspaceRefresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'data_models' }, scheduleWorkspaceRefresh)
+      .subscribe();
+
+    return () => {
+      cancelled = true;
+      if (wsTimer) window.clearTimeout(wsTimer);
+      supabase.removeChannel(workspaceChannel);
+    };
+  }, [workspaceReady]);
+
   const handleRefreshArchitectureArtifacts = async (overrideProjectId) => {
     const targetId = overrideProjectId || effectiveArchProjectId;
     if (!targetId || !isSupabaseConfigured) return [];

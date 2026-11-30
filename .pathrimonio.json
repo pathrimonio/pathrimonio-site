@@ -1,0 +1,15 @@
+{
+  "project_id": "pathrimonio-site",
+  "root_name": "SITIO_PATHRIMONIO",
+  "version_source": "src/data/pathrimonioSiteData.js",
+  "live_url": "https://www.pathrimonio.site",
+  "archify_dir": ".archify",
+  "sync": {
+    "code": "sync_modified_file",
+    "tree": "sync_directory_from_disk",
+    "interfaces": "capture_interface_screenshot",
+    "architecture": "publish_archify_html",
+    "metadata": "update_project_metadata",
+    "changelog": "record_project_change"
+  }
+}

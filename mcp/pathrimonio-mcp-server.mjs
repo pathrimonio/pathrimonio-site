@@ -23,7 +23,7 @@ import {
 } from './abstractExtractor.mjs';
 
 const SERVER_NAME = 'pathrimonio-files';
-const SERVER_VERSION = '1.1.0';
+const SERVER_VERSION = '1.2.0';
 
 const okResult = (payload) => ({
   content: [{ type: 'text', text: JSON.stringify({ ok: true, ...payload }, null, 2) }]
@@ -36,6 +36,37 @@ const errResult = (error) => ({
   }],
   isError: true
 });
+
+async function safeAppendProjectAuditLog(supabase, {
+  projectId,
+  actorEmail = 'agente-mcp@pathrimonio.site',
+  actorRole = 'Agente IA / MCP',
+  actionType = 'agent_change',
+  targetId = null,
+  summary,
+  metadata = {}
+}) {
+  if (!supabase || !summary) return null;
+  const row = {
+    id: `AUD-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
+    actor_email: actorEmail,
+    actor_role: actorRole,
+    action_type: actionType,
+    target_id: targetId || projectId || null,
+    summary,
+    metadata: {
+      ...(projectId ? { project_id: projectId } : {}),
+      ...(metadata || {})
+    },
+    created_at: new Date().toISOString()
+  };
+  try {
+    await supabase.from('system_audit_logs').insert(row);
+    return row;
+  } catch {
+    return null;
+  }
+}
 
 async function listRootsForProject(supabase, projectId) {
   const { data, error } = await supabase
@@ -905,6 +936,19 @@ server.registerTool(
         sourceTag: 'mcp-agent'
       });
 
+      await safeAppendProjectAuditLog(supabase, {
+        projectId: project_id,
+        actionType: 'mcp_file_sync',
+        targetId: project_id,
+        summary: `Sincronizó ${ctx.relPath} (${syncSummary.totalRecords} firma(s) abstracta(s)).`,
+        metadata: {
+          project_id,
+          root_name: ctx.rootName,
+          path: ctx.relPath,
+          total_records: syncSummary.totalRecords
+        }
+      });
+
       return okResult({
         projectId: project_id,
         rootName: ctx.rootName,
@@ -1031,12 +1075,30 @@ server.registerTool(
         }
       }
 
+      const filesCount = scan.nodes.filter((n) => !n.isDirectory).length;
+      const foldersCount = scan.nodes.filter((n) => n.isDirectory).length;
+
+      await safeAppendProjectAuditLog(supabase, {
+        projectId: project_id,
+        actionType: 'mcp_tree_sync',
+        targetId: project_id,
+        summary: `Sincronizó árbol ${scan.rootName} (${filesCount} archivos, ${totalRecordsSynced} firmas, ${prunedCount} podados).`,
+        metadata: {
+          project_id,
+          root_name: scan.rootName,
+          path_filter: path_filter || null,
+          files_count: filesCount,
+          total_records: totalRecordsSynced,
+          pruned_count: prunedCount
+        }
+      });
+
       return okResult({
         projectId: project_id,
         rootName: scan.rootName,
         totalNodesSynced: scan.nodes.length,
-        filesCount: scan.nodes.filter((n) => !n.isDirectory).length,
-        foldersCount: scan.nodes.filter((n) => n.isDirectory).length,
+        filesCount,
+        foldersCount,
         prunedCount,
         truncated: scan.truncated,
         syncedFilesWithRecords,
@@ -1152,6 +1214,18 @@ server.registerTool(
         .single();
 
       if (error) throw error;
+
+      await safeAppendProjectAuditLog(supabase, {
+        projectId: project_id,
+        actionType: 'mcp_architecture_publish',
+        targetId: project_id,
+        summary: `Publicó diagrama Archify "${data.title}" (${baseSlug}).`,
+        metadata: {
+          project_id,
+          slug: baseSlug,
+          diagram_type: diagram_type || 'architecture'
+        }
+      });
 
       return okResult({
         published: data
@@ -1486,6 +1560,17 @@ server.registerTool(
     try {
       const { supabase } = await getSupabaseClient();
       const { savedRow, galleryUrls } = await saveInterfaceRecord(supabase, args);
+      await safeAppendProjectAuditLog(supabase, {
+        projectId: args.project_id,
+        actionType: 'mcp_interface_upsert',
+        targetId: args.project_id,
+        summary: `Actualizó interfaz ${args.id} (${savedRow?.title || args.title}).`,
+        metadata: {
+          project_id: args.project_id,
+          interface_id: args.id,
+          version: savedRow?.version || null
+        }
+      });
       return okResult({
         galleryUrls,
         interface: {
@@ -1517,6 +1602,16 @@ server.registerTool(
       if (project_id) q = q.eq('project_id', project_id);
       const { data, error } = await q.select('id, project_id, title');
       if (error) throw error;
+      if ((data || []).length > 0) {
+        const pid = data[0]?.project_id || project_id;
+        await safeAppendProjectAuditLog(supabase, {
+          projectId: pid,
+          actionType: 'mcp_interface_delete',
+          targetId: pid || id,
+          summary: `Eliminó interfaz ${id} (${data[0]?.title || ''}).`,
+          metadata: { project_id: pid || null, interface_id: id }
+        });
+      }
       return okResult({ deletedCount: (data || []).length, deleted: data || [] });
     } catch (error) {
       return errResult(error);
@@ -1584,6 +1679,13 @@ server.registerTool(
         mode,
         image_aspect,
         metadata
+      });
+      await safeAppendProjectAuditLog(supabase, {
+        projectId: project_id,
+        actionType: 'mcp_ui_upload',
+        targetId: project_id,
+        summary: `Subió captura (${slot_label}) para interfaz ${interface_id}.`,
+        metadata: { project_id, interface_id, slot_label, mode }
       });
       return okResult(result);
     } catch (error) {
@@ -1700,10 +1802,544 @@ server.registerTool(
         metadata
       });
 
+      await safeAppendProjectAuditLog(supabase, {
+        projectId: project_id,
+        actionType: 'mcp_ui_capture',
+        targetId: project_id,
+        summary: `Capturó ${result.uploaded.length} vista(s) Playwright para ${interface_id} (${result.interface?.title || interface_id}).`,
+        metadata: {
+          project_id,
+          interface_id,
+          slots: result.uploaded.map((u) => u.slot),
+          captured_url: url
+        }
+      });
+
       return okResult({
         capturedUrl: url,
         ...result
       });
+    } catch (error) {
+      return errResult(error);
+    }
+  }
+);
+
+// 18. update_project_metadata
+server.registerTool(
+  'update_project_metadata',
+  {
+    title: 'Actualizar versión, estado y módulos de un proyecto',
+    description: 'Actualiza versión, estado, descripción o módulos de un proyecto registrado en public.projects (preservando campos omitidos) y registra el evento en system_audit_logs.',
+    inputSchema: {
+      project_id: z.string().min(1).describe('ID del proyecto en Pathrimonio (ej. pathway, smatad, pathrimonio-site)'),
+      name: z.string().optional().describe('Nombre completo (obligatorio solo si el proyecto es nuevo)'),
+      short_name: z.string().optional(),
+      subtitle: z.string().optional(),
+      description: z.string().optional(),
+      category: z.string().optional(),
+      status: z.string().optional().describe('Ej. En Producción (v1.3), Sprint 4 Activo, En Revisión'),
+      client: z.string().optional(),
+      version: z.string().optional().describe('Nueva versión semántica (ej. v1.0.14, v1.2.1)'),
+      modules: z.array(z.string()).optional().describe('Lista de módulos del proyecto'),
+      modules_mode: z.enum(['merge', 'replace']).optional().default('merge').describe('merge conserva módulos existentes y añade nuevos; replace sustituye la lista'),
+      changelog_summary: z.string().optional().describe('Nota del cambio o release para la bitácora de auditoría'),
+      agent_name: z.string().optional().describe('Identificador del agente o autor que registra la actualización')
+    }
+  },
+  async ({
+    project_id,
+    name,
+    short_name,
+    subtitle,
+    description,
+    category,
+    status,
+    client,
+    version,
+    modules,
+    modules_mode = 'merge',
+    changelog_summary,
+    agent_name
+  }) => {
+    try {
+      const { supabase } = await getSupabaseClient();
+      const { data: existing, error: fetchErr } = await supabase
+        .from('projects')
+        .select('*')
+        .eq('id', project_id)
+        .maybeSingle();
+      if (fetchErr) throw fetchErr;
+
+      const resolvedName = name || existing?.name;
+      if (!resolvedName) {
+        throw new Error(`El proyecto "${project_id}" no existe aún; especifica "name" para registrarlo.`);
+      }
+
+      const existingModules = Array.isArray(existing?.modules) ? existing.modules : [];
+      const nextModules = Array.isArray(modules)
+        ? (modules_mode === 'replace'
+            ? modules
+            : Array.from(new Set([...existingModules, ...modules.filter(Boolean)])))
+        : existingModules;
+
+      const payload = {
+        id: project_id,
+        name: resolvedName,
+        short_name: short_name !== undefined ? short_name : (existing?.short_name ?? null),
+        subtitle: subtitle !== undefined ? subtitle : (existing?.subtitle ?? null),
+        description: description !== undefined ? description : (existing?.description ?? null),
+        category: category !== undefined ? category : (existing?.category ?? null),
+        icon: existing?.icon ?? 'deployed_code',
+        color: existing?.color ?? '#F5A623',
+        status: status !== undefined ? status : (existing?.status ?? 'En Desarrollo'),
+        client: client !== undefined ? client : (existing?.client ?? null),
+        version: version !== undefined ? version : (existing?.version ?? 'v1.0.0'),
+        modules: nextModules
+      };
+
+      const { data: saved, error: upErr } = await supabase
+        .from('projects')
+        .upsert(payload, { onConflict: 'id' })
+        .select('*')
+        .single();
+      if (upErr) throw upErr;
+
+      const summary = changelog_summary || `Actualizó proyecto ${project_id} a ${saved.version} (${saved.status || 'sin estado'}).`;
+      await safeAppendProjectAuditLog(supabase, {
+        projectId: project_id,
+        actorEmail: agent_name || 'agente-mcp@pathrimonio.site',
+        actionType: 'project_release_update',
+        targetId: project_id,
+        summary,
+        metadata: {
+          project_id,
+          previous_version: existing?.version || null,
+          version: saved.version,
+          status: saved.status
+        }
+      });
+
+      return okResult({ project: saved });
+    } catch (error) {
+      return errResult(error);
+    }
+  }
+);
+
+// 19. record_project_change
+server.registerTool(
+  'record_project_change',
+  {
+    title: 'Registrar cambio o hito de agente en bitácora',
+    description: 'Registra explícitamente un resumen legible de cambios implementados por el agente en public.system_audit_logs vinculado al proyecto, visible en la Auditoría y Manejo de Proyectos de Pathrimonio.site.',
+    inputSchema: {
+      project_id: z.string().min(1).describe('ID del proyecto en Pathrimonio'),
+      summary: z.string().min(1).describe('Resumen claro del cambio realizado (qué se modificó, corrigió o añadió)'),
+      action_type: z.string().optional().default('agent_change').describe('Categoría: agent_change, feature, bugfix, refactor, schema_update, release, ui_update'),
+      entity_id: z.string().optional().describe('ID específico de historia, interfaz o tabla relacionada'),
+      files: z.array(z.string()).optional().describe('Rutas relativas de archivos tocados en el cambio'),
+      version: z.string().optional().describe('Versión asociada al cambio'),
+      agent_name: z.string().optional().describe('Nombre del agente o desarrollador'),
+      details: z.record(z.unknown()).optional().describe('Metadatos extra (tests ejecutados, commit SHA, notas)')
+    }
+  },
+  async ({
+    project_id,
+    summary,
+    action_type = 'agent_change',
+    entity_id,
+    files = [],
+    version,
+    agent_name,
+    details = {}
+  }) => {
+    try {
+      const { supabase } = await getSupabaseClient();
+      const row = {
+        id: `AUD-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
+        actor_email: agent_name || 'agente-mcp@pathrimonio.site',
+        actor_role: 'Agente IA / MCP',
+        action_type,
+        target_id: project_id,
+        summary,
+        metadata: {
+          project_id,
+          ...(entity_id ? { entity_id } : {}),
+          ...(Array.isArray(files) && files.length > 0 ? { files } : {}),
+          ...(version ? { version } : {}),
+          ...(details || {})
+        },
+        created_at: new Date().toISOString()
+      };
+
+      const { data, error } = await supabase
+        .from('system_audit_logs')
+        .insert(row)
+        .select('*')
+        .single();
+      if (error) throw error;
+
+      return okResult({ logged: data });
+    } catch (error) {
+      return errResult(error);
+    }
+  }
+);
+
+// 20. list_project_changes
+server.registerTool(
+  'list_project_changes',
+  {
+    title: 'Listar historial de cambios y auditoría',
+    description: 'Consulta la bitácora reciente de cambios registrados en public.system_audit_logs filtrada opcionalmente por project_id o tipo de acción.',
+    inputSchema: {
+      project_id: z.string().optional().describe('Filtrar eventos asociados a este project_id'),
+      action_type: z.string().optional().describe('Filtrar por action_type'),
+      limit: z.number().int().min(1).max(100).optional().default(30)
+    }
+  },
+  async ({ project_id, action_type, limit = 30 }) => {
+    try {
+      const { supabase } = await getSupabaseClient();
+      let q = supabase
+        .from('system_audit_logs')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(limit);
+
+      if (project_id) {
+        const cleanPid = project_id.replace(/,/g, '');
+        q = q.or(`target_id.eq.${cleanPid},metadata->>project_id.eq.${cleanPid}`);
+      }
+      if (action_type) {
+        q = q.eq('action_type', action_type);
+      }
+
+      const { data, error } = await q;
+      if (error) throw error;
+      return okResult({
+        projectId: project_id || 'all',
+        count: (data || []).length,
+        changes: data || []
+      });
+    } catch (error) {
+      return errResult(error);
+    }
+  }
+);
+
+// 21. upsert_actor
+server.registerTool(
+  'upsert_actor',
+  {
+    title: 'Crear o actualizar un actor o rol del sistema',
+    description: 'Inserta o actualiza un actor/rol de negocio en public.actors para un proyecto y registra el cambio en system_audit_logs.',
+    inputSchema: {
+      project_id: z.string().min(1),
+      id: z.string().min(1).describe('ID único del actor (ej. ACT-PW-01)'),
+      name: z.string().min(1).describe('Nombre del rol o actor'),
+      category: z.string().optional(),
+      avatar_icon: z.string().optional(),
+      color: z.string().optional(),
+      description: z.string().optional(),
+      permission_level: z.string().optional(),
+      system_areas: z.array(z.string()).optional(),
+      status: z.string().optional(),
+      is_primary_role: z.boolean().optional()
+    }
+  },
+  async ({
+    project_id,
+    id,
+    name,
+    category,
+    avatar_icon,
+    color,
+    description,
+    permission_level,
+    system_areas,
+    status,
+    is_primary_role
+  }) => {
+    try {
+      const { supabase } = await getSupabaseClient();
+      const { data: existing, error: fetchErr } = await supabase
+        .from('actors')
+        .select('*')
+        .eq('id', id)
+        .maybeSingle();
+      if (fetchErr) throw fetchErr;
+
+      const payload = {
+        id,
+        project_id,
+        name,
+        category: category !== undefined ? category : (existing?.category ?? 'Operación / Negocio'),
+        avatar_icon: avatar_icon !== undefined ? avatar_icon : (existing?.avatar_icon ?? 'person'),
+        color: color !== undefined ? color : (existing?.color ?? '#F5A623'),
+        description: description !== undefined ? description : (existing?.description ?? null),
+        permission_level: permission_level !== undefined ? permission_level : (existing?.permission_level ?? 'Estándar'),
+        system_areas: Array.isArray(system_areas) ? system_areas : (existing?.system_areas || []),
+        status: status !== undefined ? status : (existing?.status ?? 'Activo'),
+        is_primary_role: is_primary_role !== undefined ? Boolean(is_primary_role) : Boolean(existing?.is_primary_role)
+      };
+
+      const { data: saved, error: upErr } = await supabase
+        .from('actors')
+        .upsert(payload, { onConflict: 'id' })
+        .select('*')
+        .single();
+      if (upErr) throw upErr;
+
+      await safeAppendProjectAuditLog(supabase, {
+        projectId: project_id,
+        actionType: 'mcp_actor_upsert',
+        targetId: project_id,
+        summary: `Actualizó actor/rol ${id} (${saved.name}).`,
+        metadata: { project_id, actor_id: id, name: saved.name }
+      });
+
+      return okResult({ actor: saved });
+    } catch (error) {
+      return errResult(error);
+    }
+  }
+);
+
+// 22. upsert_story
+server.registerTool(
+  'upsert_story',
+  {
+    title: 'Crear o actualizar una historia de usuario y criterios',
+    description: 'Inserta o actualiza una historia de usuario en public.stories junto con sus criterios en public.story_criteria (si se envían).',
+    inputSchema: {
+      project_id: z.string().min(1),
+      id: z.string().min(1).describe('ID de la historia (ej. HU-01, HU-PW-12)'),
+      module: z.string().optional(),
+      priority: z.string().optional().describe('Alta, Media, Baja, Crítica'),
+      status: z.string().optional().describe('Pendiente, En Progreso, Implementada, Aprobada'),
+      role: z.string().optional().describe('Actor / Como...'),
+      action: z.string().optional().describe('Quiero...'),
+      benefit: z.string().optional().describe('Para...'),
+      author: z.string().optional(),
+      criteria: z.array(z.object({
+        id: z.string().optional(),
+        text: z.string().min(1),
+        checked: z.boolean().optional().default(true)
+      })).optional().describe('Solo reemplaza story_criteria si se envía explícitamente')
+    }
+  },
+  async ({
+    project_id,
+    id,
+    module,
+    priority,
+    status,
+    role,
+    action,
+    benefit,
+    author,
+    criteria
+  }) => {
+    try {
+      const { supabase } = await getSupabaseClient();
+      const { data: existing, error: fetchErr } = await supabase
+        .from('stories')
+        .select('*')
+        .eq('id', id)
+        .maybeSingle();
+      if (fetchErr) throw fetchErr;
+
+      if (!existing && (!role || !action)) {
+        throw new Error(`La historia "${id}" no existe aún; especifica "role" y "action" para crearla.`);
+      }
+
+      const payload = {
+        id,
+        project_id,
+        module: module !== undefined ? module : (existing?.module ?? 'General'),
+        priority: priority !== undefined ? priority : (existing?.priority ?? 'Alta'),
+        status: status !== undefined ? status : (existing?.status ?? 'Implementada'),
+        role: role !== undefined ? role : existing.role,
+        action: action !== undefined ? action : existing.action,
+        benefit: benefit !== undefined ? benefit : (existing?.benefit ?? null),
+        author: author !== undefined ? author : (existing?.author || 'Agente IA / MCP'),
+        created_at_label: existing?.created_at_label || new Date().toISOString().slice(0, 10)
+      };
+
+      const { data: saved, error: upErr } = await supabase
+        .from('stories')
+        .upsert(payload, { onConflict: 'id' })
+        .select('*')
+        .single();
+      if (upErr) throw upErr;
+
+      let savedCriteriaCount = null;
+      if (Array.isArray(criteria)) {
+        const { error: delErr } = await supabase.from('story_criteria').delete().eq('story_id', id);
+        if (delErr) throw delErr;
+        if (criteria.length > 0) {
+          const rows = criteria.map((c, idx) => ({
+            story_id: id,
+            id: String(c.id || `crit-${idx + 1}`),
+            text: c.text,
+            checked: c.checked !== false,
+            position: idx
+          }));
+          const { error: insErr } = await supabase.from('story_criteria').insert(rows);
+          if (insErr) throw insErr;
+        }
+        savedCriteriaCount = criteria.length;
+      }
+
+      await safeAppendProjectAuditLog(supabase, {
+        projectId: project_id,
+        actionType: 'mcp_story_upsert',
+        targetId: project_id,
+        summary: `Actualizó historia ${id} [${saved.status || 'Sin estado'}] (${saved.role}).`,
+        metadata: { project_id, story_id: id, module: saved.module, criteria_count: savedCriteriaCount }
+      });
+
+      return okResult({ story: saved, criteriaCount: savedCriteriaCount });
+    } catch (error) {
+      return errResult(error);
+    }
+  }
+);
+
+// 23. upsert_data_model
+server.registerTool(
+  'upsert_data_model',
+  {
+    title: 'Crear o actualizar un modelo de datos (tabla SQL)',
+    description: 'Inserta o actualiza una entidad/tabla en public.data_models y opcionalmente sus columnas en public.data_model_attributes.',
+    inputSchema: {
+      project_id: z.string().min(1),
+      id: z.string().optional().describe('ID lógico (opcional; si la tabla ya existe por table_name en el proyecto, se reutiliza)'),
+      table_name: z.string().min(1).describe('Nombre real de la tabla SQL (ej. system_audit_logs)'),
+      name: z.string().min(1).describe('Nombre legible del modelo'),
+      module: z.string().optional(),
+      storage_target: z.string().optional().describe('PostgreSQL (Supabase), SQLite Local, Hybrid Offline-First, etc.'),
+      storage_location: z.string().optional(),
+      sync_strategy: z.string().optional(),
+      status: z.string().optional(),
+      description: z.string().optional(),
+      linked_story_id: z.string().nullable().optional(),
+      linked_interface_id: z.string().nullable().optional(),
+      author: z.string().optional(),
+      version: z.string().optional(),
+      attributes: z.array(z.object({
+        id: z.string().optional(),
+        name: z.string().min(1),
+        type: z.string().optional().default('TEXT'),
+        is_primary: z.boolean().optional().default(false),
+        is_nullable: z.boolean().optional().default(true),
+        is_unique: z.boolean().optional().default(false),
+        foreign_key: z.string().nullable().optional(),
+        default_value: z.string().nullable().optional(),
+        description: z.string().nullable().optional()
+      })).optional().describe('Solo reemplaza data_model_attributes si se envía explícitamente')
+    }
+  },
+  async ({
+    project_id,
+    id,
+    table_name,
+    name,
+    module,
+    storage_target,
+    storage_location,
+    sync_strategy,
+    status,
+    description,
+    linked_story_id,
+    linked_interface_id,
+    author,
+    version,
+    attributes
+  }) => {
+    try {
+      const { supabase } = await getSupabaseClient();
+      const { data: existingByTable } = await supabase
+        .from('data_models')
+        .select('*')
+        .eq('project_id', project_id)
+        .eq('table_name', table_name)
+        .maybeSingle();
+
+      let targetId = existingByTable?.id || id || `DM-${table_name}`;
+      if (!existingByTable && targetId) {
+        const { data: idOwner } = await supabase
+          .from('data_models')
+          .select('id, project_id')
+          .eq('id', targetId)
+          .maybeSingle();
+        if (idOwner?.id && idOwner.project_id !== project_id) {
+          const tag = project_id.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(-6) || 'proj';
+          targetId = `${targetId}-${tag}`;
+        }
+      }
+
+      const existing = existingByTable || (await supabase.from('data_models').select('*').eq('id', targetId).maybeSingle()).data;
+
+      const payload = {
+        id: targetId,
+        project_id,
+        table_name,
+        name,
+        module: module !== undefined ? module : (existing?.module ?? 'Core / Base de Datos'),
+        storage_target: storage_target !== undefined ? storage_target : (existing?.storage_target ?? 'PostgreSQL (Supabase)'),
+        storage_location: storage_location !== undefined ? storage_location : (existing?.storage_location ?? `public.${table_name}`),
+        sync_strategy: sync_strategy !== undefined ? sync_strategy : (existing?.sync_strategy ?? 'CRUD REST + Supabase Realtime'),
+        status: status !== undefined ? status : (existing?.status ?? 'Implementado'),
+        description: description !== undefined ? description : (existing?.description ?? null),
+        linked_story_id: linked_story_id !== undefined ? linked_story_id : (existing?.linked_story_id ?? null),
+        linked_interface_id: linked_interface_id !== undefined ? linked_interface_id : (existing?.linked_interface_id ?? null),
+        author: author !== undefined ? author : (existing?.author || 'Agente IA / MCP'),
+        version: version !== undefined ? version : (existing?.version || 'v1.0')
+      };
+
+      const { data: saved, error: upErr } = await supabase
+        .from('data_models')
+        .upsert(payload, { onConflict: 'id' })
+        .select('*')
+        .single();
+      if (upErr) throw upErr;
+
+      let savedAttributesCount = null;
+      if (Array.isArray(attributes)) {
+        const { error: delErr } = await supabase.from('data_model_attributes').delete().eq('data_model_id', targetId);
+        if (delErr) throw delErr;
+        if (attributes.length > 0) {
+          const rows = attributes.map((attr, idx) => ({
+            data_model_id: targetId,
+            id: String(attr.id || `attr-${idx + 1}`),
+            name: attr.name,
+            data_type: attr.type || 'TEXT',
+            is_primary: Boolean(attr.is_primary),
+            is_nullable: attr.is_nullable !== false,
+            is_unique: Boolean(attr.is_unique),
+            foreign_key: attr.foreign_key || null,
+            default_value: attr.default_value || null,
+            description: attr.description || null,
+            position: idx
+          }));
+          const { error: insErr } = await supabase.from('data_model_attributes').insert(rows);
+          if (insErr) throw insErr;
+        }
+        savedAttributesCount = attributes.length;
+      }
+
+      await safeAppendProjectAuditLog(supabase, {
+        projectId: project_id,
+        actionType: 'mcp_data_model_upsert',
+        targetId: project_id,
+        summary: `Actualizó modelo de datos ${table_name} (${saved.name}).`,
+        metadata: { project_id, data_model_id: targetId, table_name, attributes_count: savedAttributesCount }
+      });
+
+      return okResult({ dataModel: saved, attributesCount: savedAttributesCount });
     } catch (error) {
       return errResult(error);
     }

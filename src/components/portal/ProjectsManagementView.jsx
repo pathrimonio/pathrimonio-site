@@ -1,10 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   PLATFORM_IMPLEMENTED_VERSION,
   buildProjectSyncReports,
   getAutoSyncEnabled,
   setAutoSyncEnabled
 } from '../../services/projectSyncService';
+import { fetchSystemAuditLogs } from '../../services/platformService';
+import { supabase, isSupabaseConfigured } from '../../lib/supabase';
 import SectionInfoPopover from './SectionInfoPopover';
 
 export default function ProjectsManagementView({
@@ -34,6 +36,48 @@ export default function ProjectsManagementView({
   const [syncingId, setSyncingId] = useState(null);
   const [syncingAll, setSyncingAll] = useState(false);
   const [autoSyncOn, setAutoSyncOn] = useState(() => getAutoSyncEnabled());
+  const [auditLogs, setAuditLogs] = useState([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadLogs = () => {
+      fetchSystemAuditLogs(120)
+        .then((rows) => {
+          if (!cancelled) setAuditLogs(Array.isArray(rows) ? rows : []);
+        })
+        .catch(() => {});
+    };
+    loadLogs();
+    if (!isSupabaseConfigured || !supabase) return () => { cancelled = true; };
+    let timer = null;
+    const channel = supabase
+      .channel('projects-mgmt-audit-live')
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'system_audit_logs' },
+        () => {
+          if (timer) window.clearTimeout(timer);
+          timer = window.setTimeout(loadLogs, 300);
+        }
+      )
+      .subscribe();
+    return () => {
+      cancelled = true;
+      if (timer) window.clearTimeout(timer);
+      supabase.removeChannel(channel);
+    };
+  }, []);
+
+  const logsByProject = useMemo(() => {
+    const map = new Map();
+    for (const log of auditLogs) {
+      const pid = log?.metadata?.project_id || log?.target_id;
+      if (!pid) continue;
+      if (!map.has(pid)) map.set(pid, []);
+      map.get(pid).push(log);
+    }
+    return map;
+  }, [auditLogs]);
 
   const reports = useMemo(
     () =>
@@ -413,25 +457,57 @@ export default function ProjectsManagementView({
                   </div>
                 )}
 
-                {/* Detalle de diferencias Código <-> BD */}
+                {/* Detalle de diferencias Código <-> BD y Bitácora MCP */}
                 {isExpanded && (
-                  <div className="p-3.5 rounded-xl bg-surface-container border border-outline-variant/80 space-y-2">
-                    <div className="text-[11px] font-mono font-bold text-primary">
-                      Detalle de Verificación ({rep.diffDetails.length} diferencia(s))
+                  <div className="p-3.5 rounded-xl bg-surface-container border border-outline-variant/80 space-y-3">
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] font-mono font-bold text-primary">
+                        Detalle de Verificación ({rep.diffDetails.length} diferencia(s))
+                      </div>
+                      {rep.diffDetails.length === 0 ? (
+                        <p className="text-xs text-emerald-300">
+                          Todos los artefactos del proyecto coinciden con la última versión implementada ({rep.codeVersion}).
+                        </p>
+                      ) : (
+                        <ul className="space-y-1 text-xs text-on-surface-variant list-disc list-inside max-h-48 overflow-y-auto">
+                          {rep.diffDetails.map((d, idx) => (
+                            <li key={idx} className="font-mono text-[11px]">
+                              {d}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </div>
-                    {rep.diffDetails.length === 0 ? (
-                      <p className="text-xs text-emerald-300">
-                        Todos los artefactos del proyecto coinciden con la última versión implementada ({rep.codeVersion}).
-                      </p>
-                    ) : (
-                      <ul className="space-y-1 text-xs text-on-surface-variant list-disc list-inside max-h-48 overflow-y-auto">
-                        {rep.diffDetails.map((d, idx) => (
-                          <li key={idx} className="font-mono text-[11px]">
-                            {d}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
+
+                    <div className="pt-2.5 border-t border-outline-variant/60 space-y-1.5">
+                      <div className="text-[11px] font-mono font-bold text-sky-300 flex items-center justify-between gap-2">
+                        <span>Actividad Reciente de Agentes &amp; MCP ({(logsByProject.get(rep.id) || []).length})</span>
+                      </div>
+                      {(logsByProject.get(rep.id) || []).length === 0 ? (
+                        <p className="text-[11px] text-on-surface-variant">
+                          Sin registros de agentes IA / MCP todavía para este proyecto.
+                        </p>
+                      ) : (
+                        <ul className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                          {(logsByProject.get(rep.id) || []).slice(0, 12).map((log) => (
+                            <li
+                              key={log.id}
+                              className="p-2 rounded-lg bg-surface-container-low border border-outline-variant/70 flex flex-wrap items-center justify-between gap-2 text-[11px]"
+                            >
+                              <div className="min-w-0 flex items-center gap-2">
+                                <span className="px-1.5 py-0.5 rounded bg-primary/15 text-primary font-mono text-[10px] shrink-0">
+                                  {log.action_type}
+                                </span>
+                                <span className="text-white truncate">{log.summary}</span>
+                              </div>
+                              <span className="font-mono text-[10px] text-on-surface-variant shrink-0">
+                                {new Date(log.created_at).toLocaleString('es-PE')}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
                   </div>
                 )}
 
@@ -469,7 +545,9 @@ export default function ProjectsManagementView({
                       onClick={() => setExpandedProjectId(isExpanded ? null : rep.id)}
                       className="px-2.5 py-1.5 rounded-xl bg-surface-container border border-outline-variant text-[11px] text-on-surface-variant hover:text-white cursor-pointer"
                     >
-                      {isExpanded ? 'Ocultar detalle' : `Ver paridad (${rep.diffDetails.length})`}
+                      {isExpanded
+                        ? 'Ocultar detalle'
+                        : `Paridad (${rep.diffDetails.length}) · Actividad (${(logsByProject.get(rep.id) || []).length})`}
                     </button>
 
                     {rep.isInDb && isAdmin && onUpdateProjectMeta && (

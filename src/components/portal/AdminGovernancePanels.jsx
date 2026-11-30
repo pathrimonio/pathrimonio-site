@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { supabase, isSupabaseConfigured } from '../../lib/supabase';
 import {
   DEFAULT_COMMUNITY_IMPACT,
   fetchReferralsAndWallet,
@@ -426,6 +427,25 @@ export function AdminAuditPanel() {
 
   useEffect(() => {
     loadLogs();
+    if (!isSupabaseConfigured || !supabase) return undefined;
+    let refreshTimer = null;
+    const channel = supabase
+      .channel('audit-logs-live')
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'system_audit_logs' },
+        () => {
+          if (refreshTimer) window.clearTimeout(refreshTimer);
+          refreshTimer = window.setTimeout(() => {
+            fetchSystemAuditLogs(80).then((list) => setLogs(list || [])).catch(() => {});
+          }, 250);
+        }
+      )
+      .subscribe();
+    return () => {
+      if (refreshTimer) window.clearTimeout(refreshTimer);
+      supabase.removeChannel(channel);
+    };
   }, []);
 
   return (
