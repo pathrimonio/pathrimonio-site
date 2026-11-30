@@ -6,6 +6,15 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 import { getSupabaseClient } from './supabaseClient.mjs';
 import {
+  captureScreenshotsWithPlaywright,
+  mergeInterfaceImages,
+  parseStoredImages,
+  readLocalImageFile,
+  serializeInterfaceImages,
+  summarizeImagesForListing,
+  uploadCaptureItemToStorage
+} from './interfaceCapture.mjs';
+import {
   buildNodePayloadsForPath,
   extractAbstractRecordsFromFile,
   getExtension,
@@ -14,7 +23,7 @@ import {
 } from './abstractExtractor.mjs';
 
 const SERVER_NAME = 'pathrimonio-files';
-const SERVER_VERSION = '1.0.0';
+const SERVER_VERSION = '1.1.0';
 
 const okResult = (payload) => ({
   content: [{ type: 'text', text: JSON.stringify({ ok: true, ...payload }, null, 2) }]
@@ -1153,12 +1162,232 @@ server.registerTool(
   }
 );
 
+// Helper compartido para crear/actualizar interfaces preservando campos omitidos (imágenes, roles, uso de datos)
+async function saveInterfaceRecord(supabase, params) {
+  const {
+    id,
+    project_id,
+    number,
+    title,
+    full_name,
+    module,
+    status,
+    platform,
+    image,
+    images,
+    image_mode = 'replace',
+    image_placeholder,
+    image_aspect,
+    objective,
+    content,
+    rules,
+    details,
+    linked_story_id,
+    roles,
+    data_usage,
+    author,
+    reviewed_by,
+    approved_at,
+    version,
+    ultima_fecha_modificacion,
+    existingRow: preloadedExisting
+  } = params;
+
+  const existingRow = preloadedExisting !== undefined
+    ? preloadedExisting
+    : (await supabase.from('interfaces').select('*').eq('id', id).maybeSingle()).data;
+
+  const hasExplicitImages = image !== undefined || Array.isArray(images);
+  const incomingList = [
+    ...(Array.isArray(images) ? images : []),
+    ...(typeof image === 'string' && image.trim() ? [image.trim()] : [])
+  ];
+  const resolvedImages = hasExplicitImages
+    ? (image === null && (!Array.isArray(images) || images.length === 0)
+        ? []
+        : mergeInterfaceImages(existingRow?.image, incomingList, image_mode))
+    : parseStoredImages(existingRow?.image);
+
+  const serializedImage = hasExplicitImages
+    ? serializeInterfaceImages(resolvedImages)
+    : (existingRow?.image ?? null);
+
+  const resolvedTitle = title || existingRow?.title;
+  if (!resolvedTitle) {
+    throw new Error(`La interfaz "${id}" no existe aún; especifica "title" para crearla.`);
+  }
+
+  const resolvedNumber = number !== undefined ? number : (existingRow?.number ?? null);
+  const resolvedFullName =
+    full_name !== undefined
+      ? full_name
+      : existingRow?.full_name || (resolvedNumber ? `${resolvedNumber}. ${resolvedTitle}` : resolvedTitle);
+
+  const nowIso = ultima_fecha_modificacion || new Date().toISOString();
+
+  const payload = {
+    id,
+    project_id,
+    number: resolvedNumber,
+    title: resolvedTitle,
+    full_name: resolvedFullName,
+    module: module !== undefined ? module : (existingRow?.module ?? null),
+    status: status !== undefined ? status : (existingRow?.status || 'Aprobado por Cliente'),
+    platform: platform !== undefined ? platform : (existingRow?.platform || 'Web & Mobile'),
+    image: serializedImage,
+    image_placeholder: image_placeholder !== undefined ? image_placeholder : (existingRow?.image_placeholder ?? null),
+    image_aspect: image_aspect !== undefined ? image_aspect : (existingRow?.image_aspect ?? null),
+    objective: objective !== undefined ? objective : (existingRow?.objective ?? null),
+    content: content !== undefined ? content : (existingRow?.content ?? null),
+    rules: rules !== undefined ? rules : (existingRow?.rules ?? null),
+    details: details !== undefined ? details : (existingRow?.details ?? null),
+    linked_story_id: linked_story_id !== undefined ? linked_story_id : (existingRow?.linked_story_id ?? null),
+    author: author !== undefined ? author : (existingRow?.author || 'Agente IA / MCP'),
+    reviewed_by: reviewed_by !== undefined ? reviewed_by : (existingRow?.reviewed_by ?? null),
+    approved_at: approved_at !== undefined ? approved_at : (existingRow?.approved_at ?? null),
+    version: version !== undefined ? version : (existingRow?.version || 'v1.1'),
+    ultima_fecha_modificacion: nowIso
+  };
+
+  const { data: savedRow, error: upErr } = await supabase
+    .from('interfaces')
+    .upsert(payload, { onConflict: 'id' })
+    .select('*')
+    .single();
+  if (upErr) throw upErr;
+
+  if (Array.isArray(roles)) {
+    const { data: projectActors } = await supabase
+      .from('actors')
+      .select('id, name')
+      .eq('project_id', project_id);
+    const actorByName = new Map((projectActors || []).map((a) => [a.name, a.id]));
+
+    await supabase.from('interface_roles').delete().eq('interface_id', id);
+    if (roles.length > 0) {
+      const roleRows = roles.map((r, idx) => ({
+        interface_id: id,
+        role_name: String(r),
+        actor_id: actorByName.get(String(r)) || null,
+        position: idx
+      }));
+      const { error: roleErr } = await supabase.from('interface_roles').insert(roleRows);
+      if (roleErr) throw roleErr;
+    }
+  }
+
+  if (Array.isArray(data_usage)) {
+    await supabase.from('interface_data_usage').delete().eq('interface_id', id);
+    if (data_usage.length > 0) {
+      const usageRows = data_usage.map((ref, idx) => ({
+        interface_id: id,
+        data_model_id: ref.data_model_id ?? null,
+        attribute_id: ref.attribute_id || ref.attribute_name,
+        schema_name: ref.schema_name || 'public',
+        table_name: ref.table_name,
+        table_label: ref.table_label ?? null,
+        attribute_name: ref.attribute_name,
+        data_type: ref.data_type ?? null,
+        is_primary: Boolean(ref.is_primary),
+        foreign_key: ref.foreign_key ?? null,
+        position: idx
+      }));
+      const { error: usageErr } = await supabase.from('interface_data_usage').insert(usageRows);
+      if (usageErr) throw usageErr;
+    }
+  }
+
+  return {
+    savedRow,
+    galleryUrls: parseStoredImages(savedRow?.image)
+  };
+}
+
+// Helper compartido para subir capturas a Supabase Storage y asociarlas a la ficha en public.interfaces
+async function uploadAndAttachInterfaceCaptures(supabase, {
+  project_id,
+  interface_id,
+  captures,
+  mode = 'replace',
+  image_aspect,
+  metadata = {}
+}) {
+  const { data: existingRow, error: fetchErr } = await supabase
+    .from('interfaces')
+    .select('*')
+    .eq('id', interface_id)
+    .maybeSingle();
+  if (fetchErr) throw fetchErr;
+
+  if (!existingRow && !metadata.title) {
+    throw new Error(
+      `La interfaz "${interface_id}" no existe en public.interfaces. Pasa "title" para crearla automáticamente o regístrala antes con upsert_interface.`
+    );
+  }
+
+  const baseTs = Date.now();
+  const uploaded = [];
+  for (let i = 0; i < captures.length; i += 1) {
+    const cap = captures[i];
+    const slotLabel = cap.label || `screen-${i + 1}`;
+    const stored = await uploadCaptureItemToStorage(supabase, {
+      projectId: project_id,
+      interfaceId: interface_id,
+      slotLabel,
+      buffer: cap.buffer,
+      mimeType: cap.mimeType,
+      ext: cap.ext,
+      timestamp: baseTs + i
+    });
+    uploaded.push({
+      slot: slotLabel,
+      width: cap.width,
+      height: cap.height,
+      aspectRatio: cap.aspectRatio,
+      storagePath: stored.storagePath,
+      publicUrl: stored.publicUrl,
+      ...(cap.localFilePath ? { localFilePath: cap.localFilePath } : {})
+    });
+  }
+
+  const hadPreviousImages = parseStoredImages(existingRow?.image).length > 0;
+  const resolvedAspect =
+    image_aspect !== undefined
+      ? image_aspect
+      : (mode === 'append' && hadPreviousImages && existingRow?.image_aspect != null
+          ? existingRow.image_aspect
+          : (captures[0]?.aspectRatio ?? existingRow?.image_aspect ?? null));
+
+  const { savedRow, galleryUrls } = await saveInterfaceRecord(supabase, {
+    ...metadata,
+    id: interface_id,
+    project_id,
+    images: uploaded.map((u) => u.publicUrl),
+    image_mode: mode,
+    image_aspect: resolvedAspect,
+    existingRow
+  });
+
+  return {
+    projectId: project_id,
+    interfaceId: interface_id,
+    mode,
+    imageAspect: resolvedAspect,
+    uploaded,
+    galleryUrls,
+    interface: {
+      ...savedRow,
+      ...summarizeImagesForListing(savedRow?.image)
+    }
+  };
+}
+
 // 13. list_interfaces
 server.registerTool(
   'list_interfaces',
   {
     title: 'Listar interfaces UI/UX del proyecto',
-    description: 'Lista las fichas de interfaces registradas para un proyecto con roles, consumo de datos y ultima_fecha_modificacion, con ordenamiento por últimas modificadas.',
+    description: 'Lista las fichas de interfaces registradas para un proyecto con roles, consumo de datos, resumen de imágenes alojadas y ultima_fecha_modificacion, con ordenamiento por últimas modificadas.',
     inputSchema: {
       project_id: z.string().min(1).describe('ID del proyecto en Pathrimonio (ej. pathrimonio-site)'),
       module: z.string().optional().describe('Filtrar por módulo funcional'),
@@ -1171,7 +1400,7 @@ server.registerTool(
       const { supabase } = await getSupabaseClient();
       let q = supabase
         .from('interfaces')
-        .select('id, project_id, number, title, full_name, module, status, platform, linked_story_id, author, reviewed_by, approved_at, version, created_at, updated_at, ultima_fecha_modificacion, interface_roles(role_name, position), interface_data_usage(table_name, attribute_name)')
+        .select('id, project_id, number, title, full_name, module, status, platform, image, image_placeholder, image_aspect, linked_story_id, author, reviewed_by, approved_at, version, created_at, updated_at, ultima_fecha_modificacion, interface_roles(role_name, position), interface_data_usage(table_name, attribute_name)')
         .eq('project_id', project_id);
 
       if (module) q = q.eq('module', module);
@@ -1187,11 +1416,18 @@ server.registerTool(
 
       const { data, error } = await q;
       if (error) throw error;
+      const normalized = (data || []).map((row) => {
+        const { image: rawImg, ...rest } = row;
+        return {
+          ...rest,
+          ...summarizeImagesForListing(rawImg)
+        };
+      });
       return okResult({
         projectId: project_id,
         orderBy: order_by,
-        total: (data || []).length,
-        interfaces: data || []
+        total: normalized.length,
+        interfaces: normalized
       });
     } catch (error) {
       return errResult(error);
@@ -1204,7 +1440,7 @@ server.registerTool(
   'upsert_interface',
   {
     title: 'Crear o actualizar una interfaz UI/UX',
-    description: 'Inserta o actualiza una especificación de interfaz en public.interfaces junto con interface_roles e interface_data_usage, actualizando ultima_fecha_modificacion.',
+    description: 'Inserta o actualiza una especificación de interfaz en public.interfaces junto con roles, consumo de datos e imágenes/URLs de captura, actualizando ultima_fecha_modificacion (se refleja en Realtime en Pathrimonio.site).',
     inputSchema: {
       project_id: z.string().min(1),
       id: z.string().min(1),
@@ -1212,15 +1448,19 @@ server.registerTool(
       title: z.string().min(1),
       full_name: z.string().optional(),
       module: z.string().optional(),
-      status: z.string().optional().default('Aprobado por Cliente'),
-      platform: z.string().optional().default('Web & Mobile'),
+      status: z.string().optional().describe('Estado: Borrador, En Revisión, Aprobado por Cliente, Rechazado'),
+      platform: z.string().optional().describe('Plataforma (ej. Web, Web & Mobile, Mobile)'),
+      image: z.string().nullable().optional().describe('URL pública o Data URL principal; usar null para limpiar imágenes'),
+      images: z.array(z.string()).optional().describe('Lista ordenada de URLs de capturas para la galería de la interfaz'),
+      image_mode: z.enum(['replace', 'append']).optional().default('replace').describe('replace reemplaza galería; append agrega sin duplicar'),
       image_placeholder: z.string().optional(),
+      image_aspect: z.number().nullable().optional().describe('Relación ancho/alto (ej. 1.6 desktop, 0.46 mobile)'),
       objective: z.string().optional(),
       content: z.string().optional(),
       rules: z.string().optional(),
       details: z.string().optional(),
       linked_story_id: z.string().nullable().optional(),
-      roles: z.array(z.string()).optional(),
+      roles: z.array(z.string()).optional().describe('Solo se reemplaza interface_roles si se envía explícitamente'),
       data_usage: z.array(z.object({
         data_model_id: z.string().optional().nullable(),
         attribute_id: z.string().optional(),
@@ -1231,110 +1471,25 @@ server.registerTool(
         data_type: z.string().optional().nullable(),
         is_primary: z.boolean().optional().default(false),
         foreign_key: z.string().optional().nullable()
-      })).optional(),
+      })).optional().describe('Solo se reemplaza interface_data_usage si se envía explícitamente'),
       author: z.string().optional(),
       reviewed_by: z.string().optional().nullable(),
       approved_at: z.string().optional().nullable(),
-      version: z.string().optional().default('v1.1'),
+      version: z.string().optional(),
       ultima_fecha_modificacion: z.string().optional()
     }
   },
-  async ({
-    project_id,
-    id,
-    number,
-    title,
-    full_name,
-    module,
-    status = 'Aprobado por Cliente',
-    platform = 'Web & Mobile',
-    image_placeholder,
-    objective,
-    content,
-    rules,
-    details,
-    linked_story_id,
-    roles = [],
-    data_usage = [],
-    author = 'Agente IA / MCP',
-    reviewed_by = null,
-    approved_at = null,
-    version = 'v1.1',
-    ultima_fecha_modificacion
-  }) => {
+  async (args) => {
     try {
       const { supabase } = await getSupabaseClient();
-      const nowIso = ultima_fecha_modificacion || new Date().toISOString();
-
-      const { data: savedRow, error: upErr } = await supabase
-        .from('interfaces')
-        .upsert({
-          id,
-          project_id,
-          number: number ?? null,
-          title,
-          full_name: full_name || (number ? `${number}. ${title}` : title),
-          module: module ?? null,
-          status,
-          platform,
-          image_placeholder: image_placeholder ?? null,
-          objective: objective ?? null,
-          content: content ?? null,
-          rules: rules ?? null,
-          details: details ?? null,
-          linked_story_id: linked_story_id ?? null,
-          author,
-          reviewed_by,
-          approved_at,
-          version,
-          ultima_fecha_modificacion: nowIso
-        }, { onConflict: 'id' })
-        .select('*')
-        .single();
-      if (upErr) throw upErr;
-
-      if (Array.isArray(roles)) {
-        const { data: projectActors } = await supabase
-          .from('actors')
-          .select('id, name')
-          .eq('project_id', project_id);
-        const actorByName = new Map((projectActors || []).map((a) => [a.name, a.id]));
-
-        await supabase.from('interface_roles').delete().eq('interface_id', id);
-        if (roles.length > 0) {
-          const roleRows = roles.map((r, idx) => ({
-            interface_id: id,
-            role_name: String(r),
-            actor_id: actorByName.get(String(r)) || null,
-            position: idx
-          }));
-          const { error: roleErr } = await supabase.from('interface_roles').insert(roleRows);
-          if (roleErr) throw roleErr;
+      const { savedRow, galleryUrls } = await saveInterfaceRecord(supabase, args);
+      return okResult({
+        galleryUrls,
+        interface: {
+          ...savedRow,
+          ...summarizeImagesForListing(savedRow?.image)
         }
-      }
-
-      if (Array.isArray(data_usage)) {
-        await supabase.from('interface_data_usage').delete().eq('interface_id', id);
-        if (data_usage.length > 0) {
-          const usageRows = data_usage.map((ref, idx) => ({
-            interface_id: id,
-            data_model_id: ref.data_model_id ?? null,
-            attribute_id: ref.attribute_id || ref.attribute_name,
-            schema_name: ref.schema_name || 'public',
-            table_name: ref.table_name,
-            table_label: ref.table_label ?? null,
-            attribute_name: ref.attribute_name,
-            data_type: ref.data_type ?? null,
-            is_primary: Boolean(ref.is_primary),
-            foreign_key: ref.foreign_key ?? null,
-            position: idx
-          }));
-          const { error: usageErr } = await supabase.from('interface_data_usage').insert(usageRows);
-          if (usageErr) throw usageErr;
-        }
-      }
-
-      return okResult({ interface: savedRow });
+      });
     } catch (error) {
       return errResult(error);
     }
@@ -1360,6 +1515,182 @@ server.registerTool(
       const { data, error } = await q.select('id, project_id, title');
       if (error) throw error;
       return okResult({ deletedCount: (data || []).length, deleted: data || [] });
+    } catch (error) {
+      return errResult(error);
+    }
+  }
+);
+
+// 16. upload_interface_image
+server.registerTool(
+  'upload_interface_image',
+  {
+    title: 'Subir captura local y alojarla en una interfaz de Pathrimonio.site',
+    description: 'Lee una imagen local (.png/.jpg/.webp/.gif) generada por el agente o Playwright, la sube al bucket público interface-captures en Supabase Storage, detecta su relación de aspecto y actualiza la galería de la interfaz en public.interfaces.',
+    inputSchema: {
+      project_id: z.string().min(1).describe('ID del proyecto (ej. pathrimonio-site, smat, pathway)'),
+      interface_id: z.string().min(1).describe('ID de la interfaz (ej. INT-PS-01)'),
+      file_path: z.string().min(1).describe('Ruta local de la imagen (absoluta o relativa a repo_root)'),
+      repo_root: z.string().optional().describe('Directorio raíz opcional del proyecto local para resolver rutas relativas'),
+      mode: z.enum(['replace', 'append']).optional().default('replace').describe('replace reemplaza la galería; append agrega sin borrar capturas previas'),
+      slot_label: z.string().optional().default('screen').describe('Etiqueta del archivo en Storage (ej. desktop, mobile, modal)'),
+      image_aspect: z.number().nullable().optional().describe('Opcional: override numérico de ancho/alto; si se omite se calcula automáticamente'),
+      // Metadatos opcionales por si se crea/actualiza la ficha en el mismo paso
+      title: z.string().optional(),
+      number: z.string().optional(),
+      module: z.string().optional(),
+      status: z.string().optional(),
+      platform: z.string().optional(),
+      linked_story_id: z.string().nullable().optional(),
+      roles: z.array(z.string()).optional(),
+      objective: z.string().optional(),
+      content: z.string().optional(),
+      rules: z.string().optional(),
+      details: z.string().optional(),
+      author: z.string().optional(),
+      version: z.string().optional()
+    }
+  },
+  async ({
+    project_id,
+    interface_id,
+    file_path,
+    repo_root = '',
+    mode = 'replace',
+    slot_label = 'screen',
+    image_aspect,
+    ...metadata
+  }) => {
+    try {
+      const { supabase } = await getSupabaseClient();
+      const localImg = readLocalImageFile(file_path, repo_root);
+      const result = await uploadAndAttachInterfaceCaptures(supabase, {
+        project_id,
+        interface_id,
+        captures: [{
+          label: slot_label,
+          buffer: localImg.buffer,
+          mimeType: localImg.mimeType,
+          ext: localImg.ext,
+          width: localImg.width,
+          height: localImg.height,
+          aspectRatio: localImg.aspectRatio,
+          localFilePath: localImg.resolvedPath
+        }],
+        mode,
+        image_aspect,
+        metadata
+      });
+      return okResult(result);
+    } catch (error) {
+      return errResult(error);
+    }
+  }
+);
+
+// 17. capture_interface_screenshot
+server.registerTool(
+  'capture_interface_screenshot',
+  {
+    title: 'Capturar pantalla con Playwright y alojarla en una interfaz',
+    description: 'Abre una URL local o remota con Playwright Chromium headless, captura uno o varios viewports (ej. desktop y mobile), sube los PNG/JPG al bucket interface-captures en Supabase Storage y actualiza la interfaz en Pathrimonio.site en tiempo real.',
+    inputSchema: {
+      project_id: z.string().min(1).describe('ID del proyecto en Pathrimonio (ej. pathrimonio-site, smat, pathway)'),
+      interface_id: z.string().min(1).describe('ID de la interfaz a actualizar o crear (ej. INT-PS-17)'),
+      url: z.string().min(1).describe('URL local o remota de la pantalla (ej. http://localhost:5173/#portal)'),
+      viewports: z.array(z.union([
+        z.enum(['desktop', 'laptop', 'tablet', 'mobile']),
+        z.object({
+          label: z.string().optional(),
+          preset: z.enum(['desktop', 'laptop', 'tablet', 'mobile']).optional(),
+          width: z.number().int().min(240),
+          height: z.number().int().min(240),
+          is_mobile: z.boolean().optional(),
+          device_scale_factor: z.number().optional(),
+          full_page: z.boolean().optional()
+        })
+      ])).optional().describe('Presets o dimensiones a capturar en una sola ejecución (default ["desktop"])'),
+      wait_for_selector: z.string().optional().describe('Selector CSS/Playwright a esperar antes de tomar la captura'),
+      wait_ms: z.number().int().min(0).max(15000).optional().default(600).describe('Milisegundos de espera tras carga/interacciones antes del screenshot'),
+      full_page: z.boolean().optional().default(false).describe('Capturar scroll completo vertical de la pantalla'),
+      fill_steps: z.array(z.object({
+        selector: z.string().min(1),
+        value: z.string()
+      })).optional().describe('Pasos opcionales para rellenar formularios locales antes de la captura'),
+      click_selectors: z.array(z.string().min(1)).optional().describe('Selectores opcionales a clicar (ej. abrir una pestaña o modal) antes de la captura'),
+      init_local_storage: z.record(z.string(), z.string()).optional().describe('Claves de localStorage iniciales previas a navegar'),
+      format: z.enum(['png', 'jpeg']).optional().default('png').describe('Formato de captura Playwright'),
+      quality: z.number().int().min(20).max(100).optional().default(90).describe('Calidad JPEG (solo si format="jpeg")'),
+      mode: z.enum(['replace', 'append']).optional().default('replace').describe('replace reemplaza la galería con estas capturas; append las agrega'),
+      save_local_dir: z.string().optional().describe('Opcional: directorio local donde guardar además una copia PNG/JPG'),
+      executable_path: z.string().optional().describe('Opcional: ruta explícita de Chrome/Chromium local'),
+      image_aspect: z.number().nullable().optional().describe('Opcional: override numérico de ancho/alto'),
+      // Metadatos opcionales por si también se crea/actualiza la especificación de la pantalla
+      title: z.string().optional(),
+      number: z.string().optional(),
+      module: z.string().optional(),
+      status: z.string().optional(),
+      platform: z.string().optional(),
+      linked_story_id: z.string().nullable().optional(),
+      roles: z.array(z.string()).optional(),
+      objective: z.string().optional(),
+      content: z.string().optional(),
+      rules: z.string().optional(),
+      details: z.string().optional(),
+      author: z.string().optional(),
+      version: z.string().optional()
+    }
+  },
+  async ({
+    project_id,
+    interface_id,
+    url,
+    viewports,
+    wait_for_selector,
+    wait_ms = 600,
+    full_page = false,
+    fill_steps = [],
+    click_selectors = [],
+    init_local_storage = null,
+    format = 'png',
+    quality = 90,
+    mode = 'replace',
+    save_local_dir = '',
+    executable_path = '',
+    image_aspect,
+    ...metadata
+  }) => {
+    try {
+      const { supabase } = await getSupabaseClient();
+      const captures = await captureScreenshotsWithPlaywright({
+        url,
+        viewports,
+        wait_for_selector,
+        wait_ms,
+        full_page,
+        fill_steps,
+        click_selectors,
+        init_local_storage,
+        format,
+        quality,
+        executable_path,
+        save_local_dir,
+        interface_id
+      });
+
+      const result = await uploadAndAttachInterfaceCaptures(supabase, {
+        project_id,
+        interface_id,
+        captures,
+        mode,
+        image_aspect,
+        metadata
+      });
+
+      return okResult({
+        capturedUrl: url,
+        ...result
+      });
     } catch (error) {
       return errResult(error);
     }

@@ -55,8 +55,9 @@ export default function InterfaceDetailModal({
   const currentImages = Array.isArray(formData?.images) && formData.images.length > 0
     ? formData.images
     : (formData?.image ? [formData.image] : []);
-  const activeImage = currentImages[activeImageIndex] || currentImages[0] || formData?.image || null;
-  const detectedRatio = useImageAspect(activeImage, formData?.imageAspect);
+  const safeActiveImageIndex = currentImages.length > 0 ? Math.min(activeImageIndex, currentImages.length - 1) : 0;
+  const activeImage = currentImages[safeActiveImageIndex] || currentImages[0] || formData?.image || null;
+  const detectedRatio = useImageAspect(activeImage, safeActiveImageIndex === 0 ? formData?.imageAspect : null);
 
   if (!isOpen || !formData) return null;
 
@@ -432,7 +433,7 @@ export default function InterfaceDetailModal({
               dataModels={dataModels}
               existingInterfaces={existingInterfaces}
               currentInterfaceId={formData.id}
-              currentImageIndex={activeImageIndex}
+              currentImageIndex={safeActiveImageIndex}
               onNavigateToInterface={handleNavigateToInterface}
               onSyncDataUsage={(newUsageItem) => {
                 const existing = formData.dataUsage || [];
@@ -454,9 +455,9 @@ export default function InterfaceDetailModal({
               <InterfaceMockupPreview
                 image={activeImage}
                 images={currentImages}
-                activeIndex={activeImageIndex}
-                onNextImage={() => setActiveImageIndex((prev) => (prev + 1) % currentImages.length)}
-                onPrevImage={() => setActiveImageIndex((prev) => (prev - 1 + currentImages.length) % currentImages.length)}
+                activeIndex={safeActiveImageIndex}
+                onNextImage={() => setActiveImageIndex((safeActiveImageIndex + 1) % currentImages.length)}
+                onPrevImage={() => setActiveImageIndex((safeActiveImageIndex - 1 + currentImages.length) % currentImages.length)}
                 placeholderType={formData.imagePlaceholder || 'dashboard'}
                 title={formData.fullName}
                 aspectRatio={effectiveAspect}
@@ -473,7 +474,7 @@ export default function InterfaceDetailModal({
                       type="button"
                       onClick={() => setActiveImageIndex(idx)}
                       className={`w-14 h-14 rounded-lg overflow-hidden border-2 transition-all cursor-pointer bg-surface-container flex items-center justify-center ${
-                        activeImageIndex === idx
+                        safeActiveImageIndex === idx
                           ? 'border-primary ring-2 ring-primary/40 scale-105'
                           : 'border-outline-variant/60 opacity-70 hover:opacity-100 hover:border-outline-variant'
                       }`}

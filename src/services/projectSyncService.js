@@ -337,7 +337,21 @@ export async function syncProjectFromCodeCatalog(
   const actorsToUpsert = [...(report?.diffs?.actors?.missing || []), ...(report?.diffs?.actors?.outdated || [])];
   const storiesToUpsert = [...(report?.diffs?.stories?.missing || []), ...(report?.diffs?.stories?.outdated || [])];
   const modelsToUpsert = [...(report?.diffs?.dataModels?.missing || []), ...(report?.diffs?.dataModels?.outdated || [])];
-  const ifacesToUpsert = [...(report?.diffs?.interfaces?.missing || []), ...(report?.diffs?.interfaces?.outdated || [])];
+  const dbIfaceById = new Map((interfaces || []).map((i) => [i.id, i]));
+  const rawIfacesToUpsert = [...(report?.diffs?.interfaces?.missing || []), ...(report?.diffs?.interfaces?.outdated || [])];
+  const ifacesToUpsert = rawIfacesToUpsert.map((iface) => {
+    const dbIface = dbIfaceById.get(iface.id);
+    if (!dbIface) return iface;
+    const hasCodeImgs = Boolean(iface.image || (Array.isArray(iface.images) && iface.images.length > 0));
+    if (hasCodeImgs) return iface;
+    return {
+      ...iface,
+      image: dbIface.image ?? iface.image ?? null,
+      images: Array.isArray(dbIface.images) && dbIface.images.length > 0 ? dbIface.images : (iface.images || []),
+      imageAspect: dbIface.imageAspect ?? iface.imageAspect ?? null,
+      hotspots: Array.isArray(dbIface.hotspots) && dbIface.hotspots.length > 0 ? dbIface.hotspots : (iface.hotspots || [])
+    };
+  });
   const filesToUpsert = [...(report?.diffs?.files?.missing || []), ...(report?.diffs?.files?.outdated || [])];
 
   const existingDbProj = projects.find((p) => p.id === projectId) || null;

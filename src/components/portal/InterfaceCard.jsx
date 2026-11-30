@@ -73,9 +73,10 @@ export default function InterfaceCard({
   }, [item.images, item.image]);
 
   const [activeImageIndex, setActiveImageIndex] = useState(0);
-  const currentImage = currentImages[activeImageIndex] || item.image || null;
+  const safeImageIndex = currentImages.length > 0 ? Math.min(activeImageIndex, currentImages.length - 1) : 0;
+  const currentImage = currentImages[safeImageIndex] || item.image || null;
 
-  const detectedRatio = useImageAspect(currentImage, item.imageAspect);
+  const detectedRatio = useImageAspect(currentImage, safeImageIndex === 0 ? item.imageAspect : null);
   const effectiveAspect = getEffectiveAspect(item, detectedRatio);
   const isPhoneLayout = effectiveAspect === 'phone';
 
@@ -318,7 +319,7 @@ export default function InterfaceCard({
               </span>
               <span className="text-[11px] font-mono text-on-surface-variant">
                 {currentImages.length > 1
-                  ? `Pantalla ${activeImageIndex + 1} de ${currentImages.length}`
+                  ? `Pantalla ${safeImageIndex + 1} de ${currentImages.length}`
                   : (item.image ? 'Captura / Mockup cargado' : 'Wireframe referencial UI')}
               </span>
             </div>
@@ -326,9 +327,9 @@ export default function InterfaceCard({
             <InterfaceMockupPreview
               image={currentImage}
               images={currentImages}
-              activeIndex={activeImageIndex}
-              onNextImage={() => setActiveImageIndex((prev) => (prev + 1) % currentImages.length)}
-              onPrevImage={() => setActiveImageIndex((prev) => (prev - 1 + currentImages.length) % currentImages.length)}
+              activeIndex={safeImageIndex}
+              onNextImage={() => setActiveImageIndex((safeImageIndex + 1) % currentImages.length)}
+              onPrevImage={() => setActiveImageIndex((safeImageIndex - 1 + currentImages.length) % currentImages.length)}
               placeholderType={item.imagePlaceholder || 'dashboard'}
               title={item.fullName}
               aspectRatio={effectiveAspect}
