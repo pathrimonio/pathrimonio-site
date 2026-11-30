@@ -320,6 +320,7 @@ export async function captureScreenshotsWithPlaywright({
   fill_steps = [],
   click_selectors = [],
   init_local_storage = null,
+  route_mocks = [],
   format = 'png',
   quality = 90,
   executable_path = '',
@@ -362,6 +363,25 @@ export async function captureScreenshotsWithPlaywright({
             for (const [k, v] of pairs) window.localStorage.setItem(k, v);
           } catch (_) {}
         }, entries);
+      }
+
+      if (Array.isArray(route_mocks) && route_mocks.length > 0) {
+        for (const mock of route_mocks) {
+          if (!mock?.url_pattern) continue;
+          const status = Number(mock.status || 200);
+          const contentType = mock.content_type || 'application/json; charset=utf-8';
+          const bodyStr = typeof mock.body === 'string'
+            ? mock.body
+            : JSON.stringify(mock.body ?? {});
+          await context.route(mock.url_pattern, (route) =>
+            route.fulfill({
+              status,
+              contentType,
+              headers: { 'Access-Control-Allow-Origin': '*' },
+              body: bodyStr
+            })
+          );
+        }
       }
 
       const page = await context.newPage();

@@ -1619,6 +1619,12 @@ server.registerTool(
       })).optional().describe('Pasos opcionales para rellenar formularios locales antes de la captura'),
       click_selectors: z.array(z.string().min(1)).optional().describe('Selectores opcionales a clicar (ej. abrir una pestaña o modal) antes de la captura'),
       init_local_storage: z.record(z.string(), z.string()).optional().describe('Claves de localStorage iniciales previas a navegar'),
+      route_mocks: z.array(z.object({
+        url_pattern: z.string().min(1),
+        status: z.number().int().optional(),
+        body: z.any().optional(),
+        content_type: z.string().optional()
+      })).optional().describe('Respuestas simuladas opcionales para endpoints API durante vistas previas locales sin token'),
       format: z.enum(['png', 'jpeg']).optional().default('png').describe('Formato de captura Playwright'),
       quality: z.number().int().min(20).max(100).optional().default(90).describe('Calidad JPEG (solo si format="jpeg")'),
       mode: z.enum(['replace', 'append']).optional().default('replace').describe('replace reemplaza la galería con estas capturas; append las agrega'),
@@ -1652,6 +1658,7 @@ server.registerTool(
     fill_steps = [],
     click_selectors = [],
     init_local_storage = null,
+    route_mocks = [],
     format = 'png',
     quality = 90,
     mode = 'replace',
@@ -1671,6 +1678,7 @@ server.registerTool(
         fill_steps,
         click_selectors,
         init_local_storage,
+        route_mocks,
         format,
         quality,
         executable_path,
