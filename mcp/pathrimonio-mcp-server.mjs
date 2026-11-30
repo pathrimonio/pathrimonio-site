@@ -1218,10 +1218,13 @@ async function saveInterfaceRecord(supabase, params) {
   }
 
   const resolvedNumber = number !== undefined ? number : (existingRow?.number ?? null);
+  const titleUpdated = title !== undefined && title !== existingRow?.title;
   const resolvedFullName =
     full_name !== undefined
       ? full_name
-      : existingRow?.full_name || (resolvedNumber ? `${resolvedNumber}. ${resolvedTitle}` : resolvedTitle);
+      : (titleUpdated || !existingRow?.full_name
+          ? (resolvedNumber ? `${resolvedNumber}. ${resolvedTitle}` : resolvedTitle)
+          : existingRow.full_name);
 
   const nowIso = ultima_fecha_modificacion || new Date().toISOString();
 
@@ -1537,6 +1540,7 @@ server.registerTool(
       image_aspect: z.number().nullable().optional().describe('Opcional: override numérico de ancho/alto; si se omite se calcula automáticamente'),
       // Metadatos opcionales por si se crea/actualiza la ficha en el mismo paso
       title: z.string().optional(),
+      full_name: z.string().optional(),
       number: z.string().optional(),
       module: z.string().optional(),
       status: z.string().optional(),
@@ -1633,6 +1637,7 @@ server.registerTool(
       image_aspect: z.number().nullable().optional().describe('Opcional: override numérico de ancho/alto'),
       // Metadatos opcionales por si también se crea/actualiza la especificación de la pantalla
       title: z.string().optional(),
+      full_name: z.string().optional(),
       number: z.string().optional(),
       module: z.string().optional(),
       status: z.string().optional(),
