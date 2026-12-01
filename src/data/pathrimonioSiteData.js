@@ -11,12 +11,13 @@ export const PATHRIMONIO_SITE_PROJECT = {
   category: 'Plataforma Web / SaaS',
   icon: 'web',
   color: 'amber',
-  status: 'En Producción (v1.2)',
+  status: 'En Producción (v1.3)',
   client: 'Pathrimonio Labs',
-  version: 'v1.2.0',
+  version: 'v1.3.0',
   modules: [
     'Landing Corporativa & Portada',
     'FormalIA Studio & Preventa',
+    'Agente Pathcom & Market',
     'Cumplimiento Legal & Cookies',
     'Autenticación & Control RBAC',
     'Manejo de Proyectos & Sync SDD',
@@ -577,16 +578,20 @@ export const PATHRIMONIO_SITE_DATA_MODELS = [
       'Tabla maestra con los productos y proyectos gestionados dentro de Pathrimonio (Pathway, Core Hub, Gestión ERP, SMATAD y Pathrimonio Site).',
     linkedStory: 'US-PS-01',
     linkedInterface: 'INT-PS-03',
-    author: '20261121000100_init.sql',
-    approvedAt: '2026-11-24',
-    version: 'v1.0',
+    author: '20261121000100_init.sql + 20261126000500',
+    approvedAt: '2026-11-30',
+    version: 'v1.2',
     attributes: [
       { id: 'c1', name: 'id', type: 'TEXT', isPrimary: true, isNullable: false, isUnique: true, foreignKey: null, defaultValue: null, description: 'Slug identificador único del proyecto (ej. pathrimonio-site).' },
       { id: 'c2', name: 'name', type: 'TEXT', isPrimary: false, isNullable: false, isUnique: false, foreignKey: null, defaultValue: null, description: 'Nombre completo visible del proyecto.' },
       { id: 'c3', name: 'short_name', type: 'TEXT', isPrimary: false, isNullable: true, isUnique: false, foreignKey: null, defaultValue: null, description: 'Etiqueta compacta para selector y tarjetas.' },
       { id: 'c4', name: 'category', type: 'TEXT', isPrimary: false, isNullable: true, isUnique: false, foreignKey: null, defaultValue: null, description: 'Categoría tecnológica del software.' },
       { id: 'c5', name: 'status', type: 'TEXT', isPrimary: false, isNullable: true, isUnique: false, foreignKey: null, defaultValue: null, description: 'Estado operativo o sprint actual.' },
-      { id: 'c6', name: 'modules', type: 'TEXT[]', isPrimary: false, isNullable: false, isUnique: false, foreignKey: null, defaultValue: "'{}'", description: 'Catálogo de módulos funcionales del proyecto.' }
+      { id: 'c6', name: 'modules', type: 'TEXT[]', isPrimary: false, isNullable: false, isUnique: false, foreignKey: null, defaultValue: "'{}'", description: 'Catálogo de módulos funcionales del proyecto.' },
+      { id: 'c7', name: 'version', type: 'TEXT', isPrimary: false, isNullable: true, isUnique: false, foreignKey: null, defaultValue: null, description: 'Versión semántica actual del proyecto.' },
+      { id: 'c8', name: 'owner_email', type: 'TEXT', isPrimary: false, isNullable: true, isUnique: false, foreignKey: null, defaultValue: null, description: 'Correo propietario para proyectos de socios/clientes.' },
+      { id: 'c9', name: 'owner_user_id', type: 'TEXT', isPrimary: false, isNullable: true, isUnique: false, foreignKey: null, defaultValue: null, description: 'ID del usuario propietario.' },
+      { id: 'c10', name: 'source_type', type: 'TEXT', isPrimary: false, isNullable: false, isUnique: false, foreignKey: null, defaultValue: "'internal'", description: 'Origen: internal | client_submission.' }
     ]
   },
   {
@@ -599,18 +604,26 @@ export const PATHRIMONIO_SITE_DATA_MODELS = [
     storageLocation: 'Supabase Cloud (public.portal_users)',
     syncStrategy: 'Autenticación delegada a Supabase Auth; perfiles y permisos cacheados en React state.',
     status: 'Aprobado por Arquitectura',
-    description: 'Directorio de cuentas de equipo con rol asignado y arreglo de permisos granulares (las credenciales viven en auth.users).',
+    description: 'Directorio de cuentas de equipo y clientes con rol RBAC, referidos y billetera de créditos (las credenciales viven en auth.users).',
     linkedStory: 'US-PS-01',
     linkedInterface: 'INT-PS-12',
-    author: '20261121000100_init.sql',
-    approvedAt: '2026-11-24',
-    version: 'v1.0',
+    author: '20261121000100_init.sql + 20261126000500',
+    approvedAt: '2026-11-30',
+    version: 'v1.2',
     attributes: [
       { id: 'c1', name: 'id', type: 'TEXT', isPrimary: true, isNullable: false, isUnique: true, foreignKey: null, defaultValue: null, description: 'Identificador del perfil (ej. u1).' },
       { id: 'c2', name: 'email', type: 'TEXT', isPrimary: false, isNullable: false, isUnique: true, foreignKey: null, defaultValue: null, description: 'Correo vinculado con auth.users.' },
       { id: 'c3', name: 'name', type: 'TEXT', isPrimary: false, isNullable: false, isUnique: false, foreignKey: null, defaultValue: null, description: 'Nombre mostrado en cabecera y auditoría.' },
-      { id: 'c4', name: 'role', type: 'TEXT', isPrimary: false, isNullable: true, isUnique: false, foreignKey: null, defaultValue: null, description: 'Rol canónico RBAC (Admin, Desarrollador, etc.).' },
-      { id: 'c5', name: 'permissions', type: 'TEXT[]', isPrimary: false, isNullable: false, isUnique: false, foreignKey: null, defaultValue: "'{}'", description: 'Lista de capacidades habilitadas.' }
+      { id: 'c4', name: 'role', type: 'TEXT', isPrimary: false, isNullable: true, isUnique: false, foreignKey: null, defaultValue: null, description: 'Rol canónico RBAC (Admin, Colaborador, Socio / Cliente, Usuario Registrado).' },
+      { id: 'c5', name: 'permissions', type: 'TEXT[]', isPrimary: false, isNullable: false, isUnique: false, foreignKey: null, defaultValue: "'{}'", description: 'Lista de capacidades habilitadas.' },
+      { id: 'c6', name: 'organization', type: 'TEXT', isPrimary: false, isNullable: true, isUnique: false, foreignKey: null, defaultValue: null, description: 'Empresa u organización del integrante.' },
+      { id: 'c7', name: 'status', type: 'TEXT', isPrimary: false, isNullable: false, isUnique: false, foreignKey: null, defaultValue: "'active'", description: 'Estado de la cuenta: active | suspended.' },
+      { id: 'c8', name: 'referral_code', type: 'TEXT', isPrimary: false, isNullable: true, isUnique: true, foreignKey: null, defaultValue: null, description: 'Código único de referido de socio.' },
+      { id: 'c9', name: 'referred_by_code', type: 'TEXT', isPrimary: false, isNullable: true, isUnique: false, foreignKey: null, defaultValue: null, description: 'Código del socio que refirió esta cuenta.' },
+      { id: 'c10', name: 'credit_balance_usd', type: 'NUMERIC(10,2)', isPrimary: false, isNullable: false, isUnique: false, foreignKey: null, defaultValue: '0', description: 'Saldo en USD disponible en billetera de créditos.' },
+      { id: 'c11', name: 'bonus_role_months', type: 'INTEGER', isPrimary: false, isNullable: false, isUnique: false, foreignKey: null, defaultValue: '0', description: 'Meses de rol bonificados acumulados.' },
+      { id: 'c12', name: 'partner_since', type: 'TIMESTAMPTZ', isPrimary: false, isNullable: true, isUnique: false, foreignKey: null, defaultValue: null, description: 'Fecha de alta como Socio / Cliente.' },
+      { id: 'c13', name: 'source', type: 'TEXT', isPrimary: false, isNullable: true, isUnique: false, foreignKey: null, defaultValue: "'portal'", description: 'Origen de registro: portal | formalia | referral.' }
     ]
   },
   {

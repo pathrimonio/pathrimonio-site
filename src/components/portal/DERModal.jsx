@@ -1,5 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { generatePlantUML, generateFullProjectSQL } from '../../data/initialDataModels';
+import {
+  getPlantUMLUrls,
+  fetchPlantUMLSvg,
+  downloadPlantUMLGraphic
+} from '../../services/plantumlService';
 
 // Helper to parse FK string formats:
 // "tb_metas(id)", "nucleo.tb_servicio(servicio_id)", "tb_metas(id) ON DELETE CASCADE", "tb_ventas.id", etc.
@@ -53,6 +58,14 @@ export default function DERModal({
   const [zoomLevel, setZoomLevel] = useState(1);
   const [copiedPuml, setCopiedPuml] = useState(false);
   const [copiedSql, setCopiedSql] = useState(false);
+
+  // PlantUML dynamic graphic renderer states
+  const [pumlViewMode, setPumlViewMode] = useState('graphic');
+  const [pumlSvg, setPumlSvg] = useState(null);
+  const [pumlLoading, setPumlLoading] = useState(false);
+  const [pumlError, setPumlError] = useState(null);
+  const [pumlZoom, setPumlZoom] = useState(1);
+  const [pumlFormat, setPumlFormat] = useState('svg');
 
   if (!isOpen) return null;
 
@@ -182,6 +195,42 @@ export default function DERModal({
     setCopiedSql(true);
     setTimeout(() => setCopiedSql(false), 2000);
     onNotify?.('Script SQL copiado al portapapeles.');
+  };
+
+  const pumlUrls = getPlantUMLUrls(pumlCode);
+
+  useEffect(() => {
+    if (!isOpen || activeTab !== 'puml' || !pumlCode) return;
+
+    let cancelled = false;
+    setPumlLoading(true);
+    setPumlError(null);
+
+    fetchPlantUMLSvg(pumlCode)
+      .then((svg) => {
+        if (!cancelled) {
+          setPumlSvg(svg);
+          setPumlLoading(false);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          console.error('[PlantUML] Error loading SVG:', err);
+          setPumlError(err?.message || 'Error al renderizar el gráfico PlantUML');
+          setPumlLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, activeTab, pumlCode]);
+
+  const handleDownloadGraphic = (format = pumlFormat) => {
+    const cleanName = (projectName || 'schema').toLowerCase().replace(/[^a-z0-9_]/g, '_');
+    const filenameBase = `der_${cleanName}_${new Date().toISOString().split('T')[0]}`;
+    downloadPlantUMLGraphic(pumlCode, filenameBase, format);
+    onNotify?.(`Descargando gráfico ${format.toUpperCase()} de PlantUML...`);
   };
 
   return (
@@ -820,49 +869,251 @@ export default function DERModal({
           )}
 
           {/* ════════════════════════════════════════════
-              TAB 3: CÓDIGO PLANTUML (.PUML)
+              TAB 3: CÓDIGO & GRÁFICO PLANTUML (.PUML)
           ════════════════════════════════════════════ */}
           {activeTab === 'puml' && (
             <div className="flex flex-col gap-4">
               
+              {/* Header and Controls Bar */}
               <div className="bg-surface-container-low border border-outline-variant rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <span className="material-symbols-outlined text-cyan-400 text-[22px]">integration_instructions</span>
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-lg bg-cyan-950/80 border border-cyan-800/60 flex items-center justify-center text-cyan-400">
+                    <span className="material-symbols-outlined text-[20px]">account_tree</span>
+                  </div>
                   <div>
-                    <h3 className="font-space text-sm font-bold text-white">Especificación Estándar PlantUML (.puml)</h3>
+                    <h3 className="font-space text-sm font-bold text-white flex items-center gap-2">
+                      <span>Diagrama PlantUML (.puml)</span>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-cyan-900/50 text-cyan-300 border border-cyan-700/50">
+                        Node.js On-The-Fly
+                      </span>
+                    </h3>
                     <p className="font-jakarta text-xs text-on-surface-variant">
-                      Diagrama compatible con extensiones de VSCode, PlantText, IntelliJ IDEA, GitLab y GitHub Docs
+                      Conversión y renderizado dinámico a gráficos vectoriales SVG, PNG y EPS desde el código fuente
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={handleCopyPUML}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-white transition-colors"
-                  >
-                    <span className="material-symbols-outlined text-cyan-400 text-[16px]">
-                      {copiedPuml ? 'check' : 'content_copy'}
-                    </span>
-                    <span>{copiedPuml ? '¡Copiado!' : 'Copiar PUML'}</span>
-                  </button>
+                {/* Mode Selector & Format Selector */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center bg-surface-container-lowest border border-outline-variant rounded-lg p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setPumlViewMode('graphic')}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-space transition-colors ${
+                        pumlViewMode === 'graphic'
+                          ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-semibold'
+                          : 'text-on-surface-variant hover:text-white'
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-[16px]">image</span>
+                      <span>Vista Gráfica</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPumlViewMode('code')}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-space transition-colors ${
+                        pumlViewMode === 'code'
+                          ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-semibold'
+                          : 'text-on-surface-variant hover:text-white'
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-[16px]">code</span>
+                      <span>Código (.puml)</span>
+                    </button>
+                  </div>
 
-                  <button
-                    onClick={handleDownloadPUML}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-space font-semibold text-xs transition-colors shadow-sm"
-                  >
-                    <span className="material-symbols-outlined text-[16px]">download</span>
-                    <span>Descargar .puml</span>
-                  </button>
+                  {pumlViewMode === 'graphic' && (
+                    <>
+                      {/* Format Selector */}
+                      <div className="flex items-center bg-surface-container-lowest border border-outline-variant rounded-lg p-0.5 text-xs font-mono">
+                        {['svg', 'png', 'eps'].map((fmt) => (
+                          <button
+                            key={fmt}
+                            type="button"
+                            onClick={() => setPumlFormat(fmt)}
+                            className={`px-2 py-1 rounded uppercase tracking-wider text-[11px] transition-colors ${
+                              pumlFormat === fmt
+                                ? 'bg-cyan-600 text-white font-bold'
+                                : 'text-on-surface-variant hover:text-white'
+                            }`}
+                          >
+                            {fmt}
+                          </button>
+                        ))}
+                      </div>
+
+                      {/* Zoom controls */}
+                      <div className="flex items-center bg-surface-container-lowest border border-outline-variant rounded-lg p-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setPumlZoom((prev) => Math.max(0.4, Number((prev - 0.2).toFixed(1))))}
+                          className="p-1 text-on-surface-variant hover:text-white transition-colors"
+                          title="Alejar (-)"
+                        >
+                          <span className="material-symbols-outlined text-[16px]">zoom_out</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPumlZoom(1)}
+                          className="px-2 py-0.5 text-[11px] font-mono text-cyan-300 hover:text-white transition-colors"
+                          title="Restablecer zoom al 100%"
+                        >
+                          {Math.round(pumlZoom * 100)}%
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPumlZoom((prev) => Math.min(2.5, Number((prev + 0.2).toFixed(1))))}
+                          className="p-1 text-on-surface-variant hover:text-white transition-colors"
+                          title="Acercar (+)"
+                        >
+                          <span className="material-symbols-outlined text-[16px]">zoom_in</span>
+                        </button>
+                      </div>
+                    </>
+                  )}
+
+                  {/* Actions */}
+                  {pumlViewMode === 'graphic' ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadGraphic(pumlFormat)}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-space font-semibold text-xs transition-colors shadow-sm"
+                      >
+                        <span className="material-symbols-outlined text-[16px]">download</span>
+                        <span>Descargar {pumlFormat.toUpperCase()}</span>
+                      </button>
+                      {pumlUrls.svgUrl && (
+                        <a
+                          href={pumlFormat === 'png' ? pumlUrls.pngUrl : pumlUrls.svgUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-on-surface-variant hover:text-white transition-colors"
+                          title="Abrir gráfico en pestaña nueva"
+                        >
+                          <span className="material-symbols-outlined text-[16px]">open_in_new</span>
+                        </a>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={handleCopyPUML}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-white transition-colors"
+                      >
+                        <span className="material-symbols-outlined text-cyan-400 text-[16px]">
+                          {copiedPuml ? 'check' : 'content_copy'}
+                        </span>
+                        <span>{copiedPuml ? '¡Copiado!' : 'Copiar PUML'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleDownloadPUML}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-space font-semibold text-xs transition-colors shadow-sm"
+                      >
+                        <span className="material-symbols-outlined text-[16px]">download</span>
+                        <span>Descargar .puml</span>
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
 
-              {/* PUML Code display */}
-              <div className="relative">
-                <pre className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 font-mono text-xs text-cyan-300 leading-relaxed overflow-x-auto selection:bg-cyan-600 selection:text-white">
-                  <code>{pumlCode}</code>
-                </pre>
-              </div>
+              {/* View Content: Graphic vs Code */}
+              {pumlViewMode === 'graphic' ? (
+                <div className="relative bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden min-h-[460px] max-h-[68vh] flex flex-col">
+                  {pumlLoading && (
+                    <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/60 backdrop-blur-sm gap-3">
+                      <div className="w-10 h-10 border-3 border-cyan-500/30 border-t-cyan-400 rounded-full animate-spin" />
+                      <p className="font-space text-xs text-cyan-300 animate-pulse">
+                        Renderizando gráfico PlantUML con motor Node.js...
+                      </p>
+                    </div>
+                  )}
+
+                  {pumlError ? (
+                    <div className="flex-1 flex flex-col items-center justify-center p-8 text-center gap-3">
+                      <span className="material-symbols-outlined text-amber-400 text-[36px]">error</span>
+                      <p className="font-space text-sm text-white font-semibold">
+                        No se pudo renderizar la vista gráfica automáticamente
+                      </p>
+                      <p className="font-jakarta text-xs text-on-surface-variant max-w-md">
+                        {pumlError}
+                      </p>
+                      <div className="flex items-center gap-2 mt-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPumlLoading(true);
+                            setPumlError(null);
+                            fetchPlantUMLSvg(pumlCode)
+                              .then((svg) => {
+                                setPumlSvg(svg);
+                                setPumlLoading(false);
+                              })
+                              .catch((err) => {
+                                setPumlError(err?.message || 'Error al reintentar');
+                                setPumlLoading(false);
+                              });
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-space font-semibold transition-colors"
+                        >
+                          Reintentar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPumlViewMode('code')}
+                          className="px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-white transition-colors"
+                        >
+                          Ver Código Fuente
+                        </button>
+                      </div>
+                    </div>
+                  ) : pumlSvg ? (
+                    <div className="flex-1 overflow-auto p-6 flex items-start justify-center bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:16px_16px]">
+                      <div
+                        style={{
+                          transform: `scale(${pumlZoom})`,
+                          transformOrigin: 'top center',
+                          transition: 'transform 0.15s ease-out'
+                        }}
+                        className="inline-block max-w-none shadow-2xl rounded-lg bg-surface-container-lowest/90 p-4 border border-outline-variant/60 [&>svg]:max-w-none [&>svg]:h-auto"
+                        dangerouslySetInnerHTML={{ __html: pumlSvg }}
+                      />
+                    </div>
+                  ) : (
+                    <div className="flex-1 flex items-center justify-center p-8 text-center text-on-surface-variant font-jakarta text-xs">
+                      Cargando vista previa del diagrama...
+                    </div>
+                  )}
+
+                  {/* Footer status bar */}
+                  <div className="px-4 py-2 border-t border-outline-variant/60 bg-surface-container-lowest/80 flex items-center justify-between text-[11px] font-mono text-on-surface-variant">
+                    <div className="flex items-center gap-3">
+                      <span className="flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                        <span>Motor: Node.js / PlantUML SVG Vectorial</span>
+                      </span>
+                      <span>•</span>
+                      <span>Entidades: {tables.length}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span>Zoom: {Math.round(pumlZoom * 100)}%</span>
+                      <span>•</span>
+                      <span>Formato activo: {pumlFormat.toUpperCase()}</span>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                /* PUML Code display */
+                <div className="relative">
+                  <pre className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 font-mono text-xs text-cyan-300 leading-relaxed overflow-x-auto selection:bg-cyan-600 selection:text-white">
+                    <code>{pumlCode}</code>
+                  </pre>
+                </div>
+              )}
 
             </div>
           )}

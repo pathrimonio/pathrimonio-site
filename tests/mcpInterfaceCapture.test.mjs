@@ -133,7 +133,7 @@ test('captureScreenshotsWithPlaywright captures desktop and mobile PNGs from a l
   }
 });
 
-test('MCP pathrimonio-files server registers 23 tools including upload_interface_image, capture_interface_screenshot and change tracking', async () => {
+test('MCP pathrimonio-files server registers 24 tools including upload_interface_image, capture_interface_screenshot, change tracking and render_puml', async () => {
   const transport = new StdioClientTransport({
     command: 'node',
     args: [join(process.cwd(), 'mcp', 'pathrimonio-mcp-server.mjs')]
@@ -155,10 +155,23 @@ test('MCP pathrimonio-files server registers 23 tools including upload_interface
     assert.ok(names.has('upsert_actor'));
     assert.ok(names.has('upsert_story'));
     assert.ok(names.has('upsert_data_model'));
-    assert.equal(tools.length, 23);
+    assert.ok(names.has('render_puml'));
+    assert.equal(tools.length, 24);
 
     const upsertSchema = tools.find((t) => t.name === 'upsert_interface')?.inputSchema?.properties || {};
     assert.ok(upsertSchema.image && upsertSchema.images && upsertSchema.image_mode && upsertSchema.image_aspect);
+
+    const renderPumlRes = await client.callTool({
+      name: 'render_puml',
+      arguments: {
+        puml_source: '@startuml\nclass User\n@enduml',
+        format: 'svg'
+      }
+    });
+    const parsed = JSON.parse(renderPumlRes.content[0].text);
+    assert.equal(parsed.ok, true);
+    assert.ok(parsed.svgUrl.includes('plantuml.com/plantuml/svg/'));
+    assert.ok(parsed.svg && parsed.svg.includes('<svg'));
   } finally {
     await client.close();
   }

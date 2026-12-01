@@ -4,6 +4,7 @@ import { basename, isAbsolute, relative, resolve } from 'node:path';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
+import plantumlEncoder from 'plantuml-encoder';
 import { getSupabaseClient } from './supabaseClient.mjs';
 import {
   captureScreenshotsWithPlaywright,
@@ -23,7 +24,7 @@ import {
 } from './abstractExtractor.mjs';
 
 const SERVER_NAME = 'pathrimonio-files';
-const SERVER_VERSION = '1.2.0';
+const SERVER_VERSION = '1.3.0';
 
 const okResult = (payload) => ({
   content: [{ type: 'text', text: JSON.stringify({ ok: true, ...payload }, null, 2) }]
@@ -2340,6 +2341,72 @@ server.registerTool(
       });
 
       return okResult({ dataModel: saved, attributesCount: savedAttributesCount });
+    } catch (error) {
+      return errResult(error);
+    }
+  }
+);
+
+// 24. render_puml: Convierte código .puml a gráficos SVG, PNG o EPS con Node.js
+server.registerTool(
+  'render_puml',
+  {
+    description: 'Convierte código fuente PlantUML (.puml) o archivos locales a gráficos como SVG, PNG o EPS utilizando Node.js. Devuelve URLs y contenido SVG.',
+    inputSchema: z.object({
+      puml_source: z.string().optional().describe('Código fuente PlantUML en texto (@startuml ... @enduml)'),
+      file_path: z.string().optional().describe('Ruta local o absoluta a un archivo .puml para leer su código'),
+      format: z.enum(['svg', 'png', 'eps', 'json']).default('svg').describe('Formato de salida gráfica (por defecto svg)'),
+      project_id: z.string().optional().describe('ID del proyecto asociado para registrar en auditoría')
+    })
+  },
+  async ({ puml_source, file_path, format = 'svg', project_id }) => {
+    try {
+      let source = puml_source;
+      if (!source && file_path) {
+        const absPath = isAbsolute(file_path) ? file_path : resolve(process.cwd(), file_path);
+        if (!existsSync(absPath)) {
+          throw new Error(`Archivo .puml no encontrado en: ${absPath}`);
+        }
+        source = readFileSync(absPath, 'utf-8');
+      }
+
+      if (!source || !source.trim()) {
+        throw new Error('Debe proporcionar puml_source o un file_path válido con contenido .puml.');
+      }
+
+      const encoded = plantumlEncoder.encode(source.trim());
+      const baseUrl = 'https://www.plantuml.com/plantuml';
+      const svgUrl = `${baseUrl}/svg/${encoded}`;
+      const pngUrl = `${baseUrl}/png/${encoded}`;
+      const epsUrl = `${baseUrl}/eps/${encoded}`;
+
+      let svgContent = null;
+      if (format === 'svg') {
+        const res = await fetch(svgUrl);
+        if (res.ok) {
+          svgContent = await res.text();
+        }
+      }
+
+      if (project_id) {
+        const supabase = getSupabaseClient();
+        await safeAppendProjectAuditLog(supabase, {
+          projectId: project_id,
+          actionType: 'mcp_puml_render',
+          targetId: project_id,
+          summary: `Renderizó gráfico PlantUML (${format.toUpperCase()}) vía Node.js.`,
+          metadata: { project_id, format, encoded_length: encoded.length }
+        });
+      }
+
+      return okResult({
+        format,
+        encoded,
+        svgUrl,
+        pngUrl,
+        epsUrl,
+        svg: svgContent
+      });
     } catch (error) {
       return errResult(error);
     }
