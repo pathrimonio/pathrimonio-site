@@ -67,8 +67,6 @@ export default function DERModal({
   const [pumlZoom, setPumlZoom] = useState(1);
   const [pumlFormat, setPumlFormat] = useState('svg');
 
-  if (!isOpen) return null;
-
   // Compute all relationships across tables
   const relationships = [];
   tables.forEach(table => {
@@ -232,6 +230,8 @@ export default function DERModal({
     downloadPlantUMLGraphic(pumlCode, filenameBase, format);
     onNotify?.(`Descargando gráfico ${format.toUpperCase()} de PlantUML...`);
   };
+
+  if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-md animate-fadeIn">
