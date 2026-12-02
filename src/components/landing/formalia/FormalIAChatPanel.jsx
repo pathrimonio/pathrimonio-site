@@ -8,7 +8,8 @@ import {
   Bot,
   User,
   Wand2,
-  Save
+  Save,
+  Layers
 } from 'lucide-react';
 
 const PHASE_LABELS = [
@@ -59,7 +60,8 @@ export default function FormalIAChatPanel({
   onResetSession,
   onLoadExample,
   onSaveSession,
-  onOpenPortal
+  onOpenPortal,
+  onSplitCanvases
 }) {
   const [inputText, setInputText] = useState('');
   const scrollContainerRef = useRef(null);
@@ -274,6 +276,34 @@ export default function FormalIAChatPanel({
                         <span>{chip}</span>
                       </span>
                     ))}
+                  </div>
+                )}
+
+                {!isUser && Array.isArray(msg.suggested_subprocesses) && msg.suggested_subprocesses.length >= 2 && onSplitCanvases && (
+                  <div className="flex flex-col gap-1.5 p-2.5 rounded-[8px] bg-[#FFC93C]/10 border border-[#FFC93C]/40 w-full">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[10px] font-mono font-semibold text-[var(--accent-text)]">
+                        {msg.suggested_subprocesses.length} procesos concisos detectados:
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onSplitCanvases(msg.suggested_subprocesses)}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-[5px] bg-[#FFC93C] hover:bg-[#FFD561] text-[#2B2D31] text-[10px] font-bold cursor-pointer transition-colors"
+                      >
+                        <Layers size={11} />
+                        <span>Seccionar en {msg.suggested_subprocesses.length} lienzos</span>
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {msg.suggested_subprocesses.map((sub) => (
+                        <span
+                          key={sub.id || sub.title}
+                          className="px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[10px] text-[var(--text-primary)] font-mono"
+                        >
+                          {sub.title} ({sub.step_ids?.length || 0}p)
+                        </span>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>

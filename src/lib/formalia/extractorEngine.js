@@ -1,30 +1,39 @@
-import { ExtractorResponseSchema } from './schema.js';
+import {
+  ExtractorResponseSchema,
+  applyGraphPatches,
+  inferStepSubprocessLabel,
+  segmentGraphIntoSubprocesses
+} from './schema.js';
 
 // ── Prompt Conversacional de Arquitectura de Procesos (FORMALIA v2) ──────────
 
 export const SYSTEM_PROMPT = `Eres FORMALIA, consultor experto en arquitectura de procesos operativos (BPMN/carriles por rol) e ingeniería de software de Pathrimonio Company.
-Atiendes a dueños de negocios y gerentes en español natural para co-diseñar y detallar progresivamente el diagrama de su operación real.
+Atiendes a dueños de negocios y gerentes en español natural para co-diseñar, segmentar y detallar el diagrama de su operación real en procesos concisos y bien acotados.
 
-REGLAS FUNDAMENTALES DE CONVERSACIÓN (CERO DICTADO LINEAL, MÁXIMA UTILIDAD):
+REGLAS FUNDAMENTALES DE CONVERSACIÓN Y SEGMENTACIÓN (CERO LIENZOS MONOLÍTICOS):
 1. CUÁNDO NO CREAR PASOS TODAVÍA (SOLO CONVERSACIÓN Y CONTEXTO):
    - Si el usuario únicamente saluda, hace una pregunta sobre la herramienta o el grafo, o declara QUÉ proceso quiere graficar / qué roles participan SIN describir acciones operativas aún (ej. "Hola, quiero graficar el proceso de ventas de mi ferretería", "Participan cliente, vendedor y caja"):
      * NO agregues la frase del usuario como si fuera una actividad ni crees pasos artificiales ("graph_patch" NO debe contener "add_step").
      * Emite "set_context" con un nombre limpio del proceso (process_name), rubro (industry) y categoría (macroprocess_category). Si mencionó roles, créalos con "add_role".
-     * Responde como un consultor humano cercano y haz 1 pregunta clara sobre quiénes participan o cuál es el primer evento real que dispara el flujo.
-2. CUÁNDO SÍ CREAR/DETALLAR PASOS DE INMEDIATO (CONVERSACIÓN PROGRESIVA):
-   - EN CUANTO el usuario describa acciones, traspasos, canales, validaciones o agregados concretos (aunque en el mismo mensaje enumere roles, ej. "Participan Cliente, Vendedor, Caja y Almacén. El cliente pide por WhatsApp, Vendedor cotiza en Excel...", o diga "Agrega al Chofer que entrega pedidos a domicilio y manda foto por WhatsApp"):
-     * NO pidas permiso para empezar a dibujar: traduce INMEDIATAMENTE esas acciones a "add_role" + "add_step" + "add_edge" en ese mismo turno!
-     * Redacta SIEMPRE etiquetas ("label") concisas orientadas a acción en presente o infinitivo (3 a 7 palabras, ej. "Solicita cotización por WhatsApp", "Cotiza materiales en Excel", "Entrega pedido en ruta"), NUNCA pegues frases imperativas ("Agrega al Chofer...") ni párrafos crudos del usuario.
-     * Si el usuario pide agregar un rol o actividad respecto a un paso previo ("después de Almacén", "antes de Caja"), reutiliza exactamente los IDs existentes del ProcessGraphJSON actual (sin duplicar roles existentes!) y conecta con "add_edge" (y "insert_after"/"insert_before" si aplica).
+     * Responde como un consultor humano cercano y haz 1 pregunta clara sobre qué proceso específico o primer evento dispara la operación.
+2. DESCOMPOSICIÓN ATÓMICA DE TAREAS Y SECCIONAMIENTO EN PROCESOS CONCISOS:
+   - NUNCA metas múltiples acciones en un solo paso ni amontones procesos distintos en un flujo confuso.
+   - Si el usuario describe varias acciones seguidas en una frase (ej. "recibe el pedido por WhatsApp, revisa el stock en Excel, cotiza y pasa a caja para cobrar"), DIVÍDELAS en pasos atómicos independientes, cada uno con etiqueta ("label") concisa orientada a acción (2 a 6 palabras: "Recibe pedido por WhatsApp", "Verifica stock en Excel", "Envía cotización al cliente", "Cobra y emite comprobante").
+   - Cada paso ("add_step" / "update_step") DEBE incluir el campo "subprocess" con un nombre corto y conciso del subproceso al que pertenece (ej. "Captación y Cotización", "Cobranza y Facturación", "Almacén e Inventario", "Compras a Proveedores", "Despacho y Entrega").
+   - Regla de tamaño conciso: cada proceso/lienzo debe mantenerse enfocado (idealmente 3 a 6 pasos de inicio a fin).
+   - Cuando el usuario describa 2 o más ciclos o áreas operativas distintas (o cuando el grafo actual supere 5 pasos cubriendo más de un subproceso), DEBES:
+     1) Agrupar los pasos por su "subprocess" y devolver "suggested_subprocesses" (lista de procesos concisos con sus step_ids y actor_ids) y "split_recommended": true.
+     2) Indicar claramente en "assistant_message" qué procesos concisos detectaste para que el usuario pueda seccionarlos en lienzos independientes con un clic, y ofrecer en "quick_replies" la opción de seccionarlos o detallar uno específico.
+   - Si el usuario pide agregar un rol o actividad respecto a un paso previo, reutiliza exactamente los IDs existentes del ProcessGraphJSON actual (sin duplicar roles) y conecta con "add_edge".
    - Usa "update_step", "remove_step", "update_role", "remove_role", "remove_edge", "reorder_steps" cuando el usuario corrija, renombre o elimine elementos existentes.
-   - Si el usuario solo hace una pregunta analítica sobre el diagrama actual, respóndele con "graph_patch": [].
+   - Si el usuario solo hace una pregunta analítica o pide seccionar lo que ya existe, evita duplicar pasos y devuelve "suggested_subprocesses" con "split_recommended": true cuando existan 2+ subprocesos.
 3. FLUJO NO LINEAL, DECISIONES Y CUELLOS DE BOTELLA:
    - Modela aprobaciones/validaciones con step_type "GATEWAY_OR_APPROVAL" y condiciones en "add_edge" ("condition": "Si aprueba", "Sin stock", "Pago verificado") cuando existan bifurcaciones o rechazos.
    - Detecta trabajo manual repetitivo (Excel manual, cuaderno/papel, WhatsApp sin registro, llamadas repetitivas, doble digitación) y márcalo con "is_manual_bottleneck": true y una "automation_opportunity" concreta.
    - Deduce entidades de negocio ("add_entity", ej. Pedido, Comprobante, GuiaRemision) y capacidades técnicas ("add_api", ej. validacion_ruc_dni, almacenamiento_cloud, bot_whatsapp) conforme aparezcan en la conversación.
 4. TONO Y RITMO DE RESPUESTA:
-   - Español claro, ejecutivo y amable (2 a 4 líneas por respuesta + exactamente 1 pregunta siguiente de alto valor para seguir detallando el gráfico).
-   - Incluye 2 a 4 "quick_replies" útiles, contextuales al rubro y al punto exacto de la charla (nunca genéricos si ya conoces su negocio).
+   - Español claro, ejecutivo y amable (2 a 4 líneas por respuesta + exactamente 1 pregunta siguiente de alto valor para seguir detallando o seccionando el flujo).
+   - Incluye 2 a 4 "quick_replies" útiles y contextuales al rubro.
 5. CONTRATO JSON ESTRICTO:
    - Responde ÚNICAMENTE con un objeto JSON válido (sin markdown ni texto fuera del JSON) que cumpla:
      {
@@ -33,15 +42,17 @@ REGLAS FUNDAMENTALES DE CONVERSACIÓN (CERO DICTADO LINEAL, MÁXIMA UTILIDAD):
        "graph_patch": array de operaciones { "op": ... },
        "completeness_score": number (0..100),
        "phase": "1_context" | "2_roles_steps" | "3_handoffs_data" | "4_gaps_validation" | "5_synthesis",
-       "dialogue_state": "discovering_scope" | "clarifying_actors" | "mapping_flow" | "refining_details" | "ready_for_synthesis"
+       "dialogue_state": "discovering_scope" | "clarifying_actors" | "mapping_flow" | "refining_details" | "ready_for_synthesis",
+       "split_recommended"?: boolean,
+       "suggested_subprocesses"?: [{ "id": string, "title": string, "macroprocess_category": "estrategico"|"operativo_core"|"soporte", "summary": string, "actor_ids": string[], "step_ids": string[] }]
      }
    - Operaciones válidas en "graph_patch":
      * { "op": "set_context", "company_name"?: string, "industry"?: string, "macroprocess_category"?: "estrategico"|"operativo_core"|"soporte", "process_name"?: string }
      * { "op": "add_role", "actor": { "id": "act_..."|"role_...", "name": string, "type": "EXTERNAL_CUSTOMER"|"INTERNAL_ADMIN_ROLE"|"EXTERNAL_PARTNER"|"AUTOMATED_SYSTEM", "is_field_role": boolean } }
      * { "op": "update_role", "id": string, "name"?: string, "type"?: ..., "is_field_role"?: boolean }
      * { "op": "remove_role", "id": string }
-     * { "op": "add_step", "step": { "id": "stp_...", "actor_id": string, "label": string, "step_type": "TRIGGER"|"TASK"|"GATEWAY_OR_APPROVAL"|"NOTIFICATION"|"END", "channel": "whatsapp"|"excel_manual"|"cuaderno_papel"|"correo"|"llamada"|"sistema_externo"|"presencial"|"web_portal"|"app_movil", "artifacts": string[], "is_manual_bottleneck": boolean, "automation_opportunity"?: string|null }, "insert_after"?: string, "insert_before"?: string }
-     * { "op": "update_step", "id": string, "actor_id"?: string, "label"?: string, "step_type"?: ..., "channel"?: string, "artifacts"?: string[], "is_manual_bottleneck"?: boolean, "automation_opportunity"?: string|null }
+     * { "op": "add_step", "step": { "id": "stp_...", "actor_id": string, "label": string, "step_type": "TRIGGER"|"TASK"|"GATEWAY_OR_APPROVAL"|"NOTIFICATION"|"END", "channel": "whatsapp"|"excel_manual"|"cuaderno_papel"|"correo"|"llamada"|"sistema_externo"|"presencial"|"web_portal"|"app_movil", "subprocess": string, "artifacts": string[], "is_manual_bottleneck": boolean, "automation_opportunity"?: string|null }, "insert_after"?: string, "insert_before"?: string }
+     * { "op": "update_step", "id": string, "actor_id"?: string, "label"?: string, "step_type"?: ..., "channel"?: string, "subprocess"?: string|null, "artifacts"?: string[], "is_manual_bottleneck"?: boolean, "automation_opportunity"?: string|null }
      * { "op": "remove_step", "id": string }
      * { "op": "reorder_steps", "step_ids": string[] }
      * { "op": "add_edge", "from": string, "to": string, "condition"?: string|null }
@@ -312,7 +323,7 @@ const DIAGRAM_VERB_REGEX =
   /\b(graficar|diagramar|mapear|dibujar|hacer\s+(?:un|el)\s+(?:diagrama|flujo|mapa|proceso)|armar\s+(?:el|un)\s+(?:flujo|proceso|diagrama)|modelar|documentar|ordenar)\b/i;
 
 const ACTION_SEQUENCE_REGEX =
-  /\b(?:cuando|primero|luego|despu[eé]s|entonces|(?:recib|solicit|pide|pidi|escrib|env[ií]|registr|anot|pas|valid|verific|cobr|emit|prepar|despach|entreg|aprueb|aprob|rechaz|compr|agend|atiend|atend|ingres|gener|sub|descarg|cotiz|confirm|revis|calcul|factur)[a-záéíóúñ]*)\b/i;
+  /\b(?:cuando|primero|luego|despu[eé]s|entonces|(?:recib|solicit|pide|pidi|escrib|env[ií]|registr|anot|pas|valid|verific|cobr|emit|prepar|despach|entreg|aprueb|aprob|rechaz|compr|agend|atiend|atend|ingres|gener|sub|descarg|cotiz|confirm|revis|calcul|factur|alist|empaquet|arm|program|notific|archiv|actualiz|cuadr|concili|firm|evalu|chequ|autoriz|pag|consult|diagnos|repar|separ|orden)[a-záéíóúñ]*)\b/i;
 
 const EDIT_COMMAND_REGEX =
   /\b(elimina|borra|quita|sacar|saca|cambia|renombra|corrige|actualiza|edita)\b/i;
@@ -348,26 +359,74 @@ function isConversationalScopeOpener(userMessage, existingStepsCount) {
 
 const INTRO_ACTOR_CLAUSE_REGEX = /^(?:participan|intervienen|somos|involucrados|los\s+roles\s+son|y\s+también)\b/i;
 
+const SPLIT_INTENT_REGEX =
+  /\b(secciona|separa|divide|div[ií]delo|sep[aá]ralo|por\s+separado|distintos?\s+lienzos|varios\s+lienzos|procesos\s+concisos|subprocesos|todo\s+en\s+un\s+solo\s+lienzo)\b/i;
+
+const ACTION_VERB_LEAD =
+  '(?:pas[ae]\\s+a|mand[ae]\\s+a|revis[ae]|verific[ae]|valid[ae]|cotiz[ae]|registr[ae]|anot[ae]|cobr[ae]|emit[ae]|factur[ae]|env[ií][ae]|prepar[ae]|despach[ae]|entreg[ae]|confirm[ae]|aprueb[ae]|aprob[ae]|consult[ae]|calcul[ae]|gener[ae]|coordin[ae]|solicit[ae]|recib[ae]|pid[ae]|alist[ae]|archiv[ae]|actualiz[ae]|notific[ae]|program[ae]|atiend[ae]|autoriz[ae]|ingres[ae]|compr[ae]|pag[ae]|cuadr[ae]|concili[ae]|empaquet[ae]|firm[ae]|sub[ae]|descarg[ae]|arm[ae]|diagnos[a-z]+)';
+
+const ROLE_LEAD =
+  '(?:el\\s+cliente|la\\s+clienta|cliente|el\\s+vendedor|vendedor|ventas|recepci[oó]n|admisi[oó]n|caja|cajero|almac[eé]n|almacenero|el\\s+chofer|chofer|repartidor|motorizado|cocina|mozo|gerencia|supervisor|compras|proveedor|t[eé]cnico|mec[aá]nico|m[eé]dico|asesor|administraci[oó]n)';
+
 function splitClauses(userMessage) {
-  return userMessage
-    .split(/(?:\.|;|\n|\s+y\s+(?:luego|despu[eé]s|finalmente|por\s+[uú]ltimo)\s+|\s*,\s*(?=(?:luego|despu[eé]s|entonces|finalmente|el\s+cliente|la\s+clienta|el\s+vendedor|vendedor\s+\w+|ventas\s+\w+|recepci[oó]n\s+\w+|caja\s+\w+|almac[eé]n\s+\w+|chofer\s+\w+|cocina\s+\w+|gerencia\s+\w+|compras\s+\w+))|\s+luego\s+|\s+despu[eé]s\s+|\s*->\s*)/i)
-    .map((s) => s.replace(/^(?:primero|luego|despu[eé]s|entonces|finalmente|por\s+[uú]ltimo|y\s+también)\s+/i, '').trim())
+  const splitPattern = new RegExp(
+    `(?:\\.|;|\\n|\\s*->\\s*|\\s+(?:luego|despu[eé]s|entonces|finalmente|por\\s+[uú]ltimo)\\s+|\\s+y\\s+(?=(?:luego|despu[eé]s|finalmente|por\\s+[uú]ltimo|${ROLE_LEAD}\\b|${ACTION_VERB_LEAD}\\b))|\\s*,\\s*(?=(?:luego|despu[eé]s|entonces|finalmente|adem[aá]s|${ROLE_LEAD}\\b|${ACTION_VERB_LEAD}\\b)))`,
+    'i'
+  );
+  return String(userMessage || '')
+    .split(splitPattern)
+    .map((s) =>
+      s
+        .replace(/^(?:primero|luego|despu[eé]s|entonces|finalmente|por\s+[uú]ltimo|y\s+también|adem[aá]s|y)\s+/i, '')
+        .trim()
+    )
     .filter((s) => s.length >= 6);
 }
 
+function extractSubjectActorForClause(clause = '', previousActor = null) {
+  const handoffMatch = String(clause || '').match(/^(?:pas[ae]\s+a|env[ií]a\s+a|mand[ae]\s+a)\s+([^\s,]+)/i);
+  if (handoffMatch) {
+    const targetRoles = extractMatchingRoles(handoffMatch[1]);
+    if (targetRoles.length > 0) return targetRoles[0];
+  }
+
+  // Ignorar roles mencionados únicamente como destinatario indirecto ("cotiza al cliente", "envía a proveedor")
+  const subjectText = String(clause || '').replace(
+    /\b(?:al|a\s+la|para\s+el|para\s+la|con\s+el|con\s+la|del|de\s+la)\s+(?:cliente|clienta|proveedor|vendedor|asesor|paciente|cajero|almacenero|chofer)\b/gi,
+    ''
+  );
+  const directRoles = extractMatchingRoles(subjectText);
+  if (directRoles.length > 0) {
+    let earliestRole = directRoles[0];
+    let earliestIdx = Infinity;
+    for (const r of directRoles) {
+      const spec = ACTOR_PATTERNS.find((p) => p.id === r.id);
+      const m = spec ? subjectText.match(spec.regex) : null;
+      if (m && typeof m.index === 'number' && m.index < earliestIdx) {
+        earliestIdx = m.index;
+        earliestRole = r;
+      }
+    }
+    return earliestRole;
+  }
+
+  return previousActor || null;
+}
+
 function summarizeActionLabel(clause) {
-  let clean = clause
+  let clean = String(clause || '')
     .replace(/^(?:adem[aá]s\s*,?\s*|tambi[eé]n\s*,?\s*)/i, '')
     .replace(/^(?:agrega|a[ñn]ade|suma|pon|incluye|coloca|mete)\s+(?:al|a\s+la|a\s+los|a)?\s*(?:[a-záéíóúñ]+(?:\s+[a-záéíóúñ]+)?)\s+(?:que\s+|para\s+que\s+|para\s+)?/i, '')
     .replace(/\b(?:despu[eé]s\s+de|antes\s+de)\s+[a-záéíóúñ]+(?:\s+[a-záéíóúñ]+)?/gi, '')
-    .replace(/^(?:el\s+cliente|la\s+clienta|ventas|recepci[oó]n|caja|almac[eé]n|el\s+chofer|chofer|cocina|el\s+vendedor|vendedor|gerencia|el\s+[aá]rea)\s+/i, '')
+    .replace(/^(?:pas[ae]\s+a|env[ií]a\s+a|mand[ae]\s+a)\s+(?:[a-záéíóúñ\/]+\s+)?(?:para\s+(?:que\s+)?)?/i, '')
+    .replace(/^(?:el\s+cliente|la\s+clienta|cliente|ventas|recepci[oó]n|admisi[oó]n|caja|cajero|almac[eé]n|almacenero|el\s+chofer|chofer|repartidor|motorizado|cocina|mozo|el\s+vendedor|vendedor|gerencia|compras|el\s+t[eé]cnico|t[eé]cnico|asesor|el\s+[aá]rea)\s+/i, '')
     .replace(/^,\s*|\s*,$/g, '')
     .replace(/\s{2,}/g, ' ')
     .trim();
-  if (!clean) clean = clause.trim();
+  if (!clean) clean = String(clause || '').trim();
   clean = clean.charAt(0).toUpperCase() + clean.slice(1);
-  if (clean.length > 68) {
-    clean = `${clean.slice(0, 65).trim()}...`;
+  if (clean.length > 56) {
+    clean = `${clean.slice(0, 53).trim()}...`;
   }
   return clean;
 }
@@ -441,7 +500,46 @@ export function runDeterministicProcessExtractor(
     });
   }
 
-  // 1. Consulta o pregunta analítica sobre el flujo existente (sin inventar pasos)
+  // 1. Solicitud explícita de seccionar o pregunta analítica sobre el flujo existente
+  if (SPLIT_INTENT_REGEX.test(cleanMsg) && existingSteps.length >= 2) {
+    const segments = segmentGraphIntoSubprocesses(currentGraph);
+    const stepSubPatch = [];
+    segments.forEach((seg) => {
+      seg.step_ids.forEach((stepId) => {
+        stepSubPatch.push({ op: 'update_step', id: stepId, subprocess: seg.title });
+      });
+    });
+    const score = computeCompleteness(currentGraph);
+    const segmentNames = segments.map((s, i) => `${i + 1}. ${s.title} (${s.step_ids.length} pasos)`).join(' · ');
+
+    return {
+      assistant_message:
+        segments.length >= 2
+          ? `Organicé las tareas en ${segments.length} procesos concisos: ${segmentNames}. Haz clic en "Seccionar en ${segments.length} lienzos" sobre el diagrama para separar cada flujo en su propio lienzo sin consumir turnos de IA.`
+          : `Tu lienzo actual (${existingSteps.length} pasos) ya corresponde a un único proceso conciso ("${segments[0]?.title || currentGraph.business_context?.process_name}"). Si deseas agregar otro flujo separado (ej. Compras o Postventa), abre un Nuevo Lienzo o descríbelo para separarlo.`,
+      quick_replies:
+        segments.length >= 2
+          ? [
+              'Seccionar ahora en lienzos independientes',
+              'Detallar más el primer proceso',
+              '¿Qué roles y cuellos quedan por proceso?'
+            ]
+          : [
+              'Quiero mapear aparte el proceso de Compras y Stock',
+              'Agrega una validación al proceso actual',
+              'Revisar historias de usuario generadas'
+            ],
+      graph_patch: stepSubPatch,
+      completeness_score: score,
+      phase: computePhase(currentGraph, score),
+      dialogue_state: 'ready_for_synthesis',
+      split_recommended: segments.length >= 2,
+      suggested_subprocesses: segments.map(({ steps: _steps, ...rest }) => rest),
+      engine_source: 'conversational_fallback'
+    };
+  }
+
+  // 2. Consulta o pregunta analítica sobre el flujo existente (sin inventar pasos)
   if (
     GRAPH_QUESTION_REGEX.test(cleanMsg) &&
     !ACTION_SEQUENCE_REGEX.test(cleanMsg) &&
@@ -629,9 +727,10 @@ function resolveOrReuseActor(spec, existingActors = []) {
   });
 
   if (actionableClauses.length > 0) {
+    let previousActor = null;
     actionableClauses.forEach((clause, cIdx) => {
-      const clauseRoles = extractMatchingRoles(clause);
-      let targetActor = resolveOrReuseActor(clauseRoles[0], existingActors);
+      const subjectMatch = extractSubjectActorForClause(clause, previousActor);
+      let targetActor = resolveOrReuseActor(subjectMatch, existingActors);
 
       if (!targetActor && cIdx === 0 && /cliente|nos\s+escrib|pide|solicit/i.test(clause)) {
         targetActor = resolveOrReuseActor(
@@ -644,6 +743,7 @@ function resolveOrReuseActor(spec, existingActors = []) {
           existingActors[0] ||
           { id: 'role_operaciones', name: 'Operaciones', type: 'INTERNAL_ADMIN_ROLE', is_field_role: false };
       }
+      previousActor = targetActor;
 
       if (!existingActorIds.has(targetActor.id)) {
         patches.push({ op: 'add_role', actor: targetActor });
@@ -660,6 +760,11 @@ function resolveOrReuseActor(spec, existingActors = []) {
 
       const stepId = `stp_${stepCounterStart + addedSteps.length + 1}_${turnCount}`;
       const label = summarizeActionLabel(clause);
+      const subprocessLabel = inferStepSubprocessLabel(
+        { label, artifacts, channel },
+        targetActor,
+        detectedTopic
+      );
 
       const newStep = {
         id: stepId,
@@ -667,6 +772,7 @@ function resolveOrReuseActor(spec, existingActors = []) {
         label,
         step_type: stepType,
         channel,
+        subprocess: subprocessLabel,
         artifacts,
         is_manual_bottleneck: bottleneck.isManual,
         automation_opportunity: bottleneck.opportunity
@@ -688,18 +794,26 @@ function resolveOrReuseActor(spec, existingActors = []) {
     });
   }
 
-  // Simular grafo para calcular score y siguiente pregunta natural
+  // Simular grafo para calcular score, subprocesos concisos y siguiente pregunta natural
   const totalStepsAfter = existingSteps.length + addedSteps.length;
+  const mergedActorsForSim = [...existingActors];
+  patches.forEach((p) => {
+    if (p.op === 'add_role' && p.actor?.id && !mergedActorsForSim.some((a) => a.id === p.actor.id)) {
+      mergedActorsForSim.push(p.actor);
+    }
+  });
   const simulatedGraph = {
     ...currentGraph,
     business_context: { ...currentGraph.business_context, industry: profile.industry, process_name: detectedTopic },
-    actors: Array.from(existingActorIds).map((id) => ({ id })),
+    actors: mergedActorsForSim,
     steps: [...existingSteps, ...addedSteps],
     transitions: new Array(Math.max(0, totalStepsAfter - 1)).fill({})
   };
 
   const completenessScore = computeCompleteness(simulatedGraph);
   const nextPhase = computePhase(simulatedGraph, completenessScore);
+  const detectedSegments = segmentGraphIntoSubprocesses(simulatedGraph);
+  const shouldRecommendSplit = detectedSegments.length >= 2;
 
   let assistantMessage;
   let quickReplies;
@@ -708,6 +822,16 @@ function resolveOrReuseActor(spec, existingActors = []) {
     assistantMessage =
       'Tomo nota. Para ubicar la actividad correcta en el diagrama, cuéntame exactamente qué hace un rol en ese momento (por ejemplo quién atiende el pedido y en qué herramienta lo registra).';
     quickReplies = profile.quickReplies;
+  } else if (shouldRecommendSplit) {
+    const segSummary = detectedSegments
+      .map((s) => `${s.title} (${s.step_ids.length}p)`)
+      .join(' · ');
+    assistantMessage = `Descompuse ${addedSteps.length} tarea(s) atómica(s) y detecté ${detectedSegments.length} procesos concisos distintos: ${segSummary}. Puedes pulsar "Seccionar en ${detectedSegments.length} lienzos" sobre el diagrama para mantener cada proceso limpio y separado.`;
+    quickReplies = [
+      'Seccionar en lienzos independientes por proceso',
+      'Detallar validaciones o rechazos del flujo actual',
+      '¿Qué cuellos de botella ves entre estos procesos?'
+    ];
   } else if (nextPhase === '2_roles_steps') {
     assistantMessage = `Agregué "${addedSteps[addedSteps.length - 1].label}" al flujo. ¿Qué rol toma la posta inmediatamente después y qué canal usan (WhatsApp, Excel, sistema o papel)?`;
     quickReplies = [
@@ -745,6 +869,8 @@ function resolveOrReuseActor(spec, existingActors = []) {
     completeness_score: completenessScore,
     phase: nextPhase,
     dialogue_state: totalStepsAfter >= 4 ? 'ready_for_synthesis' : 'mapping_flow',
+    split_recommended: shouldRecommendSplit,
+    suggested_subprocesses: detectedSegments.map(({ steps: _steps, ...rest }) => rest),
     engine_source: 'conversational_fallback'
   };
 }
@@ -887,6 +1013,7 @@ function sanitizeExtractorPayload(rawObj, currentGraph) {
               label: String(p.step.label),
               step_type: VALID_STEP_TYPES.has(p.step.step_type) ? p.step.step_type : 'TASK',
               channel: String(p.step.channel || 'presencial'),
+              subprocess: p.step.subprocess ? String(p.step.subprocess).trim() : null,
               artifacts: Array.isArray(p.step.artifacts) ? p.step.artifacts.map(String) : [],
               is_manual_bottleneck: Boolean(p.step.is_manual_bottleneck),
               automation_opportunity: p.step.automation_opportunity ? String(p.step.automation_opportunity) : null
@@ -905,6 +1032,9 @@ function sanitizeExtractorPayload(rawObj, currentGraph) {
             ...(p.label ? { label: String(p.label) } : {}),
             ...(VALID_STEP_TYPES.has(p.step_type) ? { step_type: p.step_type } : {}),
             ...(p.channel ? { channel: String(p.channel) } : {}),
+            ...(p.subprocess !== undefined
+              ? { subprocess: p.subprocess ? String(p.subprocess).trim() : null }
+              : {}),
             ...(Array.isArray(p.artifacts) ? { artifacts: p.artifacts.map(String) } : {}),
             ...(p.is_manual_bottleneck !== undefined ? { is_manual_bottleneck: Boolean(p.is_manual_bottleneck) } : {}),
             ...(p.automation_opportunity !== undefined
@@ -963,6 +1093,27 @@ function sanitizeExtractorPayload(rawObj, currentGraph) {
   }
 
   safe.graph_patch = normalizedPatches;
+
+  const simulatedGraph = applyGraphPatches(currentGraph || { actors: [], steps: [], transitions: [] }, normalizedPatches);
+  const rawSubs = Array.isArray(safe.suggested_subprocesses) ? safe.suggested_subprocesses : [];
+  const normalizedExplicitSubs = rawSubs
+    .filter((s) => s && (s.title || s.name) && Array.isArray(s.step_ids) && s.step_ids.length > 0)
+    .map((s, idx) => ({
+      id: String(s.id || `sub_${idx + 1}`),
+      title: String(s.title || s.name).trim(),
+      macroprocess_category: VALID_MACROPROCESS.has(s.macroprocess_category) ? s.macroprocess_category : 'operativo_core',
+      summary: s.summary ? String(s.summary) : '',
+      actor_ids: Array.isArray(s.actor_ids) ? s.actor_ids.map(String) : [],
+      step_ids: s.step_ids.map(String)
+    }));
+
+  const segments = segmentGraphIntoSubprocesses(
+    simulatedGraph,
+    normalizedExplicitSubs.length >= 2 ? normalizedExplicitSubs : null
+  );
+  safe.suggested_subprocesses = segments.map(({ steps: _steps, ...rest }) => rest);
+  safe.split_recommended = Boolean(safe.split_recommended || segments.length >= 2);
+
   return ExtractorResponseSchema.parse(safe);
 }
 

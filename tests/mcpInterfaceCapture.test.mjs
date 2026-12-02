@@ -165,13 +165,15 @@ test('MCP pathrimonio-files server registers 24 tools including upload_interface
       name: 'render_puml',
       arguments: {
         puml_source: '@startuml\nclass User\n@enduml',
-        format: 'svg'
+        format: 'json'
       }
     });
     const parsed = JSON.parse(renderPumlRes.content[0].text);
     assert.equal(parsed.ok, true);
+    assert.ok(parsed.encoded && parsed.encoded.length > 5);
     assert.ok(parsed.svgUrl.includes('plantuml.com/plantuml/svg/'));
-    assert.ok(parsed.svg && parsed.svg.includes('<svg'));
+    assert.ok(parsed.pngUrl.includes('plantuml.com/plantuml/png/'));
+    assert.ok(parsed.epsUrl.includes('plantuml.com/plantuml/eps/'));
   } finally {
     await client.close();
   }

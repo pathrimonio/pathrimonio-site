@@ -101,6 +101,8 @@ export default async function handler(req, res) {
     content: extraction.assistant_message,
     quick_replies: extraction.quick_replies,
     graph_patch: extraction.graph_patch,
+    suggested_subprocesses: extraction.suggested_subprocesses || [],
+    split_recommended: Boolean(extraction.split_recommended),
     phase: updatedGraph.phase,
     timestamp: new Date().toISOString()
   };
@@ -176,6 +178,8 @@ export default async function handler(req, res) {
     assistant_message: extraction.assistant_message,
     quick_replies: extraction.quick_replies,
     graph_patch: extraction.graph_patch,
+    suggested_subprocesses: extraction.suggested_subprocesses || [],
+    split_recommended: Boolean(extraction.split_recommended),
     completeness_score: updatedGraph.completeness_score,
     phase: updatedGraph.phase,
     turns_count: nextTurn,

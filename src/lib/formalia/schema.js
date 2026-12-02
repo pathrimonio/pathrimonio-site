@@ -48,9 +48,19 @@ export const StepSchema = z.object({
   label: z.string().min(1),
   step_type: StepTypeEnum.default('TASK'),
   channel: z.string().default('presencial'),
+  subprocess: z.string().nullable().optional(),
   artifacts: z.array(z.string()).default([]),
   is_manual_bottleneck: z.boolean().default(false),
   automation_opportunity: z.string().nullable().optional()
+});
+
+export const SubprocessSegmentSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  macroprocess_category: MacroprocessCategoryEnum.default('operativo_core'),
+  summary: z.string().optional().default(''),
+  actor_ids: z.array(z.string()).default([]),
+  step_ids: z.array(z.string()).default([])
 });
 
 export const TransitionSchema = z.object({
@@ -137,6 +147,7 @@ export const GraphPatchOpSchema = z.discriminatedUnion('op', [
     label: z.string().min(1).optional(),
     step_type: StepTypeEnum.optional(),
     channel: z.string().optional(),
+    subprocess: z.string().nullable().optional(),
     artifacts: z.array(z.string()).optional(),
     is_manual_bottleneck: z.boolean().optional(),
     automation_opportunity: z.string().nullable().optional()
@@ -199,7 +210,9 @@ export const ExtractorResponseSchema = z.object({
     'mapping_flow',
     'refining_details',
     'ready_for_synthesis'
-  ]).optional()
+  ]).optional(),
+  suggested_subprocesses: z.array(SubprocessSegmentSchema).default([]).optional(),
+  split_recommended: z.boolean().optional()
 });
 
 // ── 3. Fábrica Inicial y Aplicación Determinista de Patches ──────────────────
@@ -408,6 +421,7 @@ export function applyGraphPatches(currentGraph, patches = []) {
           label: patch.step.label.trim(),
           step_type: patch.step.step_type || 'TASK',
           channel: patch.step.channel || 'presencial',
+          subprocess: patch.step.subprocess ? String(patch.step.subprocess).trim() : null,
           artifacts: Array.isArray(patch.step.artifacts) ? patch.step.artifacts : [],
           is_manual_bottleneck: Boolean(patch.step.is_manual_bottleneck),
           automation_opportunity: patch.step.automation_opportunity || null
@@ -449,6 +463,9 @@ export function applyGraphPatches(currentGraph, patches = []) {
           if (patch.label) step.label = patch.label.trim();
           if (patch.step_type) step.step_type = patch.step_type;
           if (patch.channel) step.channel = patch.channel;
+          if (patch.subprocess !== undefined) {
+            step.subprocess = patch.subprocess ? String(patch.subprocess).trim() : null;
+          }
           if (Array.isArray(patch.artifacts)) step.artifacts = patch.artifacts;
           if (patch.is_manual_bottleneck !== undefined) {
             step.is_manual_bottleneck = Boolean(patch.is_manual_bottleneck);
@@ -642,3 +659,324 @@ export const SDD_EXAMPLE_LOGISTICS_GRAPH = {
     external_apis_needed: ['validacion_ruc_dni', 'almacenamiento_cloud', 'historial_ilimitado']
   }
 };
+
+// ── 5. Motor de Segmentación en Procesos Concisos y Múltiples Lienzos ────────
+
+const SUBPROCESS_RULES = [
+  {
+    title: 'Compras y Abastecimiento',
+    category: 'soporte',
+    regex: /(compra|proveedor|reposici[oó]n|abastec|orden\s+de\s+compra|adquisici|insumo)/i
+  },
+  {
+    title: 'Cobranza y Facturación',
+    category: 'operativo_core',
+    regex: /(caja|cobr|pago|boleta|factura|comprobante|ruc|yape|plin|tesorer|concili|arqueo|cr[eé]dito)/i
+  },
+  {
+    title: 'Almacén e Inventario',
+    category: 'operativo_core',
+    regex: /(almac[eé]n|inventario|stock|bulto|picking|empaquet|alist|kardex|bodega|gu[ií]a\s+de\s+remisi)/i
+  },
+  {
+    title: 'Despacho y Entrega',
+    category: 'operativo_core',
+    regex: /(chofer|repart|motoriz|despach|ruta|entreg|env[ií]o|flete|evidencia|destino|delivery)/i
+  },
+  {
+    title: 'Aprobación y Control',
+    category: 'estrategico',
+    regex: /(gerencia|aproba|autoriz|supervis|auditor|margen|indicador|reporte\s+gerencial|directorio)/i
+  },
+  {
+    title: 'Postventa y Seguimiento',
+    category: 'soporte',
+    regex: /(postventa|garant[ií]a|devoluci|reclamo|encuesta|seguimiento|soporte|reparaci[oó]n\s+final)/i
+  },
+  {
+    title: 'Captación y Pedidos',
+    category: 'operativo_core',
+    regex: /(cliente|prospecto|lead|cotiz|pedido|orden|venta|mostrador|cita|triaje|consulta|solicita|agenda|admi)/i
+  }
+];
+
+export function inferStepSubprocessLabel(step = {}, actor = null, fallbackProcessName = '') {
+  const explicit = String(step?.subprocess || '').trim();
+  if (explicit) return explicit;
+
+  const actorName = actor?.name || '';
+  const corpus = [
+    step?.label || '',
+    (step?.artifacts || []).join(' '),
+    actorName,
+    step?.channel || ''
+  ].join(' ');
+
+  if (/venta|asesor|cotiz/i.test(actorName) && !/(almac[eé]n|bodega|picking|gu[ií]a|cobr|boleta|factura|despach)/i.test(step?.label || '')) {
+    return 'Captación y Pedidos';
+  }
+
+  for (const rule of SUBPROCESS_RULES) {
+    if (rule.regex.test(corpus)) {
+      return rule.title;
+    }
+  }
+
+  return fallbackProcessName && fallbackProcessName !== 'Operación por mapear'
+    ? fallbackProcessName
+    : 'Operación Principal';
+}
+
+function inferMacroCategoryForTitle(title = '', defaultCat = 'operativo_core') {
+  const match = SUBPROCESS_RULES.find((r) => r.title.toLowerCase() === String(title).toLowerCase());
+  if (match) return match.category;
+  if (/compra|soporte|postventa|rrhh|ti|contab/i.test(title)) return 'soporte';
+  if (/geren|estrateg|auditor|presupuesto|aprobaci/i.test(title)) return 'estrategico';
+  return defaultCat || 'operativo_core';
+}
+
+/**
+ * Agrupa los pasos de un ProcessGraphJSON en procesos concisos y cohesivos (ideal 2-6 pasos por lienzo).
+ */
+export function segmentGraphIntoSubprocesses(graph = {}, explicitSubprocesses = null) {
+  const steps = Array.isArray(graph?.steps) ? graph.steps : [];
+  const actors = Array.isArray(graph?.actors) ? graph.actors : [];
+  if (steps.length === 0) return [];
+
+  const actorById = new Map(actors.map((a) => [a.id, a]));
+  const stepById = new Map(steps.map((s) => [s.id, s]));
+  const fallbackName = graph?.business_context?.process_name || 'Operación Principal';
+  const defaultCategory = graph?.business_context?.macroprocess_category || 'operativo_core';
+
+  // 1. Priorizar agrupación explícita si el extractor IA devolvió subprocesos válidos
+  if (Array.isArray(explicitSubprocesses) && explicitSubprocesses.length >= 2) {
+    const usedIds = new Set();
+    const explicitBuckets = [];
+    explicitSubprocesses.forEach((sub, idx) => {
+      const subSteps = (sub.step_ids || [])
+        .map((id) => stepById.get(id))
+        .filter((st) => st && !usedIds.has(st.id));
+      subSteps.forEach((st) => usedIds.add(st.id));
+      if (subSteps.length > 0) {
+        explicitBuckets.push({
+          id: sub.id || `sub_${idx + 1}`,
+          title: String(sub.title || `Proceso ${idx + 1}`).trim(),
+          macroprocess_category: sub.macroprocess_category || inferMacroCategoryForTitle(sub.title, defaultCategory),
+          summary: sub.summary || '',
+          steps: subSteps
+        });
+      }
+    });
+
+    const leftovers = steps.filter((s) => !usedIds.has(s.id));
+    if (leftovers.length > 0 && explicitBuckets.length > 0) {
+      leftovers.forEach((st) => {
+        const label = inferStepSubprocessLabel(st, actorById.get(st.actor_id), fallbackName);
+        const match = explicitBuckets.find((b) => b.title.toLowerCase() === label.toLowerCase());
+        (match || explicitBuckets[explicitBuckets.length - 1]).steps.push(st);
+      });
+    }
+
+    if (explicitBuckets.length >= 2) {
+      return explicitBuckets.map((b) => ({
+        ...b,
+        actor_ids: Array.from(new Set(b.steps.map((s) => s.actor_id))),
+        step_ids: b.steps.map((s) => s.id)
+      }));
+    }
+  }
+
+  // 2. Detectar si los pasos ya traen etiquetas `subprocess` explícitas
+  const explicitStepTags = new Set(
+    steps.map((s) => String(s.subprocess || '').trim()).filter(Boolean)
+  );
+  const hasExplicitTags = explicitStepTags.size >= 2;
+
+  const bucketMap = new Map();
+  steps.forEach((step) => {
+    const label = inferStepSubprocessLabel(step, actorById.get(step.actor_id), fallbackName);
+    const key = label.toLowerCase();
+    if (!bucketMap.has(key)) {
+      bucketMap.set(key, {
+        title: label,
+        macroprocess_category: inferMacroCategoryForTitle(label, defaultCategory),
+        steps: []
+      });
+    }
+    bucketMap.get(key).steps.push(step);
+  });
+
+  let buckets = Array.from(bucketMap.values());
+
+  // Cohesionar fragmentos de 1 paso para que cada proceso conciso tenga 2-6 pasos reales
+  const hasOneStepSliver = buckets.length > 1 && buckets.some((b) => b.steps.length === 1);
+  if (hasOneStepSliver && (!hasExplicitTags || steps.length <= 7)) {
+    const combineNames = (titleA, titleB) => {
+      const shortA = String(titleA || '').split(' y ')[0].trim();
+      const shortB = String(titleB || '').split(' y ').pop().trim();
+      if (shortA && shortB && shortA.toLowerCase() !== shortB.toLowerCase()) {
+        return `${shortA} y ${shortB}`.slice(0, 48);
+      }
+      return String(titleA || titleB).slice(0, 48);
+    };
+
+    const merged = [];
+    for (let i = 0; i < buckets.length; i += 1) {
+      const curr = { ...buckets[i], steps: [...buckets[i].steps] };
+      if (curr.steps.length === 1 && i + 1 < buckets.length && buckets[i + 1].steps.length <= 2) {
+        const next = buckets[i + 1];
+        curr.steps.push(...next.steps);
+        curr.title = combineNames(curr.title, next.title);
+        i += 1;
+        merged.push(curr);
+      } else if (curr.steps.length === 1 && merged.length > 0 && merged[merged.length - 1].steps.length <= 3) {
+        const prev = merged[merged.length - 1];
+        prev.steps.push(...curr.steps);
+        prev.title = combineNames(prev.title, curr.title);
+      } else {
+        merged.push(curr);
+      }
+    }
+    if (merged.length > 1 && merged[merged.length - 1].steps.length === 1) {
+      const last = merged.pop();
+      const prev = merged[merged.length - 1];
+      prev.steps.push(...last.steps);
+      prev.title = combineNames(prev.title, last.title);
+    }
+    buckets = merged;
+  }
+
+  // Si un único bloque excede 7 pasos, dividir en sub-etapas secuenciales concisas (máx 4-5 pasos c/u)
+  if (buckets.length === 1 && buckets[0].steps.length >= 8) {
+    const all = buckets[0].steps;
+    const chunkSize = Math.ceil(all.length / Math.ceil(all.length / 4));
+    const stageNames = [
+      'Etapa 1: Inicio y Captación',
+      'Etapa 2: Validación y Proceso',
+      'Etapa 3: Despacho y Cierre',
+      'Etapa 4: Seguimiento y Control'
+    ];
+    const chunked = [];
+    for (let i = 0; i < all.length; i += chunkSize) {
+      const idx = chunked.length;
+      const slice = all.slice(i, i + chunkSize);
+      chunked.push({
+        title: stageNames[idx] || `Subproceso ${idx + 1}`,
+        macroprocess_category: buckets[0].macroprocess_category,
+        steps: slice
+      });
+    }
+    buckets = chunked;
+  }
+
+  return buckets.map((b, idx) => ({
+    id: `sub_${idx + 1}`,
+    title: b.title,
+    macroprocess_category: b.macroprocess_category,
+    summary: `${b.steps.length} ${b.steps.length === 1 ? 'actividad' : 'actividades'} en ${new Set(b.steps.map((s) => actorById.get(s.actor_id)?.name).filter(Boolean)).size || 1} rol(es)`,
+    actor_ids: Array.from(new Set(b.steps.map((s) => s.actor_id))),
+    step_ids: b.steps.map((s) => s.id),
+    steps: b.steps
+  }));
+}
+
+/**
+ * Convierte un grafo monolítico en múltiples lienzos ProcessGraphJSON independientes y concisos.
+ */
+export function buildSplitCanvasGraphs(graph = {}, segments = null) {
+  const resolvedSegments = Array.isArray(segments) && segments.length > 0
+    ? segments
+    : segmentGraphIntoSubprocesses(graph);
+  const allActors = Array.isArray(graph?.actors) ? graph.actors : [];
+  const allSteps = Array.isArray(graph?.steps) ? graph.steps : [];
+  const allTransitions = Array.isArray(graph?.transitions) ? graph.transitions : [];
+  const ctx = graph?.business_context || {};
+  const wsMeta = extractWorkspaceMeta(graph);
+  const usedSessionIds = new Set([graph?.session_id].filter(Boolean));
+
+  const nextUniqueSessionId = () => {
+    let candidate = generateFormaliaSessionId();
+    while (usedSessionIds.has(candidate)) {
+      candidate = generateFormaliaSessionId();
+    }
+    usedSessionIds.add(candidate);
+    return candidate;
+  };
+
+  return resolvedSegments.map((seg, segIdx) => {
+    const stepIdSet = new Set(seg.step_ids || seg.steps?.map((s) => s.id) || []);
+    const segSteps = allSteps
+      .filter((s) => stepIdSet.has(s.id))
+      .map((s, sIdx, arr) => ({
+        ...structuredClone(s),
+        subprocess: seg.title,
+        step_type:
+          sIdx === 0 && !arr.some((x) => x.step_type === 'TRIGGER')
+            ? 'TRIGGER'
+            : s.step_type
+      }));
+
+    const actorIdSet = new Set(segSteps.map((s) => s.actor_id));
+    const segActors = allActors
+      .filter((a) => actorIdSet.has(a.id))
+      .map((a) => structuredClone(a));
+
+    const internalTransitions = allTransitions
+      .filter((t) => stepIdSet.has(t.from) && stepIdSet.has(t.to))
+      .map((t) => ({ ...t }));
+
+    // Asegurar conectividad secuencial mínima dentro del subproceso si las aristas originales saltaban entre subprocesos
+    for (let i = 0; i < segSteps.length - 1; i += 1) {
+      const curr = segSteps[i];
+      const next = segSteps[i + 1];
+      const hasOutgoing = internalTransitions.some((t) => t.from === curr.id);
+      if (!hasOutgoing) {
+        internalTransitions.push({ from: curr.id, to: next.id, condition: null });
+      }
+    }
+
+    const sessionId = segIdx === 0 && graph?.session_id && graph.session_id !== 'FIA-2026-INIT'
+      ? graph.session_id
+      : nextUniqueSessionId();
+
+    const stepArtifacts = Array.from(
+      new Set(
+        segSteps.flatMap((s) => (s.artifacts || []).map((a) =>
+          String(a).split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join('')
+        ))
+      )
+    );
+
+    const completeness = Math.min(
+      96,
+      Math.max(45, 25 + segActors.length * 10 + segSteps.length * 10 + (segSteps.some((s) => s.is_manual_bottleneck) ? 10 : 0))
+    );
+
+    return {
+      session_id: sessionId,
+      canvas_title: seg.title,
+      process_graph: {
+        session_id: sessionId,
+        phase: completeness >= 85 ? '5_synthesis' : completeness >= 68 ? '4_gaps_validation' : '3_handoffs_data',
+        completeness_score: completeness,
+        business_context: {
+          company_name: ctx.company_name || wsMeta.workspace_name || '',
+          industry: ctx.industry || 'servicios_generales',
+          macroprocess_category: seg.macroprocess_category || ctx.macroprocess_category || 'operativo_core',
+          process_name: seg.title
+        },
+        workspace_meta: {
+          ...wsMeta,
+          canvas_title: seg.title
+        },
+        actors: segActors,
+        steps: segSteps,
+        transitions: internalTransitions,
+        engineering_artifacts: {
+          detected_entities: stepArtifacts.length > 0 ? stepArtifacts : (graph?.engineering_artifacts?.detected_entities || []),
+          external_apis_needed: [...(graph?.engineering_artifacts?.external_apis_needed || [])]
+        }
+      }
+    };
+  });
+}

@@ -19,7 +19,8 @@ import {
   createInitialProcessGraph,
   extractWorkspaceMeta,
   generateFormaliaSessionId,
-  SDD_EXAMPLE_LOGISTICS_GRAPH
+  SDD_EXAMPLE_LOGISTICS_GRAPH,
+  segmentGraphIntoSubprocesses
 } from '../../../lib/formalia/schema';
 import { getAiDailyLimitForRole } from '../../../lib/formalia/blueprintSchema';
 import {
@@ -43,7 +44,8 @@ import {
   renameOrMoveFormaliaCanvas,
   deleteFormaliaCanvas,
   fetchFormaliaQuota,
-  applyManualGraphPatches
+  applyManualGraphPatches,
+  splitSessionIntoConciseCanvases
 } from '../../../services/formaliaService';
 import FormalIAChatPanel from './FormalIAChatPanel';
 import FormalIACanvasPanel from './FormalIACanvasPanel';
@@ -117,6 +119,7 @@ export default function FormalIAWorkspace({
   const [renameDraft, setRenameDraft] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [workspaceBusy, setWorkspaceBusy] = useState(false);
+  const [guestCanvases, setGuestCanvases] = useState([]);
   const prevPortalProjectRef = useRef(activeProjectId);
 
   // Hidrata sesión desde localStorage o inicia sesión remota tras montaje en cliente (SSR-safe)
@@ -271,6 +274,13 @@ export default function FormalIAWorkspace({
         if (!exists) return [normalized, ...prev];
         return prev.map((s) => (s.session_id === normalized.session_id ? normalized : s));
       });
+    } else if (guestCanvases.length > 0) {
+      const normalized = normalizeSessionWorkspace(session);
+      setGuestCanvases((prev) =>
+        prev.some((s) => s.session_id === normalized.session_id)
+          ? prev.map((s) => (s.session_id === normalized.session_id ? normalized : s))
+          : prev
+      );
     }
   }, [session, clientHydrated, isAuthenticated]);
 
@@ -478,6 +488,40 @@ export default function FormalIAWorkspace({
     setDiagramUpdatedBadge(false);
   };
 
+  const handleSplitIntoConciseCanvases = async (explicitSegments = null) => {
+    const baseGraph = session?.process_graph;
+    if (!baseGraph || (baseGraph.steps || []).length < 2) return;
+    setWorkspaceBusy(true);
+    setErrorMsg('');
+    try {
+      const splitSessions = await splitSessionIntoConciseCanvases({
+        session,
+        segments: explicitSegments,
+        currentUser
+      });
+      if (!splitSessions || splitSessions.length < 2) return;
+
+      const primary = splitSessions[0];
+      saveLocalFormaliaSession(primary);
+      setSession(primary);
+      setDiagramUpdatedBadge(true);
+
+      if (isAuthenticated) {
+        setSessionSaved(true);
+        const byId = new Map(accountSessions.map((s) => [s.session_id, s]));
+        splitSessions.forEach((s) => byId.set(s.session_id, s));
+        setAccountSessions(Array.from(byId.values()));
+        onSessionListChanged?.();
+      } else {
+        setGuestCanvases(splitSessions);
+      }
+    } catch (err) {
+      setErrorMsg(err?.message || 'No se pudo seccionar el flujo en lienzos concisos.');
+    } finally {
+      setWorkspaceBusy(false);
+    }
+  };
+
   const handleStartRenameCanvas = (canvasObj, e) => {
     e?.stopPropagation();
     const currentLabel =
@@ -559,6 +603,14 @@ export default function FormalIAWorkspace({
   };
 
   const handleSendMessage = async (text) => {
+    if (
+      /^(?:Seccionar ahora en lienzos independientes|Seccionar en lienzos independientes por proceso)$/i.test(String(text || '').trim()) &&
+      segmentGraphIntoSubprocesses(session.process_graph).length >= 2
+    ) {
+      await handleSplitIntoConciseCanvases();
+      return;
+    }
+
     setErrorMsg('');
     const effectiveSessionId =
       session.session_id && session.session_id !== 'FIA-2026-INIT'
@@ -617,6 +669,8 @@ export default function FormalIAWorkspace({
         content: res.assistant_message,
         quick_replies: res.quick_replies,
         graph_patch: res.graph_patch,
+        suggested_subprocesses: res.suggested_subprocesses || [],
+        split_recommended: Boolean(res.split_recommended),
         phase: res.phase,
         timestamp: new Date().toISOString()
       };
@@ -698,6 +752,7 @@ export default function FormalIAWorkspace({
     clearLocalFormaliaSession();
     setErrorMsg('');
     setDiagramUpdatedBadge(false);
+    setGuestCanvases([]);
     const keepWs = isAuthenticated && activeWorkspace;
     setSessionSaved(Boolean(keepWs));
     setSession({
@@ -1210,6 +1265,40 @@ export default function FormalIAWorkspace({
             </div>
           )}
 
+          {/* Barra de Lienzos Concisos para visitantes tras seccionar un flujo multi-proceso */}
+          {!isAuthenticated && guestCanvases.length >= 2 && (
+            <div className="px-3 sm:px-4 py-2 border-b border-[var(--border-subtle)] bg-[#1F2125] text-[#D9DADC] flex items-center gap-1.5 overflow-x-auto">
+              <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[#FFC93C] shrink-0 mr-1">
+                <Layers size={13} />
+                <span>Procesos Concisos ({guestCanvases.length}):</span>
+              </span>
+              {guestCanvases.map((canvasItem) => {
+                const isCurrentCanvas = canvasItem.session_id === session.session_id;
+                const canvasLabel =
+                  canvasItem.canvas_title ||
+                  canvasItem.process_graph?.business_context?.process_name ||
+                  'Proceso';
+                const canvasSteps = canvasItem.process_graph?.steps?.length || 0;
+                return (
+                  <button
+                    key={canvasItem.session_id}
+                    type="button"
+                    onClick={() => handleSwitchCanvas(canvasItem)}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] border text-xs transition-all shrink-0 cursor-pointer ${
+                      isCurrentCanvas
+                        ? 'bg-[#2B2D31] border-[#FFC93C] text-[#FFFFFF] shadow-xs'
+                        : 'bg-[#17191C] border-[#D9DADC]/15 text-[#9699A1] hover:border-[#D9DADC]/40 hover:text-[#D9DADC]'
+                    }`}
+                  >
+                    <span className={`w-1.5 h-1.5 rounded-full ${isCurrentCanvas ? 'bg-[#FFC93C]' : 'bg-[#6F737D]'}`} />
+                    <span className="font-medium max-w-[170px] truncate">{canvasLabel}</span>
+                    <span className="font-mono text-[10px] opacity-75">{canvasSteps}p</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {/* Pestañas Móviles (< 768px — SDD Criterio 5) */}
           <div className="grid grid-cols-2 md:hidden border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
             <button
@@ -1270,6 +1359,7 @@ export default function FormalIAWorkspace({
                 onLoadExample={handleLoadExample}
                 onSaveSession={!isPortalEmbedded ? () => setShowSaveModal(true) : undefined}
                 onOpenPortal={onOpenInPortal ? () => onOpenInPortal(session.process_graph) : undefined}
+                onSplitCanvases={handleSplitIntoConciseCanvases}
               />
             </div>
 
@@ -1284,6 +1374,11 @@ export default function FormalIAWorkspace({
                 messages={session.messages}
                 versions={session.versions || []}
                 generatedFiles={session.generated_files || []}
+                workspaceCanvases={
+                  isAuthenticated
+                    ? (activeWorkspaceCanvases.length > 0 ? activeWorkspaceCanvases : [session])
+                    : (guestCanvases.length > 0 ? guestCanvases : [session])
+                }
                 isExtracting={isExtracting}
                 isPortalEmbedded={isPortalEmbedded}
                 targetProjectName={targetProjectName}
@@ -1293,6 +1388,8 @@ export default function FormalIAWorkspace({
                 onRecordArtifact={handleRecordArtifact}
                 onRestoreVersion={handleRestoreVersion}
                 onManualPatch={handleManualPatch}
+                onSplitCanvases={handleSplitIntoConciseCanvases}
+                onSelectCanvas={handleSwitchCanvas}
               />
             </div>
 

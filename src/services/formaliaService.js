@@ -1,9 +1,11 @@
 import {
   applyGraphPatches,
+  buildSplitCanvasGraphs,
   createInitialProcessGraph,
   extractWorkspaceMeta,
   generateFormaliaSessionId,
-  normalizeWorkspaceMeta
+  normalizeWorkspaceMeta,
+  segmentGraphIntoSubprocesses
 } from '../lib/formalia/schema.js';
 import {
   ANON_SESSION_AI_LIMIT,
@@ -531,6 +533,8 @@ export async function sendFormaliaMessage({
       content: extraction.assistant_message,
       quick_replies: extraction.quick_replies,
       graph_patch: extraction.graph_patch,
+      suggested_subprocesses: extraction.suggested_subprocesses || [],
+      split_recommended: Boolean(extraction.split_recommended),
       phase: updatedGraph.phase,
       timestamp: new Date().toISOString()
     }
@@ -561,6 +565,8 @@ export async function sendFormaliaMessage({
     assistant_message: extraction.assistant_message,
     quick_replies: extraction.quick_replies,
     graph_patch: extraction.graph_patch,
+    suggested_subprocesses: extraction.suggested_subprocesses || [],
+    split_recommended: Boolean(extraction.split_recommended),
     completeness_score: updatedGraph.completeness_score,
     phase: updatedGraph.phase,
     turns_count: nextTurn,
@@ -1481,4 +1487,98 @@ function mergeArtifacts(a = [], b = []) {
   return Array.from(map.values()).sort(
     (x, y) => new Date(y.created_at || 0) - new Date(x.created_at || 0)
   );
+}
+
+/**
+ * Secciona una sesión monolítica en múltiples lienzos concisos dentro del mismo espacio de trabajo (0 turnos IA).
+ */
+export async function splitSessionIntoConciseCanvases({
+  session,
+  segments = null,
+  currentUser = null
+} = {}) {
+  if (!session?.process_graph) return [];
+  const resolvedSegments = Array.isArray(segments) && segments.length > 0
+    ? segments
+    : segmentGraphIntoSubprocesses(session.process_graph);
+  if (resolvedSegments.length < 2) return [normalizeSessionWorkspace(session)];
+
+  const splitGraphs = buildSplitCanvasGraphs(session.process_graph, resolvedSegments);
+  const wsMeta = extractWorkspaceMeta(session);
+  const nowIso = new Date().toISOString();
+  const isAuth = Boolean(currentUser && (currentUser.id || currentUser.email));
+  const userId = currentUser?.id && UUID_REGEX.test(String(currentUser.id)) ? String(currentUser.id) : session.user_id || null;
+  const userEmail = currentUser?.email ? String(currentUser.email).trim().toLowerCase() : session.user_email || null;
+  const userName = currentUser?.name || currentUser?.full_name || session.user_name || null;
+
+  const builtSessions = splitGraphs.map((item, idx) => {
+    const isPrimary = idx === 0 && item.session_id === session.session_id;
+    const baseVersions = isPrimary ? (session.versions || []) : [];
+    const baseFiles = isPrimary ? (session.generated_files || []) : [];
+    const { snapshot, pumlArtifact } = buildVersionSnapshot(
+      item.process_graph,
+      baseVersions,
+      `Seccionado en proceso conciso: ${item.canvas_title}`,
+      isPrimary ? (session.turns_count || 0) : 0
+    );
+
+    const splitNoticeMsg = {
+      id: `msg_${Date.now()}_split_${idx}`,
+      role: 'assistant',
+      content: `Proceso conciso "${item.canvas_title}" listo (${item.process_graph.steps.length} pasos en ${item.process_graph.actors.length} rol(es)). Sigue detallando o refinando este flujo sin mezclarlo con otras áreas.`,
+      quick_replies: [
+        `Agrega una validación o excepción en ${item.canvas_title}`,
+        '¿Qué cuello de botella ves en este subproceso?',
+        'Revisar historias de usuario de este lienzo'
+      ],
+      phase: item.process_graph.phase,
+      timestamp: nowIso
+    };
+
+    const nextMessages = isPrimary
+      ? [...(session.messages || []), splitNoticeMsg]
+      : [splitNoticeMsg];
+
+    const normalized = normalizeSessionWorkspace({
+      ...(isPrimary ? session : {}),
+      session_id: item.session_id,
+      workspace_id: wsMeta.workspace_id,
+      workspace_name: wsMeta.workspace_name,
+      project_id: wsMeta.project_id,
+      canvas_title: item.canvas_title,
+      process_name: item.canvas_title,
+      process_graph: item.process_graph,
+      messages: nextMessages,
+      turns_count: isPrimary ? (session.turns_count || 0) : 0,
+      max_turns: session.max_turns || getAiDailyLimitForRole(currentUser?.role, isAuth),
+      completeness_score: item.process_graph.completeness_score,
+      versions: [...baseVersions, snapshot],
+      generated_files: [...baseFiles.filter((f) => f.id !== pumlArtifact.id), pumlArtifact],
+      ...(userId ? { user_id: userId } : {}),
+      ...(userEmail ? { user_email: userEmail } : {}),
+      ...(userName ? { user_name: userName } : {}),
+      saved_to_account: Boolean(isAuth || session.saved_to_account),
+      created_at: isPrimary ? (session.created_at || nowIso) : nowIso,
+      updated_at: nowIso
+    });
+
+    if (typeof localStorage !== 'undefined') {
+      upsertSessionInLocalArchive(normalized);
+      if (idx === 0) saveLocalFormaliaSession(normalized);
+    }
+    return normalized;
+  });
+
+  if (typeof window !== 'undefined') {
+    await Promise.all(
+      builtSessions.map((sessObj) =>
+        (isAuth || sessObj.saved_to_account
+          ? syncLinkedFormaliaSession(sessObj)
+          : persistFormaliaSessionDraft(sessObj)
+        ).catch(() => null)
+      )
+    );
+  }
+
+  return builtSessions;
 }

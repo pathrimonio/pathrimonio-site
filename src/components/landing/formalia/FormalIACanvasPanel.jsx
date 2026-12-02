@@ -41,6 +41,7 @@ import {
   generateEngineeringHandoff,
   handoffStoriesToMarkdown
 } from '../../../lib/formalia/compilers';
+import { segmentGraphIntoSubprocesses } from '../../../lib/formalia/schema';
 import { exportDiagramAsPNG, exportDiagramAsPDF } from '../../../lib/formalia/diagramExport';
 import FormalIAEngineeringModal from './FormalIAEngineeringModal';
 
@@ -142,6 +143,14 @@ function ProcessStepNode({ data }) {
         {data.label}
       </p>
 
+      {data.showSubprocessBadge && data.subprocess && (
+        <div className="mb-1.5">
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[4px] bg-[var(--bg-page)] border border-[#FFC93C]/35 font-mono text-[9px] text-[var(--accent-text)] truncate max-w-full">
+            {data.subprocess}
+          </span>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-1">
         <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[4px] border text-[10px] font-medium ${ch.tone}`}>
           <ChannelIcon size={10} />
@@ -211,6 +220,7 @@ export default function FormalIACanvasPanel({
   messages = [],
   versions = [],
   generatedFiles = [],
+  workspaceCanvases = [],
   isExtracting = false,
   isPortalEmbedded = false,
   targetProjectName = '',
@@ -219,9 +229,12 @@ export default function FormalIACanvasPanel({
   onApplyToQuote,
   onRecordArtifact,
   onRestoreVersion,
-  onManualPatch
+  onManualPatch,
+  onSplitCanvases,
+  onSelectCanvas
 }) {
   const [activeView, setActiveView] = useState('swimlanes'); // 'swimlanes' | 'macro' | 'bottlenecks' | 'stories'
+  const [activeSubprocessFilter, setActiveSubprocessFilter] = useState('all');
   const [isExporting, setIsExporting] = useState(false);
   const [isEngineeringOpen, setIsEngineeringOpen] = useState(false);
   const [modalInitialTab, setModalInitialTab] = useState('plantuml');
@@ -238,10 +251,20 @@ export default function FormalIACanvasPanel({
   const canvasCaptureRef = useRef(null);
 
   const handoff = useMemo(() => generateEngineeringHandoff(graph), [graph]);
+  const detectedSegments = useMemo(() => segmentGraphIntoSubprocesses(graph), [graph]);
 
   useEffect(() => {
     setIsClientMounted(true);
   }, []);
+
+  useEffect(() => {
+    if (
+      activeSubprocessFilter !== 'all' &&
+      !detectedSegments.some((s) => s.id === activeSubprocessFilter)
+    ) {
+      setActiveSubprocessFilter('all');
+    }
+  }, [detectedSegments, activeSubprocessFilter]);
 
   const actors = graph?.actors || [];
   const steps = graph?.steps || [];
@@ -249,24 +272,129 @@ export default function FormalIACanvasPanel({
   const ctx = graph?.business_context || {};
   const eng = graph?.engineering_artifacts || {};
 
-  // Cálculo determinista de nodos y aristas React Flow (cero superposición)
+  const activeSegmentObj = useMemo(
+    () => (activeSubprocessFilter === 'all' ? null : detectedSegments.find((s) => s.id === activeSubprocessFilter) || null),
+    [activeSubprocessFilter, detectedSegments]
+  );
+
+  const visibleSteps = useMemo(() => {
+    if (!activeSegmentObj) return steps;
+    const idSet = new Set(activeSegmentObj.step_ids || []);
+    return steps.filter((s) => idSet.has(s.id));
+  }, [steps, activeSegmentObj]);
+
+  const visibleActors = useMemo(() => {
+    if (!activeSegmentObj) return actors;
+    const actorIds = new Set(visibleSteps.map((s) => s.actor_id));
+    const filtered = actors.filter((a) => actorIds.has(a.id));
+    return filtered.length > 0 ? filtered : actors;
+  }, [actors, visibleSteps, activeSegmentObj]);
+
+  const visibleTransitions = useMemo(() => {
+    if (!activeSegmentObj) return transitions;
+    const idSet = new Set(visibleSteps.map((s) => s.id));
+    return transitions.filter((t) => idSet.has(t.from) && idSet.has(t.to));
+  }, [transitions, visibleSteps, activeSegmentObj]);
+
+  // Cálculo determinista de nodos y aristas React Flow por columnas DAG + detección de colisión vertical
   const { flowNodes, flowEdges } = useMemo(() => {
-    const laneHeight = 140;
-    const laneGap = 12;
     const stepColWidth = 265;
     const leftColumnWidth = 220;
-    const totalLaneWidth = Math.max(820, leftColumnWidth + steps.length * stepColWidth + 80);
+    const laneGap = 12;
 
-    const actorIndexMap = new Map(actors.map((a, idx) => [a.id, idx]));
+    const visibleStepIds = new Set(visibleSteps.map((s) => s.id));
+    const colMap = new Map();
+    visibleSteps.forEach((s, i) => colMap.set(s.id, i));
+
+    // Calcular profundidad topológica para evitar estiramientos innecesarios cuando hay ramas paralelas
+    if (visibleTransitions.length > 0) {
+      const incomingCount = new Map(visibleSteps.map((s) => [s.id, 0]));
+      const outgoingMap = new Map();
+      visibleTransitions.forEach((t) => {
+        if (!visibleStepIds.has(t.from) || !visibleStepIds.has(t.to)) return;
+        incomingCount.set(t.to, (incomingCount.get(t.to) || 0) + 1);
+        if (!outgoingMap.has(t.from)) outgoingMap.set(t.from, []);
+        outgoingMap.get(t.from).push(t.to);
+      });
+
+      const depth = new Map();
+      const roots = visibleSteps.filter((s) => (incomingCount.get(s.id) || 0) === 0);
+      const queue = roots.length > 0 ? roots.map((r) => r.id) : visibleSteps.slice(0, 1).map((r) => r.id);
+      queue.forEach((id) => depth.set(id, 0));
+
+      let guard = 0;
+      while (queue.length > 0 && guard < visibleSteps.length * 4) {
+        guard += 1;
+        const curr = queue.shift();
+        const currD = depth.get(curr) || 0;
+        const nexts = outgoingMap.get(curr) || [];
+        nexts.forEach((nxt) => {
+          if ((depth.get(nxt) ?? -1) < currD + 1) {
+            depth.set(nxt, currD + 1);
+            queue.push(nxt);
+          }
+        });
+      }
+
+      if (depth.size > 0) {
+        let maxAssigned = Math.max(...depth.values());
+        visibleSteps.forEach((s) => {
+          if (depth.has(s.id)) {
+            colMap.set(s.id, depth.get(s.id));
+          } else {
+            maxAssigned += 1;
+            colMap.set(s.id, maxAssigned);
+          }
+        });
+      }
+    }
+
+    // Evitar colisiones en la misma (columna, carril) desplazando columnas posteriores o apilando suavemente
+    const occupiedCellCount = new Map();
+    const stepCoords = new Map();
+    visibleSteps.forEach((step) => {
+      const col = colMap.get(step.id) ?? 0;
+      const cellKey = `${step.actor_id}::${col}`;
+      const stackIdx = occupiedCellCount.get(cellKey) || 0;
+      occupiedCellCount.set(cellKey, stackIdx + 1);
+      stepCoords.set(step.id, { col, stackIdx });
+    });
+
+    const maxStackInLane = new Map();
+    visibleSteps.forEach((step) => {
+      const { stackIdx } = stepCoords.get(step.id);
+      const prev = maxStackInLane.get(step.actor_id) || 1;
+      maxStackInLane.set(step.actor_id, Math.max(prev, stackIdx + 1));
+    });
+
+    const maxCol = visibleSteps.reduce((acc, s) => Math.max(acc, stepCoords.get(s.id)?.col || 0), 0);
+    const totalLaneWidth = Math.max(820, leftColumnWidth + (maxCol + 1) * stepColWidth + 80);
+
+    const laneTopMap = new Map();
+    const laneHeightMap = new Map();
+    let currentY = 16;
+    visibleActors.forEach((actor) => {
+      const stacks = maxStackInLane.get(actor.id) || 1;
+      const h = Math.max(140, 128 * stacks + 16);
+      laneTopMap.set(actor.id, currentY);
+      laneHeightMap.set(actor.id, h);
+      currentY += h + laneGap;
+    });
+
     const nodes = [];
+    const showSubprocessBadge = detectedSegments.length >= 2 && activeSubprocessFilter === 'all';
+    const segByStepId = new Map();
+    detectedSegments.forEach((seg) => {
+      (seg.step_ids || []).forEach((id) => segByStepId.set(id, seg.title));
+    });
 
     // 1. Bandas de carriles por actor
-    actors.forEach((actor, laneIdx) => {
-      const stepsInLane = steps.filter((s) => s.actor_id === actor.id).length;
+    visibleActors.forEach((actor, laneIdx) => {
+      const stepsInLane = visibleSteps.filter((s) => s.actor_id === actor.id).length;
       nodes.push({
         id: `lane_${actor.id}`,
         type: 'swimlaneBand',
-        position: { x: 16, y: 16 + laneIdx * (laneHeight + laneGap) },
+        position: { x: 16, y: laneTopMap.get(actor.id) ?? 16 },
         draggable: false,
         selectable: false,
         zIndex: -1,
@@ -275,7 +403,7 @@ export default function FormalIACanvasPanel({
           actorType: actor.type,
           laneIndex: laneIdx,
           laneWidth: totalLaneWidth,
-          laneHeight,
+          laneHeight: laneHeightMap.get(actor.id) ?? 140,
           stepsCount: stepsInLane
         }
       });
@@ -296,18 +424,21 @@ export default function FormalIACanvasPanel({
     };
 
     // 2. Nodos de pasos dentro de su carril correspondiente
-    steps.forEach((step, idx) => {
-      const laneIdx = actorIndexMap.has(step.actor_id) ? actorIndexMap.get(step.actor_id) : 0;
+    visibleSteps.forEach((step, idx) => {
+      const laneTop = laneTopMap.get(step.actor_id) ?? 16;
+      const { col, stackIdx } = stepCoords.get(step.id) || { col: idx, stackIdx: 0 };
       nodes.push({
         id: step.id,
         type: 'processStep',
         position: {
-          x: leftColumnWidth + 24 + idx * stepColWidth,
-          y: 16 + laneIdx * (laneHeight + laneGap) + 16
+          x: leftColumnWidth + 24 + col * stepColWidth,
+          y: laneTop + 14 + stackIdx * 124
         },
         zIndex: 10,
         data: {
           ...step,
+          subprocess: step.subprocess || segByStepId.get(step.id) || null,
+          showSubprocessBadge,
           orderIndex: idx + 1,
           ...(onManualPatch ? { onQuickEditStep: openQuickEditStep, onQuickDeleteStep: quickDeleteStep } : {})
         }
@@ -315,7 +446,7 @@ export default function FormalIACanvasPanel({
     });
 
     // 3. Aristas secuenciales con etiquetas de condición
-    const edges = transitions.map((t, idx) => ({
+    const edges = visibleTransitions.map((t, idx) => ({
       id: `edge_${t.from}_${t.to}_${idx}`,
       source: t.from,
       target: t.to,
@@ -334,7 +465,7 @@ export default function FormalIACanvasPanel({
     }));
 
     return { flowNodes: nodes, flowEdges: edges };
-  }, [actors, steps, transitions]);
+  }, [visibleActors, visibleSteps, visibleTransitions, detectedSegments, activeSubprocessFilter]);
 
   const bottlenecks = useMemo(() => steps.filter((s) => s.is_manual_bottleneck), [steps]);
   const internalRolesCount = useMemo(
@@ -642,6 +773,60 @@ export default function FormalIACanvasPanel({
         </form>
       )}
 
+      {/* ── Barra de Segmentación y Seccionamiento en Procesos Concisos (0 turnos IA) ── */}
+      {(detectedSegments.length >= 2 || (activeView === 'swimlanes' && steps.length >= 6)) && (
+        <div
+          data-export-ignore="true"
+          className="px-4 py-2 border-b border-[#FFC93C]/35 bg-[#FFC93C]/8 flex flex-wrap items-center justify-between gap-2"
+        >
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--accent-text)] font-bold shrink-0 mr-1">
+              Subprocesos ({detectedSegments.length}):
+            </span>
+            <button
+              type="button"
+              onClick={() => setActiveSubprocessFilter('all')}
+              className={`px-2 py-0.5 rounded-[5px] text-[11px] font-medium whitespace-nowrap border transition-colors cursor-pointer ${
+                activeSubprocessFilter === 'all'
+                  ? 'bg-[#FFC93C] text-[#2B2D31] border-[#FFC93C] font-semibold'
+                  : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              Todos ({steps.length})
+            </button>
+            {detectedSegments.map((seg) => {
+              const active = activeSubprocessFilter === seg.id;
+              return (
+                <button
+                  key={seg.id}
+                  type="button"
+                  onClick={() => setActiveSubprocessFilter(seg.id)}
+                  className={`px-2 py-0.5 rounded-[5px] text-[11px] font-medium whitespace-nowrap border transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[#FFC93C] text-[#2B2D31] border-[#FFC93C] font-semibold'
+                      : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:border-[#FFC93C]/60 hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {seg.title} ({seg.steps?.length || seg.step_ids?.length || 0})
+                </button>
+              );
+            })}
+          </div>
+
+          {onSplitCanvases && detectedSegments.length >= 2 && (
+            <button
+              type="button"
+              onClick={() => onSplitCanvases(detectedSegments)}
+              title="Separa cada proceso conciso en su propio lienzo independiente dentro de este espacio (0 turnos IA)"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] bg-[#FFC93C] hover:bg-[#FFD561] text-[#2B2D31] text-[11px] font-bold shadow-xs transition-colors cursor-pointer shrink-0"
+            >
+              <Layers size={12} />
+              <span>Seccionar en {detectedSegments.length} lienzos</span>
+            </button>
+          )}
+        </div>
+      )}
+
       {/* ── Lienzo Central Vivo (Instantánea < 100ms entre vistas) ── */}
       <div
         ref={canvasCaptureRef}
@@ -751,20 +936,117 @@ export default function FormalIACanvasPanel({
               </div>
             </div>
 
-            {/* Nivel 2: Operativos (Core) */}
-            <div className="p-4 rounded-[10px] border-2 border-[#FFC93C] bg-[var(--accent-soft)]">
-              <div className="flex items-center justify-between gap-2 mb-3">
+            {/* Nivel 2: Operativos (Core) — Agrupados en Procesos Concisos */}
+            <div className="p-4 rounded-[10px] border-2 border-[#FFC93C] bg-[var(--accent-soft)] space-y-3">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-[var(--accent-text)] font-semibold">
                   2. Procesos Operativos (Core) — {ctx.process_name || 'Flujo Mapeado'}
                 </span>
-                <span className="text-[11px] font-mono text-[var(--text-secondary)]">
-                  {steps.length} eslabones detectados
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-mono text-[var(--text-secondary)]">
+                    {detectedSegments.length} {detectedSegments.length === 1 ? 'proceso' : 'procesos concisos'} · {steps.length} pasos
+                  </span>
+                  {onSplitCanvases && detectedSegments.length >= 2 && (
+                    <button
+                      type="button"
+                      onClick={() => onSplitCanvases(detectedSegments)}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] bg-[#FFC93C] hover:bg-[#FFD561] text-[#2B2D31] text-[10px] font-bold cursor-pointer"
+                    >
+                      <Layers size={11} />
+                      <span>Separar en lienzos</span>
+                    </button>
+                  )}
+                </div>
               </div>
+
+              {workspaceCanvases.length >= 2 && (
+                <div className="p-2.5 rounded-[8px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-2">
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+                    Lienzos Concisos del Espacio ({workspaceCanvases.length})
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    {workspaceCanvases.map((c) => {
+                      const isCurrent = c.session_id === graph?.session_id;
+                      const label = c.canvas_title || c.process_graph?.business_context?.process_name || 'Lienzo';
+                      const count = c.process_graph?.steps?.length || 0;
+                      const roleCount = c.process_graph?.actors?.length || 0;
+                      return (
+                        <button
+                          key={c.session_id}
+                          type="button"
+                          onClick={() => onSelectCanvas?.(c)}
+                          className={`text-left p-2.5 rounded-[7px] border transition-colors cursor-pointer ${
+                            isCurrent
+                              ? 'bg-[#FFC93C]/15 border-[#FFC93C] text-[var(--text-primary)]'
+                              : 'bg-[var(--bg-page)] border-[var(--border-subtle)] hover:border-[#FFC93C]/60 text-[var(--text-secondary)]'
+                          }`}
+                        >
+                          <div className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                            {label}
+                          </div>
+                          <div className="text-[10px] font-mono text-[var(--text-muted)] mt-0.5">
+                            {roleCount} roles · {count} pasos {isCurrent ? '· Activo' : ''}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {steps.length === 0 ? (
                 <p className="text-xs text-[var(--text-secondary)]">
-                  Describe el flujo operativo en el chat para ver la cadena de valor completa.
+                  Describe el flujo operativo en el chat para ver la cadena de valor seccionada en procesos concisos.
                 </p>
+              ) : detectedSegments.length >= 2 ? (
+                <div className="space-y-3">
+                  {detectedSegments.map((seg, sIdx) => (
+                    <div
+                      key={seg.id}
+                      className="p-3 rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-surface)] space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-2">
+                          <span className="px-2 py-0.5 rounded bg-[#FFC93C] text-[#2B2D31] font-mono text-[10px] font-bold">
+                            P{sIdx + 1}
+                          </span>
+                          <span className="text-xs font-semibold text-[var(--text-primary)]">
+                            {seg.title}
+                          </span>
+                        </div>
+                        <span className="text-[10px] font-mono text-[var(--text-muted)]">
+                          {seg.steps.length} pasos · {seg.actor_ids.length} rol(es)
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {seg.steps.map((s, idx) => {
+                          const actor = actors.find((a) => a.id === s.actor_id);
+                          return (
+                            <React.Fragment key={s.id}>
+                              <div
+                                className={`p-2.5 rounded-[7px] border min-w-[150px] flex-1 bg-[var(--bg-page)] ${
+                                  s.is_manual_bottleneck
+                                    ? 'border-[#FFC93C]'
+                                    : 'border-[var(--border-subtle)]'
+                                }`}
+                              >
+                                <div className="text-[10px] font-mono text-[var(--accent-text)] font-semibold mb-0.5">
+                                  {idx + 1}. {actor?.name || 'Operador'}
+                                </div>
+                                <div className="text-xs font-medium text-[var(--text-primary)] leading-snug">
+                                  {s.label}
+                                </div>
+                              </div>
+                              {idx < seg.steps.length - 1 && (
+                                <ArrowRight size={13} className="text-[var(--accent-text)] shrink-0 hidden sm:block" />
+                              )}
+                            </React.Fragment>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
               ) : (
                 <div className="flex flex-wrap items-center gap-2">
                   {steps.map((s, idx) => {
