@@ -9,6 +9,7 @@ export const SYSTEM_MODULES = [
   { id: 'interfaces', label: 'Interfaces de Software', icon: 'devices', badge: 'UI/UX', desc: 'Fichas de interfaces, mockups y puntos interactivos' },
   { id: 'formalia', label: 'FORMALIA (Flujos → HUs)', icon: 'auto_awesome', badge: 'IA', desc: 'Workspaces, lienzos permanentes, chats y solución web' },
   { id: 'pathcom', label: 'Pathcom & Market', icon: 'route', badge: 'OPS', desc: 'Consola Pathcom, registros cronológicos, Pathrimonio Market y aprobaciones' },
+  { id: 'inbox', label: 'Buzón de Proyecto', icon: 'inbox', badge: 'FEED', desc: 'Reportes de errores y sugerencias de usuarios por cada proyecto en desarrollo' },
   { id: 'implementationStatus', label: 'Estado de Solicitud & Diff', icon: 'fact_check', badge: 'SOL', desc: 'Seguimiento de revisión, pago, desarrollo y cambios post-envío' },
   { id: 'partnerPanel', label: 'Panel de Socio', icon: 'workspace_premium', badge: 'SOCIO', desc: 'Código de referido, Billetera de Créditos, proyectos, talleres y Pathway' },
   { id: 'presalesReview', label: 'Cotizaciones & Expedientes', icon: 'assignment_turned_in', badge: 'REV', desc: 'Cotizaciones entrantes, expedientes FORMALIA (JSON/.puml/web_blueprints) y revisiones' },
@@ -109,7 +110,7 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     badgeColor: 'bg-primary/20 text-primary border-primary/40',
     avatarBg: 'bg-primary',
     allowedTabs: [
-      'actors', 'stories', 'interfaces', 'formalia', 'pathcom', 'implementationStatus',
+      'actors', 'stories', 'interfaces', 'formalia', 'pathcom', 'inbox', 'implementationStatus',
       'partnerPanel', 'presalesReview', 'projectsManager', 'architecture', 'dataModel', 'files',
       'backlog', 'sprints', 'docs', 'settings'
     ],
@@ -141,7 +142,7 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     badgeColor: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40',
     avatarBg: 'bg-cyan-600',
     allowedTabs: [
-      'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'formalia', 'pathcom',
+      'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'formalia', 'pathcom', 'inbox',
       'architecture', 'dataModel', 'files', 'backlog', 'sprints', 'docs'
     ],
     actions: {
@@ -171,7 +172,7 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     color: 'text-emerald-400',
     badgeColor: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
     avatarBg: 'bg-emerald-600',
-    allowedTabs: ['actors', 'stories', 'interfaces', 'formalia', 'pathcom', 'implementationStatus', 'partnerPanel'],
+    allowedTabs: ['actors', 'stories', 'interfaces', 'formalia', 'pathcom', 'inbox', 'implementationStatus', 'partnerPanel'],
     actions: {
       canCreateRoles: true,
       canCreateStories: true,
@@ -197,7 +198,7 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     color: 'text-amber-400',
     badgeColor: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
     avatarBg: 'bg-amber-600',
-    allowedTabs: ['actors', 'stories', 'interfaces', 'formalia', 'pathcom', 'implementationStatus'],
+    allowedTabs: ['actors', 'stories', 'interfaces', 'formalia', 'pathcom', 'inbox', 'implementationStatus'],
     actions: {
       canCreateRoles: true,
       canCreateStories: true,
@@ -225,7 +226,7 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     badgeColor: 'bg-purple-500/20 text-purple-300 border-purple-500/40',
     avatarBg: 'bg-purple-500',
     allowedTabs: [
-      'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'formalia', 'pathcom',
+      'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'formalia', 'pathcom', 'inbox',
       'architecture', 'dataModel', 'files', 'backlog', 'sprints', 'docs'
     ],
     actions: {
@@ -256,7 +257,7 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     badgeColor: 'bg-blue-500/20 text-blue-300 border-blue-500/40',
     avatarBg: 'bg-blue-500',
     allowedTabs: [
-      'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'formalia', 'pathcom',
+      'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'formalia', 'pathcom', 'inbox',
       'architecture', 'dataModel', 'files', 'backlog', 'sprints', 'docs'
     ],
     actions: {
@@ -287,7 +288,7 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     badgeColor: 'bg-teal-500/20 text-teal-300 border-teal-500/40',
     avatarBg: 'bg-teal-500',
     allowedTabs: [
-      'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'formalia',
+      'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'formalia', 'inbox',
       'architecture', 'files', 'docs'
     ],
     actions: {

@@ -43,6 +43,7 @@
     { "source": "/api/v1/paths/logs", "destination": "/api/v1/pathcom?action=logs" },
     { "source": "/api/v1/market/paths/:id/validate", "destination": "/api/v1/pathcom?action=validate&id=:id" },
     { "source": "/api/v1/market/paths", "destination": "/api/v1/pathcom?action=market_list" },
+    { "source": "/api/v1/project-inbox", "destination": "/api/v1/pathcom?action=project_inbox" },
     { "source": "/((?!api/|assets/|archify/|legal/).*)", "destination": "/index.html" }
   ]
 }

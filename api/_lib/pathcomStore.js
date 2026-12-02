@@ -270,6 +270,7 @@ export function createMemoryPathcomRepo(seed = {}) {
   const queue = [...(seed.queue || [])];
   const chatHistory = [...(seed.chatHistory || [])];
   const formaliaSessions = [...(seed.formaliaSessions || [])];
+  const inboxItems = [...(seed.inboxItems || [])];
 
   return {
     async createPathLog(row) {
@@ -453,6 +454,56 @@ export function createMemoryPathcomRepo(seed = {}) {
     },
     async listChatMessages(userId) {
       return chatHistory.filter((m) => m.user_id === userId).slice(-30);
+    },
+    async listProjectInboxItems({ projectId = null, type = null, status = null } = {}) {
+      let filtered = [...inboxItems];
+      if (projectId && projectId !== 'all') {
+        filtered = filtered.filter((item) => item.project_id === projectId);
+      }
+      if (type && type !== 'all') {
+        filtered = filtered.filter((item) => item.type === type);
+      }
+      if (status && status !== 'all') {
+        filtered = filtered.filter((item) => item.status === status);
+      }
+      filtered.sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
+      return filtered;
+    },
+    async createProjectInboxItem(item) {
+      const nowIso = new Date().toISOString();
+      const row = {
+        ...item,
+        created_at: item.created_at || nowIso,
+        updated_at: item.updated_at || nowIso
+      };
+      inboxItems.unshift(row);
+      return row;
+    },
+    async updateProjectInboxItem(id, patch = {}) {
+      const idx = inboxItems.findIndex((item) => item.id === id);
+      if (idx === -1) return null;
+      inboxItems[idx] = {
+        ...inboxItems[idx],
+        ...patch,
+        updated_at: new Date().toISOString()
+      };
+      return inboxItems[idx];
+    },
+    async upvoteProjectInboxItem(id) {
+      const idx = inboxItems.findIndex((item) => item.id === id);
+      if (idx === -1) return null;
+      inboxItems[idx] = {
+        ...inboxItems[idx],
+        upvotes: Number(inboxItems[idx].upvotes || 0) + 1,
+        updated_at: new Date().toISOString()
+      };
+      return inboxItems[idx];
+    },
+    async deleteProjectInboxItem(id) {
+      const idx = inboxItems.findIndex((item) => item.id === id);
+      if (idx === -1) return false;
+      inboxItems.splice(idx, 1);
+      return true;
     }
   };
 }
@@ -923,6 +974,81 @@ export function getServerPathcomRepo() {
         if (!error && Array.isArray(data) && data.length > 0) return data;
       } catch (_) {}
       return fallbackMemoryRepo.listChatMessages(userId);
+    },
+
+    async listProjectInboxItems({ projectId = null, type = null, status = null } = {}) {
+      try {
+        let query = sb
+          .from('project_inbox_items')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (projectId && projectId !== 'all') query = query.eq('project_id', projectId);
+        if (type && type !== 'all') query = query.eq('type', type);
+        if (status && status !== 'all') query = query.eq('status', status);
+        const { data, error } = await query;
+        if (!error && Array.isArray(data)) return data;
+      } catch (_) {}
+      return fallbackMemoryRepo.listProjectInboxItems({ projectId, type, status });
+    },
+
+    async createProjectInboxItem(item) {
+      const savedMem = await fallbackMemoryRepo.createProjectInboxItem(item);
+      try {
+        const { data, error } = await sb
+          .from('project_inbox_items')
+          .insert(savedMem)
+          .select('*')
+          .single();
+        if (!error && data) return data;
+      } catch (_) {}
+      return savedMem;
+    },
+
+    async updateProjectInboxItem(id, patch = {}) {
+      await fallbackMemoryRepo.updateProjectInboxItem(id, patch);
+      try {
+        const nextPatch = { ...patch, updated_at: new Date().toISOString() };
+        const { data, error } = await sb
+          .from('project_inbox_items')
+          .update(nextPatch)
+          .eq('id', id)
+          .select('*')
+          .single();
+        if (!error && data) return data;
+      } catch (_) {}
+      return fallbackMemoryRepo.updateProjectInboxItem(id, patch);
+    },
+
+    async upvoteProjectInboxItem(id) {
+      try {
+        const { data: current } = await sb
+          .from('project_inbox_items')
+          .select('upvotes')
+          .eq('id', id)
+          .maybeSingle();
+        if (current) {
+          const { data, error } = await sb
+            .from('project_inbox_items')
+            .update({
+              upvotes: Number(current.upvotes || 0) + 1,
+              updated_at: new Date().toISOString()
+            })
+            .eq('id', id)
+            .select('*')
+            .single();
+          if (!error && data) return data;
+        }
+      } catch (_) {}
+      return fallbackMemoryRepo.upvoteProjectInboxItem(id);
+    },
+
+    async deleteProjectInboxItem(id) {
+      await fallbackMemoryRepo.deleteProjectInboxItem(id);
+      try {
+        const { error } = await sb.from('project_inbox_items').delete().eq('id', id);
+        if (!error) return true;
+      } catch (_) {}
+      return true;
     }
   };
 }

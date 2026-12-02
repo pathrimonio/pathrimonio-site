@@ -22,6 +22,7 @@ export default function Sidebar({
     { id: 'interfaces', label: 'Interfaces de Software', icon: 'devices', badge: 'UI/UX' },
     { id: 'formalia', label: 'FORMALIA (Flujos → HUs)', icon: 'auto_awesome', badge: 'IA' },
     { id: 'pathcom', label: 'Pathcom & Market', icon: 'route', badge: 'OPS' },
+    { id: 'inbox', label: 'Buzón de Proyecto', icon: 'inbox', badge: 'FEED' },
     { id: 'implementationStatus', label: 'Estado & Diffs Web', icon: 'rocket_launch', badge: 'DIFF' },
     { id: 'partnerPanel', label: 'Panel de Socio', icon: 'workspace_premium', badge: 'SOCIO' },
     { id: 'presalesReview', label: 'Preventa & Cotizaciones', icon: 'assignment_turned_in', badge: 'TECH' },
@@ -47,6 +48,42 @@ export default function Sidebar({
   const allowedTabs = roleConfig?.allowedTabs || ['actors', 'stories', 'interfaces', 'formalia', 'implementationStatus'];
 
   const navItems = allNavItems.filter(item => allowedTabs.includes(item.id));
+  const projectsManagerItem = navItems.find(item => item.id === 'projectsManager');
+  const mainNavItems = navItems.filter(item => item.id !== 'projectsManager');
+
+  const renderNavItem = (item) => {
+    const isActive = activeTab === item.id;
+    return (
+      <button
+        key={item.id}
+        onClick={() => {
+          onSelectTab(item.id);
+          if (window.innerWidth < 1024) setSidebarOpen(false);
+        }}
+        className={`flex items-center justify-between px-3 py-2 rounded font-space text-xs tracking-wide transition-all text-left ${
+          isActive
+            ? 'text-white bg-surface-container border-l-2 border-primary font-semibold shadow-sm'
+            : 'text-on-surface-variant hover:bg-surface-container-low hover:text-white'
+        }`}
+      >
+        <div className="flex items-center gap-x-2.5 min-w-0">
+          <span className={`material-symbols-outlined text-[18px] ${isActive ? 'text-primary' : ''}`}>
+            {item.icon}
+          </span>
+          <span className="truncate">{item.label}</span>
+        </div>
+        {item.badge && (
+          <span className={`px-1.5 py-0.2 rounded font-mono text-[9px] uppercase tracking-wider ${
+            isActive
+              ? 'bg-primary/20 text-primary border border-primary/40 font-bold'
+              : 'bg-surface-container-high text-on-surface-variant'
+          }`}>
+            {item.badge}
+          </span>
+        )}
+      </button>
+    );
+  };
 
   return (
     <>
@@ -87,6 +124,12 @@ export default function Sidebar({
             </button>
           </div>
 
+          {projectsManagerItem && (
+            <div className="pt-0.5">
+              {renderNavItem(projectsManagerItem)}
+            </div>
+          )}
+
           {/* Project Switcher Selector */}
           <div className="pt-0.5 pb-1">
             <ProjectSelector
@@ -111,39 +154,7 @@ export default function Sidebar({
             </div>
           )}
           <nav className="flex flex-col gap-y-1 pt-1">
-            {navItems.map((item) => {
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => {
-                    onSelectTab(item.id);
-                    if (window.innerWidth < 1024) setSidebarOpen(false);
-                  }}
-                  className={`flex items-center justify-between px-3 py-2 rounded font-space text-xs tracking-wide transition-all text-left ${
-                    isActive 
-                      ? 'text-white bg-surface-container border-l-2 border-primary font-semibold shadow-sm' 
-                      : 'text-on-surface-variant hover:bg-surface-container-low hover:text-white'
-                  }`}
-                >
-                  <div className="flex items-center gap-x-2.5 min-w-0">
-                    <span className={`material-symbols-outlined text-[18px] ${isActive ? 'text-primary' : ''}`}>
-                      {item.icon}
-                    </span>
-                    <span className="truncate">{item.label}</span>
-                  </div>
-                  {item.badge && (
-                    <span className={`px-1.5 py-0.2 rounded font-mono text-[9px] uppercase tracking-wider ${
-                      isActive 
-                        ? 'bg-primary/20 text-primary border border-primary/40 font-bold' 
-                        : 'bg-surface-container-high text-on-surface-variant'
-                    }`}>
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+            {mainNavItems.map(renderNavItem)}
           </nav>
         </div>
 

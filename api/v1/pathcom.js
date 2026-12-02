@@ -4,6 +4,7 @@ import {
   filterVisibleSiteProjects
 } from '../../src/lib/pathcom/rbacPolicy.js';
 import { executePathcomTool } from '../../src/lib/pathcom/toolExecutor.js';
+import { validateInboxPayload } from '../../src/lib/projectInbox.js';
 import {
   getServerPathcomRepo,
   loadPathcomFeatureFlags,
@@ -23,6 +24,7 @@ function resolveRouteAction(req) {
   if (/\/logs$/.test(cleanUrl)) return 'logs';
   if (/\/validate$/.test(cleanUrl)) return 'validate';
   if (/\/market\/paths$/.test(cleanUrl)) return 'market_list';
+  if (/\/project-inbox$/.test(cleanUrl)) return 'project_inbox';
   return 'market_list';
 }
 
@@ -326,6 +328,73 @@ export default async function handler(req, res) {
       messages,
       feature_flags: featureFlags
     });
+  }
+
+  // 10. GET/POST/PATCH/DELETE /api/v1/project-inbox
+  if (action === 'project_inbox') {
+    if (req.method === 'GET') {
+      const projectId = req.query?.project_id || 'all';
+      const type = req.query?.type || 'all';
+      const status = req.query?.status || 'all';
+      const items = await repo.listProjectInboxItems({ projectId, type, status });
+      return res.status(200).json({ items });
+    }
+
+    if (req.method === 'POST') {
+      const validation = validateInboxPayload({
+        ...body,
+        reporter_user_id: actor.authenticated ? actor.userId : (body.reporter_user_id || null),
+        reporter_name: body.reporter_name || (actor.authenticated ? actor.userName : ''),
+        reporter_email: body.reporter_email || (actor.authenticated ? actor.userEmail : ''),
+        reporter_role: body.reporter_role || (actor.authenticated ? actor.roleCode : 'external_user')
+      });
+      if (!validation.ok) {
+        return res.status(400).json({ error: validation.error });
+      }
+      const created = await repo.createProjectInboxItem(validation.value);
+      return res.status(201).json({ status: 'ok', item: created });
+    }
+
+    if (req.method === 'PATCH') {
+      const itemId = String(body.id || req.query?.id || '').trim();
+      if (!itemId) {
+        return res.status(400).json({ error: 'Falta el id del registro del buzón.' });
+      }
+      if (body.action === 'upvote') {
+        const updated = await repo.upvoteProjectInboxItem(itemId);
+        if (!updated) return res.status(404).json({ error: 'Registro no encontrado.' });
+        return res.status(200).json({ status: 'ok', item: updated });
+      }
+      const isStaff = actor.roleCode === 'admin' || actor.roleCode === 'collaborator';
+      if (!isStaff) {
+        return res.status(403).json({ error: 'Solo colaboradores o administradores pueden gestionar el estado del buzón.' });
+      }
+      const patch = {};
+      if (body.status) patch.status = String(body.status).trim();
+      if (body.staff_response !== undefined) {
+        patch.staff_response = body.staff_response ? String(body.staff_response).trim() : null;
+      }
+      patch.reviewed_by = actor.userName || actor.userEmail || 'Staff Pathrimonio';
+      patch.reviewed_at = new Date().toISOString();
+      const updated = await repo.updateProjectInboxItem(itemId, patch);
+      if (!updated) return res.status(404).json({ error: 'Registro no encontrado.' });
+      return res.status(200).json({ status: 'ok', item: updated });
+    }
+
+    if (req.method === 'DELETE') {
+      const isStaff = actor.roleCode === 'admin' || actor.roleCode === 'collaborator';
+      if (!isStaff) {
+        return res.status(403).json({ error: 'Solo colaboradores o administradores pueden eliminar ítems del buzón.' });
+      }
+      const itemId = String(req.query?.id || body.id || '').trim();
+      if (!itemId) {
+        return res.status(400).json({ error: 'Falta el id del registro.' });
+      }
+      await repo.deleteProjectInboxItem(itemId);
+      return res.status(200).json({ status: 'ok', deleted: itemId });
+    }
+
+    return res.status(405).json({ error: 'Method not allowed' });
   }
 
   return res.status(404).json({ error: 'Acción de Pathcom no encontrada.' });

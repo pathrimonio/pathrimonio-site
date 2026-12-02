@@ -99,6 +99,8 @@ import ImplementationTrackerView from './components/portal/ImplementationTracker
 import PartnerDashboardView from './components/portal/PartnerDashboardView';
 import CollaboratorPresalesView from './components/portal/CollaboratorPresalesView';
 import ProjectsManagementView from './components/portal/ProjectsManagementView';
+import ProjectInboxView from './components/portal/ProjectInboxView';
+import PublicProjectInboxPage from './components/portal/PublicProjectInboxPage';
 import { compileProcessToPortalBundle } from './lib/formalia/compilers';
 import {
   clearLocalFormaliaSession,
@@ -215,7 +217,9 @@ function AppContent({ initialPath = '/' }) {
         ? 'formalia'
         : initialCleanPath === '/pathcom'
           ? 'pathcom'
-          : 'landing'
+          : initialCleanPath === '/buzon' || initialCleanPath.startsWith('/buzon/')
+            ? 'inbox'
+            : 'landing'
   );
   const [preloadedFormaliaData, setPreloadedFormaliaData] = useState(null);
   const [pricingConfig, setPricingConfig] = useState(DEFAULT_PRICING_CONFIG);
@@ -633,6 +637,8 @@ function AppContent({ initialPath = '/' }) {
       } else if (cleanPath === '/pathcom') {
         setCurrentView('pathcom');
         syncSeoHead('/pathcom');
+      } else if (cleanPath === '/buzon' || cleanPath.startsWith('/buzon/')) {
+        setCurrentView('inbox');
       } else {
         setCurrentView('landing');
         syncSeoHead('/');
@@ -1079,6 +1085,9 @@ function AppContent({ initialPath = '/' }) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else if (cleanPath === '/pathcom') {
       setCurrentView('pathcom');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else if (cleanPath === '/buzon' || cleanPath.startsWith('/buzon/')) {
+      setCurrentView('inbox');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
       setCurrentView('landing');
@@ -2609,6 +2618,22 @@ function AppContent({ initialPath = '/' }) {
       )}
 
       {/* ══════════════════════════════════════════
+          VIEW: PUBLIC PROJECT INBOX (/buzon/:projectId)
+      ══════════════════════════════════════════ */}
+      {currentView === 'inbox' && (
+        <PublicProjectInboxPage
+          projects={projects}
+          initialProjectId={currentPath.startsWith('/buzon/') ? decodeURIComponent(currentPath.slice('/buzon/'.length)) : ''}
+          currentUser={currentUser}
+          onNavigateHome={() => navigateToPath('/')}
+          onOpenPortal={(pid) => {
+            if (pid) setActiveProjectId(pid);
+            navigateToPortal('login', 'inbox');
+          }}
+        />
+      )}
+
+      {/* ══════════════════════════════════════════
           VIEW: PORTAL — LOGIN GATE
       ══════════════════════════════════════════ */}
       {currentView === 'portal' && !authReady && (
@@ -2978,6 +3003,16 @@ function AppContent({ initialPath = '/' }) {
                       onSiteProjectsChange={(list) =>
                         setPublishedSiteProjects((list || []).filter((p) => p.is_published))
                       }
+                      onNotify={notify}
+                    />
+                  )}
+                  {activePortalTab === 'inbox' && (
+                    <ProjectInboxView
+                      activeProject={activeProject}
+                      activeProjectId={activeProjectId}
+                      projects={visibleProjects}
+                      currentUser={currentUser}
+                      isStaff={isStaffUser}
                       onNotify={notify}
                     />
                   )}
