@@ -271,6 +271,11 @@ export function createMemoryPathcomRepo(seed = {}) {
   const chatHistory = [...(seed.chatHistory || [])];
   const formaliaSessions = [...(seed.formaliaSessions || [])];
   const inboxItems = [...(seed.inboxItems || [])];
+  const portalProjects = [...(seed.portalProjects || [])];
+  const portalActors = [...(seed.portalActors || [])];
+  const portalStories = [...(seed.portalStories || [])];
+  const portalInterfaces = [...(seed.portalInterfaces || [])];
+  const portalDataModels = [...(seed.portalDataModels || [])];
 
   return {
     async createPathLog(row) {
@@ -504,6 +509,110 @@ export function createMemoryPathcomRepo(seed = {}) {
       if (idx === -1) return false;
       inboxItems.splice(idx, 1);
       return true;
+    },
+    async listPortalWorkspaceSnapshot({ projectId = 'all', actor = null } = {}) {
+      const isStaff = ['collaborator', 'admin'].includes(actor?.roleCode);
+      const cleanEmail = actor?.userEmail ? String(actor.userEmail).trim().toLowerCase() : '';
+      const allowedProjects = isStaff
+        ? portalProjects
+        : portalProjects.filter(
+            (p) =>
+              (cleanEmail && String(p.owner_email || '').toLowerCase() === cleanEmail) ||
+              (cleanEmail && String(p.client || '').toLowerCase() === cleanEmail) ||
+              (Array.isArray(p.memberIds) && actor?.userId && p.memberIds.includes(actor.userId)) ||
+              (projectId !== 'all' && String(p.id) === String(projectId) && p.owner_user_id === actor?.userId)
+          );
+
+      const allowedIds = new Set(allowedProjects.map((p) => String(p.id)));
+      const inScope = (row) => {
+        const pid = String(row.projectId ?? row.project_id ?? '');
+        if (!isStaff && allowedIds.size > 0 && !allowedIds.has(pid)) return false;
+        if (!isStaff && allowedIds.size === 0 && portalProjects.length > 0) return false;
+        if (projectId && projectId !== 'all') return pid === String(projectId);
+        return true;
+      };
+
+      const formaliaList = await this.listFormaliaSessionsSummary({
+        mineOnly: !isStaff,
+        userId: actor?.userId || null,
+        userEmail: actor?.userEmail || null
+      });
+
+      return {
+        projects:
+          projectId && projectId !== 'all'
+            ? allowedProjects.filter((p) => String(p.id) === String(projectId))
+            : allowedProjects,
+        actors: portalActors.filter(inScope),
+        stories: portalStories.filter(inScope),
+        interfaces: portalInterfaces.filter(inScope),
+        dataModels: portalDataModels.filter(inScope),
+        formaliaSessions: formaliaList,
+        pathLogs: await this.listPathLogs({
+          userId: isStaff ? null : actor?.userId || null,
+          order: 'desc'
+        }),
+        marketPaths: await this.listMarketPaths({
+          includeDraftsForUserId: isStaff ? '__ALL__' : actor?.userId || null
+        }),
+        inboxItems: inboxItems.filter(inScope)
+      };
+    },
+    async upsertActorRecord(actorPayload) {
+      const idx = portalActors.findIndex((a) => a.id === actorPayload.id);
+      const saved = {
+        ...actorPayload,
+        permissionLevel: actorPayload.permissionLevel || actorPayload.permission_level || 'Operación Estándar',
+        systemAreas: actorPayload.systemAreas || actorPayload.system_areas || [],
+        avatarIcon: actorPayload.avatarIcon || 'person',
+        color: actorPayload.color || 'cyan',
+        status: actorPayload.status || 'Activo'
+      };
+      if (idx >= 0) portalActors[idx] = { ...portalActors[idx], ...saved };
+      else portalActors.push(saved);
+      return saved;
+    },
+    async bindInterfaceDataUsage(binding) {
+      const iface = portalInterfaces.find((i) => String(i.id) === String(binding.interfaceId));
+      if (iface) {
+        const current = Array.isArray(iface.dataUsage) ? iface.dataUsage : [];
+        const exists = current.some(
+          (u) =>
+            String(u.tableName || u.table_name).toLowerCase() === String(binding.tableName).toLowerCase() &&
+            String(u.attribute || u.attribute_name).toLowerCase() === String(binding.attribute).toLowerCase()
+        );
+        if (!exists) {
+          iface.dataUsage = [
+            ...current,
+            {
+              key: `${binding.dataModelId || binding.tableName}:${binding.attributeId || binding.attribute}`,
+              tableId: binding.dataModelId || null,
+              tableName: binding.tableName,
+              tableLabel: binding.tableLabel || binding.tableName,
+              schema: binding.schema || 'public',
+              attribute: binding.attribute,
+              type: binding.type || 'TEXT',
+              isPrimary: Boolean(binding.isPrimary),
+              foreignKey: binding.foreignKey || null
+            }
+          ];
+        }
+      }
+      return { ...binding, interfaceTitle: iface?.title || binding.interfaceId };
+    },
+    async applyDataModelAttributeFix(fix) {
+      const model = portalDataModels.find((m) => String(m.id) === String(fix.dataModelId));
+      if (model) {
+        const attrs = Array.isArray(model.attributes) ? model.attributes : [];
+        model.attributes = attrs.map((a) => {
+          if (String(a.name).toLowerCase() !== String(fix.attribute).toLowerCase() && String(a.id) !== String(fix.attribute)) {
+            return a;
+          }
+          if (fix.fixType === 'set_primary_key') return { ...a, isPrimary: true, isNullable: false };
+          return { ...a, foreignKey: fix.foreignKey || a.foreignKey };
+        });
+      }
+      return model || { id: fix.dataModelId, tableName: fix.dataModelId };
     }
   };
 }
@@ -1049,6 +1158,293 @@ export function getServerPathcomRepo() {
         if (!error) return true;
       } catch (_) {}
       return true;
+    },
+
+    async listPortalWorkspaceSnapshot({ projectId = 'all', actor = null } = {}) {
+      const isStaff = ['collaborator', 'admin'].includes(actor?.roleCode);
+      const cleanEmail = actor?.userEmail ? String(actor.userEmail).trim().toLowerCase() : '';
+
+      try {
+        const [projRes, membersRes] = await Promise.all([
+          sb.from('projects').select('*').order('name', { ascending: true }),
+          actor?.userId
+            ? sb.from('project_members').select('project_id, user_id, role').eq('user_id', actor.userId)
+            : Promise.resolve({ data: [] })
+        ]);
+
+        const allProjects = projRes.data || [];
+        const memberSet = new Set((membersRes.data || []).map((m) => String(m.project_id)));
+        const accessibleProjects = isStaff
+          ? allProjects
+          : allProjects.filter(
+              (p) =>
+                memberSet.has(String(p.id)) ||
+                (cleanEmail && String(p.owner_email || '').toLowerCase() === cleanEmail) ||
+                (cleanEmail && String(p.client || '').toLowerCase() === cleanEmail)
+            );
+
+        const targetProjectIds =
+          projectId && projectId !== 'all'
+            ? accessibleProjects.filter((p) => String(p.id) === String(projectId)).map((p) => String(p.id))
+            : accessibleProjects.map((p) => String(p.id));
+
+        if (!isStaff && targetProjectIds.length === 0) {
+          return fallbackMemoryRepo.listPortalWorkspaceSnapshot({ projectId, actor });
+        }
+
+        const applyProjectFilter = (query) => {
+          if (projectId && projectId !== 'all') return query.eq('project_id', projectId);
+          if (!isStaff && targetProjectIds.length > 0) return query.in('project_id', targetProjectIds);
+          return query;
+        };
+
+        const [actorsRes, storiesRes, ifacesRes, modelsRes] = await Promise.all([
+          applyProjectFilter(sb.from('actors').select('*')),
+          applyProjectFilter(sb.from('stories').select('id, project_id, module, priority, status, role, action, benefit')),
+          applyProjectFilter(
+            sb
+              .from('interfaces')
+              .select('id, project_id, number, title, full_name, module, status, platform, objective, content, rules, linked_story_id, interface_roles(*), interface_data_usage(*)')
+          ),
+          applyProjectFilter(
+            sb
+              .from('data_models')
+              .select('id, project_id, table_name, name, module, storage_target, status, description, linked_story_id, linked_interface_id, data_model_attributes(*)')
+          )
+        ]);
+
+        const mappedInterfaces = (ifacesRes.data || []).map((row) => ({
+          id: row.id,
+          projectId: row.project_id,
+          number: row.number,
+          title: row.title,
+          fullName: row.full_name,
+          module: row.module,
+          status: row.status,
+          platform: row.platform,
+          fields: {
+            objetivo: row.objective,
+            contenido: row.content,
+            reglas: row.rules
+          },
+          roles: (row.interface_roles || [])
+            .slice()
+            .sort((a, b) => (a.position || 0) - (b.position || 0))
+            .map((r) => r.role_name),
+          linkedStory: row.linked_story_id,
+          dataUsage: (row.interface_data_usage || [])
+            .slice()
+            .sort((a, b) => (a.position || 0) - (b.position || 0))
+            .map((u) => ({
+              key: `${u.data_model_id || u.table_name}:${u.attribute_id || u.attribute_name}`,
+              tableId: u.data_model_id,
+              tableName: u.table_name,
+              tableLabel: u.table_label,
+              schema: u.schema_name,
+              attribute: u.attribute_name,
+              type: u.data_type,
+              isPrimary: Boolean(u.is_primary),
+              foreignKey: u.foreign_key
+            }))
+        }));
+
+        const mappedModels = (modelsRes.data || []).map((row) => ({
+          id: row.id,
+          projectId: row.project_id,
+          tableName: row.table_name,
+          name: row.name,
+          module: row.module,
+          storageTarget: row.storage_target,
+          status: row.status,
+          description: row.description,
+          linkedStory: row.linked_story_id,
+          linkedInterface: row.linked_interface_id,
+          attributes: (row.data_model_attributes || [])
+            .slice()
+            .sort((a, b) => (a.position || 0) - (b.position || 0))
+            .map((a) => ({
+              id: a.id,
+              name: a.name,
+              type: a.data_type,
+              isPrimary: Boolean(a.is_primary),
+              isNullable: Boolean(a.is_nullable),
+              isUnique: Boolean(a.is_unique),
+              foreignKey: a.foreign_key,
+              description: a.description
+            }))
+        }));
+
+        const [formaliaSessions, pathLogs, marketPaths, inboxItems] = await Promise.all([
+          this.listFormaliaSessionsSummary({
+            mineOnly: !isStaff,
+            userId: actor?.userId || null,
+            userEmail: actor?.userEmail || null
+          }),
+          this.listPathLogs({ userId: isStaff ? null : actor?.userId || null, order: 'desc' }),
+          this.listMarketPaths({ includeDraftsForUserId: isStaff ? '__ALL__' : actor?.userId || null }),
+          this.listProjectInboxItems({ projectId: projectId || 'all' })
+        ]);
+
+        return {
+          projects:
+            projectId && projectId !== 'all'
+              ? accessibleProjects.filter((p) => String(p.id) === String(projectId))
+              : accessibleProjects,
+          actors: (actorsRes.data || []).map((a) => ({
+            id: a.id,
+            projectId: a.project_id,
+            name: a.name,
+            category: a.category,
+            description: a.description,
+            permissionLevel: a.permission_level,
+            systemAreas: a.system_areas || [],
+            assignedWorker: a.assigned_worker,
+            assignedWorkerName: a.assigned_worker_name,
+            status: a.status
+          })),
+          stories: (storiesRes.data || []).map((s) => ({
+            id: s.id,
+            projectId: s.project_id,
+            module: s.module,
+            priority: s.priority,
+            status: s.status,
+            role: s.role,
+            action: s.action,
+            benefit: s.benefit
+          })),
+          interfaces: mappedInterfaces,
+          dataModels: mappedModels,
+          formaliaSessions,
+          pathLogs,
+          marketPaths,
+          inboxItems
+        };
+      } catch (_) {}
+      return fallbackMemoryRepo.listPortalWorkspaceSnapshot({ projectId, actor });
+    },
+
+    async upsertActorRecord(actorPayload, actor) {
+      const isStaff = ['collaborator', 'admin'].includes(actor?.roleCode);
+      if (!isStaff && actor?.userId) {
+        try {
+          const { data: member } = await sb
+            .from('project_members')
+            .select('project_id')
+            .eq('project_id', actorPayload.projectId)
+            .eq('user_id', actor.userId)
+            .maybeSingle();
+          const { data: proj } = await sb
+            .from('projects')
+            .select('id, client')
+            .eq('id', actorPayload.projectId)
+            .maybeSingle();
+          const cleanEmail = actor?.userEmail ? String(actor.userEmail).toLowerCase() : '';
+          if (!member && String(proj?.client || '').toLowerCase() !== cleanEmail) {
+            return { rbac_denied: true, error: 'Solo puedes gestionar roles en proyectos donde eres miembro o propietario.' };
+          }
+        } catch (_) {}
+      }
+
+      const memSaved = await fallbackMemoryRepo.upsertActorRecord(actorPayload);
+      try {
+        const row = {
+          id: actorPayload.id,
+          project_id: actorPayload.projectId,
+          name: actorPayload.name,
+          category: actorPayload.category || 'Operativo',
+          avatar_icon: actorPayload.avatarIcon || 'badge',
+          color: actorPayload.color || 'cyan',
+          description: actorPayload.description || '',
+          permission_level: actorPayload.permissionLevel || 'Operación Estándar',
+          system_areas: Array.isArray(actorPayload.systemAreas) ? actorPayload.systemAreas : [],
+          status: actorPayload.status || 'Activo'
+        };
+        const { data, error } = await sb.from('actors').upsert(row, { onConflict: 'id' }).select('*').single();
+        if (!error && data) {
+          return {
+            ...memSaved,
+            id: data.id,
+            projectId: data.project_id,
+            name: data.name
+          };
+        }
+      } catch (_) {}
+      return memSaved;
+    },
+
+    async bindInterfaceDataUsage(binding, actor) {
+      const memBound = await fallbackMemoryRepo.bindInterfaceDataUsage(binding);
+      try {
+        const { data: iface } = await sb
+          .from('interfaces')
+          .select('id, project_id, title')
+          .eq('id', binding.interfaceId)
+          .maybeSingle();
+
+        if (iface) {
+          const isStaff = ['collaborator', 'admin'].includes(actor?.roleCode);
+          if (!isStaff && actor?.userId) {
+            const { data: member } = await sb
+              .from('project_members')
+              .select('project_id')
+              .eq('project_id', iface.project_id)
+              .eq('user_id', actor.userId)
+              .maybeSingle();
+            if (!member) {
+              return { rbac_denied: true, error: 'No tienes acceso de edición sobre esta interfaz.' };
+            }
+          }
+
+          const { data: existingRows } = await sb
+            .from('interface_data_usage')
+            .select('position')
+            .eq('interface_id', iface.id);
+          const nextPos = Array.isArray(existingRows) ? existingRows.length : 0;
+
+          await sb.from('interface_data_usage').upsert(
+            {
+              interface_id: iface.id,
+              data_model_id: binding.dataModelId || null,
+              attribute_id: binding.attributeId || binding.attribute,
+              schema_name: binding.schema || 'public',
+              table_name: binding.tableName,
+              table_label: binding.tableLabel || binding.tableName,
+              attribute_name: binding.attribute,
+              data_type: binding.type || 'TEXT',
+              is_primary: Boolean(binding.isPrimary),
+              foreign_key: binding.foreignKey || null,
+              position: nextPos
+            },
+            { onConflict: 'interface_id,schema_name,table_name,attribute_name' }
+          );
+          return { ...memBound, interfaceTitle: iface.title };
+        }
+      } catch (_) {}
+      return memBound;
+    },
+
+    async applyDataModelAttributeFix(fix) {
+      const memRes = await fallbackMemoryRepo.applyDataModelAttributeFix(fix);
+      try {
+        const { data: model } = await sb
+          .from('data_models')
+          .select('id, table_name')
+          .eq('id', fix.dataModelId)
+          .maybeSingle();
+        if (model) {
+          const patch =
+            fix.fixType === 'set_primary_key'
+              ? { is_primary: true, is_nullable: false }
+              : { foreign_key: fix.foreignKey };
+          await sb
+            .from('data_model_attributes')
+            .update(patch)
+            .eq('data_model_id', fix.dataModelId)
+            .eq('name', fix.attribute);
+          return { ...memRes, tableName: model.table_name };
+        }
+      } catch (_) {}
+      return memRes;
     }
   };
 }

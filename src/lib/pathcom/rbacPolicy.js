@@ -150,6 +150,38 @@ export const PATHCOM_TOOL_REGISTRY = {
         description: 'Extensión desacoplada reservada para fase futura.'
       }
     }
+  },
+  sdd_intelligence_tool: {
+    name: 'sdd_intelligence_tool',
+    domain: 'intelligence',
+    featureFlag: null,
+    label: 'Inteligencia SDD, Roles, Vistas, Datos y BI',
+    operations: {
+      analyze_workspace_intelligence: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description:
+          'Audita roles y actores, redundancias entre vistas UI, datos importantes ocultos en interfaces, modelado de datos e inteligencia de negocios.'
+      },
+      register_missing_actor: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description:
+          'Crea la ficha formal en Actores & Roles para un rol detectado en interfaces o historias.'
+      },
+      bind_data_to_interface: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description:
+          'Vincula una columna registrada del modelado de datos dentro de interface_data_usage para mostrarla en la vista.'
+      },
+      apply_data_model_fix: {
+        allowedRoles: ['collaborator', 'admin'],
+        requiresApproval: false,
+        description:
+          'Aplica correcciones estructurales (PK o FK inferida) sobre atributos del modelado de datos.'
+      }
+    }
   }
 };
 
@@ -323,6 +355,12 @@ export function getQuickActionsForRole(roleCode = 'guest') {
 
   if (safeRole === 'partner') {
     return [
+      {
+        id: 'qa_intel_audit',
+        label: 'Auditar roles, vistas y datos',
+        prompt:
+          'Analiza roles, redundancias en vistas, datos sin mostrar en interfaces, modelado de datos e inteligencia de negocios'
+      },
       ...memberActions,
       {
         id: 'qa_pathway',
@@ -335,6 +373,17 @@ export function getQuickActionsForRole(roleCode = 'guest') {
 
   if (['collaborator', 'admin'].includes(safeRole)) {
     return [
+      {
+        id: 'qa_intel_audit',
+        label: 'Auditar roles, vistas y datos',
+        prompt:
+          'Analiza roles, redundancias en vistas, datos sin mostrar en interfaces, modelado de datos e inteligencia de negocios'
+      },
+      {
+        id: 'qa_intel_bi',
+        label: 'KPIs e Inteligencia de Negocios',
+        prompt: 'Dame el diagnóstico de inteligencia de negocios, KPIs clave y brechas de datos en interfaces'
+      },
       {
         id: 'qa_draft',
         label: 'Crear borrador CMS',
@@ -350,5 +399,14 @@ export function getQuickActionsForRole(roleCode = 'guest') {
     ];
   }
 
-  return [...memberActions, ...base];
+  return [
+    {
+      id: 'qa_intel_audit',
+      label: 'Auditar roles, vistas y datos',
+      prompt:
+        'Analiza roles, redundancias en vistas, datos sin mostrar en interfaces, modelado de datos e inteligencia de negocios'
+    },
+    ...memberActions,
+    ...base
+  ];
 }

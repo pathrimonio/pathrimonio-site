@@ -20,6 +20,8 @@ const ROLE_DISPLAY = {
  */
 export default function PathcomChatWidget({
   currentUser = null,
+  activeProjectId = null,
+  workspaceData = null,
   onOpenFullPathcom,
   onSiteProjectsChange
 }) {
@@ -95,7 +97,10 @@ export default function PathcomChatWidget({
 
     setChatBusy(true);
     try {
-      const res = await sendPathcomChat(text, currentUser);
+      const res = await sendPathcomChat(text, currentUser, {
+        projectId: activeProjectId,
+        workspaceData
+      });
       setMessages((prev) => [
         ...prev,
         {

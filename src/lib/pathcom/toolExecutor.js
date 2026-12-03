@@ -3,6 +3,7 @@ import {
   canExecutePathcomTool,
   filterVisibleSiteProjects
 } from './rbacPolicy.js';
+import { runPathcomWorkspaceIntelligence } from './intelligenceAnalyzer.js';
 
 export function isValidIanaTimeZone(tz) {
   if (!tz || typeof tz !== 'string') return 'America/Lima';
@@ -214,6 +215,9 @@ export async function executePathcomTool({
   }
   if (toolName === 'pathway_bridge_tool') {
     return handlePathwayBridgeTool({ actor: safeActor, operation, args, repo });
+  }
+  if (toolName === 'sdd_intelligence_tool') {
+    return handleSddIntelligenceTool({ actor: safeActor, operation, args, repo });
   }
 
   return {
@@ -815,4 +819,212 @@ async function handlePathwayBridgeTool({ actor, operation, args, repo }) {
   }
 
   return { ok: false, code: 'UNKNOWN_OPERATION', tool_name: 'pathway_bridge_tool', operation, error: 'Operación no soportada.' };
+}
+
+async function handleSddIntelligenceTool({ actor, operation, args, repo }) {
+  if (operation === 'analyze_workspace_intelligence') {
+    const projectId = args.project_id ? String(args.project_id).trim() : 'all';
+    const focus = ['roles', 'views', 'data_visibility', 'data_model', 'bi', 'all'].includes(args.focus)
+      ? args.focus
+      : 'all';
+
+    const snapshot = repo.listPortalWorkspaceSnapshot
+      ? await repo.listPortalWorkspaceSnapshot({ projectId, actor })
+      : {
+          projects: [],
+          actors: [],
+          stories: [],
+          interfaces: [],
+          dataModels: [],
+          formaliaSessions: [],
+          pathLogs: [],
+          marketPaths: [],
+          inboxItems: []
+        };
+
+    const report = runPathcomWorkspaceIntelligence({
+      projectId,
+      ...snapshot
+    });
+
+    const summary =
+      `Auditoría Pathcom (${report.scopeLabel}): Salud global ${report.businessIntelligence.globalScore}/100 · ` +
+      `Roles ${report.rolesGovernance.rolesHealthScore}% (${report.rolesGovernance.ghostRoles.length} sin ficha, ${report.rolesGovernance.orphanActors.length} sin asignación) · ` +
+      `Eficiencia Vistas ${report.viewRedundancies.viewsEfficiencyScore}% (${report.viewRedundancies.redundantPairs.length} redundancias) · ` +
+      `Datos visibles en UI ${report.dataVisibility.dataCoveragePct}% (${report.dataVisibility.unexposedCount} pendientes) · ` +
+      `Modelo de Datos ${report.dataModelHealth.schemaHealthScore}% (${report.dataModelHealth.inferredMissingForeignKeys.length} FKs por vincular).`;
+
+    return {
+      ok: true,
+      tool_name: 'sdd_intelligence_tool',
+      operation,
+      summary,
+      data: {
+        focus,
+        report
+      }
+    };
+  }
+
+  if (operation === 'register_missing_actor') {
+    const name = String(args.name || args.role_name || '').trim();
+    const projectId = String(args.project_id || '').trim();
+    if (!name || !projectId) {
+      return {
+        ok: false,
+        code: 'VALIDATION_ERROR',
+        tool_name: 'sdd_intelligence_tool',
+        operation,
+        error: 'Se requieren project_id y name para registrar la ficha formal del rol.'
+      };
+    }
+
+    if (!repo.upsertActorRecord) {
+      return {
+        ok: false,
+        code: 'UNSUPPORTED_REPO',
+        tool_name: 'sdd_intelligence_tool',
+        operation,
+        error: 'El repositorio actual no soporta escritura directa de actores.'
+      };
+    }
+
+    const saved = await repo.upsertActorRecord(
+      {
+        id: args.id || makeId('ACT').slice(0, 14),
+        projectId,
+        name,
+        category: args.category || 'Operativo',
+        permissionLevel: args.permission_level || 'Operación Estándar',
+        systemAreas: Array.isArray(args.system_areas) ? args.system_areas : [],
+        description: args.description || `Rol formalizado desde auditoría Pathcom (${name}).`,
+        status: 'Activo'
+      },
+      actor
+    );
+
+    if (saved?.rbac_denied) {
+      return {
+        ok: false,
+        rbac_denied: true,
+        code: 'RBAC_FORBIDDEN',
+        tool_name: 'sdd_intelligence_tool',
+        operation,
+        error: saved.error || 'No tienes permiso para modificar actores en este proyecto.'
+      };
+    }
+
+    return {
+      ok: true,
+      tool_name: 'sdd_intelligence_tool',
+      operation,
+      summary: `Rol "${saved.name}" registrado formalmente en Actores & Roles (${saved.projectId || projectId}).`,
+      data: { actor: saved }
+    };
+  }
+
+  if (operation === 'bind_data_to_interface') {
+    const interfaceId = String(args.interface_id || '').trim();
+    const tableName = String(args.table_name || '').trim();
+    const attribute = String(args.attribute || '').trim();
+    if (!interfaceId || !tableName || !attribute) {
+      return {
+        ok: false,
+        code: 'VALIDATION_ERROR',
+        tool_name: 'sdd_intelligence_tool',
+        operation,
+        error: 'Se requieren interface_id, table_name y attribute para vincular datos en la interfaz.'
+      };
+    }
+
+    if (!repo.bindInterfaceDataUsage) {
+      return {
+        ok: false,
+        code: 'UNSUPPORTED_REPO',
+        tool_name: 'sdd_intelligence_tool',
+        operation,
+        error: 'El repositorio actual no soporta vinculación de datos en interfaces.'
+      };
+    }
+
+    const bound = await repo.bindInterfaceDataUsage(
+      {
+        interfaceId,
+        dataModelId: args.data_model_id || null,
+        attributeId: args.attribute_id || attribute,
+        schema: args.schema || 'public',
+        tableName,
+        tableLabel: args.table_label || tableName,
+        attribute,
+        type: args.data_type || 'TEXT',
+        isPrimary: Boolean(args.is_primary),
+        foreignKey: args.foreign_key || null
+      },
+      actor
+    );
+
+    if (bound?.rbac_denied) {
+      return {
+        ok: false,
+        rbac_denied: true,
+        code: 'RBAC_FORBIDDEN',
+        tool_name: 'sdd_intelligence_tool',
+        operation,
+        error: bound.error || 'No tienes permiso para editar esta interfaz.'
+      };
+    }
+
+    return {
+      ok: true,
+      tool_name: 'sdd_intelligence_tool',
+      operation,
+      summary: `Campo "${tableName}.${attribute}" vinculado a la interfaz ${bound.interfaceTitle || interfaceId}.`,
+      data: { binding: bound }
+    };
+  }
+
+  if (operation === 'apply_data_model_fix') {
+    const dataModelId = String(args.data_model_id || '').trim();
+    const attribute = String(args.attribute || '').trim();
+    const fixType = String(args.fix_type || 'set_foreign_key').trim();
+    if (!dataModelId || !attribute) {
+      return {
+        ok: false,
+        code: 'VALIDATION_ERROR',
+        tool_name: 'sdd_intelligence_tool',
+        operation,
+        error: 'Se requieren data_model_id y attribute.'
+      };
+    }
+
+    if (!repo.applyDataModelAttributeFix) {
+      return {
+        ok: false,
+        code: 'UNSUPPORTED_REPO',
+        tool_name: 'sdd_intelligence_tool',
+        operation,
+        error: 'El repositorio actual no soporta edición directa del modelado de datos.'
+      };
+    }
+
+    const updated = await repo.applyDataModelAttributeFix(
+      {
+        dataModelId,
+        attribute,
+        fixType,
+        foreignKey: args.foreign_key || null
+      },
+      actor
+    );
+
+    return {
+      ok: true,
+      tool_name: 'sdd_intelligence_tool',
+      operation,
+      summary: `Corrección "${fixType}" aplicada sobre ${updated.tableName || dataModelId}.${attribute}.`,
+      data: { model: updated }
+    };
+  }
+
+  return { ok: false, code: 'UNKNOWN_OPERATION', tool_name: 'sdd_intelligence_tool', operation, error: 'Operación no soportada.' };
 }

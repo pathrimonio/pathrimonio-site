@@ -9,6 +9,7 @@ import {
   formatPathTimestamp,
   normalizeFormaliaCanvasSummary
 } from '../lib/pathcom/toolExecutor.js';
+import { runPathcomWorkspaceIntelligence } from '../lib/pathcom/intelligenceAnalyzer.js';
 import { runPathcomAgentTurn } from '../lib/pathcom/agentEngine.js';
 
 const LOCAL_PATHCOM_STATE_KEY = 'pathcom_workspace_state_v1';
@@ -573,24 +574,33 @@ export async function fetchPathcomBootstrap(currentUser) {
   }
 }
 
-export async function sendPathcomChat(message, currentUser) {
+export async function sendPathcomChat(message, currentUser, options = {}) {
   const actor = buildClientActor(currentUser);
   const clientTimezone = detectBrowserTimezone();
+  const projectId = options?.projectId || null;
   try {
     return await apiFetchJson('/api/v1/pathcom/chat', {
       method: 'POST',
-      body: JSON.stringify({ message, client_timezone: clientTimezone })
+      body: JSON.stringify({
+        message,
+        client_timezone: clientTimezone,
+        ...(projectId ? { project_id: projectId } : {})
+      })
     });
   } catch (err) {
     if (err?.status === 400 || err?.status === 403 || err?.status === 429) throw err;
     const localRepo = createLocalBrowserRepo();
+    if (options?.workspaceData) {
+      localRepo.listPortalWorkspaceSnapshot = async () => options.workspaceData;
+    }
     const res = await runPathcomAgentTurn({
       message,
       actor,
       repo: localRepo,
       featureFlags: DEFAULT_PATHCOM_MODULE_FLAGS,
       clientTimezone,
-      history: await localRepo.listChatMessages(actor.userId)
+      history: await localRepo.listChatMessages(actor.userId),
+      contextProjectId: projectId
     });
     return { actor, ...res };
   }
@@ -709,4 +719,34 @@ export async function resolvePathcomApproval({ id, status, review_note = '' }, c
   }
 }
 
-export { formatPathTimestamp, DEFAULT_PATHCOM_MODULE_FLAGS };
+export async function fetchPathcomIntelligence(currentUser, { projectId = 'all', focus = 'all', workspaceData = null } = {}) {
+  const actor = buildClientActor(currentUser);
+  if (!actor.authenticated) {
+    const err = new Error('Inicia sesión para consultar el diagnóstico SDD y de Inteligencia de Negocios.');
+    err.status = 403;
+    throw err;
+  }
+
+  if (workspaceData && Array.isArray(workspaceData.interfaces) && Array.isArray(workspaceData.dataModels)) {
+    return {
+      focus,
+      report: runPathcomWorkspaceIntelligence({
+        projectId,
+        ...workspaceData
+      }),
+      source: 'workspace_live'
+    };
+  }
+
+  const params = new URLSearchParams({ project_id: projectId, focus });
+  return apiFetchJson(`/api/v1/pathcom/intelligence?${params.toString()}`, { method: 'GET' });
+}
+
+export async function applyPathcomIntelligenceAction(payload, currentUser) {
+  return apiFetchJson('/api/v1/pathcom/intelligence', {
+    method: 'POST',
+    body: JSON.stringify(payload || {})
+  });
+}
+
+export { formatPathTimestamp, DEFAULT_PATHCOM_MODULE_FLAGS, runPathcomWorkspaceIntelligence };

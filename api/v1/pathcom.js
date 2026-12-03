@@ -25,6 +25,7 @@ function resolveRouteAction(req) {
   if (/\/validate$/.test(cleanUrl)) return 'validate';
   if (/\/market\/paths$/.test(cleanUrl)) return 'market_list';
   if (/\/project-inbox$/.test(cleanUrl)) return 'project_inbox';
+  if (/\/intelligence$/.test(cleanUrl)) return 'intelligence';
   return 'market_list';
 }
 
@@ -66,7 +67,8 @@ export default async function handler(req, res) {
       repo,
       featureFlags,
       clientTimezone,
-      history
+      history,
+      contextProjectId: body.project_id || null
     });
 
     if (Array.isArray(turnResult.attempt_logs)) {
@@ -392,6 +394,49 @@ export default async function handler(req, res) {
       }
       await repo.deleteProjectInboxItem(itemId);
       return res.status(200).json({ status: 'ok', deleted: itemId });
+    }
+
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
+
+  // 11. GET / POST /api/v1/pathcom/intelligence
+  if (action === 'intelligence') {
+    if (req.method === 'GET') {
+      const result = await executePathcomTool({
+        actor,
+        toolName: 'sdd_intelligence_tool',
+        operation: 'analyze_workspace_intelligence',
+        args: {
+          project_id: req.query?.project_id || 'all',
+          focus: req.query?.focus || 'all'
+        },
+        repo,
+        featureFlags
+      });
+      if (!result.ok) {
+        return res.status(result.rbac_denied ? 403 : 400).json(result);
+      }
+      return res.status(200).json(result.data);
+    }
+
+    if (req.method === 'POST') {
+      const op = String(body.operation || 'register_missing_actor');
+      const allowedOps = new Set(['register_missing_actor', 'bind_data_to_interface', 'apply_data_model_fix']);
+      if (!allowedOps.has(op)) {
+        return res.status(400).json({ error: 'Operación de inteligencia SDD no soportada.' });
+      }
+      const result = await executePathcomTool({
+        actor,
+        toolName: 'sdd_intelligence_tool',
+        operation: op,
+        args: body,
+        repo,
+        featureFlags
+      });
+      if (!result.ok) {
+        return res.status(result.rbac_denied ? 403 : 400).json(result);
+      }
+      return res.status(200).json({ ok: true, summary: result.summary, ...result.data });
     }
 
     return res.status(405).json({ error: 'Method not allowed' });

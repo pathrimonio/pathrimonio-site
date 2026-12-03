@@ -1875,6 +1875,86 @@ function AppContent({ initialPath = '/' }) {
         return pId === effectiveScopedProjectId;
       });
 
+  const pathcomWorkspaceData = useMemo(
+    () => ({
+      activeProjectId: activeProject?.id || activeProjectId,
+      projects: visibleProjects,
+      actors,
+      stories,
+      interfaces,
+      dataModels
+    }),
+    [activeProject?.id, activeProjectId, visibleProjects, actors, stories, interfaces, dataModels]
+  );
+
+  const handleRegisterActorFromPathcom = (suggestedActor) => {
+    const newActor = {
+      id: `ACT-${Date.now().toString().slice(-4)}`,
+      projectId: suggestedActor.projectId,
+      name: suggestedActor.name,
+      category: suggestedActor.category || 'Operativo',
+      avatarIcon: 'badge',
+      color: 'cyan',
+      description: suggestedActor.description || `Rol formalizado desde Pathcom (${suggestedActor.name}).`,
+      permissionLevel: suggestedActor.permissionLevel || 'Operación Estándar',
+      systemAreas: Array.isArray(suggestedActor.systemAreas) ? suggestedActor.systemAreas : [],
+      status: 'Activo',
+      createdAt: new Date().toISOString().split('T')[0],
+      isPrimaryRole: false
+    };
+    handleSaveActor(newActor);
+    notify(`Rol "${newActor.name}" registrado en Actores & Roles.`);
+    return newActor;
+  };
+
+  const handleBindDataFromPathcom = (fieldWithTarget) => {
+    const target = interfaces.find((i) => String(i.id) === String(fieldWithTarget.targetInterfaceId));
+    if (!target) return;
+    const currentUsage = Array.isArray(target.dataUsage) ? target.dataUsage : [];
+    const exists = currentUsage.some(
+      (u) =>
+        String(u.tableName || '').toLowerCase() === String(fieldWithTarget.tableName || '').toLowerCase() &&
+        String(u.attribute || '').toLowerCase() === String(fieldWithTarget.attribute || '').toLowerCase()
+    );
+    if (exists) {
+      notify(`"${fieldWithTarget.tableName}.${fieldWithTarget.attribute}" ya está vinculado en "${target.title}".`);
+      return;
+    }
+    const nextUsage = [
+      ...currentUsage,
+      {
+        key: `${fieldWithTarget.dataModelId || fieldWithTarget.tableName}:${fieldWithTarget.attributeId || fieldWithTarget.attribute}`,
+        tableId: fieldWithTarget.dataModelId || null,
+        tableName: fieldWithTarget.tableName,
+        tableLabel: fieldWithTarget.tableLabel || fieldWithTarget.tableName,
+        schema: 'public',
+        attribute: fieldWithTarget.attribute,
+        type: fieldWithTarget.dataType || 'TEXT',
+        isPrimary: Boolean(fieldWithTarget.isPrimary),
+        foreignKey: fieldWithTarget.foreignKey || null
+      }
+    ];
+    handleUpdateInterface({ ...target, dataUsage: nextUsage });
+  };
+
+  const handleFixDataModelFromPathcom = (fixPayload) => {
+    const model = dataModels.find((m) => String(m.id) === String(fixPayload.dataModelId));
+    if (!model) return;
+    const nextAttrs = (model.attributes || []).map((attr) => {
+      if (
+        String(attr.name || '').toLowerCase() !== String(fixPayload.attribute || '').toLowerCase() &&
+        String(attr.id || '') !== String(fixPayload.attribute || '')
+      ) {
+        return attr;
+      }
+      if (fixPayload.fixType === 'set_primary_key') {
+        return { ...attr, isPrimary: true, isNullable: false };
+      }
+      return { ...attr, foreignKey: fixPayload.foreignKey || attr.foreignKey };
+    });
+    handleUpdateTable({ ...model, attributes: nextAttrs });
+  };
+
   // Diffs post-envío en vivo respecto al snapshot enviado desde "Implementar en solución web"
   const activeImplementationRequest = useMemo(() => {
     return (
@@ -3000,6 +3080,11 @@ function AppContent({ initialPath = '/' }) {
                   {activePortalTab === 'pathcom' && (
                     <PathcomConsole
                       currentUser={currentUser}
+                      workspaceData={pathcomWorkspaceData}
+                      onNavigatePortalTab={(tabId) => setActivePortalTab(tabId)}
+                      onRegisterActorFromPathcom={handleRegisterActorFromPathcom}
+                      onBindDataFromPathcom={handleBindDataFromPathcom}
+                      onFixDataModelFromPathcom={handleFixDataModelFromPathcom}
                       onOpenPortal={() => navigateToPortal('login', 'pathcom')}
                       onSiteProjectsChange={(list) =>
                         setPublishedSiteProjects((list || []).filter((p) => p.is_published))
@@ -3237,6 +3322,8 @@ function AppContent({ initialPath = '/' }) {
       {showPortalChatWidget && (
         <PathcomChatWidget
           currentUser={currentUser}
+          activeProjectId={activeProject?.id || activeProjectId}
+          workspaceData={pathcomWorkspaceData}
           onOpenFullPathcom={() => setActivePortalTab('pathcom')}
           onSiteProjectsChange={(list) =>
             setPublishedSiteProjects((list || []).filter((p) => p.is_published))

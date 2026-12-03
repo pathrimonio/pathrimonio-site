@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Bot,
   Clock,
@@ -9,13 +9,16 @@ import {
   Plus,
   Smartphone,
   ArrowLeft,
-  Lock
+  Lock,
+  BarChart3
 } from 'lucide-react';
 import {
   DEFAULT_PATHCOM_MODULE_FLAGS,
+  applyPathcomIntelligenceAction,
   createManualPathLog,
   detectBrowserTimezone,
   fetchPathcomBootstrap,
+  fetchPathcomIntelligence,
   resolvePathcomApproval,
   sendPathcomChat,
   submitSiteProjectCms,
@@ -26,6 +29,7 @@ import PathTimeline from './PathTimeline';
 import PathMarketView from './PathMarketView';
 import PathcomApprovalsQueue from './PathcomApprovalsQueue';
 import PathcomChatPanel from './PathcomChatPanel';
+import PathcomIntelligenceView from './PathcomIntelligenceView';
 
 const ROLE_DISPLAY = {
   guest: 'Visitante',
@@ -38,6 +42,11 @@ const ROLE_DISPLAY = {
 export default function PathcomConsole({
   currentUser = null,
   isStandalonePage = false,
+  workspaceData = null,
+  onNavigatePortalTab,
+  onRegisterActorFromPathcom,
+  onBindDataFromPathcom,
+  onFixDataModelFromPathcom,
   onBackHome,
   onOpenPortal,
   onSiteProjectsChange,
@@ -52,6 +61,11 @@ export default function PathcomConsole({
   const [marketPaths, setMarketPaths] = useState([]);
   const [siteProjects, setSiteProjects] = useState([]);
   const [approvals, setApprovals] = useState([]);
+  const [selectedIntelProjectId, setSelectedIntelProjectId] = useState(
+    workspaceData?.activeProjectId || 'all'
+  );
+  const [intelligenceReport, setIntelligenceReport] = useState(null);
+  const [intelLoading, setIntelLoading] = useState(false);
 
   // Chat input
   const [promptInput, setPromptInput] = useState('');
@@ -108,9 +122,58 @@ export default function PathcomConsole({
     }
   };
 
+  const enrichedWorkspaceData = useMemo(() => {
+    if (!workspaceData) return null;
+    return {
+      ...workspaceData,
+      pathLogs: logs,
+      marketPaths
+    };
+  }, [workspaceData, logs, marketPaths]);
+
+  const loadIntelligence = async (projectScope = selectedIntelProjectId) => {
+    if (!currentUser) {
+      setIntelligenceReport(null);
+      return;
+    }
+    setIntelLoading(true);
+    try {
+      const res = await fetchPathcomIntelligence(currentUser, {
+        projectId: projectScope || 'all',
+        focus: 'all',
+        workspaceData: enrichedWorkspaceData
+      });
+      setIntelligenceReport(res?.report || null);
+    } catch (_) {
+      setIntelligenceReport(null);
+    } finally {
+      setIntelLoading(false);
+    }
+  };
+
   useEffect(() => {
     loadBootstrap();
   }, [currentUser?.email, currentUser?.role]);
+
+  useEffect(() => {
+    if (workspaceData?.activeProjectId && selectedIntelProjectId !== workspaceData.activeProjectId) {
+      setSelectedIntelProjectId(workspaceData.activeProjectId);
+    }
+  }, [workspaceData?.activeProjectId]);
+
+  useEffect(() => {
+    loadIntelligence(selectedIntelProjectId);
+  }, [
+    currentUser?.email,
+    currentUser?.role,
+    selectedIntelProjectId,
+    workspaceData?.actors,
+    workspaceData?.stories,
+    workspaceData?.interfaces,
+    workspaceData?.dataModels,
+    logs.length,
+    marketPaths.length
+  ]);
 
   const handleSendChat = async (textOverride = null) => {
     const text = String(textOverride ?? promptInput).trim();
@@ -126,7 +189,10 @@ export default function PathcomConsole({
     setMessages((prev) => [...prev, userBubble]);
     setChatBusy(true);
     try {
-      const res = await sendPathcomChat(text, currentUser);
+      const res = await sendPathcomChat(text, currentUser, {
+        projectId: selectedIntelProjectId,
+        workspaceData: enrichedWorkspaceData
+      });
       setMessages((prev) => [
         ...prev,
         {
@@ -243,8 +309,90 @@ export default function PathcomConsole({
     await loadBootstrap();
   };
 
+  const handleRegisterMissingActor = async (ghost) => {
+    try {
+      if (onRegisterActorFromPathcom) {
+        await onRegisterActorFromPathcom(ghost.suggestedActor);
+      } else {
+        await applyPathcomIntelligenceAction(
+          {
+            operation: 'register_missing_actor',
+            project_id: ghost.projectId,
+            name: ghost.roleName,
+            category: ghost.suggestedActor?.category || 'Operativo',
+            permission_level: ghost.suggestedActor?.permissionLevel || 'Operación Estándar',
+            system_areas: ghost.suggestedActor?.systemAreas || [],
+            description: ghost.suggestedActor?.description
+          },
+          currentUser
+        );
+        onNotify?.(`Rol "${ghost.roleName}" registrado en Actores & Roles.`);
+      }
+      await loadIntelligence(selectedIntelProjectId);
+    } catch (err) {
+      onNotify?.(err?.message || 'No se pudo crear la ficha del rol.');
+    }
+  };
+
+  const handleBindDataField = async (fieldWithTarget) => {
+    try {
+      if (onBindDataFromPathcom) {
+        await onBindDataFromPathcom(fieldWithTarget);
+      } else {
+        await applyPathcomIntelligenceAction(
+          {
+            operation: 'bind_data_to_interface',
+            interface_id: fieldWithTarget.targetInterfaceId,
+            data_model_id: fieldWithTarget.dataModelId,
+            attribute_id: fieldWithTarget.attributeId,
+            table_name: fieldWithTarget.tableName,
+            table_label: fieldWithTarget.tableLabel,
+            attribute: fieldWithTarget.attribute,
+            data_type: fieldWithTarget.dataType,
+            is_primary: fieldWithTarget.isPrimary,
+            foreign_key: fieldWithTarget.foreignKey
+          },
+          currentUser
+        );
+        onNotify?.(`Campo "${fieldWithTarget.tableName}.${fieldWithTarget.attribute}" vinculado a la interfaz.`);
+      }
+      await loadIntelligence(selectedIntelProjectId);
+    } catch (err) {
+      onNotify?.(err?.message || 'No se pudo vincular el campo a la interfaz.');
+    }
+  };
+
+  const handleApplySchemaFix = async (fixPayload) => {
+    try {
+      if (onFixDataModelFromPathcom) {
+        await onFixDataModelFromPathcom(fixPayload);
+      } else {
+        await applyPathcomIntelligenceAction(
+          {
+            operation: 'apply_data_model_fix',
+            data_model_id: fixPayload.dataModelId,
+            attribute: fixPayload.attribute,
+            fix_type: fixPayload.fixType,
+            foreign_key: fixPayload.foreignKey
+          },
+          currentUser
+        );
+        onNotify?.(`Relación estructural actualizada en ${fixPayload.attribute}.`);
+      }
+      await loadIntelligence(selectedIntelProjectId);
+    } catch (err) {
+      onNotify?.(err?.message || 'No se pudo aplicar la mejora en el modelado de datos.');
+    }
+  };
+
+  const priorityCount = intelligenceReport?.priorityActions?.length || 0;
   const navTabs = [
     { id: 'console', label: 'Consola Pathcom', icon: Bot },
+    {
+      id: 'intelligence',
+      label: `Inteligencia & Gobernanza${priorityCount ? ` (${priorityCount})` : ''}`,
+      icon: BarChart3
+    },
     { id: 'timeline', label: `Línea de Tiempo (${logs.length})`, icon: Clock },
     { id: 'market', label: `Pathrimonio Market (${marketPaths.length})`, icon: Store },
     {
@@ -348,8 +496,55 @@ export default function PathcomConsole({
                   />
                 </div>
 
-                {/* Columna lateral: Resumen rápido de Línea de Tiempo */}
+                {/* Columna lateral: Salud SDD/BI + Resumen rápido de Línea de Tiempo */}
                 <div className="lg:col-span-4 flex flex-col gap-4">
+                  {actor.authenticated && intelligenceReport && (
+                    <div className="p-5 rounded-[12px] border border-[var(--accent-border)] bg-[var(--bg-surface)] flex flex-col gap-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
+                          <BarChart3 size={14} className="text-[var(--accent-text)]" />
+                          <span>Salud SDD & BI</span>
+                        </span>
+                        <span className="font-mono text-xs font-bold text-[var(--accent-text)]">
+                          {intelligenceReport.businessIntelligence.globalScore}/100
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 text-[11px]">
+                        <div className="p-2 rounded bg-[var(--bg-page)] border border-[var(--border-subtle)]">
+                          <span className="text-[var(--text-muted)] block">Roles sin ficha</span>
+                          <strong className="font-mono text-[var(--text-primary)]">
+                            {intelligenceReport.rolesGovernance.ghostRoles.length}
+                          </strong>
+                        </div>
+                        <div className="p-2 rounded bg-[var(--bg-page)] border border-[var(--border-subtle)]">
+                          <span className="text-[var(--text-muted)] block">Vistas solapadas</span>
+                          <strong className="font-mono text-[var(--text-primary)]">
+                            {intelligenceReport.viewRedundancies.redundantPairs.length}
+                          </strong>
+                        </div>
+                        <div className="p-2 rounded bg-[var(--bg-page)] border border-[var(--border-subtle)]">
+                          <span className="text-[var(--text-muted)] block">Datos sin UI</span>
+                          <strong className="font-mono text-[var(--text-primary)]">
+                            {intelligenceReport.dataVisibility.unexposedCount}
+                          </strong>
+                        </div>
+                        <div className="p-2 rounded bg-[var(--bg-page)] border border-[var(--border-subtle)]">
+                          <span className="text-[var(--text-muted)] block">Modelo BD</span>
+                          <strong className="font-mono text-[var(--text-primary)]">
+                            {intelligenceReport.dataModelHealth.schemaHealthScore}%
+                          </strong>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setActiveViewTab('intelligence')}
+                        className="text-[11px] text-[var(--accent-text)] font-semibold hover:underline self-start cursor-pointer"
+                      >
+                        Abrir diagnóstico y mejoras →
+                      </button>
+                    </div>
+                  )}
+
                   <div className="p-5 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] flex flex-col gap-3">
                     <div className="flex items-center justify-between">
                       <span className="font-mono text-xs font-bold text-[var(--text-primary)]">
@@ -367,6 +562,29 @@ export default function PathcomConsole({
                   </div>
                 </div>
               </div>
+            )}
+
+            {/* TAB 2: INTELIGENCIA OPERATIVA, ROLES, VISTAS, DATOS & BI */}
+            {activeViewTab === 'intelligence' && (
+              <PathcomIntelligenceView
+                report={intelligenceReport}
+                loading={intelLoading}
+                actor={actor}
+                projects={workspaceData?.projects || siteProjects}
+                interfaces={workspaceData?.interfaces || []}
+                selectedProjectId={selectedIntelProjectId}
+                onProjectChange={(pid) => setSelectedIntelProjectId(pid)}
+                onRefresh={() => loadIntelligence(selectedIntelProjectId)}
+                onAskPathcom={async (cmd) => {
+                  setActiveViewTab('console');
+                  await handleSendChat(cmd);
+                }}
+                onNavigatePortalTab={onNavigatePortalTab}
+                onRegisterMissingActor={handleRegisterMissingActor}
+                onBindDataToInterface={handleBindDataField}
+                onApplyDataModelFix={handleApplySchemaFix}
+                onRequireAuth={onOpenPortal}
+              />
             )}
 
             {/* TAB 2: LÍNEA DE TIEMPO + CAPTURA DIRECTA DE PATH LOGS + PUENTE PATHWAY */}
