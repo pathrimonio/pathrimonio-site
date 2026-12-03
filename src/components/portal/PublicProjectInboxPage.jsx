@@ -197,38 +197,24 @@ export default function PublicProjectInboxPage({
           </div>
 
           <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[11px] font-space text-on-surface-variant mb-1">Proyecto</label>
-                <select
-                  value={projectId}
-                  onChange={(e) => setProjectId(e.target.value)}
-                  className="w-full bg-surface-container border border-outline-variant rounded px-3 py-2 text-xs text-white"
-                >
-                  {mergedProjects.map((p) => (
-                    <option key={p.id} value={p.id}>{p.name}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-[11px] font-space text-on-surface-variant mb-1">Tipo de envío</label>
-                <div className="grid grid-cols-2 gap-2">
-                  {INBOX_TYPES.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => setType(t.id)}
-                      className={`px-2.5 py-2 rounded border text-xs font-space flex items-center justify-center gap-1 ${
-                        type === t.id
-                          ? t.badgeClass + ' font-semibold'
-                          : 'bg-surface-container border-outline-variant text-on-surface-variant'
-                      }`}
-                    >
-                      <span className="material-symbols-outlined text-[15px]">{t.icon}</span>
-                      <span>{t.id === 'report' ? 'Reporte' : 'Sugerencia'}</span>
-                    </button>
-                  ))}
-                </div>
+            <div>
+              <label className="block text-[11px] font-space text-on-surface-variant mb-1">Tipo de envío</label>
+              <div className="grid grid-cols-2 gap-2">
+                {INBOX_TYPES.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setType(t.id)}
+                    className={`px-2.5 py-2 rounded border text-xs font-space flex items-center justify-center gap-1 ${
+                      type === t.id
+                        ? t.badgeClass + ' font-semibold'
+                        : 'bg-surface-container border-outline-variant text-on-surface-variant'
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-[15px]">{t.icon}</span>
+                    <span>{t.id === 'report' ? 'Reporte' : 'Sugerencia'}</span>
+                  </button>
+                ))}
               </div>
             </div>
 
