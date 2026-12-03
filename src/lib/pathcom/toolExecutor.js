@@ -852,7 +852,13 @@ async function handleSddIntelligenceTool({ actor, operation, args, repo }) {
       `Roles ${report.rolesGovernance.rolesHealthScore}% (${report.rolesGovernance.ghostRoles.length} sin ficha, ${report.rolesGovernance.orphanActors.length} sin asignación) · ` +
       `Eficiencia Vistas ${report.viewRedundancies.viewsEfficiencyScore}% (${report.viewRedundancies.redundantPairs.length} redundancias) · ` +
       `Datos visibles en UI ${report.dataVisibility.dataCoveragePct}% (${report.dataVisibility.unexposedCount} pendientes) · ` +
-      `Modelo de Datos ${report.dataModelHealth.schemaHealthScore}% (${report.dataModelHealth.inferredMissingForeignKeys.length} FKs por vincular).`;
+      `Modelo de Datos ${report.dataModelHealth.schemaHealthScore}% (${report.dataModelHealth.inferredMissingForeignKeys.length} FKs por vincular).` +
+      (report.rolesGovernance.teamStaffing?.hasTeamData
+        ? ` Equipo: ${report.rolesGovernance.teamStaffing.teamSize} miembro(s), ${report.rolesGovernance.teamStaffing.staffedRolesPct}% de roles con responsable.`
+        : '') +
+      (report.viewerWorkspace
+        ? ` Tu espacio (${report.viewerWorkspace.projectRole || report.viewerWorkspace.name}): ${report.viewerWorkspace.interfaces.length} vista(s), ${report.viewerWorkspace.pendingStoriesCount} historia(s) pendiente(s), ${report.viewerWorkspace.hiddenRelevantFields.length} dato(s) relevantes sin mostrar.`
+        : '');
 
     return {
       ok: true,

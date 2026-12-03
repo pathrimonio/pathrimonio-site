@@ -1274,6 +1274,41 @@ export function getServerPathcomRepo() {
             }))
         }));
 
+        let teamMembers = [];
+        if (targetProjectIds.length > 0) {
+          try {
+            const { data: memberRows } = await sb
+              .from('project_members')
+              .select('project_id, user_id, role')
+              .in('project_id', targetProjectIds);
+            const userIds = Array.from(new Set((memberRows || []).map((m) => m.user_id)));
+            const { data: userRows } = userIds.length
+              ? await sb.from('portal_users').select('id, email, name').in('id', userIds)
+              : { data: [] };
+            const usersById = new Map((userRows || []).map((u) => [u.id, u]));
+            teamMembers = (memberRows || [])
+              .filter((m) => usersById.has(m.user_id))
+              .map((m) => ({
+                id: m.user_id,
+                email: usersById.get(m.user_id).email,
+                name: usersById.get(m.user_id).name,
+                projectRole: m.role || '',
+                projectId: m.project_id
+              }));
+          } catch (_) {}
+        }
+        const viewerMembership = (membersRes.data || []).find(
+          (m) => projectId && projectId !== 'all' && String(m.project_id) === String(projectId)
+        );
+        const viewer = actor?.userEmail
+          ? {
+              email: actor.userEmail,
+              name: actor.userName || actor.userEmail,
+              globalRole: actor.roleCode,
+              projectRole: viewerMembership?.role || null
+            }
+          : null;
+
         const [formaliaSessions, pathLogs, marketPaths, inboxItems] = await Promise.all([
           this.listFormaliaSessionsSummary({
             mineOnly: !isStaff,
@@ -1317,7 +1352,9 @@ export function getServerPathcomRepo() {
           formaliaSessions,
           pathLogs,
           marketPaths,
-          inboxItems
+          inboxItems,
+          teamMembers,
+          viewer
         };
       } catch (_) {}
       return fallbackMemoryRepo.listPortalWorkspaceSnapshot({ projectId, actor });

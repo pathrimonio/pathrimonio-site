@@ -16,6 +16,14 @@ import {
   TrendingUp,
   Lock
 } from 'lucide-react';
+import {
+  ViewerWorkspaceCard,
+  TeamStaffingPanel,
+  ConsolidationGroupsPanel,
+  RoleDataExposurePanel,
+  SuggestedIndexesPanel,
+  RoleDashboardGapsPanel
+} from './PathcomWorkspaceInsights';
 
 const SUBTABS = [
   { id: 'bi', label: 'Inteligencia de Negocios', icon: BarChart3 },
@@ -74,6 +82,7 @@ export default function PathcomIntelligenceView({
   actor,
   projects = [],
   interfaces = [],
+  teamMembers = [],
   selectedProjectId = 'all',
   onProjectChange,
   onRefresh,
@@ -82,6 +91,8 @@ export default function PathcomIntelligenceView({
   onRegisterMissingActor,
   onBindDataToInterface,
   onApplyDataModelFix,
+  onAssignMember,
+  onNotify,
   onRequireAuth
 }) {
   const [activePillar, setActivePillar] = useState('bi');
@@ -186,6 +197,11 @@ export default function PathcomIntelligenceView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {!onProjectChange && (
+            <span className="text-[11px] text-[var(--text-muted)] max-w-[30ch]">
+              Cambia el alcance desde el selector «Proyecto Activo» del portal.
+            </span>
+          )}
           {projects.length > 0 && onProjectChange && (
             <select
               aria-label="Seleccionar proyecto a auditar"
@@ -301,6 +317,8 @@ export default function PathcomIntelligenceView({
       {/* 1. INTELIGENCIA DE NEGOCIOS */}
       {activePillar === 'bi' && (
         <div className="flex flex-col gap-6">
+          <ViewerWorkspaceCard workspace={report.viewerWorkspace} onNavigatePortalTab={onNavigatePortalTab} />
+
           {/* Hoja de ruta priorizada */}
           <div className="p-5 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">
@@ -352,7 +370,16 @@ export default function PathcomIntelligenceView({
           </div>
 
           {/* Pulso operativo KPIs */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            <div className="p-4 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+              <span className="text-[11px] font-mono text-[var(--text-muted)] block">Equipo y roles</span>
+              <span className="text-xl font-bold font-mono text-[var(--text-primary)]">
+                {businessIntelligence.kpis.staffedRolesPct}%
+              </span>
+              <span className="text-[11px] text-[var(--text-secondary)] block">
+                roles con responsable · {businessIntelligence.kpis.teamSize} miembro(s)
+              </span>
+            </div>
             <div className="p-4 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
               <span className="text-[11px] font-mono text-[var(--text-muted)] block">Historias completadas</span>
               <span className="text-xl font-bold font-mono text-[var(--text-primary)]">
@@ -390,6 +417,11 @@ export default function PathcomIntelligenceView({
               </span>
             </div>
           </div>
+
+          <RoleDashboardGapsPanel
+            gaps={businessIntelligence.roleDashboardGaps || []}
+            onNavigatePortalTab={onNavigatePortalTab}
+          />
 
           {/* KPIs derivables desde el esquema de datos */}
           <div className="p-5 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] flex flex-col gap-3">
@@ -455,6 +487,13 @@ export default function PathcomIntelligenceView({
       {/* 2. ROLES Y ACTORES */}
       {activePillar === 'roles' && (
         <div className="flex flex-col gap-5">
+          <TeamStaffingPanel
+            staffing={rolesGovernance.teamStaffing}
+            teamMembers={teamMembers}
+            onAssignMember={onAssignMember}
+            onNavigatePortalTab={onNavigatePortalTab}
+          />
+
           {/* Roles usados sin ficha formal */}
           <div className="p-5 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -600,6 +639,8 @@ export default function PathcomIntelligenceView({
       {/* 3. REDUNDANCIAS EN VISTAS */}
       {activePillar === 'views' && (
         <div className="flex flex-col gap-5">
+          <ConsolidationGroupsPanel groups={viewRedundancies.consolidationGroups || []} />
+
           <div className="p-5 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -735,6 +776,8 @@ export default function PathcomIntelligenceView({
       {/* 4. DATOS IMPORTANTES EN INTERFACES */}
       {activePillar === 'data_visibility' && (
         <div className="flex flex-col gap-5">
+          <RoleDataExposurePanel exposure={dataVisibility.roleDataExposure || []} />
+
           <div className="p-5 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -1002,6 +1045,7 @@ export default function PathcomIntelligenceView({
               ))}
             </div>
           </div>
+          <SuggestedIndexesPanel indexes={dataModelHealth.suggestedIndexes || []} onNotify={onNotify} />
         </div>
       )}
     </div>

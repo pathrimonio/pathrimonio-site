@@ -578,13 +578,18 @@ export async function sendPathcomChat(message, currentUser, options = {}) {
   const actor = buildClientActor(currentUser);
   const clientTimezone = detectBrowserTimezone();
   const projectId = options?.projectId || null;
+  const contextProject = projectId
+    ? { id: projectId, name: options?.projectName || null, memberRole: options?.projectRole || null }
+    : null;
   try {
     return await apiFetchJson('/api/v1/pathcom/chat', {
       method: 'POST',
       body: JSON.stringify({
         message,
         client_timezone: clientTimezone,
-        ...(projectId ? { project_id: projectId } : {})
+        ...(projectId ? { project_id: projectId } : {}),
+        ...(contextProject?.name ? { project_name: contextProject.name } : {}),
+        ...(contextProject?.memberRole ? { project_role: contextProject.memberRole } : {})
       })
     });
   } catch (err) {
@@ -600,7 +605,8 @@ export async function sendPathcomChat(message, currentUser, options = {}) {
       featureFlags: DEFAULT_PATHCOM_MODULE_FLAGS,
       clientTimezone,
       history: await localRepo.listChatMessages(actor.userId),
-      contextProjectId: projectId
+      contextProjectId: projectId,
+      contextProject
     });
     return { actor, ...res };
   }

@@ -1875,18 +1875,6 @@ function AppContent({ initialPath = '/' }) {
         return pId === effectiveScopedProjectId;
       });
 
-  const pathcomWorkspaceData = useMemo(
-    () => ({
-      activeProjectId: activeProject?.id || activeProjectId,
-      projects: visibleProjects,
-      actors,
-      stories,
-      interfaces,
-      dataModels
-    }),
-    [activeProject?.id, activeProjectId, visibleProjects, actors, stories, interfaces, dataModels]
-  );
-
   const handleRegisterActorFromPathcom = (suggestedActor) => {
     const newActor = {
       id: `ACT-${Date.now().toString().slice(-4)}`,
@@ -2017,6 +2005,58 @@ function AppContent({ initialPath = '/' }) {
       (item) => String(item.email || '').toLowerCase() === email
     ) || null;
   }, [portalUsers, currentUser]);
+
+  // Pathcom audita solo el proyecto activo del portal; los elementos legados sin projectId
+  // ya fueron asignados a su proyecto por los filtros project*, por eso se normalizan aquí.
+  const pathcomScopeId = effectiveScopedProjectId === '__none__' ? activeProject.id : effectiveScopedProjectId;
+  const pathcomWorkspaceData = useMemo(() => {
+    const isConsolidated = pathcomScopeId === 'all';
+    const withScope = (list) =>
+      isConsolidated ? list : list.map((item) => (item.projectId ? item : { ...item, projectId: pathcomScopeId }));
+    const viewerMembership = projectUsers.find(
+      (u) => String(u.email || '').toLowerCase() === String(currentUser?.email || '').toLowerCase()
+    );
+    return {
+      activeProjectId: pathcomScopeId,
+      activeProject: {
+        id: activeProject.id,
+        name: activeProject.shortName || activeProject.name,
+        status: activeProject.status || null,
+        category: activeProject.category || null
+      },
+      projects: visibleProjects,
+      actors: withScope(projectActors),
+      stories: withScope(projectStories),
+      interfaces: withScope(projectInterfaces),
+      dataModels: withScope(projectDataModels),
+      files: projectFiles,
+      teamMembers: projectUsers.map((u) => ({
+        id: u.id,
+        email: u.email,
+        name: u.name,
+        projectRole: u.projectRole || '',
+        projectId: isConsolidated ? null : pathcomScopeId
+      })),
+      viewer: currentUser
+        ? {
+            email: currentUser.email,
+            name: currentPortalUser?.name || currentUser.name || currentUser.email,
+            globalRole: currentUser.role || null,
+            projectRole: viewerMembership?.projectRole || null
+          }
+        : null
+    };
+  }, [pathcomScopeId, activeProject.id, activeProject.name, visibleProjects, actors, stories, interfaces, dataModels, files, projectUsers, currentUser, currentPortalUser]);
+
+  const handleAssignMemberFromPathcom = ({ actorId, member }) => {
+    const target = actors.find((a) => String(a.id) === String(actorId));
+    if (!target || !member?.email) return;
+    handleUpdateActor({
+      ...target,
+      assignedWorker: member.email,
+      assignedWorkerName: member.name || member.email
+    });
+  };
 
   // ── Data Model Handlers
   const handleSaveTable = (newTable) => {
@@ -3085,6 +3125,7 @@ function AppContent({ initialPath = '/' }) {
                       onRegisterActorFromPathcom={handleRegisterActorFromPathcom}
                       onBindDataFromPathcom={handleBindDataFromPathcom}
                       onFixDataModelFromPathcom={handleFixDataModelFromPathcom}
+                      onAssignMemberFromPathcom={handleAssignMemberFromPathcom}
                       onOpenPortal={() => navigateToPortal('login', 'pathcom')}
                       onSiteProjectsChange={(list) =>
                         setPublishedSiteProjects((list || []).filter((p) => p.is_published))

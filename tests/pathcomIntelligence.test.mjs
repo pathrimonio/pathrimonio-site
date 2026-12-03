@@ -362,3 +362,47 @@ test('Pathcom chat determinista y endpoint /api/v1/pathcom/intelligence responde
   assert.equal(resAnon.statusCode, 403);
   assert.equal(resAnon.body.rbac_denied, true);
 });
+
+test('Pathcom vincula equipo, rol del usuario y consolidación de vistas al proyecto activo', () => {
+  const report = runPathcomWorkspaceIntelligence({
+    projectId: 'p1',
+    actors: [
+      { id: 'A1', projectId: 'p1', name: 'Gerente', category: 'Directivo', permissionLevel: 'Control Total', systemAreas: ['Ventas'], assignedWorker: 'ex@pyme.pe' },
+      { id: 'A2', projectId: 'p1', name: 'Cajero', systemAreas: ['Ventas'] },
+      { id: 'A9', projectId: 'p2', name: 'Ajeno', systemAreas: [] }
+    ],
+    stories: [{ id: 'S1', projectId: 'p1', role: 'Cajero', status: 'Pendiente', action: 'Cobrar' }],
+    interfaces: ['Registro de ventas', 'Registro de ventas diario', 'Registro de ventas copia'].map((title, i) => ({
+      id: `I${i}`,
+      projectId: 'p1',
+      title,
+      module: 'Ventas',
+      roles: ['Cajero'],
+      dataUsage: [{ tableName: 'ventas', attribute: 'total' }]
+    })),
+    dataModels: [
+      { id: 'T1', projectId: 'p1', tableName: 'ventas', module: 'Ventas', attributes: [{ name: 'id', isPrimary: true }, { name: 'total' }, { name: 'status' }, { name: 'cliente_id' }] }
+    ],
+    teamMembers: [
+      { id: 'U1', projectId: 'p1', email: 'bob@pyme.pe', name: 'Bob', projectRole: 'Cajero' },
+      { id: 'U2', projectId: 'p2', email: 'otro@pyme.pe', name: 'Otro', projectRole: 'Admin' }
+    ],
+    viewer: { email: 'bob@pyme.pe', name: 'Bob', projectRole: 'Cajero' }
+  });
+
+  const staffing = report.rolesGovernance.teamStaffing;
+  assert.equal(staffing.teamSize, 1);
+  assert.equal(staffing.unstaffedActors[0].suggestedMember.email, 'bob@pyme.pe');
+  assert.equal(staffing.staleAssignments[0].id, 'A1');
+
+  assert.equal(report.viewRedundancies.consolidationGroups.length, 1);
+  assert.equal(report.viewRedundancies.consolidationGroups[0].size, 3);
+
+  assert.equal(report.viewerWorkspace.interfaces.length, 3);
+  assert.equal(report.viewerWorkspace.pendingStoriesCount, 1);
+  assert.ok(report.viewerWorkspace.hiddenRelevantFields.some((f) => f.attribute === 'status'));
+
+  assert.equal(report.businessIntelligence.roleDashboardGaps[0].roleName, 'Gerente');
+  assert.ok(report.dataModelHealth.suggestedIndexes.some((i) => i.attribute === 'cliente_id'));
+  assert.ok(report.priorityActions.some((a) => a.id === 'ACT-ROLE-STAFFING'));
+});

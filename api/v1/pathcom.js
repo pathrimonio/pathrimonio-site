@@ -68,7 +68,14 @@ export default async function handler(req, res) {
       featureFlags,
       clientTimezone,
       history,
-      contextProjectId: body.project_id || null
+      contextProjectId: body.project_id || null,
+      contextProject: body.project_id
+        ? {
+            id: String(body.project_id),
+            name: body.project_name ? String(body.project_name).slice(0, 120) : null,
+            memberRole: body.project_role ? String(body.project_role).slice(0, 80) : null
+          }
+        : null
     });
 
     if (Array.isArray(turnResult.attempt_logs)) {

@@ -503,6 +503,7 @@ function analyzeViewsRedundancyPillar({ interfaces }) {
   return {
     totalInterfaces: interfaces.length,
     redundantPairs,
+    consolidationGroups: groupRedundantViews(redundantPairs),
     duplicateTitles,
     viewsWithoutRoles,
     viewsWithoutObjective,
@@ -800,6 +801,7 @@ function analyzeDataModelPillar({ dataModels, interfaces }) {
     isolatedTables,
     missingAuditColumns,
     repeatedColumnsCandidates,
+    suggestedIndexes: suggestIndexes(dataModels),
     schemaHealthScore
   };
 }
@@ -823,11 +825,7 @@ function analyzeBusinessIntelligencePillar({
   const approvedInterfaces = interfaces.filter((i) => /aprob|live|producc/i.test(String(i.status || ''))).length;
   const interfacesApprovalPct = interfaces.length ? Math.round((approvedInterfaces / interfaces.length) * 100) : 0;
 
-  const analyticalIfaces = interfaces.filter((iface) =>
-    /(dashboard|reporte|indicador|metric|kpi|analit|resumen|panel|admin|gerencia|auditor|inteligencia)/i.test(
-      `${iface.title} ${iface.module || ''} ${getInterfaceObjective(iface)}`
-    )
-  );
+  const analyticalIfaces = interfaces.filter(isAnalyticalInterface);
   const analyticalBoundFields = new Set(
     analyticalIfaces.flatMap((iface) =>
       getInterfaceDataUsage(iface).map((u) => `${norm(u.tableName)}.${norm(u.attribute)}`)
@@ -853,6 +851,7 @@ function analyzeBusinessIntelligencePillar({
         projectId: pid,
         tableName: tName,
         tableLabel: table.name || tName,
+        module: table.module || 'General',
         kpiTitle: `Embudo y tasa por estado de ${table.name || tName}`,
         formula: `COUNT(*) GROUP BY ${tName}.${statusCol.name}`,
         sourceColumn: `${tName}.${statusCol.name}`,
@@ -867,6 +866,7 @@ function analyzeBusinessIntelligencePillar({
         projectId: pid,
         tableName: tName,
         tableLabel: table.name || tName,
+        module: table.module || 'General',
         kpiTitle: `Acumulado y promedio de ${metricCol.name} (${table.name || tName})`,
         formula: `SUM / AVG(${tName}.${metricCol.name})`,
         sourceColumn: `${tName}.${metricCol.name}`,
@@ -882,6 +882,7 @@ function analyzeBusinessIntelligencePillar({
         projectId: pid,
         tableName: tName,
         tableLabel: table.name || tName,
+        module: table.module || 'General',
         kpiTitle: `Tiempo de ciclo (SLA) en ${table.name || tName}`,
         formula: `AVG(${colPair})`,
         sourceColumn: `${tName}.${dateCols[0].name}`,
@@ -932,9 +933,15 @@ function analyzeBusinessIntelligencePillar({
       4
   );
 
+  const roleDashboardGaps = analyzeRoleDashboardGaps({ rolesGovernance, interfaces, recommendedBiMetrics });
+  const staffing = rolesGovernance.teamStaffing;
+
   return {
     globalScore,
     kpis: {
+      teamSize: staffing?.teamSize || 0,
+      staffedRolesPct: staffing?.staffedRolesPct ?? 100,
+      decisionRolesWithoutDashboard: roleDashboardGaps.length,
       storiesTotal: stories.length,
       storiesCompleted: completedStories,
       storiesCompletionPct,
@@ -953,8 +960,306 @@ function analyzeBusinessIntelligencePillar({
     },
     bottleneckCanvases: bottleneckCanvases.sort((a, b) => b.bottlenecks - a.bottlenecks).slice(0, 5),
     topSuggestions,
+    roleDashboardGaps,
     recommendedBiMetrics: recommendedBiMetrics.slice(0, 24),
     uncoveredBiMetricsCount: recommendedBiMetrics.filter((m) => !m.coveredInUi).length
+  };
+}
+
+function normEmail(val) {
+  return String(val || '').trim().toLowerCase();
+}
+
+function isInactiveStatus(status) {
+  return /inactiv|archiv|deprec|baja/i.test(String(status || ''));
+}
+
+function isCompletedStatus(status) {
+  return /complet|aprob|hecho|done/i.test(String(status || ''));
+}
+
+function isAnalyticalInterface(iface) {
+  return /(dashboard|reporte|indicador|metric|kpi|analit|resumen|panel|admin|gerencia|auditor|inteligencia)/i.test(
+    `${iface.title} ${iface.module || ''} ${getInterfaceObjective(iface)}`
+  );
+}
+
+// Roles que toman decisiones necesitan un panel de lectura de KPIs aunque no operen el flujo.
+function isDecisionRole(actor) {
+  return /(direct|gerenc|gerente|control|supervis|audit|dueñ|duen|owner|admin|jefe|lider|líder)/i.test(
+    `${actor.name} ${actor.category} ${actor.permissionLevel}`
+  );
+}
+
+function analyzeTeamStaffing({ actors, teamMembers }) {
+  const activeActors = actors.filter((a) => !isInactiveStatus(a.status));
+  const hasTeamData = teamMembers.length > 0;
+  const teamEmailsByProject = new Map();
+  for (const m of teamMembers) {
+    const pid = String(m.projectId || '*');
+    if (!teamEmailsByProject.has(pid)) teamEmailsByProject.set(pid, new Set());
+    teamEmailsByProject.get(pid).add(normEmail(m.email));
+  }
+  const isTeamEmail = (pid, email) =>
+    teamEmailsByProject.get(String(pid))?.has(email) || teamEmailsByProject.get('*')?.has(email) || false;
+
+  const unstaffedActors = [];
+  const staleAssignments = [];
+  const assignedEmails = new Set();
+
+  for (const a of activeActors) {
+    const email = normEmail(a.assignedWorker);
+    if (!email) {
+      const candidate = teamMembers.find(
+        (m) =>
+          (!m.projectId || String(m.projectId) === String(a.projectId)) &&
+          norm(m.projectRole) &&
+          norm(m.projectRole) === norm(a.name)
+      );
+      unstaffedActors.push({
+        id: a.id,
+        projectId: a.projectId,
+        name: a.name,
+        interfaceCount: a.interfaceCount,
+        storyCount: a.storyCount,
+        suggestedMember: candidate ? { id: candidate.id, name: candidate.name || candidate.email, email: candidate.email } : null
+      });
+      continue;
+    }
+    assignedEmails.add(`${a.projectId}::${email}`);
+    assignedEmails.add(`*::${email}`);
+    if (hasTeamData && !isTeamEmail(a.projectId, email)) {
+      staleAssignments.push({
+        id: a.id,
+        projectId: a.projectId,
+        name: a.name,
+        assignedWorker: a.assignedWorker,
+        assignedWorkerName: a.assignedWorkerName || ''
+      });
+    }
+  }
+
+  const membersWithoutRole = teamMembers
+    .filter((m) => {
+      const email = normEmail(m.email);
+      return email && !assignedEmails.has(`${m.projectId || '*'}::${email}`) && !assignedEmails.has(`*::${email}`);
+    })
+    .map((m) => ({
+      id: m.id,
+      projectId: m.projectId || null,
+      name: m.name || m.email,
+      email: m.email,
+      projectRole: m.projectRole || ''
+    }));
+
+  const staffedCount = activeActors.length - unstaffedActors.length;
+  return {
+    hasTeamData,
+    teamSize: teamMembers.length,
+    activeRolesCount: activeActors.length,
+    staffedRolesCount: staffedCount,
+    staffedRolesPct: activeActors.length ? Math.round((staffedCount / activeActors.length) * 100) : 100,
+    unstaffedActors: unstaffedActors.sort(
+      (a, b) => b.interfaceCount + b.storyCount - (a.interfaceCount + a.storyCount)
+    ),
+    staleAssignments,
+    membersWithoutRole
+  };
+}
+
+function groupRedundantViews(redundantPairs) {
+  const parent = new Map();
+  const find = (id) => {
+    let root = id;
+    while (parent.get(root) !== root) root = parent.get(root);
+    parent.set(id, root);
+    return root;
+  };
+  const union = (a, b) => {
+    if (!parent.has(a)) parent.set(a, a);
+    if (!parent.has(b)) parent.set(b, b);
+    const ra = find(a);
+    const rb = find(b);
+    if (ra !== rb) parent.set(rb, ra);
+  };
+
+  const viewsById = new Map();
+  const degree = new Map();
+  for (const pair of redundantPairs) {
+    const a = String(pair.viewA.id);
+    const b = String(pair.viewB.id);
+    union(a, b);
+    viewsById.set(a, pair.viewA);
+    viewsById.set(b, pair.viewB);
+    degree.set(a, (degree.get(a) || 0) + 1);
+    degree.set(b, (degree.get(b) || 0) + 1);
+  }
+
+  const groups = new Map();
+  for (const pair of redundantPairs) {
+    const root = find(String(pair.viewA.id));
+    if (!groups.has(root)) {
+      groups.set(root, { projectId: pair.projectId, viewIds: new Set(), pairs: [], roles: new Set(), fields: new Set() });
+    }
+    const g = groups.get(root);
+    g.viewIds.add(String(pair.viewA.id));
+    g.viewIds.add(String(pair.viewB.id));
+    g.pairs.push(pair);
+    pair.sharedRoles.forEach((r) => g.roles.add(r));
+    pair.sharedFields.forEach((f) => g.fields.add(f));
+  }
+
+  return Array.from(groups.entries())
+    .map(([root, g]) => {
+      const views = Array.from(g.viewIds).map((id) => viewsById.get(id));
+      const anchor = views.reduce((best, v) =>
+        (degree.get(String(v.id)) || 0) > (degree.get(String(best.id)) || 0) ? v : best
+      );
+      const avgSimilarityPct = Math.round(
+        g.pairs.reduce((acc, p) => acc + p.similarityPct, 0) / g.pairs.length
+      );
+      return {
+        id: `GRP-${root}`,
+        projectId: g.projectId,
+        size: views.length,
+        avgSimilarityPct,
+        anchorView: anchor,
+        views,
+        sharedRoles: Array.from(g.roles),
+        sharedFields: Array.from(g.fields).slice(0, 10),
+        recommendation:
+          views.length > 2
+            ? `Consolidar ${views.length} vistas en "${anchor.title}" usando pestañas o filtros por rol/estado.`
+            : `Fusionar "${views[0].title}" y "${views[1].title}" o separar claramente su propósito.`
+      };
+    })
+    .sort((a, b) => b.size - a.size || b.avgSimilarityPct - a.avgSimilarityPct);
+}
+
+function analyzeRoleDataExposure({ interfaces }) {
+  const byRole = new Map();
+  for (const iface of interfaces) {
+    const pid = getProjectId(iface);
+    const roles = Array.isArray(iface.roles) ? iface.roles : splitRoleLabels(iface.role);
+    const usage = getInterfaceDataUsage(iface);
+    for (const role of roles) {
+      const k = `${pid}::${norm(role)}`;
+      if (!byRole.has(k)) {
+        byRole.set(k, { projectId: pid, roleName: role, interfaceIds: new Set(), fields: new Set(), tables: new Set() });
+      }
+      const entry = byRole.get(k);
+      entry.interfaceIds.add(iface.id);
+      for (const u of usage) {
+        entry.fields.add(`${norm(u.tableName)}.${norm(u.attribute)}`);
+        entry.tables.add(norm(u.tableName));
+      }
+    }
+  }
+  return Array.from(byRole.values())
+    .map((e) => ({
+      projectId: e.projectId,
+      roleName: e.roleName,
+      interfaceCount: e.interfaceIds.size,
+      fieldsCount: e.fields.size,
+      tablesCount: e.tables.size
+    }))
+    .sort((a, b) => a.fieldsCount - b.fieldsCount || b.interfaceCount - a.interfaceCount);
+}
+
+function suggestIndexes(dataModels) {
+  const suggestions = [];
+  for (const table of dataModels) {
+    const tName = getTableName(table);
+    const bare = tName.includes('.') ? tName.split('.').pop() : tName;
+    for (const attr of getTableAttrs(table)) {
+      if (attr.isPrimary) continue;
+      const isRelation = Boolean(attr.foreignKey) || /_id$/i.test(attr.name);
+      const isFilter = /^(status|estado|cms_state|stage|created_at|fecha)$/i.test(attr.name);
+      if (!isRelation && !isFilter) continue;
+      suggestions.push({
+        id: `IDX-${table.id}-${attr.name}`,
+        projectId: getProjectId(table),
+        dataModelId: table.id,
+        tableName: tName,
+        attribute: attr.name,
+        reason: isRelation ? 'Columna de relación usada en JOINs' : 'Columna de filtro/agrupación para reportes y KPIs',
+        sql: `CREATE INDEX IF NOT EXISTS idx_${norm(bare)}_${norm(attr.name)} ON ${tName} (${attr.name});`
+      });
+    }
+  }
+  return suggestions.slice(0, 30);
+}
+
+function analyzeRoleDashboardGaps({ rolesGovernance, interfaces, recommendedBiMetrics }) {
+  const analyticalIds = new Set(interfaces.filter(isAnalyticalInterface).map((i) => String(i.id)));
+  return rolesGovernance.actors
+    .filter((a) => !isInactiveStatus(a.status) && isDecisionRole(a))
+    .filter((a) => !a.interfaceIds.some((id) => analyticalIds.has(String(id))))
+    .map((a) => {
+      const areas = new Set(a.systemAreas.map(norm));
+      const relevant = recommendedBiMetrics.filter(
+        (m) => String(m.projectId) === String(a.projectId) && (areas.size === 0 || areas.has(norm(m.module)))
+      );
+      const pool = relevant.length ? relevant : recommendedBiMetrics.filter((m) => String(m.projectId) === String(a.projectId));
+      return {
+        actorId: a.id,
+        projectId: a.projectId,
+        roleName: a.name,
+        category: a.category,
+        suggestedKpis: pool.slice(0, 3).map((m) => m.kpiTitle)
+      };
+    });
+}
+
+function buildViewerWorkspace({ viewer, rolesGovernance, stories, interfaces, dataVisibility }) {
+  const email = normEmail(viewer?.email);
+  if (!email && !viewer?.projectRole) return null;
+
+  const projectRoleKey = norm(viewer.projectRole);
+  const myActors = rolesGovernance.actors.filter(
+    (a) => (email && normEmail(a.assignedWorker) === email) || (projectRoleKey && norm(a.name) === projectRoleKey)
+  );
+  const myRoleKeys = new Set(myActors.map((a) => norm(a.name)));
+  if (projectRoleKey) myRoleKeys.add(projectRoleKey);
+
+  const myInterfaces = interfaces.filter((iface) => {
+    const roles = Array.isArray(iface.roles) ? iface.roles : splitRoleLabels(iface.role);
+    return roles.some((r) => myRoleKeys.has(norm(r)));
+  });
+  const myStories = stories.filter((st) => splitRoleLabels(st.role).some((r) => myRoleKeys.has(norm(r))));
+  const pendingStories = myStories.filter((st) => !isCompletedStatus(st.status));
+
+  const myFields = new Set(
+    myInterfaces.flatMap((iface) => getInterfaceDataUsage(iface).map((u) => `${norm(u.tableName)}.${norm(u.attribute)}`))
+  );
+  const myAreas = new Set(myActors.flatMap((a) => a.systemAreas.map(norm)));
+  const hiddenRelevantFields = dataVisibility.unexposedImportantFields.filter(
+    (f) => myAreas.has(norm(f.module)) || (f.suggestedInterface && myInterfaces.some((i) => String(i.id) === String(f.suggestedInterface.id)))
+  );
+
+  return {
+    name: viewer.name || viewer.email || 'Usuario',
+    email: viewer.email || null,
+    projectRole: viewer.projectRole || null,
+    globalRole: viewer.globalRole || null,
+    assignedActors: myActors.map((a) => ({
+      id: a.id,
+      name: a.name,
+      permissionLevel: a.permissionLevel,
+      systemAreas: a.systemAreas
+    })),
+    interfaces: myInterfaces.map((i) => ({ id: i.id, title: i.title, module: i.module || 'General', status: i.status || '' })),
+    storiesTotal: myStories.length,
+    pendingStories: pendingStories.slice(0, 8).map((st) => ({
+      id: st.id,
+      module: st.module || null,
+      action: st.action || '',
+      status: st.status || '',
+      priority: st.priority || ''
+    })),
+    pendingStoriesCount: pendingStories.length,
+    visibleFieldsCount: myFields.size,
+    hiddenRelevantFields: hiddenRelevantFields.slice(0, 8)
   };
 }
 
@@ -981,12 +1286,16 @@ function buildPriorityActions({
 
   if (viewRedundancies.redundantPairs.length > 0) {
     const top = viewRedundancies.redundantPairs[0];
+    const topGroup = viewRedundancies.consolidationGroups[0];
     actions.push({
       id: 'ACT-VIEW-REDUNDANCY',
       pillar: 'views',
       severity: top.severity,
-      title: `${viewRedundancies.redundantPairs.length} par(es) de vistas con posible redundancia funcional`,
-      detail: `"${top.viewA.title}" y "${top.viewB.title}" muestran ${top.similarityPct}% de solapamiento (${top.sharedFields.length} campos compartidos).`,
+      title: `${viewRedundancies.consolidationGroups.length} grupo(s) de vistas consolidables (${viewRedundancies.redundantPairs.length} par(es) redundantes)`,
+      detail:
+        topGroup && topGroup.size > 2
+          ? topGroup.recommendation
+          : `"${top.viewA.title}" y "${top.viewB.title}" muestran ${top.similarityPct}% de solapamiento (${top.sharedFields.length} campos compartidos).`,
       targetTab: 'views'
     });
   }
@@ -1025,6 +1334,31 @@ function buildPriorityActions({
     });
   }
 
+  const staffing = rolesGovernance.teamStaffing;
+  if (staffing && (staffing.unstaffedActors.length > 0 || staffing.staleAssignments.length > 0)) {
+    const first = staffing.unstaffedActors[0] || staffing.staleAssignments[0];
+    actions.push({
+      id: 'ACT-ROLE-STAFFING',
+      pillar: 'roles',
+      severity: staffing.staleAssignments.length > 0 ? 'alta' : 'media',
+      title: `${staffing.unstaffedActors.length} rol(es) sin responsable y ${staffing.staleAssignments.length} asignado(s) a personas fuera del equipo`,
+      detail: `Ejemplo: "${first.name}". Asigna a un miembro del proyecto para que reciba sus historias e interfaces.`,
+      targetTab: 'roles'
+    });
+  }
+
+  if (businessIntelligence.roleDashboardGaps.length > 0) {
+    const gap = businessIntelligence.roleDashboardGaps[0];
+    actions.push({
+      id: 'ACT-ROLE-DASHBOARD',
+      pillar: 'bi',
+      severity: 'media',
+      title: `${businessIntelligence.roleDashboardGaps.length} rol(es) de decisión sin panel de indicadores`,
+      detail: `"${gap.roleName}" no tiene una vista analítica asignada${gap.suggestedKpis[0] ? `; empieza por "${gap.suggestedKpis[0]}"` : ''}.`,
+      targetTab: 'bi'
+    });
+  }
+
   if (rolesGovernance.orphanActors.length > 0) {
     actions.push({
       id: 'ACT-ORPHAN-ROLES',
@@ -1053,7 +1387,9 @@ export function runPathcomWorkspaceIntelligence({
   formaliaSessions = [],
   pathLogs = [],
   marketPaths = [],
-  inboxItems = []
+  inboxItems = [],
+  teamMembers = [],
+  viewer = null
 } = {}) {
   const scopeId = projectId && projectId !== 'all' ? String(projectId) : 'all';
   const matchScope = (item) => scopeId === 'all' || getProjectId(item, '') === scopeId;
@@ -1068,10 +1404,18 @@ export function runPathcomWorkspaceIntelligence({
   const scopedInbox = inboxItems.filter((i) => scopeId === 'all' || String(i.project_id || '') === scopeId);
   const scopedFormalia = formaliaSessions.filter((s) => scopeId === 'all' || !s.project_id || String(s.project_id) === scopeId);
 
+  const scopedTeam = (Array.isArray(teamMembers) ? teamMembers : []).filter(
+    (m) => scopeId === 'all' || !m.projectId || String(m.projectId) === scopeId
+  );
+
   const rolesGovernance = analyzeRolesPillar({
     actors: scopedActors,
     stories: scopedStories,
     interfaces: scopedInterfaces
+  });
+  rolesGovernance.teamStaffing = analyzeTeamStaffing({
+    actors: rolesGovernance.actors,
+    teamMembers: scopedTeam
   });
 
   const viewRedundancies = analyzeViewsRedundancyPillar({
@@ -1082,6 +1426,7 @@ export function runPathcomWorkspaceIntelligence({
     dataModels: scopedModels,
     interfaces: scopedInterfaces
   });
+  dataVisibility.roleDataExposure = analyzeRoleDataExposure({ interfaces: scopedInterfaces });
 
   const dataModelHealth = analyzeDataModelPillar({
     dataModels: scopedModels,
@@ -1122,8 +1467,16 @@ export function runPathcomWorkspaceIntelligence({
       actors: scopedActors.length,
       stories: scopedStories.length,
       interfaces: scopedInterfaces.length,
-      dataModels: scopedModels.length
+      dataModels: scopedModels.length,
+      teamMembers: scopedTeam.length
     },
+    viewerWorkspace: buildViewerWorkspace({
+      viewer,
+      rolesGovernance,
+      stories: scopedStories,
+      interfaces: scopedInterfaces,
+      dataVisibility
+    }),
     availableInterfaces: scopedInterfaces.map((i) => ({
       id: i.id,
       projectId: getProjectId(i),

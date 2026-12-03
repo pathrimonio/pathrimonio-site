@@ -222,13 +222,24 @@ const OPENAI_TOOLS = GEMINI_FUNCTION_DECLARATIONS.map((decl) => ({
   }
 }));
 
-function buildSystemPrompt(actor, clientTimezone, contextProjectId = null) {
+function describeContextProject(contextProjectId, contextProject) {
+  if (!contextProjectId) return '';
+  if (contextProjectId === 'all') return '\n- Proyecto activo en el portal: vista consolidada de todos los proyectos';
+  const name = contextProject?.name ? `"${contextProject.name}" (id ${contextProjectId})` : `"${contextProjectId}"`;
+  // El rol de proyecto llega del cliente: sirve para personalizar respuestas, nunca para autorizar herramientas.
+  const memberRole = contextProject?.memberRole
+    ? `\n- Rol declarado del usuario dentro de ese proyecto: "${contextProject.memberRole}"`
+    : '';
+  return `\n- Proyecto activo en el portal: ${name}${memberRole}`;
+}
+
+function buildSystemPrompt(actor, clientTimezone, contextProjectId = null, contextProject = null) {
   const isStaff = ['collaborator', 'admin'].includes(actor.roleCode);
   return `Eres Pathcom (Pathrimonio Community & Operations Manager) dentro de pathrimonio.site.
 Contexto del usuario actual:
 - Rol RBAC efectivo verificado por el servidor: "${actor.roleCode}"
 - Nombre / cuenta: "${actor.userName || 'Integrante'}"
-- Zona horaria: "${clientTimezone}"${contextProjectId ? `\n- Proyecto activo en vista: "${contextProjectId}"` : ''}
+- Zona horaria: "${clientTimezone}"${describeContextProject(contextProjectId, contextProject)}
 
 Reglas estrictas:
 1. Usa herramientas (function calling) siempre que el usuario consulte datos reales, auditoría SDD/BI, roles, redundancias en vistas, datos sin mostrar en interfaces, modelado de datos, lienzos de Formalia, avances, Pathrimonio Market, proyectos, borradores CMS o sincronización con Pathway.
@@ -242,7 +253,8 @@ Reglas estrictas:
 5. Responde en español claro, directo y bien estructurado usando viñetas simples (•) o listas numeradas (1.), sin mostrar JSON crudo ni abuso de asteriscos markdown. Solo incluye código PlantUML si el usuario lo pide explícitamente.
 6. Respeta la gobernanza: si el servidor rechaza una tool por RBAC (rbac_denied: true), explica claramente que su rol actual ("${actor.roleCode}") no cuenta con permisos suficientes para esa acción e indica qué alternativa sí puede usar.
 7. Ningún cambio de site_cms_tool se publica directo en la landing: siempre queda en DRAFT o en pathcom_action_queue esperando aprobación.
-8. Si pregunta por clubes como "Pathrimonio Fit", explica que está reservado en arquitectura como extensión desacoplada para una fase futura.`;
+8. El usuario trabaja dentro del proyecto activo: si no nombra otro proyecto, pasa project_id="${contextProjectId || 'all'}" a las herramientas y responde sobre ese proyecto. Cuando sea útil, prioriza lo que afecta a su rol (sus vistas, historias pendientes y datos que no ve).
+9. Si pregunta por clubes como "Pathrimonio Fit", explica que está reservado en arquitectura como extensión desacoplada para una fase futura.`;
 }
 
 function buildFormaliaDetailReply(toolResult) {
@@ -737,7 +749,7 @@ function getGeminiModelCandidates() {
   });
 }
 
-async function runGeminiToolTurn({ message, actor, repo, featureFlags, clientTimezone, history, creds, contextProjectId = null }) {
+async function runGeminiToolTurn({ message, actor, repo, featureFlags, clientTimezone, history, creds, contextProjectId = null, contextProject = null }) {
   const attemptLogs = [];
   const maskKey = (k) => (k.length <= 10 ? `${k.slice(0, 3)}••••` : `${k.slice(0, 5)}••••${k.slice(-4)}`);
   const candidates = getGeminiModelCandidates();
@@ -761,7 +773,7 @@ async function runGeminiToolTurn({ message, actor, repo, featureFlags, clientTim
             headers: { 'Content-Type': 'application/json' },
             signal: ctrl.signal,
             body: JSON.stringify({
-              system_instruction: { parts: [{ text: buildSystemPrompt(actor, clientTimezone, contextProjectId) }] },
+              system_instruction: { parts: [{ text: buildSystemPrompt(actor, clientTimezone, contextProjectId, contextProject) }] },
               contents,
               tools: [{ functionDeclarations: GEMINI_FUNCTION_DECLARATIONS }],
               generationConfig: { temperature: 0.25, ...extraConfig }
@@ -910,7 +922,7 @@ async function runGeminiToolTurn({ message, actor, repo, featureFlags, clientTim
   return { ok: false, attempt_logs: attemptLogs };
 }
 
-async function runOpenAiCompatibleToolTurn({ message, actor, repo, featureFlags, clientTimezone, history, creds, contextProjectId = null }) {
+async function runOpenAiCompatibleToolTurn({ message, actor, repo, featureFlags, clientTimezone, history, creds, contextProjectId = null, contextProject = null }) {
   const attemptLogs = [];
   const maskKey = (k) => (k.length <= 10 ? `${k.slice(0, 3)}••••` : `${k.slice(0, 5)}••••${k.slice(-4)}`);
   const recentMsgs = (Array.isArray(history) ? history.slice(-8) : [])
@@ -924,7 +936,7 @@ async function runOpenAiCompatibleToolTurn({ message, actor, repo, featureFlags,
     recentMsgs.push({ role: 'user', content: message });
   }
 
-  const messages = [{ role: 'system', content: buildSystemPrompt(actor, clientTimezone, contextProjectId) }, ...recentMsgs];
+  const messages = [{ role: 'system', content: buildSystemPrompt(actor, clientTimezone, contextProjectId, contextProject) }, ...recentMsgs];
   const toolExecutions = [];
 
   for (let hop = 0; hop < MAX_TOOL_HOPS; hop++) {
@@ -1083,7 +1095,8 @@ export async function runPathcomAgentTurn({
   featureFlags = DEFAULT_PATHCOM_MODULE_FLAGS,
   clientTimezone = 'America/Lima',
   history = [],
-  contextProjectId = null
+  contextProjectId = null,
+  contextProject = null
 }) {
   const cleanMsg = String(message || '').trim();
   const providerChain = getAiProviderChain();
@@ -1100,7 +1113,8 @@ export async function runPathcomAgentTurn({
             clientTimezone,
             history,
             creds,
-            contextProjectId
+            contextProjectId,
+            contextProject
           })
         : await runOpenAiCompatibleToolTurn({
             message: cleanMsg,
@@ -1110,7 +1124,8 @@ export async function runPathcomAgentTurn({
             clientTimezone,
             history,
             creds,
-            contextProjectId
+            contextProjectId,
+            contextProject
           });
 
     if (Array.isArray(llmResult.attempt_logs)) {

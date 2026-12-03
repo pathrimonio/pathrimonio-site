@@ -47,6 +47,7 @@ export default function PathcomConsole({
   onRegisterActorFromPathcom,
   onBindDataFromPathcom,
   onFixDataModelFromPathcom,
+  onAssignMemberFromPathcom,
   onBackHome,
   onOpenPortal,
   onSiteProjectsChange,
@@ -61,9 +62,13 @@ export default function PathcomConsole({
   const [marketPaths, setMarketPaths] = useState([]);
   const [siteProjects, setSiteProjects] = useState([]);
   const [approvals, setApprovals] = useState([]);
-  const [selectedIntelProjectId, setSelectedIntelProjectId] = useState(
-    workspaceData?.activeProjectId || 'all'
-  );
+  const [standaloneIntelProjectId, setStandaloneIntelProjectId] = useState('all');
+  // Dentro del portal el alcance lo fija el selector "Proyecto Activo"; un segundo selector aquí desincronizaba la auditoría.
+  const isScopeLockedToWorkspace = Boolean(workspaceData?.activeProjectId);
+  const selectedIntelProjectId = isScopeLockedToWorkspace ? workspaceData.activeProjectId : standaloneIntelProjectId;
+  const workspaceProject = workspaceData?.activeProject || null;
+  const viewer = workspaceData?.viewer || null;
+  const teamSize = workspaceData?.teamMembers?.length || 0;
   const [intelligenceReport, setIntelligenceReport] = useState(null);
   const [intelLoading, setIntelLoading] = useState(false);
 
@@ -112,7 +117,7 @@ export default function PathcomConsole({
                 content:
                   data.actor.roleCode === 'guest'
                     ? 'Hola, soy Pathcom. Puedes explorar los proyectos publicados en pathrimonio.site y las rutas verificadas de Pathrimonio Market. Inicia sesión para registrar tus avances con hora exacta.'
-                    : `Hola ${data.actor.userName}, soy Pathcom (rol activo: ${ROLE_DISPLAY[data.actor.roleCode] || data.actor.roleCode}). ¿Registramos tu avance de hoy, compilamos una ruta o revisamos proyectos?`,
+                    : `Hola ${data.actor.userName}, soy Pathcom (rol activo: ${ROLE_DISPLAY[data.actor.roleCode] || data.actor.roleCode}${workspaceProject?.name && workspaceProject.id !== 'all' ? ` · proyecto ${workspaceProject.name}` : ''}). ¿Revisamos roles, vistas redundantes, datos sin mostrar o indicadores del proyecto?`,
                 tool_executions: []
               }
             ]
@@ -156,12 +161,6 @@ export default function PathcomConsole({
   }, [currentUser?.email, currentUser?.role]);
 
   useEffect(() => {
-    if (workspaceData?.activeProjectId && selectedIntelProjectId !== workspaceData.activeProjectId) {
-      setSelectedIntelProjectId(workspaceData.activeProjectId);
-    }
-  }, [workspaceData?.activeProjectId]);
-
-  useEffect(() => {
     loadIntelligence(selectedIntelProjectId);
   }, [
     currentUser?.email,
@@ -171,6 +170,8 @@ export default function PathcomConsole({
     workspaceData?.stories,
     workspaceData?.interfaces,
     workspaceData?.dataModels,
+    workspaceData?.teamMembers,
+    workspaceData?.viewer,
     logs.length,
     marketPaths.length
   ]);
@@ -191,6 +192,8 @@ export default function PathcomConsole({
     try {
       const res = await sendPathcomChat(text, currentUser, {
         projectId: selectedIntelProjectId,
+        projectName: workspaceProject?.name || null,
+        projectRole: viewer?.projectRole || null,
         workspaceData: enrichedWorkspaceData
       });
       setMessages((prev) => [
@@ -362,6 +365,12 @@ export default function PathcomConsole({
     }
   };
 
+  const handleAssignMember = async (payload) => {
+    if (!onAssignMemberFromPathcom) return;
+    await onAssignMemberFromPathcom(payload);
+    onNotify?.(`${payload.member.name || payload.member.email} asignado al rol.`);
+  };
+
   const handleApplySchemaFix = async (fixPayload) => {
     try {
       if (onFixDataModelFromPathcom) {
@@ -439,6 +448,23 @@ export default function PathcomConsole({
             <p className="text-sm text-[var(--text-secondary)] mt-1.5 max-w-[68ch]">
               Registra avances reales con hora exacta sellada en servidor, compila conocimiento validado por pares y gestiona proyectos con aprobación humana.
             </p>
+            {isScopeLockedToWorkspace && workspaceProject && (
+              <div className="mt-3 inline-flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 rounded-[8px] border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[11px] text-[var(--text-primary)]">
+                <span className="inline-flex items-center gap-1.5 font-semibold">
+                  <FolderGit2 size={13} className="text-[var(--accent-text)]" />
+                  <span>{workspaceProject.id === 'all' ? 'Todos los proyectos' : workspaceProject.name}</span>
+                </span>
+                {viewer && (
+                  <span className="text-[var(--text-secondary)]">
+                    {viewer.name}
+                    {viewer.projectRole ? ` · ${viewer.projectRole} en el proyecto` : ''}
+                  </span>
+                )}
+                <span className="text-[var(--text-muted)] font-mono tabular-nums">
+                  {teamSize} miembro(s) en el equipo
+                </span>
+              </div>
+            )}
           </div>
 
           {!actor.authenticated && onOpenPortal && (
@@ -572,8 +598,11 @@ export default function PathcomConsole({
                 actor={actor}
                 projects={workspaceData?.projects || siteProjects}
                 interfaces={workspaceData?.interfaces || []}
+                teamMembers={workspaceData?.teamMembers || []}
                 selectedProjectId={selectedIntelProjectId}
-                onProjectChange={(pid) => setSelectedIntelProjectId(pid)}
+                onProjectChange={isScopeLockedToWorkspace ? null : setStandaloneIntelProjectId}
+                onAssignMember={onAssignMemberFromPathcom ? handleAssignMember : null}
+                onNotify={onNotify}
                 onRefresh={() => loadIntelligence(selectedIntelProjectId)}
                 onAskPathcom={async (cmd) => {
                   setActiveViewTab('console');
