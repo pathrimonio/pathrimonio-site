@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import DataModelCard from './DataModelCard';
+import DataModelBoard from './DataModelBoard';
 import { 
   STORAGE_TARGET_OPTIONS, 
   TABLE_STATUS_OPTIONS, 
@@ -20,6 +21,7 @@ export default function DataModelFeed({
   const [selectedStatus, setSelectedStatus] = useState('Todos');
   const [selectedModule, setSelectedModule] = useState('Todos');
   const [sortBy, setSortBy] = useState('recent'); // 'recent' | 'name' | 'attributes' | 'status'
+  const [viewMode, setViewMode] = useState('board'); // 'board' | 'list'
 
   const handleClearAllFilters = () => {
     setSelectedStorage('Todos');
@@ -190,38 +192,78 @@ export default function DataModelFeed({
 
       </div>
 
-      {/* ── Table Count & Filter Feedback ── */}
-      <div className="flex items-center justify-between text-xs font-space px-1">
+      {/* ── Table Count, View Toggle & Filter Feedback ── */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-space px-1">
         <span className="text-on-surface-variant">
           Mostrando <strong className="text-white">{sortedTables.length}</strong> de {tables.length} entidades de datos
         </span>
-        {(selectedStorage !== 'Todos' || selectedStatus !== 'Todos' || selectedModule !== 'Todos' || searchQuery) && (
-          <button
-            type="button"
-            onClick={handleClearAllFilters}
-            className="text-[11px] text-primary hover:underline flex items-center gap-1 font-semibold"
-          >
-            <span className="material-symbols-outlined text-[13px]">filter_alt_off</span>
-            <span>Limpiar filtros</span>
-          </button>
-        )}
+        <div className="flex items-center gap-2 ml-auto">
+          {(selectedStorage !== 'Todos' || selectedStatus !== 'Todos' || selectedModule !== 'Todos' || searchQuery) && (
+            <button
+              type="button"
+              onClick={handleClearAllFilters}
+              className="text-[11px] text-primary hover:underline flex items-center gap-1 font-semibold cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[13px]">filter_alt_off</span>
+              <span>Limpiar filtros</span>
+            </button>
+          )}
+          <div className="inline-flex items-center bg-surface-container-low border border-outline-variant rounded-xl p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewMode('board')}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
+                viewMode === 'board'
+                  ? 'bg-primary text-on-primary font-bold shadow-xs'
+                  : 'text-on-surface-variant hover:text-white'
+              }`}
+              title="Vista pizarra con tarjetas comprimidas (solo claves) y relaciones conectadas"
+            >
+              <span className="material-symbols-outlined text-[14px]">hub</span>
+              <span>Pizarra Relacional</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
+                viewMode === 'list'
+                  ? 'bg-primary text-on-primary font-bold shadow-xs'
+                  : 'text-on-surface-variant hover:text-white'
+              }`}
+              title="Vista lista detallada con todas las columnas"
+            >
+              <span className="material-symbols-outlined text-[14px]">view_agenda</span>
+              <span>Lista Detallada</span>
+            </button>
+          </div>
+        </div>
       </div>
 
-      {/* ── Tables List ── */}
+      {/* ── Relational Whiteboard (Default) or Detailed List ── */}
       {sortedTables.length > 0 ? (
-        <div className="flex flex-col gap-5">
-          {sortedTables.map((table) => (
-            <DataModelCard
-              key={table.id}
-              table={table}
-              onEdit={onEditTable}
-              onDuplicate={onDuplicateTable}
-              onDelete={onDeleteTable}
-              onQuickStatusChange={onQuickStatusChange}
-              onOpenDetail={onEditTable}
-            />
-          ))}
-        </div>
+        viewMode === 'board' ? (
+          <DataModelBoard
+            tables={sortedTables}
+            onEditTable={onEditTable}
+            onDuplicateTable={onDuplicateTable}
+            onDeleteTable={onDeleteTable}
+            onQuickStatusChange={onQuickStatusChange}
+          />
+        ) : (
+          <div className="flex flex-col gap-5">
+            {sortedTables.map((table) => (
+              <DataModelCard
+                key={table.id}
+                table={table}
+                onEdit={onEditTable}
+                onDuplicate={onDuplicateTable}
+                onDelete={onDeleteTable}
+                onQuickStatusChange={onQuickStatusChange}
+                onOpenDetail={onEditTable}
+              />
+            ))}
+          </div>
+        )
       ) : (
         <div className="bg-surface-container-low border border-dashed border-outline-variant rounded-2xl p-12 text-center flex flex-col items-center gap-3">
           <div className="w-12 h-12 rounded-full bg-surface-container-highest flex items-center justify-center text-on-surface-variant">
