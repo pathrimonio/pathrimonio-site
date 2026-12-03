@@ -3,6 +3,7 @@ import { normalizeRoleCode } from '../../src/auth/permissionsConfig.js';
 import { DEFAULT_PATHCOM_MODULE_FLAGS, isPathcomStaffRole } from '../../src/lib/pathcom/rbacPolicy.js';
 import { normalizeFormaliaCanvasSummary } from '../../src/lib/pathcom/toolExecutor.js';
 import { applyApprovedPayloadToState, markQueueItemReviewed } from '../../src/lib/pathcom/approvalEffects.js';
+import { CHAT_HISTORY_LIMIT, filterChatHistory, normalizeChatProjectId } from '../../src/lib/pathcom/chatHistory.js';
 import { listFormaliaSessionsArchive } from './store.js';
 
 function getSupabaseServerClient() {
@@ -440,8 +441,8 @@ export function createMemoryPathcomRepo(seed = {}) {
       chatHistory.push(msg);
       return msg;
     },
-    async listChatMessages(userId) {
-      return chatHistory.filter((m) => m.user_id === userId).slice(-30);
+    async listChatMessages(userId, { projectId = null } = {}) {
+      return filterChatHistory(chatHistory, { userId, projectId });
     },
     async listProjectInboxItems({ projectId = null, type = null, status = null } = {}) {
       let filtered = [...inboxItems];
@@ -1070,18 +1071,16 @@ export function getServerPathcomRepo() {
       return msg;
     },
 
-    async listChatMessages(userId) {
+    async listChatMessages(userId, { projectId = null } = {}) {
       if (!userId) return [];
+      const scopeId = normalizeChatProjectId(projectId);
       try {
-        const { data, error } = await sb
-          .from('pathcom_chat_messages')
-          .select('*')
-          .eq('user_id', userId)
-          .order('created_at', { ascending: true })
-          .limit(40);
-        if (!error && Array.isArray(data) && data.length > 0) return data;
+        let query = sb.from('pathcom_chat_messages').select('*').eq('user_id', userId);
+        query = scopeId ? query.eq('project_id', scopeId) : query.is('project_id', null);
+        const { data, error } = await query.order('created_at', { ascending: false }).limit(CHAT_HISTORY_LIMIT);
+        if (!error && Array.isArray(data) && data.length > 0) return data.reverse();
       } catch (_) {}
-      return fallbackMemoryRepo.listChatMessages(userId);
+      return fallbackMemoryRepo.listChatMessages(userId, { projectId: scopeId });
     },
 
     async listProjectInboxItems({ projectId = null, type = null, status = null } = {}) {

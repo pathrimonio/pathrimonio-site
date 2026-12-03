@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bot,
   Clock,
@@ -15,6 +15,7 @@ import {
   applyPathcomIntelligenceAction,
   detectBrowserTimezone,
   fetchPathcomBootstrap,
+  fetchPathcomChatHistory,
   fetchPathcomIntelligence,
   resolvePathcomApproval,
   sendPathcomChat,
@@ -72,8 +73,30 @@ export default function PathcomConsole({
 
   const [promptInput, setPromptInput] = useState('');
   const [chatBusy, setChatBusy] = useState(false);
+  // Las respuestas que llegan tras cambiar de proyecto pertenecen a otra conversación y no deben pintarse aquí.
+  const chatProjectRef = useRef(selectedIntelProjectId);
+  chatProjectRef.current = selectedIntelProjectId;
+  const hasActiveProject = Boolean(workspaceProject?.name && workspaceProject.id !== 'all');
+  const chatScopeLabel = useMemo(() => {
+    if (selectedIntelProjectId === 'all') return 'General';
+    const project = (workspaceData?.projects || siteProjects).find((p) => String(p.id) === String(selectedIntelProjectId));
+    return project?.name || workspaceProject?.name || selectedIntelProjectId;
+  }, [selectedIntelProjectId, workspaceData?.projects, siteProjects, workspaceProject?.name]);
 
+  const buildWelcomeMessage = (welcomeActor) => ({
+    id: 'welcome-pathcom',
+    sender: 'assistant',
+    content:
+      welcomeActor.roleCode === 'guest'
+        ? 'Hola, soy Pathcom. Puedes explorar los proyectos publicados en pathrimonio.site y las rutas verificadas de Pathrimonio Market. Inicia sesión para registrar tus avances con hora exacta.'
+        : `Hola ${welcomeActor.userName}, soy Pathcom (rol activo: ${ROLE_DISPLAY[welcomeActor.roleCode] || welcomeActor.roleCode}${hasActiveProject ? ` · proyecto ${workspaceProject.name}` : ''}). ¿Revisamos roles, vistas redundantes, datos sin mostrar o indicadores del proyecto?`,
+    tool_executions: []
+  });
 
+  const applyChatHistory = (history, historyActor, projectId) => {
+    if (projectId !== chatProjectRef.current) return;
+    setMessages(history?.length ? history : [buildWelcomeMessage(historyActor)]);
+  };
 
   const clientTz = detectBrowserTimezone();
   const isStaff = isPathcomStaffRole(actor.roleCode);
@@ -81,9 +104,10 @@ export default function PathcomConsole({
   const pendingCount = approvals.filter((a) => a.status === 'PENDING').length;
 
   const loadBootstrap = async () => {
+    const projectId = selectedIntelProjectId;
     setLoading(true);
     try {
-      const data = await fetchPathcomBootstrap(currentUser);
+      const data = await fetchPathcomBootstrap(currentUser, { projectId });
       setActor(data.actor);
       setFeatureFlags(data.featureFlags || DEFAULT_PATHCOM_MODULE_FLAGS);
       setMarketPaths(data.marketPaths || []);
@@ -91,21 +115,7 @@ export default function PathcomConsole({
       setLogs(data.logs || []);
       setApprovals(data.approvals || []);
       onSiteProjectsChange?.(data.siteProjects || []);
-      setMessages(
-        data.messages?.length
-          ? data.messages
-          : [
-              {
-                id: 'welcome-pathcom',
-                sender: 'assistant',
-                content:
-                  data.actor.roleCode === 'guest'
-                    ? 'Hola, soy Pathcom. Puedes explorar los proyectos publicados en pathrimonio.site y las rutas verificadas de Pathrimonio Market. Inicia sesión para registrar tus avances con hora exacta.'
-                    : `Hola ${data.actor.userName}, soy Pathcom (rol activo: ${ROLE_DISPLAY[data.actor.roleCode] || data.actor.roleCode}${workspaceProject?.name && workspaceProject.id !== 'all' ? ` · proyecto ${workspaceProject.name}` : ''}). ¿Revisamos roles, vistas redundantes, datos sin mostrar o indicadores del proyecto?`,
-                tool_executions: []
-              }
-            ]
-      );
+      applyChatHistory(data.messages, data.actor, projectId);
     } finally {
       setLoading(false);
     }
@@ -144,6 +154,16 @@ export default function PathcomConsole({
     loadBootstrap();
   }, [currentUser?.email, currentUser?.role]);
 
+  const isFirstChatScopeRef = useRef(true);
+  useEffect(() => {
+    if (isFirstChatScopeRef.current) {
+      isFirstChatScopeRef.current = false;
+      return;
+    }
+    const projectId = selectedIntelProjectId;
+    fetchPathcomChatHistory(currentUser, projectId).then((history) => applyChatHistory(history, actor, projectId));
+  }, [selectedIntelProjectId]);
+
   useEffect(() => {
     loadIntelligence(selectedIntelProjectId);
   }, [
@@ -173,6 +193,10 @@ export default function PathcomConsole({
     };
     setMessages((prev) => [...prev, userBubble]);
     setChatBusy(true);
+    const projectId = selectedIntelProjectId;
+    const appendIfSameProject = (bubble) => {
+      if (projectId === chatProjectRef.current) setMessages((prev) => [...prev, bubble]);
+    };
     try {
       const res = await sendPathcomChat(text, currentUser, {
         projectId: selectedIntelProjectId,
@@ -180,16 +204,13 @@ export default function PathcomConsole({
         projectRole: viewer?.projectRole || null,
         workspaceData: enrichedWorkspaceData
       });
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `local-a-${Date.now()}`,
-          sender: 'assistant',
-          content: res.reply_text,
-          tool_executions: res.tool_executions || [],
-          rbac_denied: Boolean(res.rbac_denied)
-        }
-      ]);
+      appendIfSameProject({
+        id: `local-a-${Date.now()}`,
+        sender: 'assistant',
+        content: res.reply_text,
+        tool_executions: res.tool_executions || [],
+        rbac_denied: Boolean(res.rbac_denied)
+      });
       // El servidor ya persistió la limpieza; el portal mantiene sus tablas en memoria y debe reflejarla.
       const cleanup = (res.tool_executions || []).find(
         (t) => t.ok && t.operation === 'cleanup_redundant_tables' && t.data?.applied?.length
@@ -204,15 +225,12 @@ export default function PathcomConsole({
         await loadBootstrap();
       }
     } catch (err) {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `local-err-${Date.now()}`,
-          sender: 'assistant',
-          content: err?.message || 'No se pudo procesar la consulta en Pathcom.',
-          rbac_denied: err?.status === 403
-        }
-      ]);
+      appendIfSameProject({
+        id: `local-err-${Date.now()}`,
+        sender: 'assistant',
+        content: err?.message || 'No se pudo procesar la consulta en Pathcom.',
+        rbac_denied: err?.status === 403
+      });
     } finally {
       setChatBusy(false);
     }
@@ -441,6 +459,16 @@ export default function PathcomConsole({
                     onPromptChange={setPromptInput}
                     onSendChat={handleSendChat}
                     chatBusy={chatBusy}
+                    headerExtra={
+                      actor.authenticated && (
+                        <span
+                          title="El historial de mensajes se guarda por proyecto"
+                          className="px-1.5 py-0.5 rounded bg-[var(--accent-soft)] border border-[var(--accent-border)] font-mono text-[10px] font-semibold text-[var(--accent-text)]"
+                        >
+                          Historial · {chatScopeLabel}
+                        </span>
+                      )
+                    }
                   />
                 </div>
 

@@ -11,6 +11,7 @@ import {
   resolveServerActor
 } from '../_lib/pathcomStore.js';
 import { recordApiUsageEvent } from '../_lib/store.js';
+import { buildChatTurnMessages, normalizeChatProjectId } from '../../src/lib/pathcom/chatHistory.js';
 
 function resolveRouteAction(req) {
   if (req.query?.action) return String(req.query.action);
@@ -59,7 +60,8 @@ export default async function handler(req, res) {
     }
 
     const clientTimezone = body.client_timezone || actor.timezone || 'America/Lima';
-    const history = actor.userId ? await repo.listChatMessages(actor.userId) : [];
+    const chatProjectId = normalizeChatProjectId(body.project_id);
+    const history = actor.userId ? await repo.listChatMessages(actor.userId, { projectId: chatProjectId }) : [];
 
     const turnResult = await runPathcomAgentTurn({
       message,
@@ -83,30 +85,12 @@ export default async function handler(req, res) {
     }
 
     if (actor.userId) {
-      const now = Date.now();
-      await repo.saveChatMessage({
-        id: `PMSG-${now}-U`,
-        user_id: actor.userId,
-        role_code: actor.roleCode,
-        sender: 'user',
-        content: message,
-        tool_executions: [],
-        rbac_denied: false,
-        created_at: new Date(now).toISOString()
-      });
-      await repo.saveChatMessage({
-        id: `PMSG-${now}-A`,
-        user_id: actor.userId,
-        role_code: actor.roleCode,
-        sender: 'assistant',
-        content: turnResult.reply_text,
-        tool_executions: turnResult.tool_executions || [],
-        rbac_denied: Boolean(turnResult.rbac_denied),
-        created_at: new Date(now + 1).toISOString()
-      });
+      for (const msg of buildChatTurnMessages({ actor, projectId: chatProjectId, message, turnResult })) {
+        await repo.saveChatMessage(msg);
+      }
     }
 
-    return res.status(turnResult.rbac_denied ? 200 : 200).json({
+    return res.status(200).json({
       actor: {
         authenticated: actor.authenticated,
         role_code: actor.roleCode,
@@ -326,8 +310,10 @@ export default async function handler(req, res) {
 
   // 9. GET /api/v1/pathcom/history
   if (action === 'history') {
-    const messages = actor.userId ? await repo.listChatMessages(actor.userId) : [];
+    const projectId = normalizeChatProjectId(req.query?.project_id);
+    const messages = actor.userId ? await repo.listChatMessages(actor.userId, { projectId }) : [];
     return res.status(200).json({
+      project_id: projectId,
       actor: {
         authenticated: actor.authenticated,
         role_code: actor.roleCode,

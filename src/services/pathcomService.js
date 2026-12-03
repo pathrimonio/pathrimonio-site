@@ -13,8 +13,11 @@ import {
 import { runPathcomWorkspaceIntelligence } from '../lib/pathcom/intelligenceAnalyzer.js';
 import { applyApprovedPayloadToState, markQueueItemReviewed } from '../lib/pathcom/approvalEffects.js';
 import { runPathcomAgentTurn } from '../lib/pathcom/agentEngine.js';
+import { buildChatTurnMessages, filterChatHistory, normalizeChatProjectId } from '../lib/pathcom/chatHistory.js';
 
 const LOCAL_PATHCOM_STATE_KEY = 'pathcom_workspace_state_v1';
+// Tope para no agotar la cuota de localStorage (~5 MB) compartida con el resto del portal.
+const LOCAL_CHAT_MESSAGES_CAP = 400;
 
 const SEED_SITE_PROJECTS = [
   {
@@ -456,12 +459,12 @@ function createLocalBrowserRepo() {
       ];
     },
     async saveChatMessage(msg) {
-      state.messages.push(msg);
+      state.messages = [...state.messages, msg].slice(-LOCAL_CHAT_MESSAGES_CAP);
       persist();
       return msg;
     },
-    async listChatMessages() {
-      return state.messages.slice(-30);
+    async listChatMessages(userId, { projectId = null } = {}) {
+      return filterChatHistory(state.messages, { userId, projectId });
     }
   };
 }
@@ -487,6 +490,10 @@ async function apiFetchJson(url, options = {}) {
     ...options,
     headers: { ...headers, ...(options.headers || {}) }
   });
+  // Sin funciones serverless (vite dev) el SPA responde 200 con index.html: tratarlo como API caída activa el modo local.
+  if (res.ok && !String(res.headers.get('content-type') || '').includes('application/json')) {
+    throw new Error('La API de Pathcom no está disponible.');
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err = new Error(data?.error || `HTTP ${res.status}`);
@@ -506,7 +513,22 @@ export async function fetchPublishedSiteProjects() {
   }
 }
 
-export async function fetchPathcomBootstrap(currentUser) {
+function chatHistoryUrl(projectId) {
+  const scopeId = normalizeChatProjectId(projectId);
+  return scopeId ? `/api/v1/pathcom/history?project_id=${encodeURIComponent(scopeId)}` : '/api/v1/pathcom/history';
+}
+
+export async function fetchPathcomChatHistory(currentUser, projectId = null) {
+  const actor = buildClientActor(currentUser);
+  try {
+    const data = await apiFetchJson(chatHistoryUrl(projectId), { method: 'GET' });
+    return data.messages || [];
+  } catch {
+    return createLocalBrowserRepo().listChatMessages(actor.userId, { projectId });
+  }
+}
+
+export async function fetchPathcomBootstrap(currentUser, { projectId = null } = {}) {
   const actor = buildClientActor(currentUser);
   const localRepo = createLocalBrowserRepo();
 
@@ -514,7 +536,7 @@ export async function fetchPathcomBootstrap(currentUser) {
     const [marketRes, projRes, histRes, timelineRes] = await Promise.all([
       apiFetchJson('/api/v1/market/paths', { method: 'GET' }),
       apiFetchJson('/api/v1/pathcom/projects', { method: 'GET' }),
-      apiFetchJson('/api/v1/pathcom/history', { method: 'GET' }),
+      apiFetchJson(chatHistoryUrl(projectId), { method: 'GET' }),
       apiFetchJson(`/api/v1/paths/${encodeURIComponent(actor.userId || 'all')}/timeline`, { method: 'GET' })
     ]);
 
@@ -547,7 +569,7 @@ export async function fetchPathcomBootstrap(currentUser) {
       marketPaths: await localRepo.listMarketPaths({ includeDraftsForUserId: actor.userId }),
       siteProjects: filterVisibleSiteProjects(await localRepo.listSiteProjects(), actor),
       featureFlags: DEFAULT_PATHCOM_MODULE_FLAGS,
-      messages: await localRepo.listChatMessages(actor.userId),
+      messages: await localRepo.listChatMessages(actor.userId, { projectId }),
       logs,
       approvals: isPathcomStaffRole(actor.roleCode) ? await localRepo.listActionQueue() : [],
       source: 'local_fallback'
@@ -585,10 +607,13 @@ export async function sendPathcomChat(message, currentUser, options = {}) {
       repo: localRepo,
       featureFlags: DEFAULT_PATHCOM_MODULE_FLAGS,
       clientTimezone,
-      history: await localRepo.listChatMessages(actor.userId),
+      history: await localRepo.listChatMessages(actor.userId, { projectId }),
       contextProjectId: projectId,
       contextProject
     });
+    for (const msg of buildChatTurnMessages({ actor, projectId, message, turnResult: res })) {
+      await localRepo.saveChatMessage(msg);
+    }
     return { actor, ...res };
   }
 }

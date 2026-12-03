@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { MessageSquare, X, Maximize2, Bot } from 'lucide-react';
 import {
   buildClientActor,
   fetchPathcomBootstrap,
+  fetchPathcomChatHistory,
   sendPathcomChat
 } from '../../services/pathcomService';
 import PathcomChatPanel from './PathcomChatPanel';
@@ -32,27 +33,38 @@ export default function PathcomChatWidget({
   const [promptInput, setPromptInput] = useState('');
   const [chatBusy, setChatBusy] = useState(false);
 
-  const loadChatBootstrap = async () => {
-    const data = await fetchPathcomBootstrap(currentUser);
-    setActor(data.actor);
-    if (data.siteProjects?.length) {
-      onSiteProjectsChange?.(data.siteProjects);
-    }
+  // Las respuestas que llegan tras cambiar de proyecto pertenecen a otra conversación y no deben pintarse aquí.
+  const chatProjectRef = useRef(activeProjectId);
+  chatProjectRef.current = activeProjectId;
+  const projectName = workspaceData?.activeProject?.id !== 'all' ? workspaceData?.activeProject?.name : null;
+
+  const applyChatHistory = (history, historyActor, projectId) => {
+    if (projectId !== chatProjectRef.current) return;
     setMessages(
-      data.messages?.length
-        ? data.messages
+      history?.length
+        ? history
         : [
             {
               id: 'widget-welcome-pathcom',
               sender: 'assistant',
               content:
-                data.actor.roleCode === 'guest'
+                historyActor.roleCode === 'guest'
                   ? 'Hola, soy Pathcom. Puedo mostrarte proyectos publicados en pathrimonio.site y rutas validadas en Pathrimonio Market.'
-                  : `Hola ${data.actor.userName}, soy Pathcom (${ROLE_DISPLAY[data.actor.roleCode] || data.actor.roleCode}). Pregúntame o registra tu avance de hoy con hora exacta.`,
+                  : `Hola ${historyActor.userName}, soy Pathcom (${ROLE_DISPLAY[historyActor.roleCode] || historyActor.roleCode}). Pregúntame o registra tu avance de hoy con hora exacta.`,
               tool_executions: []
             }
           ]
     );
+  };
+
+  const loadChatBootstrap = async () => {
+    const projectId = activeProjectId;
+    const data = await fetchPathcomBootstrap(currentUser, { projectId });
+    setActor(data.actor);
+    if (data.siteProjects?.length) {
+      onSiteProjectsChange?.(data.siteProjects);
+    }
+    applyChatHistory(data.messages, data.actor, projectId);
     setHydrated(true);
   };
 
@@ -70,6 +82,15 @@ export default function PathcomChatWidget({
       loadChatBootstrap();
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setHydrated(false);
+      return;
+    }
+    const projectId = activeProjectId;
+    fetchPathcomChatHistory(currentUser, projectId).then((history) => applyChatHistory(history, actor, projectId));
+  }, [activeProjectId]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -96,21 +117,24 @@ export default function PathcomChatWidget({
     ]);
 
     setChatBusy(true);
+    const projectId = activeProjectId;
+    const appendIfSameProject = (bubble) => {
+      if (projectId === chatProjectRef.current) setMessages((prev) => [...prev, bubble]);
+    };
     try {
       const res = await sendPathcomChat(text, currentUser, {
-        projectId: activeProjectId,
+        projectId,
+        projectName,
+        projectRole: workspaceData?.viewer?.projectRole || null,
         workspaceData
       });
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `widget-a-${Date.now()}`,
-          sender: 'assistant',
-          content: res.reply_text,
-          tool_executions: res.tool_executions || [],
-          rbac_denied: Boolean(res.rbac_denied)
-        }
-      ]);
+      appendIfSameProject({
+        id: `widget-a-${Date.now()}`,
+        sender: 'assistant',
+        content: res.reply_text,
+        tool_executions: res.tool_executions || [],
+        rbac_denied: Boolean(res.rbac_denied)
+      });
       if ((res.tool_executions || []).some((t) => t.ok)) {
         const refreshed = await fetchPathcomBootstrap(currentUser);
         if (refreshed?.siteProjects) {
@@ -118,15 +142,12 @@ export default function PathcomChatWidget({
         }
       }
     } catch (err) {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `widget-err-${Date.now()}`,
-          sender: 'assistant',
-          content: err?.message || 'No se pudo conectar con Pathcom.',
-          rbac_denied: err?.status === 403
-        }
-      ]);
+      appendIfSameProject({
+        id: `widget-err-${Date.now()}`,
+        sender: 'assistant',
+        content: err?.message || 'No se pudo conectar con Pathcom.',
+        rbac_denied: err?.status === 403
+      });
     } finally {
       setChatBusy(false);
     }
@@ -155,7 +176,7 @@ export default function PathcomChatWidget({
                   </span>
                 </div>
                 <span className="text-[10px] text-[var(--text-muted)] block truncate">
-                  Operaciones, rutas y Market
+                  {projectName ? `Historial · ${projectName}` : 'Operaciones, rutas y Market'}
                 </span>
               </div>
             </div>
