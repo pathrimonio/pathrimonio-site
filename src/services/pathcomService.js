@@ -2,7 +2,8 @@ import { supabase, isSupabaseConfigured } from '../lib/supabase.js';
 import { normalizeRoleCode } from '../auth/permissionsConfig.js';
 import {
   DEFAULT_PATHCOM_MODULE_FLAGS,
-  filterVisibleSiteProjects
+  filterVisibleSiteProjects,
+  isPathcomStaffRole
 } from '../lib/pathcom/rbacPolicy.js';
 import {
   executePathcomTool,
@@ -10,6 +11,7 @@ import {
   normalizeFormaliaCanvasSummary
 } from '../lib/pathcom/toolExecutor.js';
 import { runPathcomWorkspaceIntelligence } from '../lib/pathcom/intelligenceAnalyzer.js';
+import { applyApprovedPayloadToState, markQueueItemReviewed } from '../lib/pathcom/approvalEffects.js';
 import { runPathcomAgentTurn } from '../lib/pathcom/agentEngine.js';
 
 const LOCAL_PATHCOM_STATE_KEY = 'pathcom_workspace_state_v1';
@@ -411,33 +413,12 @@ function createLocalBrowserRepo() {
     async resolveActionQueueItem({ id, decision, reviewerEmail, reviewNote }) {
       const item = state.queue.find((q) => q.id === id);
       if (!item) return null;
-      item.status = decision;
-      item.reviewed_by = reviewerEmail;
-      item.review_note = reviewNote || '';
-      item.reviewed_at = new Date().toISOString();
+      markQueueItemReviewed(item, { decision, reviewerEmail, reviewNote });
       if (decision === 'APPROVED') {
-        const payload = item.payload_json || {};
-        if (payload.kind === 'publish_site_project' && payload.project_id) {
-          const p = state.siteProjects.find((sp) => sp.id === payload.project_id);
-          if (p) {
-            p.name = payload.proposed_live?.name || p.draft_name || p.name;
-            p.status = payload.proposed_live?.status || p.draft_status || p.status;
-            p.public_summary = payload.proposed_live?.public_summary || p.draft_summary || p.public_summary;
-            p.draft_name = null;
-            p.draft_status = null;
-            p.draft_summary = null;
-            p.cms_state = 'PUBLISHED';
-            p.is_published = true;
-            p.updated_at = new Date().toISOString();
-          }
-        } else if (payload.kind === 'certify_market_path' && payload.market_path_id) {
-          const mp = state.marketPaths.find((m) => m.id === payload.market_path_id);
-          if (mp) {
-            mp.status = 'VALIDATED';
-            mp.is_patrimonio_validated = true;
-            mp.updated_at = new Date().toISOString();
-          }
-        }
+        applyApprovedPayloadToState(item.payload_json || {}, {
+          siteProjects: state.siteProjects,
+          marketPaths: state.marketPaths
+        });
       }
       persist();
       return item;
@@ -538,7 +519,7 @@ export async function fetchPathcomBootstrap(currentUser) {
     ]);
 
     let approvals = [];
-    if (['collaborator', 'admin'].includes(actor.roleCode)) {
+    if (isPathcomStaffRole(actor.roleCode)) {
       try {
         const appRes = await apiFetchJson('/api/v1/pathcom/approvals', { method: 'GET' });
         approvals = appRes.approvals || [];
@@ -568,7 +549,7 @@ export async function fetchPathcomBootstrap(currentUser) {
       featureFlags: DEFAULT_PATHCOM_MODULE_FLAGS,
       messages: await localRepo.listChatMessages(actor.userId),
       logs,
-      approvals: ['collaborator', 'admin'].includes(actor.roleCode) ? await localRepo.listActionQueue() : [],
+      approvals: isPathcomStaffRole(actor.roleCode) ? await localRepo.listActionQueue() : [],
       source: 'local_fallback'
     };
   }

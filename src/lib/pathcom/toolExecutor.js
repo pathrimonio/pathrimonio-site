@@ -1,7 +1,8 @@
 import {
   DEFAULT_PATHCOM_MODULE_FLAGS,
   canExecutePathcomTool,
-  filterVisibleSiteProjects
+  filterVisibleSiteProjects,
+  isPathcomStaffRole
 } from './rbacPolicy.js';
 import { runPathcomWorkspaceIntelligence } from './intelligenceAnalyzer.js';
 
@@ -281,7 +282,7 @@ async function handlePathLogTool({ actor, operation, args, repo }) {
 
   if (operation === 'list_timeline') {
     const targetUserId = args.user_id || actor.userId || null;
-    const isStaff = ['collaborator', 'admin'].includes(actor.roleCode);
+    const isStaff = isPathcomStaffRole(actor.roleCode);
     const isOwner = Boolean(actor.userId && targetUserId && actor.userId === targetUserId);
     const publicOnly = !isStaff && !isOwner;
 
@@ -328,7 +329,7 @@ async function handlePathLogTool({ actor, operation, args, repo }) {
 
 async function handleMarketCuratorTool({ actor, operation, args, repo }) {
   if (operation === 'list_market') {
-    const isStaff = ['collaborator', 'admin'].includes(actor.roleCode);
+    const isStaff = isPathcomStaffRole(actor.roleCode);
     const paths = await repo.listMarketPaths({
       category: args.category || null,
       includeDraftsForUserId: isStaff ? '__ALL__' : actor.userId || null
@@ -432,7 +433,7 @@ async function handleMarketCuratorTool({ actor, operation, args, repo }) {
     if (!existing) {
       return { ok: false, code: 'NOT_FOUND', tool_name: 'market_curator_tool', operation, error: 'Ruta no encontrada.' };
     }
-    const isStaff = ['collaborator', 'admin'].includes(actor.roleCode);
+    const isStaff = isPathcomStaffRole(actor.roleCode);
     if (existing.author_user_id !== actor.userId && !isStaff) {
       return {
         ok: false,
@@ -762,7 +763,7 @@ async function handleSiteCmsTool({ actor, operation, args, repo }) {
 }
 
 async function handlePathwayBridgeTool({ actor, operation, args, repo }) {
-  const targetUserId = args.user_id && ['collaborator', 'admin'].includes(actor.roleCode) ? args.user_id : actor.userId;
+  const targetUserId = args.user_id && isPathcomStaffRole(actor.roleCode) ? args.user_id : actor.userId;
   const milestones = await repo.fetchPathwayMilestones({
     userId: targetUserId,
     userEmail: actor.userEmail
@@ -870,7 +871,7 @@ async function cleanupRedundantTables({ actor, args, repo }) {
   }
 
   const ids = deprecable.map((f) => String(f.redundant.id));
-  const isStaff = ['collaborator', 'admin'].includes(actor.roleCode);
+  const isStaff = isPathcomStaffRole(actor.roleCode);
 
   if (!isStaff) {
     const queued = await repo.enqueueAction({

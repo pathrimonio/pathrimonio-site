@@ -4,6 +4,12 @@
 
 export const PATHCOM_ROLE_CODES = ['guest', 'user', 'partner', 'collaborator', 'admin'];
 
+export const PATHCOM_STAFF_ROLES = ['collaborator', 'admin'];
+
+export function isPathcomStaffRole(roleCode) {
+  return PATHCOM_STAFF_ROLES.includes(roleCode);
+}
+
 export const DEFAULT_PATHCOM_MODULE_FLAGS = {
   market_enabled: true,
   pathway_bridge_enabled: true,
@@ -246,7 +252,7 @@ export function canExecutePathcomTool({
     targetUserId &&
     actorUserId &&
     targetUserId !== actorUserId &&
-    !['collaborator', 'admin'].includes(safeRole)
+    !isPathcomStaffRole(safeRole)
   ) {
     return {
       allowed: false,
@@ -263,7 +269,7 @@ export function canExecutePathcomTool({
  */
 export function canReviewApprovalItem({ roleCode = 'guest', actionType = 'read', item = null }) {
   const safeRole = PATHCOM_ROLE_CODES.includes(roleCode) ? roleCode : 'guest';
-  if (!['collaborator', 'admin'].includes(safeRole)) {
+  if (!isPathcomStaffRole(safeRole)) {
     return {
       allowed: false,
       code: 'RBAC_FORBIDDEN',
@@ -289,7 +295,7 @@ export function filterVisibleSiteProjects(projects = [], actor = {}) {
   const safeRole = PATHCOM_ROLE_CODES.includes(actor?.roleCode) ? actor.roleCode : 'guest';
   const list = Array.isArray(projects) ? projects : [];
 
-  if (['collaborator', 'admin'].includes(safeRole)) {
+  if (isPathcomStaffRole(safeRole)) {
     return list;
   }
 
@@ -377,7 +383,7 @@ export function getQuickActionsForRole(roleCode = 'guest') {
     ];
   }
 
-  if (['collaborator', 'admin'].includes(safeRole)) {
+  if (isPathcomStaffRole(safeRole)) {
     return [
       {
         id: 'qa_intel_audit',

@@ -83,7 +83,6 @@ export default function PathcomApprovalsQueue({
                   {item.action_summary}
                 </p>
 
-                {/* Vista previa legible del cambio (Diff) */}
                 {next && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                     <div className="p-3 rounded-[8px] bg-[var(--bg-page)] border border-[var(--border-subtle)]">

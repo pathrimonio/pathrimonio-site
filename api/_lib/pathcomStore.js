@@ -1,7 +1,8 @@
 import { createClient } from '@supabase/supabase-js';
 import { normalizeRoleCode } from '../../src/auth/permissionsConfig.js';
-import { DEFAULT_PATHCOM_MODULE_FLAGS } from '../../src/lib/pathcom/rbacPolicy.js';
+import { DEFAULT_PATHCOM_MODULE_FLAGS, isPathcomStaffRole } from '../../src/lib/pathcom/rbacPolicy.js';
 import { normalizeFormaliaCanvasSummary } from '../../src/lib/pathcom/toolExecutor.js';
+import { applyApprovedPayloadToState, markQueueItemReviewed } from '../../src/lib/pathcom/approvalEffects.js';
 import { listFormaliaSessionsArchive } from './store.js';
 
 function getSupabaseServerClient() {
@@ -397,35 +398,12 @@ export function createMemoryPathcomRepo(seed = {}) {
     async resolveActionQueueItem({ id, decision, reviewerEmail, reviewNote }) {
       const item = queue.find((q) => q.id === id);
       if (!item) return null;
-      item.status = decision;
-      item.reviewed_by = reviewerEmail || 'admin';
-      item.review_note = reviewNote || '';
-      item.reviewed_at = new Date().toISOString();
+      markQueueItemReviewed(item, { decision, reviewerEmail, reviewNote });
 
       if (decision === 'APPROVED') {
         const payload = item.payload_json || {};
-        if (payload.kind === 'publish_site_project' && payload.project_id) {
-          const p = siteProjects.find((sp) => sp.id === payload.project_id);
-          if (p) {
-            p.name = payload.proposed_live?.name || p.draft_name || p.name;
-            p.status = payload.proposed_live?.status || p.draft_status || p.status;
-            p.public_summary = payload.proposed_live?.public_summary || p.draft_summary || p.public_summary;
-            p.draft_name = null;
-            p.draft_status = null;
-            p.draft_summary = null;
-            p.cms_state = 'PUBLISHED';
-            p.is_published = true;
-            p.updated_at = new Date().toISOString();
-          }
-        } else if (payload.kind === 'certify_market_path' && payload.market_path_id) {
-          const mp = marketPaths.find((m) => m.id === payload.market_path_id);
-          if (mp) {
-            mp.status = 'VALIDATED';
-            mp.is_patrimonio_validated = true;
-            mp.published_at = mp.published_at || new Date().toISOString();
-            mp.updated_at = new Date().toISOString();
-          }
-        } else if (payload.kind === 'deprecate_data_models' && Array.isArray(payload.data_model_ids)) {
+        const handled = applyApprovedPayloadToState(payload, { siteProjects, marketPaths });
+        if (!handled && payload.kind === 'deprecate_data_models' && Array.isArray(payload.data_model_ids)) {
           for (const fix of payload.fk_repoints || []) {
             await this.applyDataModelAttributeFix({ ...fix, fixType: 'set_foreign_key' });
           }
@@ -516,7 +494,7 @@ export function createMemoryPathcomRepo(seed = {}) {
       return true;
     },
     async listPortalWorkspaceSnapshot({ projectId = 'all', actor = null } = {}) {
-      const isStaff = ['collaborator', 'admin'].includes(actor?.roleCode);
+      const isStaff = isPathcomStaffRole(actor?.roleCode);
       const cleanEmail = actor?.userEmail ? String(actor.userEmail).trim().toLowerCase() : '';
       const allowedProjects = isStaff
         ? portalProjects
@@ -1182,7 +1160,7 @@ export function getServerPathcomRepo() {
     },
 
     async listPortalWorkspaceSnapshot({ projectId = 'all', actor = null } = {}) {
-      const isStaff = ['collaborator', 'admin'].includes(actor?.roleCode);
+      const isStaff = isPathcomStaffRole(actor?.roleCode);
       const cleanEmail = actor?.userEmail ? String(actor.userEmail).trim().toLowerCase() : '';
 
       try {
@@ -1382,7 +1360,7 @@ export function getServerPathcomRepo() {
     },
 
     async upsertActorRecord(actorPayload, actor) {
-      const isStaff = ['collaborator', 'admin'].includes(actor?.roleCode);
+      const isStaff = isPathcomStaffRole(actor?.roleCode);
       if (!isStaff && actor?.userId) {
         try {
           const { data: member } = await sb
@@ -1440,7 +1418,7 @@ export function getServerPathcomRepo() {
           .maybeSingle();
 
         if (iface) {
-          const isStaff = ['collaborator', 'admin'].includes(actor?.roleCode);
+          const isStaff = isPathcomStaffRole(actor?.roleCode);
           if (!isStaff && actor?.userId) {
             const { data: member } = await sb
               .from('project_members')

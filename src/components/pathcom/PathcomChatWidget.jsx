@@ -140,7 +140,6 @@ export default function PathcomChatWidget({
           aria-label="Chat interactivo con Pathcom"
           className="w-[calc(100vw-2rem)] sm:w-[390px] max-h-[78vh] rounded-[14px] border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl overflow-hidden flex flex-col animate-fadeIn"
         >
-          {/* Cabecera del Widget */}
           <div className="px-3.5 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <div className="w-7 h-7 rounded-full bg-[var(--accent-primary)] text-[var(--accent-text-on-solid)] flex items-center justify-center shrink-0">

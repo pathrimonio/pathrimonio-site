@@ -49,7 +49,6 @@ export default function PathcomChatPanel({
         </div>
       )}
 
-      {/* Historial de mensajes */}
       <div
         className={`p-4 space-y-3.5 overflow-y-auto flex-1 ${
           compact ? 'max-h-[340px] sm:max-h-[380px] p-3.5' : 'sm:p-5 max-h-[460px]'
@@ -107,7 +106,6 @@ export default function PathcomChatPanel({
         <div ref={scrollEndRef} />
       </div>
 
-      {/* Acciones rápidas + barra de envío */}
       <div className={`border-t border-[var(--border-subtle)] bg-[var(--bg-page)]/60 flex flex-col gap-2.5 ${compact ? 'p-3' : 'p-4 gap-3'}`}>
         <div className="flex flex-wrap gap-1.5">
           {visibleQuickActions.map((qa) => (

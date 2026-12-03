@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import PathTimeline from './PathTimeline';
 import { submitSiteProjectCms } from '../../services/pathcomService';
+import { isPathcomStaffRole } from '../../lib/pathcom/rbacPolicy';
 
 const STATUS_BADGE = {
   VALIDATED: {
@@ -47,7 +48,7 @@ export default function PathMarketView({
       ? marketPaths
       : marketPaths.filter((p) => p.category === selectedCategory);
 
-  const isStaff = ['collaborator', 'admin'].includes(actor?.roleCode);
+  const isStaff = isPathcomStaffRole(actor?.roleCode);
 
   const handleSubmitValidation = async (e, pathId) => {
     e.preventDefault();
@@ -70,7 +71,6 @@ export default function PathMarketView({
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Filtros de categoría */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1.5">
           {categories.map((cat) => {
@@ -106,7 +106,6 @@ export default function PathMarketView({
         )}
       </div>
 
-      {/* Catálogo */}
       <div className="grid grid-cols-1 gap-4">
         {filtered.map((item) => {
           const isExpanded = expandedId === item.id;
@@ -216,7 +215,6 @@ export default function PathMarketView({
                   </div>
                 </div>
 
-                {/* Formulario de validación por pares */}
                 {ratingTargetId === item.id && (
                   <form
                     onSubmit={(e) => handleSubmitValidation(e, item.id)}
@@ -273,7 +271,6 @@ export default function PathMarketView({
                 )}
               </div>
 
-              {/* Línea de tiempo auditable antes de calificar */}
               {isExpanded && (
                 <div className="px-5 sm:px-6 pb-6 pt-4 border-t border-[var(--border-subtle)] bg-[var(--bg-page)]/60">
                   <div className="flex items-center justify-between mb-3">
