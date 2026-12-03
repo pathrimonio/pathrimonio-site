@@ -21,7 +21,7 @@ import {
   resolveTableRelationships
 } from '../../utils/dataModelBoardLayout';
 
-function TableBoardNode({ data }) {
+const TableBoardNode = React.memo(function TableBoardNode({ data }) {
   const {
     table,
     keyAttrs,
@@ -51,7 +51,7 @@ function TableBoardNode({ data }) {
 
   return (
     <div
-      className={`${isExpanded ? 'w-[300px]' : 'w-[272px]'} rounded-xl bg-surface-container-low/95 backdrop-blur-sm transition-all duration-150 ${borderClasses} ${
+      className={`${isExpanded ? 'w-[300px]' : 'w-[272px]'} rounded-xl bg-surface-container-low transition-opacity duration-150 ${borderClasses} ${
         isDimmed ? 'opacity-30' : 'opacity-100'
       }`}
     >
@@ -275,7 +275,7 @@ function TableBoardNode({ data }) {
       )}
     </div>
   );
-}
+});
 
 const BOARD_NODE_TYPES = {
   tableNode: TableBoardNode
@@ -378,14 +378,14 @@ function DataModelBoardInner({
     window.setTimeout(() => setCopiedId(null), 2000);
   }, []);
 
-  const buildNodesAndEdges = useCallback(
+  const buildNodes = useCallback(
     (preserveDraggedPositions = false, prevNodes = []) => {
       const prevPosMap = preserveDraggedPositions
         ? new Map(prevNodes.map((n) => [n.id, n.position]))
         : null;
       const hasActiveSelection = Boolean(selectedTableId || selectedRelId);
 
-      const nextNodes = boardTables.map((table) => {
+      return boardTables.map((table) => {
         const id = String(table.id);
         const { keyAttrs, nonKeyAttrs, primaryKeysCount, foreignKeysCount } =
           extractKeyAttributes(table);
@@ -418,55 +418,9 @@ function DataModelBoardInner({
           }
         };
       });
-
-      const nextEdges = boardRelations.map((rel) => {
-        const isHighlighted =
-          selectedRelId === rel.id ||
-          (selectedTableId &&
-            (rel.sourceTableId === selectedTableId || rel.targetTableId === selectedTableId));
-        const dimmedEdge = hasActiveSelection && !isHighlighted;
-        const edgeColor = isHighlighted ? '#f5a623' : '#22d3ee';
-
-        return {
-          id: rel.id,
-          source: rel.sourceTableId,
-          target: rel.targetTableId,
-          sourceHandle: rel.hasExactSourceHandle ? `source_${rel.sourceCol}` : 'node_source',
-          targetHandle: `target_${rel.targetCol}`,
-          type: 'smoothstep',
-          animated: Boolean(isHighlighted),
-          label: `${rel.cardinality} · ${rel.fkAttrName}`,
-          labelStyle: {
-            fontSize: 10,
-            fontWeight: 700,
-            fontFamily: 'monospace',
-            fill: isHighlighted ? '#1a1814' : '#e2e8f0'
-          },
-          labelBgStyle: {
-            fill: isHighlighted ? '#f5a623' : '#1e293b',
-            fillOpacity: dimmedEdge ? 0.25 : 0.92
-          },
-          labelBgPadding: [6, 3],
-          labelBgBorderRadius: 4,
-          style: {
-            stroke: edgeColor,
-            strokeWidth: isHighlighted ? 2.6 : 1.6,
-            opacity: dimmedEdge ? 0.16 : 0.85
-          },
-          markerEnd: {
-            type: MarkerType.ArrowClosed,
-            color: edgeColor,
-            width: 16,
-            height: 16
-          }
-        };
-      });
-
-      return { nextNodes, nextEdges };
     },
     [
       boardTables,
-      boardRelations,
       layoutMeta,
       relationsCountByTable,
       expandedIds,
@@ -481,20 +435,70 @@ function DataModelBoardInner({
     ]
   );
 
-  // Reconstruir nodos/aristas al cambiar filtro, selección o expansión (preservando arrastres del usuario)
-  useEffect(() => {
-    setNodes((prev) => {
-      const { nextNodes } = buildNodesAndEdges(true, prev);
-      return nextNodes;
+  const buildEdges = useCallback(() => {
+    const hasActiveSelection = Boolean(selectedTableId || selectedRelId);
+    const showDefaultLabels = boardTables.length <= 45;
+
+    return boardRelations.map((rel) => {
+      const isHighlighted =
+        selectedRelId === rel.id ||
+        (selectedTableId &&
+          (rel.sourceTableId === selectedTableId || rel.targetTableId === selectedTableId));
+      const dimmedEdge = hasActiveSelection && !isHighlighted;
+      const edgeColor = isHighlighted ? '#f5a623' : '#22d3ee';
+      const showLabel = isHighlighted || showDefaultLabels;
+
+      return {
+        id: rel.id,
+        source: rel.sourceTableId,
+        target: rel.targetTableId,
+        sourceHandle: rel.hasExactSourceHandle ? `source_${rel.sourceCol}` : 'node_source',
+        targetHandle: `target_${rel.targetCol}`,
+        type: 'smoothstep',
+        animated: Boolean(isHighlighted),
+        ...(showLabel
+          ? {
+              label: `${rel.cardinality} · ${rel.fkAttrName}`,
+              labelStyle: {
+                fontSize: 10,
+                fontWeight: 700,
+                fontFamily: 'monospace',
+                fill: isHighlighted ? '#1a1814' : '#e2e8f0'
+              },
+              labelBgStyle: {
+                fill: isHighlighted ? '#f5a623' : '#1e293b',
+                fillOpacity: dimmedEdge ? 0.25 : 0.92
+              },
+              labelBgPadding: [6, 3],
+              labelBgBorderRadius: 4
+            }
+          : {}),
+        style: {
+          stroke: edgeColor,
+          strokeWidth: isHighlighted ? 2.6 : 1.6,
+          opacity: dimmedEdge ? 0.16 : 0.85
+        },
+        markerEnd: {
+          type: MarkerType.ArrowClosed,
+          color: edgeColor,
+          width: 16,
+          height: 16
+        }
+      };
     });
-    const { nextEdges } = buildNodesAndEdges(false);
-    setEdges(nextEdges);
-  }, [buildNodesAndEdges, setNodes, setEdges]);
+  }, [boardRelations, boardTables.length, selectedTableId, selectedRelId]);
+
+  useEffect(() => {
+    setNodes((prev) => buildNodes(true, prev));
+  }, [buildNodes, setNodes]);
+
+  useEffect(() => {
+    setEdges(buildEdges());
+  }, [buildEdges, setEdges]);
 
   const handleAutoArrange = () => {
-    const { nextNodes, nextEdges } = buildNodesAndEdges(false);
-    setNodes(nextNodes);
-    setEdges(nextEdges);
+    setNodes(buildNodes(false));
+    setEdges(buildEdges());
     window.setTimeout(() => {
       fitView?.({ padding: 0.14, duration: 280 });
     }, 40);
@@ -688,6 +692,7 @@ function DataModelBoardInner({
             minZoom={0.18}
             maxZoom={1.6}
             nodesDraggable
+            onlyRenderVisibleElements
             proOptions={{ hideAttribution: true }}
           >
             <Background variant="dots" gap={22} size={1.2} color="rgba(255,255,255,0.14)" />
