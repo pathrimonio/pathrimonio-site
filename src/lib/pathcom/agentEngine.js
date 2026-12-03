@@ -167,7 +167,8 @@ const GEMINI_FUNCTION_DECLARATIONS = [
             'analyze_workspace_intelligence',
             'register_missing_actor',
             'bind_data_to_interface',
-            'apply_data_model_fix'
+            'apply_data_model_fix',
+            'cleanup_redundant_tables'
           ]
         },
         project_id: {
@@ -187,7 +188,15 @@ const GEMINI_FUNCTION_DECLARATIONS = [
         table_name: { type: 'STRING', description: 'Nombre técnico de la tabla SQL.' },
         attribute: { type: 'STRING', description: 'Nombre de la columna a vincular o corregir.' },
         foreign_key: { type: 'STRING', description: 'Referencia FK destino (ej. users(id)).' },
-        fix_type: { type: 'STRING', enum: ['set_foreign_key', 'set_primary_key'] }
+        fix_type: { type: 'STRING', enum: ['set_foreign_key', 'set_primary_key'] },
+        apply: {
+          type: 'BOOLEAN',
+          description: 'cleanup_redundant_tables: true solo si el usuario pidió limpiar/retirar; false devuelve el plan.'
+        },
+        data_model_ids: {
+          type: 'STRING',
+          description: 'cleanup_redundant_tables: IDs de tablas redundantes separados por coma para limitar la limpieza.'
+        }
       },
       required: ['operation']
     }
@@ -246,6 +255,8 @@ Reglas estrictas:
 2. Para análisis y gestión de roles, redundancias en vistas/pantallas, visibilidad de datos importantes en interfaces, modelado de datos o inteligencia de negocios (KPIs):
    - Invoca "sdd_intelligence_tool" con operation="analyze_workspace_intelligence" (y el parámetro focus adecuado: roles, views, data_visibility, data_model, bi o all).
    - Cuando el usuario pida explícitamente crear un rol faltante, vincular una columna a una interfaz o reparar una FK/PK, usa register_missing_actor, bind_data_to_interface o apply_data_model_fix respetando el RBAC del servidor.
+   - Si pide limpiar, depurar, consolidar o eliminar tablas redundantes/duplicadas, usa operation="cleanup_redundant_tables" con apply=true (con apply=false si solo pregunta cuáles son). Nunca respondas a eso con la auditoría general. Explica qué tablas se marcaron obsoletas (no se borran), cuáles quedaron en aprobación y qué migración necesitan las demás (columnas a mover, FKs a repuntar, interfaces a cambiar).
+   - Las tablas del esquema analítico (bi.*, dim_*, fact_*) son el modelo estrella: no propongas FKs desde ellas hacia tablas operativas ni las trates como duplicados.
 3. Para consultas sobre Formalia:
    - Como "${actor.roleCode}", usa ${isStaff ? '"projects_ops_tool" con operation="get_formalia_summary"' : '"projects_ops_tool" con operation="get_my_formalia_canvases" para ver sus propios lienzos'}.
    - Si pide "el lienzo más extenso", "el más grande", "el más completo", "con más pasos" o comparar tamaños, pasa sort_by="size" e include_canvas_details=true.
@@ -287,6 +298,43 @@ function buildFormaliaDetailReply(toolResult) {
   }
 
   return lines.join('\n');
+}
+
+function buildRedundantTablesReply(toolResult) {
+  const d = toolResult?.data || {};
+  const findings = Array.isArray(d.findings) ? d.findings : [];
+  if (findings.length === 0) return toolResult.summary;
+
+  const appliedIds = new Set((d.applied || []).map((a) => String(a.id)));
+  const queuedIds = new Set((d.queued_action?.payload_json?.data_model_ids || []).map(String));
+  const lines = [toolResult.summary, ''];
+
+  const ready = d.deprecable || [];
+  if (ready.length) {
+    lines.push('Tablas que se pueden retirar sin romper nada:');
+    for (const f of ready.slice(0, 10)) {
+      const state = appliedIds.has(String(f.redundant.id))
+        ? 'marcada obsoleta'
+        : queuedIds.has(String(f.redundant.id))
+          ? 'en aprobación'
+          : 'pendiente';
+      const repoint = f.autoMigratable ? ` Se repuntan ${f.fkRepoints.length} FK: ${f.fkRepoints.map((r) => `${r.tableName}.${r.attribute}`).join(', ')}.` : '';
+      lines.push(`• ${f.redundant.tableName} → usar ${f.canonical.tableName} (${state}). ${f.reason}${repoint}`);
+    }
+    lines.push('');
+  }
+
+  const blocked = d.blocked || [];
+  if (blocked.length) {
+    lines.push('Requieren migración manual antes de retirarse:');
+    for (const f of blocked.slice(0, 10)) {
+      lines.push(`• ${f.redundant.tableName} → ${f.canonical.tableName}: ${f.recommendation.replace(/^Antes de retirar [^:]+:\s*/, '')}`);
+    }
+    lines.push('');
+  }
+
+  lines.push('Las tablas no se borran: quedan con estado "Obsoleto" y puedes reactivarlas desde Modelado de Datos.');
+  return lines.join('\n').trim();
 }
 
 function buildSddIntelligenceReply(toolResult) {
@@ -366,6 +414,12 @@ function buildSddIntelligenceReply(toolResult) {
     lines.push(
       `• ${dataModelHealth.totalTables} tablas · ${dataModelHealth.relationsCount} relaciones 1:N · ${dataModelHealth.tablesWithoutPrimaryKey.length} sin PK · ${dataModelHealth.inferredMissingForeignKeys.length} columnas *_id sin FK formal · ${dataModelHealth.isolatedTables.length} tablas aisladas.`
     );
+    if ((dataModelHealth.redundantTables || []).length > 0) {
+      lines.push(`• ${dataModelHealth.redundantTables.length} tabla(s) redundante(s); pide "limpia tablas redundantes" para retirarlas:`);
+      for (const f of dataModelHealth.redundantTables.slice(0, 4)) {
+        lines.push(`  - ${f.redundant.tableName} duplica a ${f.canonical.tableName}${f.safeToDeprecate ? ' (se puede retirar ya)' : ' (requiere migración)'}`);
+      }
+    }
     for (const fk of dataModelHealth.inferredMissingForeignKeys.slice(0, 4)) {
       lines.push(`• FK sugerida: ${fk.tableName}.${fk.attribute} → ${fk.suggestedForeignKey}`);
     }
@@ -399,6 +453,20 @@ function parseDeterministicIntent(message = '', clientTimezone = 'America/Lima',
       toolName: 'clubs_domain_tool',
       operation: 'list_clubs',
       args: {}
+    };
+  }
+
+  const mentionsTables = /\b(tablas?|entidades|modelo\s+de\s+datos|esquema)\b/i.test(lower);
+  const mentionsRedundancy = /(redundan|duplicad|repetid|sobrant|innecesari|obsolet|consolid)/i.test(lower);
+  const wantsCleanup = /(limpi|depur|elimin|borr|retir|quit|archiv|consolid|unific|fusion)/i.test(lower);
+  if (mentionsTables && (mentionsRedundancy || wantsCleanup) && !/vistas?|pantallas?|interfaz|interfaces/i.test(lower)) {
+    return {
+      toolName: 'sdd_intelligence_tool',
+      operation: 'cleanup_redundant_tables',
+      args: {
+        project_id: argsProjectMatch(text, contextProjectId),
+        apply: wantsCleanup
+      }
     };
   }
 
@@ -596,6 +664,9 @@ function summarizeToolExecutions(toolResults = [], actor) {
       if (r.tool_name === 'sdd_intelligence_tool' && r.operation === 'analyze_workspace_intelligence') {
         return buildSddIntelligenceReply(r);
       }
+      if (r.tool_name === 'sdd_intelligence_tool' && r.operation === 'cleanup_redundant_tables') {
+        return buildRedundantTablesReply(r);
+      }
       return r.summary;
     })
     .join('\n\n');
@@ -651,7 +722,9 @@ function compactToolResultForLlm(execResult) {
                   ...rep.dataModelHealth,
                   tablesWithoutPrimaryKey: (rep.dataModelHealth?.tablesWithoutPrimaryKey || []).slice(0, 8),
                   inferredMissingForeignKeys: (rep.dataModelHealth?.inferredMissingForeignKeys || []).slice(0, 10),
-                  isolatedTables: (rep.dataModelHealth?.isolatedTables || []).slice(0, 8)
+                  isolatedTables: (rep.dataModelHealth?.isolatedTables || []).slice(0, 8),
+                  redundantTables: (rep.dataModelHealth?.redundantTables || []).slice(0, 10),
+                  suggestedIndexes: (rep.dataModelHealth?.suggestedIndexes || []).slice(0, 8)
                 },
                 businessIntelligence: {
                   ...rep.businessIntelligence,

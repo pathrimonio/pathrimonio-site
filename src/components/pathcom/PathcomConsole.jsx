@@ -48,6 +48,7 @@ export default function PathcomConsole({
   onBindDataFromPathcom,
   onFixDataModelFromPathcom,
   onAssignMemberFromPathcom,
+  onDeprecateTableFromPathcom,
   onBackHome,
   onOpenPortal,
   onSiteProjectsChange,
@@ -206,6 +207,16 @@ export default function PathcomConsole({
           rbac_denied: Boolean(res.rbac_denied)
         }
       ]);
+      // El servidor ya persistió la limpieza; el portal mantiene sus tablas en memoria y debe reflejarla.
+      const cleanup = (res.tool_executions || []).find(
+        (t) => t.ok && t.operation === 'cleanup_redundant_tables' && t.data?.applied?.length
+      );
+      if (cleanup && onDeprecateTableFromPathcom) {
+        const appliedIds = new Set(cleanup.data.applied.map((a) => String(a.id)));
+        for (const finding of cleanup.data.deprecable || []) {
+          if (appliedIds.has(String(finding.redundant.id))) await onDeprecateTableFromPathcom(finding);
+        }
+      }
       // Refrescar estado si alguna herramienta mutó datos
       if ((res.tool_executions || []).some((t) => t.ok)) {
         await loadBootstrap();
@@ -369,6 +380,29 @@ export default function PathcomConsole({
     if (!onAssignMemberFromPathcom) return;
     await onAssignMemberFromPathcom(payload);
     onNotify?.(`${payload.member.name || payload.member.email} asignado al rol.`);
+  };
+
+  const handleDeprecateRedundantTable = async (finding) => {
+    try {
+      if (onDeprecateTableFromPathcom) {
+        await onDeprecateTableFromPathcom(finding);
+        onNotify?.(`"${finding.redundant.tableName}" marcada como obsoleta; usa "${finding.canonical.tableName}".`);
+      } else {
+        const res = await applyPathcomIntelligenceAction(
+          {
+            operation: 'cleanup_redundant_tables',
+            project_id: selectedIntelProjectId,
+            data_model_ids: [finding.redundant.id],
+            apply: true
+          },
+          currentUser
+        );
+        onNotify?.(res?.summary || 'Limpieza procesada.');
+      }
+      await loadIntelligence(selectedIntelProjectId);
+    } catch (err) {
+      onNotify?.(err?.message || 'No se pudo retirar la tabla redundante.');
+    }
   };
 
   const handleApplySchemaFix = async (fixPayload) => {
@@ -602,6 +636,7 @@ export default function PathcomConsole({
                 selectedProjectId={selectedIntelProjectId}
                 onProjectChange={isScopeLockedToWorkspace ? null : setStandaloneIntelProjectId}
                 onAssignMember={onAssignMemberFromPathcom ? handleAssignMember : null}
+                onDeprecateRedundantTable={handleDeprecateRedundantTable}
                 onNotify={onNotify}
                 onRefresh={() => loadIntelligence(selectedIntelProjectId)}
                 onAskPathcom={async (cmd) => {

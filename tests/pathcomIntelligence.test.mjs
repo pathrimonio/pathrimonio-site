@@ -406,3 +406,100 @@ test('Pathcom vincula equipo, rol del usuario y consolidación de vistas al proy
   assert.ok(report.dataModelHealth.suggestedIndexes.some((i) => i.attribute === 'cliente_id'));
   assert.ok(report.priorityActions.some((a) => a.id === 'ACT-ROLE-STAFFING'));
 });
+
+function redundantTablesSeed() {
+  const T = (id, tableName, cols, status) => ({
+    id,
+    projectId: 'sihay',
+    tableName,
+    status,
+    attributes: [{ name: 'id', isPrimary: true }, ...cols.map((c) => (typeof c === 'string' ? { name: c } : c)), { name: 'created_at' }]
+  });
+  return {
+    portalProjects: [{ id: 'sihay', name: 'SiHay', owner_email: 'owner@pyme.pe', owner_user_id: 'USR-OWNER' }],
+    portalDataModels: [
+      T('M1', 'users', ['email', 'name', 'phone']),
+      T('M2', 'businesses', ['name', 'ruc', 'address']),
+      T('M3', 'businesses_old', ['name', 'ruc', 'address']),
+      T('M4', 'bi.dim_user', ['user_id', 'email', 'name']),
+      T('M5', 'bi.dim_business', ['business_id', 'name', 'ruc']),
+      T('M6', 'favorites', [{ name: 'user_id', foreignKey: 'users(id)' }, 'business_id']),
+      T('M7', 'user', ['email', 'name', 'phone']),
+      T('M8', 'reviews', [{ name: 'user_id', foreignKey: 'user(id)' }, 'rating', 'comment']),
+      T('M9', 'user_profiles', ['bio', 'avatar', { name: 'user_id', foreignKey: 'users(id)' }]),
+      T('M10', 'pedidos', ['total', 'estado', 'notas'])
+    ]
+  };
+}
+
+test('El modelo estrella bi.* no genera FKs, tablas aisladas ni duplicados falsos', () => {
+  const report = runPathcomWorkspaceIntelligence({ projectId: 'sihay', dataModels: redundantTablesSeed().portalDataModels });
+  const dm = report.dataModelHealth;
+  assert.ok(!dm.inferredMissingForeignKeys.some((f) => f.tableName.startsWith('bi.')));
+  assert.ok(!dm.isolatedTables.some((t) => t.tableName.startsWith('bi.')));
+  assert.ok(!dm.redundantTables.some((f) => f.redundant.tableName.startsWith('bi.') || f.canonical.tableName.startsWith('bi.')));
+  assert.ok(!dm.redundantTables.some((f) => f.redundant.tableName === 'user_profiles'));
+  assert.equal(dm.analyticalTablesCount, 2);
+
+  const byRedundant = Object.fromEntries(dm.redundantTables.map((f) => [f.redundant.tableName, f]));
+  assert.equal(byRedundant.businesses_old.safeToDeprecate, true);
+  assert.equal(byRedundant.user.canonical.tableName, 'users');
+  assert.equal(byRedundant.user.autoMigratable, true);
+  assert.deepEqual(byRedundant.user.fkRepoints.map((r) => `${r.tableName}.${r.attribute}->${r.foreignKey}`), ['reviews.user_id->users(id)']);
+});
+
+test('"limpia tablas redundantes" ejecuta la limpieza en vez de repetir la auditoría', async () => {
+  const repo = createMemoryPathcomRepo(redundantTablesSeed());
+  const turn = await runPathcomAgentTurn({
+    message: 'Si, limpia tablas redundantes',
+    actor: makeActor('admin'),
+    repo,
+    contextProjectId: 'sihay'
+  });
+  assert.deepEqual(turn.tool_executions.map((t) => t.operation), ['cleanup_redundant_tables']);
+  assert.match(turn.reply_text, /Limpieza aplicada/);
+
+  const snap = await repo.listPortalWorkspaceSnapshot({ projectId: 'sihay', actor: makeActor('admin') });
+  const byName = Object.fromEntries(snap.dataModels.map((m) => [m.tableName, m]));
+  assert.equal(byName.businesses_old.status, 'Obsoleto');
+  assert.equal(byName.user.status, 'Obsoleto');
+  assert.equal(byName.reviews.attributes.find((a) => a.name === 'user_id').foreignKey, 'users(id)');
+  assert.notEqual(byName.users.status, 'Obsoleto');
+
+  const after = runPathcomWorkspaceIntelligence({ projectId: 'sihay', ...snap });
+  assert.equal(after.dataModelHealth.redundantTables.length, 0);
+  assert.equal(after.counts.deprecatedDataModels, 2);
+});
+
+test('Fuera del equipo técnico la limpieza de tablas pasa por la Bandeja de Aprobaciones', async () => {
+  const repo = createMemoryPathcomRepo(redundantTablesSeed());
+  const res = await executePathcomTool({
+    actor: makeActor('user', 'USR-OWNER', 'owner@pyme.pe'),
+    toolName: 'sdd_intelligence_tool',
+    operation: 'cleanup_redundant_tables',
+    args: { project_id: 'sihay', apply: true },
+    repo
+  });
+  assert.equal(res.ok, true);
+  assert.ok(res.data.queued_action);
+  const before = await repo.listPortalWorkspaceSnapshot({ projectId: 'sihay', actor: makeActor('admin') });
+  assert.ok(!before.dataModels.some((m) => m.status === 'Obsoleto'));
+
+  await repo.resolveActionQueueItem({ id: res.data.queued_action.id, decision: 'APPROVED', reviewerEmail: 'admin@pyme.pe' });
+  const after = await repo.listPortalWorkspaceSnapshot({ projectId: 'sihay', actor: makeActor('admin') });
+  assert.deepEqual(after.dataModels.filter((m) => m.status === 'Obsoleto').map((m) => m.tableName).sort(), ['businesses_old', 'user']);
+});
+
+test('Preguntar por tablas redundantes sin pedir limpieza solo devuelve el plan', async () => {
+  const repo = createMemoryPathcomRepo(redundantTablesSeed());
+  const turn = await runPathcomAgentTurn({
+    message: '¿Qué tablas redundantes hay?',
+    actor: makeActor('admin'),
+    repo,
+    contextProjectId: 'sihay'
+  });
+  assert.equal(turn.tool_executions[0].operation, 'cleanup_redundant_tables');
+  assert.match(turn.reply_text, /Plan de limpieza/);
+  const snap = await repo.listPortalWorkspaceSnapshot({ projectId: 'sihay', actor: makeActor('admin') });
+  assert.ok(!snap.dataModels.some((m) => m.status === 'Obsoleto'));
+});

@@ -2048,6 +2048,26 @@ function AppContent({ initialPath = '/' }) {
     };
   }, [pathcomScopeId, activeProject.id, activeProject.name, visibleProjects, actors, stories, interfaces, dataModels, files, projectUsers, currentUser, currentPortalUser]);
 
+  // Pathcom nunca borra tablas: las marca "Obsoleto" tras repuntar sus FKs entrantes a la tabla canónica.
+  const handleDeprecateTableFromPathcom = (finding) => {
+    const repointsByModel = new Map();
+    (finding.fkRepoints || []).forEach((fix) => {
+      if (!repointsByModel.has(String(fix.dataModelId))) repointsByModel.set(String(fix.dataModelId), []);
+      repointsByModel.get(String(fix.dataModelId)).push(fix);
+    });
+    repointsByModel.forEach((fixes, modelId) => {
+      const model = dataModels.find((m) => String(m.id) === modelId);
+      if (!model) return;
+      const nextAttrs = (model.attributes || []).map((attr) => {
+        const fix = fixes.find((f) => String(f.attribute).toLowerCase() === String(attr.name || '').toLowerCase());
+        return fix ? { ...attr, foreignKey: fix.foreignKey } : attr;
+      });
+      handleUpdateTable({ ...model, attributes: nextAttrs });
+    });
+    const target = dataModels.find((m) => String(m.id) === String(finding.redundant.id));
+    if (target) handleUpdateTable({ ...target, status: 'Obsoleto' });
+  };
+
   const handleAssignMemberFromPathcom = ({ actorId, member }) => {
     const target = actors.find((a) => String(a.id) === String(actorId));
     if (!target || !member?.email) return;
@@ -3126,6 +3146,7 @@ function AppContent({ initialPath = '/' }) {
                       onBindDataFromPathcom={handleBindDataFromPathcom}
                       onFixDataModelFromPathcom={handleFixDataModelFromPathcom}
                       onAssignMemberFromPathcom={handleAssignMemberFromPathcom}
+                      onDeprecateTableFromPathcom={handleDeprecateTableFromPathcom}
                       onOpenPortal={() => navigateToPortal('login', 'pathcom')}
                       onSiteProjectsChange={(list) =>
                         setPublishedSiteProjects((list || []).filter((p) => p.is_published))

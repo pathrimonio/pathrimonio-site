@@ -175,6 +175,12 @@ export const PATHCOM_TOOL_REGISTRY = {
         description:
           'Vincula una columna registrada del modelado de datos dentro de interface_data_usage para mostrarla en la vista.'
       },
+      cleanup_redundant_tables: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description:
+          'Detecta tablas redundantes y marca como obsoletas las que no tienen referencias; fuera del equipo técnico pasa por la Bandeja de Aprobaciones.'
+      },
       apply_data_model_fix: {
         allowedRoles: ['collaborator', 'admin'],
         requiresApproval: false,

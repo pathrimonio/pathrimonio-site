@@ -103,6 +103,28 @@ function getTableAttrs(table) {
   }));
 }
 
+const ANALYTICAL_SCHEMAS = new Set(['bi', 'dw', 'olap', 'mart', 'analytics', 'reporting', 'staging', 'stg']);
+const ANALYTICAL_PREFIX = /^(dim|fact|agg|stg|mv|vw)_/;
+
+function splitSchemaName(tableName) {
+  const low = norm(tableName);
+  const dot = low.lastIndexOf('.');
+  return dot >= 0
+    ? { schema: low.slice(0, dot), bare: low.slice(dot + 1) }
+    : { schema: 'public', bare: low };
+}
+
+// Las tablas del esquema analítico (modelo estrella) copian claves del modelo operativo por diseño:
+// no llevan FKs hacia él, no se exponen en pantallas operativas y no son "duplicados" de sus fuentes.
+function isAnalyticalTable(table) {
+  const { schema, bare } = splitSchemaName(getTableName(table));
+  return ANALYTICAL_SCHEMAS.has(schema) || ANALYTICAL_PREFIX.test(bare);
+}
+
+function isDeprecatedTable(table) {
+  return /obsolet|deprec|archiv|inactiv|baja|eliminad/i.test(String(table?.status || ''));
+}
+
 function getProjectId(item, fallback = 'default') {
   return item?.projectId ?? item?.project_id ?? fallback;
 }
@@ -195,8 +217,8 @@ function inferTargetTableForColumn(colName, candidateTables = [], currentTableId
 
   for (const cand of candidateTables) {
     if (String(cand.id) === String(currentTableId)) continue;
-    const tLow = norm(getTableName(cand));
-    const bare = tLow.includes('.') ? tLow.split('.')[1] : tLow;
+    if (isAnalyticalTable(cand)) continue;
+    const { bare } = splitSchemaName(getTableName(cand));
     if (aliases.includes(bare)) {
       const pk = getTableAttrs(cand).find((a) => a.isPrimary) || { name: 'id' };
       return {
@@ -550,6 +572,7 @@ function analyzeDataVisibilityPillar({ dataModels, interfaces }) {
   const tableCoverage = [];
 
   for (const table of dataModels) {
+    if (isAnalyticalTable(table)) continue;
     const pid = getProjectId(table);
     const tName = getTableName(table);
     const attrs = getTableAttrs(table);
@@ -648,6 +671,188 @@ function analyzeDataVisibilityPillar({ dataModels, interfaces }) {
   };
 }
 
+const COPY_SUFFIX = /^(.+?)_(copia|copy|old|bak|backup|tmp|temp|test|prueba|v\d+|\d+)$/;
+
+function singularize(word) {
+  if (/ies$/.test(word)) return `${word.slice(0, -3)}y`;
+  if (/(ses|xes|ches|shes)$/.test(word)) return word.slice(0, -2);
+  if (/s$/.test(word) && !/ss$/.test(word)) return word.slice(0, -1);
+  return word;
+}
+
+function businessColumns(table) {
+  return new Set(
+    table.attributes
+      .filter((a) => !a.isPrimary && !AUDIT_ATTR_NAMES.has(norm(a.name)))
+      .map((a) => norm(a.name))
+  );
+}
+
+// Relación 1:1 por extensión (users ↔ user_profiles con user_id) no es redundancia.
+function referencesEachOther(a, b, relations) {
+  return relations.some(
+    (r) =>
+      (r.sourceTableId === String(a.id) && r.targetTableId === String(b.id)) ||
+      (r.sourceTableId === String(b.id) && r.targetTableId === String(a.id))
+  );
+}
+
+function detectRedundantTables({ normalizedTables, relations, interfaces }) {
+  const operational = normalizedTables.filter((t) => !isAnalyticalTable(t));
+  const inboundRefs = new Map();
+  for (const r of relations) {
+    if (!inboundRefs.has(r.sourceTableId)) inboundRefs.set(r.sourceTableId, []);
+    inboundRefs.get(r.sourceTableId).push(r);
+  }
+
+  const uiRefs = new Map();
+  for (const iface of interfaces) {
+    const seen = new Set();
+    for (const u of getInterfaceDataUsage(iface)) {
+      const key = u.tableId ? `id::${u.tableId}` : `name::${getProjectId(iface)}::${splitSchemaName(u.tableName).bare}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (!uiRefs.has(key)) uiRefs.set(key, []);
+      uiRefs.get(key).push({ id: iface.id, title: iface.title });
+    }
+  }
+  const uiRefsOf = (t) => {
+    const byId = uiRefs.get(`id::${t.id}`) || [];
+    const byName = uiRefs.get(`name::${t.projectId}::${splitSchemaName(t.tableName).bare}`) || [];
+    const merged = new Map([...byId, ...byName].map((i) => [String(i.id), i]));
+    return Array.from(merged.values());
+  };
+
+  const weight = (t) =>
+    (inboundRefs.get(String(t.id))?.length || 0) * 3 +
+    uiRefsOf(t).length * 2 +
+    t.attributes.length +
+    (COPY_SUFFIX.test(splitSchemaName(t.tableName).bare) ? -50 : 0);
+
+  const findings = [];
+  const seenPairs = new Set();
+  const flaggedRedundant = new Set();
+
+  const pushFinding = (a, b, kind, confidence, reason) => {
+    const pairKey = [a.id, b.id].map(String).sort().join('|');
+    if (seenPairs.has(pairKey)) return;
+    if (referencesEachOther(a, b, relations)) return;
+    seenPairs.add(pairKey);
+
+    const [canonical, redundant] = weight(a) >= weight(b) ? [a, b] : [b, a];
+    if (flaggedRedundant.has(String(redundant.id))) return;
+    flaggedRedundant.add(String(redundant.id));
+
+    const canonCols = businessColumns(canonical);
+    const redCols = businessColumns(redundant);
+    const shared = [...redCols].filter((c) => canonCols.has(c));
+    const onlyInRedundant = [...redCols].filter((c) => !canonCols.has(c));
+    const inbound = (inboundRefs.get(String(redundant.id)) || []).map((r) => ({
+      tableId: r.targetTableId,
+      tableName: normalizedTables.find((t) => String(t.id) === r.targetTableId)?.tableName || r.targetTableId,
+      column: r.targetCol || null
+    }));
+    const ui = uiRefsOf(redundant);
+    const safeToDeprecate = inbound.length === 0 && ui.length === 0 && onlyInRedundant.length === 0;
+    const canonicalPk = canonical.attributes.find((a) => a.isPrimary)?.name || 'id';
+    const fkRepoints = inbound.map((ref) => ({
+      dataModelId: ref.tableId,
+      tableName: ref.tableName,
+      attribute: ref.column,
+      foreignKey: `${canonical.tableName}(${canonicalPk})`
+    }));
+
+    const steps = [];
+    if (onlyInRedundant.length) steps.push(`migrar columnas ${onlyInRedundant.slice(0, 5).join(', ')} a ${canonical.tableName}`);
+    if (inbound.length) steps.push(`repuntar ${inbound.length} FK(s) hacia ${canonical.tableName}`);
+    if (ui.length) steps.push(`cambiar ${ui.length} interfaz(es) para leer de ${canonical.tableName}`);
+
+    findings.push({
+      id: `RTB-${redundant.id}`,
+      projectId: redundant.projectId,
+      kind,
+      confidence,
+      reason,
+      canonical: { id: canonical.id, tableName: canonical.tableName, label: canonical.name || canonical.tableName },
+      redundant: { id: redundant.id, tableName: redundant.tableName, label: redundant.name || redundant.tableName },
+      sharedColumns: shared.slice(0, 10),
+      onlyInRedundant,
+      inboundReferences: inbound,
+      uiReferences: ui,
+      safeToDeprecate,
+      fkRepoints,
+      // Solo FKs entrantes: Pathcom puede repuntarlas y retirar la tabla sin intervención manual.
+      autoMigratable: !safeToDeprecate && ui.length === 0 && onlyInRedundant.length === 0 && fkRepoints.every((r) => r.attribute),
+      recommendation: safeToDeprecate
+        ? `Marcar ${redundant.tableName} como obsoleta: ${canonical.tableName} ya cubre sus datos y nada la referencia.`
+        : `Antes de retirar ${redundant.tableName}: ${steps.join('; ')}.`
+    });
+  };
+
+  const byProject = new Map();
+  for (const t of operational) {
+    if (!byProject.has(t.projectId)) byProject.set(t.projectId, []);
+    byProject.get(t.projectId).push(t);
+  }
+
+  for (const list of byProject.values()) {
+    const byBare = new Map();
+    const bySingular = new Map();
+    for (const t of list) {
+      const { bare } = splitSchemaName(t.tableName);
+      if (!byBare.has(bare)) byBare.set(bare, []);
+      byBare.get(bare).push(t);
+      const sing = singularize(bare);
+      if (!bySingular.has(sing)) bySingular.set(sing, []);
+      bySingular.get(sing).push(t);
+    }
+
+    for (const t of list) {
+      const match = splitSchemaName(t.tableName).bare.match(COPY_SUFFIX);
+      if (!match) continue;
+      const base = (byBare.get(match[1]) || bySingular.get(singularize(match[1])) || []).find((c) => c.id !== t.id);
+      if (base) pushFinding(base, t, 'copia', 'alta', `"${t.tableName}" parece una copia/versión de "${base.tableName}".`);
+    }
+
+    for (const group of byBare.values()) {
+      for (let i = 1; i < group.length; i += 1) {
+        pushFinding(group[0], group[i], 'mismo_nombre', 'alta', `"${group[0].tableName}" y "${group[i].tableName}" tienen el mismo nombre en distintos esquemas.`);
+      }
+    }
+
+    for (const group of bySingular.values()) {
+      const distinct = group.filter(
+        (t, idx) => group.findIndex((o) => splitSchemaName(o.tableName).bare === splitSchemaName(t.tableName).bare) === idx
+      );
+      for (let i = 1; i < distinct.length; i += 1) {
+        pushFinding(distinct[0], distinct[i], 'singular_plural', 'media', `"${distinct[0].tableName}" y "${distinct[i].tableName}" nombran la misma entidad en singular y plural.`);
+      }
+    }
+
+    const prepared = list.map((t) => ({ t, cols: businessColumns(t) })).filter((p) => p.cols.size >= 3);
+    for (let i = 0; i < prepared.length; i += 1) {
+      for (let j = i + 1; j < prepared.length; j += 1) {
+        const sim = jaccard(prepared[i].cols, prepared[j].cols);
+        if (sim < 0.75) continue;
+        pushFinding(
+          prepared[i].t,
+          prepared[j].t,
+          'columnas_equivalentes',
+          sim >= 0.9 ? 'alta' : 'media',
+          `"${prepared[i].t.tableName}" y "${prepared[j].t.tableName}" comparten ${Math.round(sim * 100)}% de sus columnas.`
+        );
+      }
+    }
+  }
+
+  const confidenceRank = { alta: 0, media: 1 };
+  return findings.sort(
+    (a, b) =>
+      Number(b.safeToDeprecate) - Number(a.safeToDeprecate) ||
+      confidenceRank[a.confidence] - confidenceRank[b.confidence]
+  );
+}
+
 function analyzeDataModelPillar({ dataModels, interfaces }) {
   const normalizedTables = dataModels.map((t) => ({
     ...t,
@@ -725,7 +930,7 @@ function analyzeDataModelPillar({ dataModels, interfaces }) {
             foreignKey: attr.foreignKey
           });
         }
-      } else {
+      } else if (!isAnalyticalTable(table)) {
         const inferred = inferTargetTableForColumn(attr.name, sameProjectTables, table.id);
         if (inferred) {
           inferredMissingForeignKeys.push({
@@ -757,7 +962,7 @@ function analyzeDataModelPillar({ dataModels, interfaces }) {
       referencedByInterface.has(String(table.id)) ||
       referencedByInterface.has(`${table.projectId}::${norm(table.tableName)}`);
 
-    if (!connectedIds.has(String(table.id)) && !isLinkedUi) {
+    if (!connectedIds.has(String(table.id)) && !isLinkedUi && !isAnalyticalTable(table)) {
       isolatedTables.push({
         projectId: table.projectId,
         dataModelId: table.id,
@@ -783,12 +988,18 @@ function analyzeDataModelPillar({ dataModels, interfaces }) {
   const fkIntegrityRatio = candidateFksTotal > 0 ? relations.length / candidateFksTotal : 1;
   const connectednessRatio = (normalizedTables.length - isolatedTables.length) / totalTbls;
   const auditTraceRatio = (normalizedTables.length - missingAuditColumns.length) / totalTbls;
+  const redundantTables = detectRedundantTables({ normalizedTables, relations, interfaces });
+  const nonRedundantRatio = 1 - Math.min(1, redundantTables.length / totalTbls);
 
   const schemaHealthScore =
     normalizedTables.length === 0
       ? 100
       : clampScore(
-          pkCoverageRatio * 35 + fkIntegrityRatio * 30 + connectednessRatio * 20 + auditTraceRatio * 15
+          pkCoverageRatio * 30 +
+            fkIntegrityRatio * 25 +
+            connectednessRatio * 20 +
+            auditTraceRatio * 10 +
+            nonRedundantRatio * 15
         );
 
   return {
@@ -801,6 +1012,8 @@ function analyzeDataModelPillar({ dataModels, interfaces }) {
     isolatedTables,
     missingAuditColumns,
     repeatedColumnsCandidates,
+    redundantTables,
+    analyticalTablesCount: normalizedTables.filter(isAnalyticalTable).length,
     suggestedIndexes: suggestIndexes(dataModels),
     schemaHealthScore
   };
@@ -1400,7 +1613,8 @@ export function runPathcomWorkspaceIntelligence({
   const scopedActors = actors.filter(matchScope);
   const scopedStories = stories.filter(matchScope);
   const scopedInterfaces = interfaces.filter(matchScope);
-  const scopedModels = dataModels.filter(matchScope);
+  const scopedModelsWithDeprecated = dataModels.filter(matchScope);
+  const scopedModels = scopedModelsWithDeprecated.filter((t) => !isDeprecatedTable(t));
   const scopedInbox = inboxItems.filter((i) => scopeId === 'all' || String(i.project_id || '') === scopeId);
   const scopedFormalia = formaliaSessions.filter((s) => scopeId === 'all' || !s.project_id || String(s.project_id) === scopeId);
 
@@ -1468,6 +1682,7 @@ export function runPathcomWorkspaceIntelligence({
       stories: scopedStories.length,
       interfaces: scopedInterfaces.length,
       dataModels: scopedModels.length,
+      deprecatedDataModels: scopedModelsWithDeprecated.length - scopedModels.length,
       teamMembers: scopedTeam.length
     },
     viewerWorkspace: buildViewerWorkspace({

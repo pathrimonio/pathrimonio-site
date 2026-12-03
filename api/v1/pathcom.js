@@ -428,7 +428,7 @@ export default async function handler(req, res) {
 
     if (req.method === 'POST') {
       const op = String(body.operation || 'register_missing_actor');
-      const allowedOps = new Set(['register_missing_actor', 'bind_data_to_interface', 'apply_data_model_fix']);
+      const allowedOps = new Set(['register_missing_actor', 'bind_data_to_interface', 'apply_data_model_fix', 'cleanup_redundant_tables']);
       if (!allowedOps.has(op)) {
         return res.status(400).json({ error: 'Operación de inteligencia SDD no soportada.' });
       }

@@ -425,6 +425,11 @@ export function createMemoryPathcomRepo(seed = {}) {
             mp.published_at = mp.published_at || new Date().toISOString();
             mp.updated_at = new Date().toISOString();
           }
+        } else if (payload.kind === 'deprecate_data_models' && Array.isArray(payload.data_model_ids)) {
+          for (const fix of payload.fk_repoints || []) {
+            await this.applyDataModelAttributeFix({ ...fix, fixType: 'set_foreign_key' });
+          }
+          await this.deprecateDataModels({ dataModelIds: payload.data_model_ids });
         }
       }
       return item;
@@ -600,6 +605,17 @@ export function createMemoryPathcomRepo(seed = {}) {
       }
       return { ...binding, interfaceTitle: iface?.title || binding.interfaceId };
     },
+    async deprecateDataModels({ dataModelIds = [] } = {}) {
+      const ids = new Set(dataModelIds.map(String));
+      const touched = [];
+      for (const model of portalDataModels) {
+        if (!ids.has(String(model.id))) continue;
+        model.status = 'Obsoleto';
+        touched.push({ id: model.id, tableName: model.tableName || model.table_name });
+      }
+      return touched;
+    },
+
     async applyDataModelAttributeFix(fix) {
       const model = portalDataModels.find((m) => String(m.id) === String(fix.dataModelId));
       if (model) {
@@ -966,6 +982,11 @@ export function getServerPathcomRepo() {
                 updated_at: new Date().toISOString()
               })
               .eq('id', payload.market_path_id);
+          } else if (payload.kind === 'deprecate_data_models' && Array.isArray(payload.data_model_ids)) {
+            for (const fix of payload.fk_repoints || []) {
+              await this.applyDataModelAttributeFix({ ...fix, fixType: 'set_foreign_key' });
+            }
+            await this.deprecateDataModels({ projectId: payload.project_id, dataModelIds: payload.data_model_ids });
           }
         }
         return updatedQueue || memResult;
@@ -1458,6 +1479,18 @@ export function getServerPathcomRepo() {
         }
       } catch (_) {}
       return memBound;
+    },
+
+    async deprecateDataModels({ projectId = 'all', dataModelIds = [] } = {}) {
+      await fallbackMemoryRepo.deprecateDataModels({ dataModelIds });
+      if (!dataModelIds.length) return [];
+      try {
+        let query = sb.from('data_models').update({ status: 'Obsoleto' }).in('id', dataModelIds);
+        if (projectId && projectId !== 'all') query = query.eq('project_id', projectId);
+        const { data, error } = await query.select('id, table_name');
+        if (!error) return (data || []).map((m) => ({ id: m.id, tableName: m.table_name }));
+      } catch (_) {}
+      return [];
     },
 
     async applyDataModelAttributeFix(fix) {

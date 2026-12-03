@@ -22,6 +22,7 @@ import {
   ConsolidationGroupsPanel,
   RoleDataExposurePanel,
   SuggestedIndexesPanel,
+  RedundantTablesPanel,
   RoleDashboardGapsPanel
 } from './PathcomWorkspaceInsights';
 
@@ -92,6 +93,7 @@ export default function PathcomIntelligenceView({
   onBindDataToInterface,
   onApplyDataModelFix,
   onAssignMember,
+  onDeprecateRedundantTable,
   onNotify,
   onRequireAuth
 }) {
@@ -906,6 +908,12 @@ export default function PathcomIntelligenceView({
       {/* 5. MODELADO DE DATOS */}
       {activePillar === 'data_model' && (
         <div className="flex flex-col gap-5">
+          <RedundantTablesPanel
+            findings={dataModelHealth.redundantTables || []}
+            analyticalCount={dataModelHealth.analyticalTablesCount || 0}
+            onDeprecate={onDeprecateRedundantTable ? (f) => runAction(f.id, () => onDeprecateRedundantTable(f)) : null}
+          />
+
           {/* FKs inferibles *_id */}
           <div className="p-5 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">

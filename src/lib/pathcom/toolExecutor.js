@@ -821,6 +821,104 @@ async function handlePathwayBridgeTool({ actor, operation, args, repo }) {
   return { ok: false, code: 'UNKNOWN_OPERATION', tool_name: 'pathway_bridge_tool', operation, error: 'Operación no soportada.' };
 }
 
+function parseIdList(raw) {
+  if (Array.isArray(raw)) return raw.map((v) => String(v).trim()).filter(Boolean);
+  return String(raw || '')
+    .split(',')
+    .map((v) => v.trim())
+    .filter(Boolean);
+}
+
+// La limpieza nunca borra: marca como "Obsoleto" solo las tablas sin FKs entrantes, sin interfaces
+// que las lean y sin columnas propias; el resto queda como plan de migración para el equipo.
+async function cleanupRedundantTables({ actor, args, repo }) {
+  const operation = 'cleanup_redundant_tables';
+  const projectId = args.project_id ? String(args.project_id).trim() : 'all';
+  const wantsApply = args.apply === true || args.apply === 'true';
+  const onlyIds = new Set(parseIdList(args.data_model_ids));
+
+  const snapshot = repo.listPortalWorkspaceSnapshot
+    ? await repo.listPortalWorkspaceSnapshot({ projectId, actor })
+    : { dataModels: [], interfaces: [] };
+  const report = runPathcomWorkspaceIntelligence({ projectId, ...snapshot });
+  const findings = report.dataModelHealth.redundantTables.filter(
+    (f) => onlyIds.size === 0 || onlyIds.has(String(f.redundant.id))
+  );
+  const deprecable = findings.filter((f) => f.safeToDeprecate || f.autoMigratable);
+  const blocked = findings.filter((f) => !f.safeToDeprecate && !f.autoMigratable);
+  const fkRepoints = deprecable.flatMap((f) => (f.autoMigratable ? f.fkRepoints : []));
+  const plan = { scope: report.scopeLabel, findings, deprecable, blocked };
+
+  if (findings.length === 0) {
+    return {
+      ok: true,
+      tool_name: 'sdd_intelligence_tool',
+      operation,
+      summary: `No se detectaron tablas redundantes en ${report.scopeLabel} (${report.dataModelHealth.totalTables - report.dataModelHealth.analyticalTablesCount} tablas operativas analizadas, ${report.dataModelHealth.analyticalTablesCount} analíticas excluidas).`,
+      data: { ...plan, applied: [], queued_action: null }
+    };
+  }
+
+  if (!wantsApply || deprecable.length === 0) {
+    return {
+      ok: true,
+      tool_name: 'sdd_intelligence_tool',
+      operation,
+      summary: `Plan de limpieza (${report.scopeLabel}): ${findings.length} tabla(s) redundante(s) · ${deprecable.length} se pueden retirar${fkRepoints.length ? ` (repuntando ${fkRepoints.length} FK)` : ''} · ${blocked.length} requieren migración manual.`,
+      data: { ...plan, applied: [], queued_action: null }
+    };
+  }
+
+  const ids = deprecable.map((f) => String(f.redundant.id));
+  const isStaff = ['collaborator', 'admin'].includes(actor.roleCode);
+
+  if (!isStaff) {
+    const queued = await repo.enqueueAction({
+      id: makeId('PAQ'),
+      requested_by_user_id: actor.userId,
+      requested_by_email: actor.userEmail || null,
+      requested_by_role: actor.roleCode,
+      tool_name: 'sdd_intelligence_tool',
+      action_summary: `Marcar como obsoletas ${ids.length} tabla(s) redundante(s): ${deprecable.map((f) => f.redundant.tableName).join(', ')}`,
+      payload_json: { kind: 'deprecate_data_models', project_id: projectId, data_model_ids: ids, fk_repoints: fkRepoints },
+      status: 'PENDING',
+      created_at: new Date().toISOString()
+    });
+    return {
+      ok: true,
+      tool_name: 'sdd_intelligence_tool',
+      operation,
+      summary: `Solicitud enviada a la Bandeja de Aprobaciones (${queued.id}): ${ids.length} tabla(s) se marcarán como obsoletas al aprobarse${fkRepoints.length ? ` y ${fkRepoints.length} FK se repuntarán` : ''} · ${blocked.length} requieren migración manual.`,
+      data: { ...plan, applied: [], queued_action: queued }
+    };
+  }
+
+  if (!repo.deprecateDataModels || (fkRepoints.length > 0 && !repo.applyDataModelAttributeFix)) {
+    return {
+      ok: true,
+      tool_name: 'sdd_intelligence_tool',
+      operation,
+      summary: `Plan de limpieza (${report.scopeLabel}): ${deprecable.length} tabla(s) listas para retirar. Aplícalo desde Inteligencia & Gobernanza → Modelado de Datos.`,
+      data: { ...plan, applied: [], queued_action: null, client_apply_required: true }
+    };
+  }
+
+  for (const fix of fkRepoints) {
+    await repo.applyDataModelAttributeFix(
+      { dataModelId: fix.dataModelId, attribute: fix.attribute, fixType: 'set_foreign_key', foreignKey: fix.foreignKey },
+      actor
+    );
+  }
+  const applied = await repo.deprecateDataModels({ projectId, dataModelIds: ids }, actor);
+  return {
+    ok: true,
+    tool_name: 'sdd_intelligence_tool',
+    operation,
+    summary: `Limpieza aplicada (${report.scopeLabel}): ${applied.length} tabla(s) marcadas como obsoletas${fkRepoints.length ? ` · ${fkRepoints.length} FK repuntadas` : ''} · ${blocked.length} requieren migración manual.`,
+    data: { ...plan, applied, fk_repoints: fkRepoints, queued_action: null }
+  };
+}
+
 async function handleSddIntelligenceTool({ actor, operation, args, repo }) {
   if (operation === 'analyze_workspace_intelligence') {
     const projectId = args.project_id ? String(args.project_id).trim() : 'all';
@@ -987,6 +1085,10 @@ async function handleSddIntelligenceTool({ actor, operation, args, repo }) {
       summary: `Campo "${tableName}.${attribute}" vinculado a la interfaz ${bound.interfaceTitle || interfaceId}.`,
       data: { binding: bound }
     };
+  }
+
+  if (operation === 'cleanup_redundant_tables') {
+    return cleanupRedundantTables({ actor, args, repo });
   }
 
   if (operation === 'apply_data_model_fix') {

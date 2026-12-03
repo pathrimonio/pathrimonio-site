@@ -322,6 +322,65 @@ export function RoleDataExposurePanel({ exposure = [] }) {
   );
 }
 
+export function RedundantTablesPanel({ findings = [], analyticalCount = 0, onDeprecate }) {
+  const [busyId, setBusyId] = useState(null);
+  const run = async (finding) => {
+    setBusyId(finding.id);
+    try {
+      await onDeprecate(finding);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <div className={PANEL}>
+      <PanelHeader
+        icon={Database}
+        title={`Tablas redundantes (${findings.length})`}
+        subtitle={`Copias, mismo nombre en otro esquema, singular/plural o columnas casi idénticas. Retirar una tabla la marca como "Obsoleto": no se borra.${analyticalCount ? ` ${analyticalCount} tabla(s) del esquema analítico (bi/dim/fact) se excluyen a propósito.` : ''}`}
+      />
+      {findings.length === 0 ? (
+        <EmptyOk>No se detectaron tablas redundantes en el modelo operativo.</EmptyOk>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {findings.slice(0, 12).map((f) => {
+            const canRetire = f.safeToDeprecate || f.autoMigratable;
+            return (
+              <div key={f.id} className={`${ITEM} flex flex-col gap-1.5 ${canRetire ? '' : 'border-amber-500/35'}`}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[var(--text-primary)] truncate">
+                    <code className="font-mono">{f.redundant.tableName}</code>
+                    <span className="text-[var(--text-muted)] font-normal"> → </span>
+                    <code className="font-mono">{f.canonical.tableName}</code>
+                  </span>
+                  <span className="font-mono text-[10px] text-[var(--text-muted)] shrink-0">confianza {f.confidence}</span>
+                </div>
+                <p className="text-[11px] text-[var(--text-secondary)]">{f.reason}</p>
+                <p className="text-[11px] text-[var(--accent-text)]">
+                  {f.autoMigratable
+                    ? `Se repuntarán ${f.fkRepoints.length} FK hacia ${f.canonical.tableName} y se retirará ${f.redundant.tableName}.`
+                    : f.recommendation}
+                </p>
+                {onDeprecate && canRetire && (
+                  <button
+                    type="button"
+                    disabled={busyId === f.id}
+                    onClick={() => run(f)}
+                    className="btn-accent self-start inline-flex items-center gap-1 px-3 py-1.5 text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    <span>{busyId === f.id ? 'Retirando...' : f.autoMigratable ? 'Repuntar FKs y retirar' : 'Marcar obsoleta'}</span>
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function SuggestedIndexesPanel({ indexes = [], onNotify }) {
   const copyAll = async () => {
     try {
