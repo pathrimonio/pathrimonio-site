@@ -330,12 +330,20 @@ function analyzeRolesPillar({ actors, stories, interfaces }) {
     }
   }
 
-  const penalty =
-    ghostRoles.length * 8 +
-    orphanActors.length * 5 +
-    overlappingRoles.length * 6 +
-    Math.min(20, incompleteActors.length * 2);
-  const score = actors.length === 0 && ghostRoles.length === 0 ? 100 : clampScore(100 - penalty);
+  const totalRolesCount = normalizedActors.length + ghostRoles.length;
+  const formalCoverageRatio = totalRolesCount > 0 ? normalizedActors.length / totalRolesCount : 1;
+  const activeActorRatio =
+    normalizedActors.length > 0
+      ? (normalizedActors.length - orphanActors.length) / normalizedActors.length
+      : (ghostRoles.length > 0 ? 0 : 1);
+  const qualityIssuesRatio =
+    normalizedActors.length > 0
+      ? Math.min(1, (overlappingRoles.length + incompleteActors.length * 0.5) / normalizedActors.length)
+      : 0;
+  const score =
+    totalRolesCount === 0
+      ? 100
+      : clampScore(formalCoverageRatio * 45 + activeActorRatio * 35 + (1 - qualityIssuesRatio) * 20);
 
   return {
     totalActors: normalizedActors.length,
@@ -478,12 +486,19 @@ function analyzeViewsRedundancyPillar({ interfaces }) {
       interfaceIds: group.map((g) => g.id)
     }));
 
-  const penalty =
-    redundantPairs.filter((p) => p.severity === 'alta').length * 10 +
-    redundantPairs.filter((p) => p.severity === 'media').length * 5 +
-    duplicateTitles.length * 8 +
-    Math.min(15, viewsWithoutRoles.length * 2);
-  const viewsEfficiencyScore = interfaces.length === 0 ? 100 : clampScore(100 - penalty);
+  const redundantInterfaceIds = new Set();
+  redundantPairs.forEach((p) => {
+    redundantInterfaceIds.add(p.viewA.id);
+    redundantInterfaceIds.add(p.viewB.id);
+  });
+  const totalIfaces = Math.max(1, interfaces.length);
+  const nonRedundantRatio = 1 - Math.min(1, redundantInterfaceIds.size / totalIfaces);
+  const roleAssignedRatio = 1 - Math.min(1, viewsWithoutRoles.length / totalIfaces);
+  const uniqueTitleRatio = 1 - Math.min(1, (duplicateTitles.length * 2) / totalIfaces);
+  const viewsEfficiencyScore =
+    interfaces.length === 0
+      ? 100
+      : clampScore(nonRedundantRatio * 55 + roleAssignedRatio * 25 + uniqueTitleRatio * 20);
 
   return {
     totalInterfaces: interfaces.length,
@@ -761,14 +776,19 @@ function analyzeDataModelPillar({ dataModels, interfaces }) {
       tables: Array.from(entry.tables).slice(0, 6)
     }));
 
-  const penalty =
-    tablesWithoutPrimaryKey.length * 10 +
-    unresolvedForeignKeys.length * 8 +
-    inferredMissingForeignKeys.length * 5 +
-    Math.min(20, isolatedTables.length * 4) +
-    Math.min(12, missingAuditColumns.length * 1.5);
+  const totalTbls = Math.max(1, normalizedTables.length);
+  const pkCoverageRatio = (normalizedTables.length - tablesWithoutPrimaryKey.length) / totalTbls;
+  const candidateFksTotal = relations.length + unresolvedForeignKeys.length + inferredMissingForeignKeys.length;
+  const fkIntegrityRatio = candidateFksTotal > 0 ? relations.length / candidateFksTotal : 1;
+  const connectednessRatio = (normalizedTables.length - isolatedTables.length) / totalTbls;
+  const auditTraceRatio = (normalizedTables.length - missingAuditColumns.length) / totalTbls;
 
-  const schemaHealthScore = normalizedTables.length === 0 ? 100 : clampScore(100 - penalty);
+  const schemaHealthScore =
+    normalizedTables.length === 0
+      ? 100
+      : clampScore(
+          pkCoverageRatio * 35 + fkIntegrityRatio * 30 + connectednessRatio * 20 + auditTraceRatio * 15
+        );
 
   return {
     totalTables: normalizedTables.length,
