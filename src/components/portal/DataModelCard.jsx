@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { generateTableDDL } from '../../data/initialDataModels';
+import { classifyDataModelOrigin } from '../../utils/dataModelOrigin';
 
 export default function DataModelCard({
   table,
@@ -86,6 +87,7 @@ export default function DataModelCard({
 
   const statusMeta = getStatusBadge(table.status);
   const storageMeta = getStorageBadge(table.storageTarget);
+  const originMeta = classifyDataModelOrigin(table);
   const attributes = table.attributes || [];
   const primaryKeysCount = attributes.filter(a => a.isPrimary).length;
   const foreignKeysCount = attributes.filter(a => a.foreignKey).length;
@@ -151,6 +153,10 @@ export default function DataModelCard({
               )}
             </div>
             <div className="flex items-center gap-2 mt-1 flex-wrap">
+              <span className={`inline-flex items-center gap-1 font-space text-[10px] px-2 py-0.5 rounded-full border font-semibold ${originMeta.badgeClass}`}>
+                <span className="material-symbols-outlined text-[12px]">{originMeta.icon}</span>
+                <span>{originMeta.badgeText}</span>
+              </span>
               <span className="font-space text-[11px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-surface-container border border-outline-variant text-on-surface-variant font-medium">
                 {table.module}
               </span>
