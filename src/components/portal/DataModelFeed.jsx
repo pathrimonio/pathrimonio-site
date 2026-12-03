@@ -1,11 +1,17 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import DataModelCard from './DataModelCard';
 import DataModelBoard from './DataModelBoard';
 import { 
   STORAGE_TARGET_OPTIONS, 
   TABLE_STATUS_OPTIONS, 
-  DATA_MODULE_OPTIONS 
+  DATA_MODULE_OPTIONS,
+  generateTableDDL
 } from '../../data/initialDataModels';
+import {
+  buildBulkDDL,
+  computeSelectedIdsInMarquee,
+  normalizeMarqueeRect
+} from '../../utils/dataModelSelection';
 
 export default function DataModelFeed({
   tables = [],
@@ -22,6 +28,11 @@ export default function DataModelFeed({
   const [selectedModule, setSelectedModule] = useState('Todos');
   const [sortBy, setSortBy] = useState('recent'); // 'recent' | 'name' | 'attributes' | 'status'
   const [viewMode, setViewMode] = useState('board'); // 'board' | 'list'
+  const [selectedListIds, setSelectedListIds] = useState([]);
+  const [copiedBulkList, setCopiedBulkList] = useState(false);
+  const [marqueeVisual, setMarqueeVisual] = useState(null);
+  const listContainerRef = useRef(null);
+  const dragStateRef = useRef(null);
 
   const handleClearAllFilters = () => {
     setSelectedStorage('Todos');
@@ -78,6 +89,101 @@ export default function DataModelFeed({
     }
     return 0;
   });
+
+  const selectedListIdSet = useMemo(() => new Set(selectedListIds), [selectedListIds]);
+  const selectedListTables = useMemo(
+    () => sortedTables.filter((t) => selectedListIdSet.has(String(t.id))),
+    [sortedTables, selectedListIdSet]
+  );
+
+  useEffect(() => {
+    const handleMouseMove = (ev) => {
+      const drag = dragStateRef.current;
+      if (!drag) return;
+      const dx = ev.clientX - drag.startX;
+      const dy = ev.clientY - drag.startY;
+      if (!drag.active && Math.hypot(dx, dy) < 6) return;
+      drag.active = true;
+
+      const viewportRect = normalizeMarqueeRect(
+        { x: drag.startX, y: drag.startY },
+        { x: ev.clientX, y: ev.clientY }
+      );
+
+      const containerEl = listContainerRef.current;
+      if (containerEl) {
+        const containerRect = containerEl.getBoundingClientRect();
+        setMarqueeVisual({
+          left: viewportRect.left - containerRect.left,
+          top: viewportRect.top - containerRect.top,
+          width: viewportRect.width,
+          height: viewportRect.height
+        });
+
+        const cardNodes = containerEl.querySelectorAll('[data-table-card-id]');
+        const cardBoxes = Array.from(cardNodes).map((el) => ({
+          id: el.getAttribute('data-table-card-id'),
+          rect: el.getBoundingClientRect()
+        }));
+        const hitIds = computeSelectedIdsInMarquee(viewportRect, cardBoxes);
+        setSelectedListIds(
+          drag.additive
+            ? Array.from(new Set([...drag.baseIds, ...hitIds]))
+            : hitIds
+        );
+      }
+    };
+
+    const handleMouseUp = () => {
+      if (!dragStateRef.current) return;
+      dragStateRef.current = null;
+      setMarqueeVisual(null);
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, []);
+
+  const handleListMouseDown = (ev) => {
+    if (viewMode !== 'list' || ev.button !== 0) return;
+    if (ev.target.closest('button, input, select, textarea, a, label')) return;
+    dragStateRef.current = {
+      startX: ev.clientX,
+      startY: ev.clientY,
+      additive: ev.shiftKey || ev.ctrlKey || ev.metaKey,
+      baseIds: selectedListIds,
+      active: false
+    };
+  };
+
+  const handleToggleListSelect = (id) => {
+    setSelectedListIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleCopyBulkListDDL = () => {
+    if (selectedListTables.length === 0) return;
+    const ddl = buildBulkDDL(selectedListTables, generateTableDDL);
+    navigator.clipboard?.writeText(ddl);
+    setCopiedBulkList(true);
+    window.setTimeout(() => setCopiedBulkList(false), 2000);
+  };
+
+  const handleApproveSelectedList = () => {
+    if (!onQuickStatusChange) return;
+    selectedListTables.forEach((t) => onQuickStatusChange(t.id, 'Aprobado por Arquitectura'));
+  };
+
+  const handleDeleteSelectedList = () => {
+    if (!onDeleteTable || selectedListTables.length === 0) return;
+    selectedListTables.forEach((t) => onDeleteTable(t.id));
+    setSelectedListIds([]);
+  };
 
   return (
     <div className="flex flex-col gap-5 w-full">
@@ -250,18 +356,85 @@ export default function DataModelFeed({
             onQuickStatusChange={onQuickStatusChange}
           />
         ) : (
-          <div className="flex flex-col gap-5">
-            {sortedTables.map((table) => (
-              <DataModelCard
-                key={table.id}
-                table={table}
-                onEdit={onEditTable}
-                onDuplicate={onDuplicateTable}
-                onDelete={onDeleteTable}
-                onQuickStatusChange={onQuickStatusChange}
-                onOpenDetail={onEditTable}
-              />
-            ))}
+          <div className="flex flex-col gap-3">
+            {selectedListTables.length > 0 && (
+              <div className="bg-surface-container-low border border-primary/40 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs font-space sticky top-2 z-20 shadow-lg">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="px-2 py-0.5 rounded bg-primary/20 border border-primary/40 text-primary font-mono font-bold">
+                    {selectedListTables.length} {selectedListTables.length === 1 ? 'tabla seleccionada' : 'tablas seleccionadas'}
+                  </span>
+                  <span className="text-[11px] text-on-surface-variant hidden sm:inline">
+                    Arrastra sobre el área para seleccionar varias tarjetas (Shift para sumar)
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={handleCopyBulkListDDL}
+                    className="px-2.5 py-1 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-white text-[11px] cursor-pointer"
+                  >
+                    {copiedBulkList ? '¡DDL Copiado!' : `Copiar DDL (${selectedListTables.length})`}
+                  </button>
+                  {onQuickStatusChange && (
+                    <button
+                      type="button"
+                      onClick={handleApproveSelectedList}
+                      className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-[11px] cursor-pointer"
+                    >
+                      Aprobar ({selectedListTables.length})
+                    </button>
+                  )}
+                  {onDeleteTable && (
+                    <button
+                      type="button"
+                      onClick={handleDeleteSelectedList}
+                      className="px-2.5 py-1 rounded-lg bg-surface-container hover:bg-red-500/20 border border-outline-variant text-red-300 text-[11px] cursor-pointer"
+                    >
+                      Eliminar ({selectedListTables.length})
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedListIds([])}
+                    className="p-1 text-on-surface-variant hover:text-white cursor-pointer"
+                    title="Limpiar selección"
+                  >
+                    <span className="material-symbols-outlined text-[15px]">close</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div
+              ref={listContainerRef}
+              onMouseDown={handleListMouseDown}
+              className="relative flex flex-col gap-5 select-none"
+            >
+              {marqueeVisual && (
+                <div
+                  className="pointer-events-none absolute z-30 rounded-lg border-2 border-primary bg-primary/15 shadow-[0_0_16px_rgba(245,166,35,0.25)]"
+                  style={{
+                    left: `${marqueeVisual.left}px`,
+                    top: `${marqueeVisual.top}px`,
+                    width: `${marqueeVisual.width}px`,
+                    height: `${marqueeVisual.height}px`
+                  }}
+                />
+              )}
+              {sortedTables.map((table) => (
+                <DataModelCard
+                  key={table.id}
+                  table={table}
+                  isSelected={selectedListIdSet.has(String(table.id))}
+                  onToggleSelect={handleToggleListSelect}
+                  onEdit={onEditTable}
+                  onDuplicate={onDuplicateTable}
+                  onDelete={onDeleteTable}
+                  onQuickStatusChange={onQuickStatusChange}
+                  onOpenDetail={onEditTable}
+                />
+              ))}
+            </div>
           </div>
         )
       ) : (

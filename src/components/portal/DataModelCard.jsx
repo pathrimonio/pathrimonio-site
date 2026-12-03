@@ -7,7 +7,9 @@ export default function DataModelCard({
   onDuplicate,
   onDelete,
   onQuickStatusChange,
-  onOpenDetail
+  onOpenDetail,
+  isSelected = false,
+  onToggleSelect
 }) {
   const [copiedSql, setCopiedSql] = useState(false);
   const [showAllAttributes, setShowAllAttributes] = useState(false);
@@ -99,11 +101,36 @@ export default function DataModelCard({
   };
 
   return (
-    <article className="group bg-surface-container-low border border-outline-variant rounded-2xl p-6 flex flex-col gap-5 hover:border-primary/50 transition-all duration-200 shadow-md hover:shadow-xl">
+    <article
+      data-table-card-id={String(table.id)}
+      className={`group bg-surface-container-low rounded-2xl p-6 flex flex-col gap-5 transition-all duration-200 shadow-md hover:shadow-xl ${
+        isSelected
+          ? 'border-2 border-primary ring-2 ring-primary/35 shadow-[0_0_24px_rgba(245,166,35,0.2)]'
+          : 'border border-outline-variant hover:border-primary/50'
+      }`}
+    >
       
       {/* ── 1. Header: Nombre Físico, Título & Estados ── */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline-variant/60 pb-4">
         <div className="flex items-center gap-3 flex-wrap min-w-0">
+          {onToggleSelect && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleSelect(String(table.id), e);
+              }}
+              aria-label={`Seleccionar tabla ${table.tableName}`}
+              className={`w-6 h-6 rounded-md border flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                isSelected
+                  ? 'bg-primary border-primary text-on-primary'
+                  : 'bg-surface-container-highest border-outline-variant text-transparent hover:border-primary/60'
+              }`}
+              title="Seleccionar tabla (arrastra en el área para seleccionar varias)"
+            >
+              <span className="material-symbols-outlined text-[16px]">check</span>
+            </button>
+          )}
           <div className="w-10 h-10 rounded-xl bg-surface-container-highest border border-primary/30 flex items-center justify-center font-space font-bold text-sm text-primary shrink-0 shadow-inner">
             <span className="material-symbols-outlined text-[22px]">table_chart</span>
           </div>

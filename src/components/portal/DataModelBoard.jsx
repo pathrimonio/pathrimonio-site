@@ -8,12 +8,14 @@ import {
   MarkerType,
   Handle,
   Position,
+  SelectionMode,
   useNodesState,
   useEdgesState,
   useReactFlow
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { generateTableDDL } from '../../data/initialDataModels';
+import { buildBulkDDL } from '../../utils/dataModelSelection';
 import {
   computeRelationalBoardLayout,
   extractKeyAttributes,
@@ -290,9 +292,11 @@ function DataModelBoardInner({
 }) {
   const [onlyConnected, setOnlyConnected] = useState(false);
   const [expandedIds, setExpandedIds] = useState(() => new Set());
-  const [selectedTableId, setSelectedTableId] = useState(null);
+  const [selectedTableIds, setSelectedTableIds] = useState([]);
+  const [interactionMode, setInteractionMode] = useState('select'); // 'select' | 'pan'
   const [selectedRelId, setSelectedRelId] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
+  const [copiedBulk, setCopiedBulk] = useState(false);
   const [isClientMounted, setIsClientMounted] = useState(false);
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
@@ -344,13 +348,15 @@ function DataModelBoardInner({
     return counts;
   }, [boardRelations]);
 
+  const selectedIdSet = useMemo(() => new Set(selectedTableIds), [selectedTableIds]);
+
   const activeSelectionNeighbors = useMemo(() => {
     const neighbors = new Set();
-    if (selectedTableId) {
-      neighbors.add(selectedTableId);
+    if (selectedTableIds.length > 0) {
+      selectedTableIds.forEach((id) => neighbors.add(id));
       boardRelations.forEach((r) => {
-        if (r.sourceTableId === selectedTableId) neighbors.add(r.targetTableId);
-        if (r.targetTableId === selectedTableId) neighbors.add(r.sourceTableId);
+        if (selectedIdSet.has(r.sourceTableId)) neighbors.add(r.targetTableId);
+        if (selectedIdSet.has(r.targetTableId)) neighbors.add(r.sourceTableId);
       });
     } else if (selectedRelId) {
       const rel = boardRelations.find((r) => r.id === selectedRelId);
@@ -360,7 +366,7 @@ function DataModelBoardInner({
       }
     }
     return neighbors;
-  }, [selectedTableId, selectedRelId, boardRelations]);
+  }, [selectedTableIds, selectedIdSet, selectedRelId, boardRelations]);
 
   const handleToggleExpand = useCallback((tableId) => {
     setExpandedIds((prev) => {
@@ -383,13 +389,13 @@ function DataModelBoardInner({
       const prevPosMap = preserveDraggedPositions
         ? new Map(prevNodes.map((n) => [n.id, n.position]))
         : null;
-      const hasActiveSelection = Boolean(selectedTableId || selectedRelId);
+      const hasActiveSelection = selectedTableIds.length > 0 || Boolean(selectedRelId);
 
       return boardTables.map((table) => {
         const id = String(table.id);
         const { keyAttrs, nonKeyAttrs, primaryKeysCount, foreignKeysCount } =
           extractKeyAttributes(table);
-        const isSelected = selectedTableId === id;
+        const isSelected = selectedIdSet.has(id);
         const isConnectedToSelection =
           !isSelected && activeSelectionNeighbors.has(id);
         const isDimmed = hasActiveSelection && !activeSelectionNeighbors.has(id);
@@ -397,6 +403,7 @@ function DataModelBoardInner({
         return {
           id,
           type: 'tableNode',
+          selected: isSelected,
           position: prevPosMap?.get(id) || layoutMeta.positionsById.get(id) || { x: 24, y: 24 },
           zIndex: isSelected ? 30 : isConnectedToSelection ? 20 : 10,
           data: {
@@ -424,7 +431,8 @@ function DataModelBoardInner({
       layoutMeta,
       relationsCountByTable,
       expandedIds,
-      selectedTableId,
+      selectedTableIds,
+      selectedIdSet,
       selectedRelId,
       activeSelectionNeighbors,
       distinctProjectsCount,
@@ -436,14 +444,14 @@ function DataModelBoardInner({
   );
 
   const buildEdges = useCallback(() => {
-    const hasActiveSelection = Boolean(selectedTableId || selectedRelId);
+    const hasActiveSelection = selectedTableIds.length > 0 || Boolean(selectedRelId);
     const showDefaultLabels = boardTables.length <= 45;
 
     return boardRelations.map((rel) => {
       const isHighlighted =
         selectedRelId === rel.id ||
-        (selectedTableId &&
-          (rel.sourceTableId === selectedTableId || rel.targetTableId === selectedTableId));
+        (selectedTableIds.length > 0 &&
+          (selectedIdSet.has(rel.sourceTableId) || selectedIdSet.has(rel.targetTableId)));
       const dimmedEdge = hasActiveSelection && !isHighlighted;
       const edgeColor = isHighlighted ? '#f5a623' : '#22d3ee';
       const showLabel = isHighlighted || showDefaultLabels;
@@ -486,7 +494,7 @@ function DataModelBoardInner({
         }
       };
     });
-  }, [boardRelations, boardTables.length, selectedTableId, selectedRelId]);
+  }, [boardRelations, boardTables.length, selectedTableIds, selectedIdSet, selectedRelId]);
 
   useEffect(() => {
     setNodes((prev) => buildNodes(true, prev));
@@ -513,14 +521,49 @@ function DataModelBoardInner({
     }
   };
 
-  const selectedTableObj = useMemo(
-    () => tables.find((t) => String(t.id) === selectedTableId) || null,
-    [tables, selectedTableId]
+  const selectedTables = useMemo(
+    () => tables.filter((t) => selectedIdSet.has(String(t.id))),
+    [tables, selectedIdSet]
   );
+  const selectedTableObj = selectedTables.length === 1 ? selectedTables[0] : null;
   const selectedRelObj = useMemo(
     () => boardRelations.find((r) => r.id === selectedRelId) || null,
     [boardRelations, selectedRelId]
   );
+
+  const handleCopyBulkDDL = useCallback(() => {
+    if (selectedTables.length === 0) return;
+    const ddl = buildBulkDDL(selectedTables, generateTableDDL);
+    navigator.clipboard?.writeText(ddl);
+    setCopiedBulk(true);
+    window.setTimeout(() => setCopiedBulk(false), 2000);
+  }, [selectedTables]);
+
+  const handleExpandSelected = useCallback(() => {
+    if (selectedTables.length === 0) return;
+    const allSelExpanded = selectedTables.every((t) => expandedIds.has(t.id));
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      selectedTables.forEach((t) => {
+        if (allSelExpanded) next.delete(t.id);
+        else next.add(t.id);
+      });
+      return next;
+    });
+  }, [selectedTables, expandedIds]);
+
+  const handleApproveSelected = useCallback(() => {
+    if (!onQuickStatusChange) return;
+    selectedTables.forEach((t) => {
+      onQuickStatusChange(t.id, 'Aprobado por Arquitectura');
+    });
+  }, [selectedTables, onQuickStatusChange]);
+
+  const handleDeleteSelected = useCallback(() => {
+    if (!onDeleteTable || selectedTables.length === 0) return;
+    selectedTables.forEach((t) => onDeleteTable(t.id));
+    setSelectedTableIds([]);
+  }, [selectedTables, onDeleteTable]);
 
   const allExpanded = expandedIds.size >= boardTables.length && boardTables.length > 0;
 
@@ -539,6 +582,35 @@ function DataModelBoardInner({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center bg-surface-container border border-outline-variant rounded-xl p-0.5">
+            <button
+              type="button"
+              onClick={() => setInteractionMode('select')}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
+                interactionMode === 'select'
+                  ? 'bg-primary text-on-primary font-bold shadow-xs'
+                  : 'text-on-surface-variant hover:text-white'
+              }`}
+              title="Arrastra en el lienzo para seleccionar varias tablas en área (clic derecho o rueda para mover)"
+            >
+              <span className="material-symbols-outlined text-[14px]">select_all</span>
+              <span>Seleccionar Área</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setInteractionMode('pan')}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
+                interactionMode === 'pan'
+                  ? 'bg-primary text-on-primary font-bold shadow-xs'
+                  : 'text-on-surface-variant hover:text-white'
+              }`}
+              title="Arrastra para mover la pizarra (mantén Shift + arrastrar para seleccionar área)"
+            >
+              <span className="material-symbols-outlined text-[14px]">pan_tool</span>
+              <span>Mover Pizarra</span>
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={() => {
@@ -584,10 +656,75 @@ function DataModelBoardInner({
         </div>
       </div>
 
-      {/* ── Banner Contextual de Selección (Tabla o Relación) ── */}
-      {(selectedTableObj || selectedRelObj) && (
+      {/* ── Banner Contextual de Selección (Una, Varias Tablas o Relación) ── */}
+      {(selectedTables.length > 0 || selectedRelObj) && (
         <div className="bg-surface-container-low border border-primary/40 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs font-space">
-          {selectedTableObj ? (
+          {selectedTables.length > 1 ? (
+            <>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="px-2 py-0.5 rounded bg-primary/20 border border-primary/40 text-primary font-mono font-bold">
+                  {selectedTables.length} tablas seleccionadas
+                </span>
+                <div className="flex items-center gap-1 flex-wrap max-w-xl">
+                  {selectedTables.slice(0, 5).map((t) => (
+                    <span
+                      key={t.id}
+                      className="px-1.5 py-0.5 rounded bg-surface-container border border-outline-variant font-mono text-[10px] text-white"
+                    >
+                      {t.tableName}
+                    </span>
+                  ))}
+                  {selectedTables.length > 5 && (
+                    <span className="text-[10px] font-mono text-on-surface-variant">
+                      +{selectedTables.length - 5} más
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={handleCopyBulkDDL}
+                  className="px-2.5 py-1 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-white text-[11px] cursor-pointer"
+                >
+                  {copiedBulk ? '¡DDL Copiado!' : `Copiar DDL (${selectedTables.length})`}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExpandSelected}
+                  className="px-2.5 py-1 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-white text-[11px] cursor-pointer"
+                >
+                  Expandir / Comprimir
+                </button>
+                {onQuickStatusChange && (
+                  <button
+                    type="button"
+                    onClick={handleApproveSelected}
+                    className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-[11px] cursor-pointer"
+                  >
+                    Aprobar ({selectedTables.length})
+                  </button>
+                )}
+                {onDeleteTable && (
+                  <button
+                    type="button"
+                    onClick={handleDeleteSelected}
+                    className="px-2.5 py-1 rounded-lg bg-surface-container hover:bg-red-500/20 border border-outline-variant text-red-300 text-[11px] cursor-pointer"
+                  >
+                    Eliminar ({selectedTables.length})
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setSelectedTableIds([])}
+                  className="p-1 text-on-surface-variant hover:text-white cursor-pointer"
+                  title="Quitar selección"
+                >
+                  <span className="material-symbols-outlined text-[15px]">close</span>
+                </button>
+              </div>
+            </>
+          ) : selectedTableObj ? (
             <>
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="px-2 py-0.5 rounded bg-primary/15 border border-primary/35 text-primary font-mono font-bold">
@@ -617,7 +754,7 @@ function DataModelBoardInner({
                   type="button"
                   onClick={() => {
                     onDeleteTable?.(selectedTableObj.id);
-                    setSelectedTableId(null);
+                    setSelectedTableIds([]);
                   }}
                   className="px-2.5 py-1 rounded-lg bg-surface-container hover:bg-red-500/20 border border-outline-variant text-red-300 text-[11px] cursor-pointer"
                 >
@@ -632,7 +769,7 @@ function DataModelBoardInner({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setSelectedTableId(null)}
+                  onClick={() => setSelectedTableIds([])}
                   className="p-1 text-on-surface-variant hover:text-white cursor-pointer"
                   title="Quitar selección"
                 >
@@ -672,19 +809,42 @@ function DataModelBoardInner({
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             nodeTypes={BOARD_NODE_TYPES}
-            onNodeClick={(_ev, node) => {
+            selectionOnDrag={interactionMode === 'select'}
+            panOnDrag={interactionMode === 'pan' ? true : [1, 2]}
+            selectionMode={SelectionMode.Partial}
+            selectionKeyCode="Shift"
+            multiSelectionKeyCode={['Meta', 'Control', 'Shift']}
+            onSelectionChange={({ nodes: selectedNodes = [] }) => {
+              const nextIds = selectedNodes.map((n) => String(n.id));
+              setSelectedTableIds((prev) => {
+                if (prev.length === nextIds.length && prev.every((id, idx) => id === nextIds[idx])) {
+                  return prev;
+                }
+                return nextIds;
+              });
+              if (nextIds.length > 0) setSelectedRelId(null);
+            }}
+            onNodeClick={(ev, node) => {
               setSelectedRelId(null);
-              setSelectedTableId((prev) => (prev === node.id ? null : node.id));
+              const isMulti = ev.ctrlKey || ev.metaKey || ev.shiftKey;
+              setSelectedTableIds((prev) => {
+                if (isMulti) {
+                  return prev.includes(node.id)
+                    ? prev.filter((id) => id !== node.id)
+                    : [...prev, node.id];
+                }
+                return prev.length === 1 && prev[0] === node.id ? [] : [node.id];
+              });
             }}
             onNodeDoubleClick={(_ev, node) => {
               if (node?.data?.table) onEditTable?.(node.data.table);
             }}
             onEdgeClick={(_ev, edge) => {
-              setSelectedTableId(null);
+              setSelectedTableIds([]);
               setSelectedRelId((prev) => (prev === edge.id ? null : edge.id));
             }}
             onPaneClick={() => {
-              setSelectedTableId(null);
+              setSelectedTableIds([]);
               setSelectedRelId(null);
             }}
             fitView
