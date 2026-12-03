@@ -182,6 +182,17 @@ export function getSeoForPath(pathname = '/') {
       legalRoute: null
     };
   }
+  if (cleanPath === '/buzon' || cleanPath.startsWith('/buzon/')) {
+    return {
+      path: cleanPath,
+      title: 'Buzón de Sugerencias y Reportes | Pathrimonio',
+      description: 'Envía sugerencias de mejora y reportes de errores para los proyectos en desarrollo de Pathrimonio.',
+      canonical: `${SITE_URL}${cleanPath}`,
+      ogImage: HOME_SEO.ogImage,
+      isLegal: false,
+      legalRoute: null
+    };
+  }
   const legal = LEGAL_ROUTES.find((r) => r.path === cleanPath);
   if (legal) {
     return {

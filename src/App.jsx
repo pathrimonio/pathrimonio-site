@@ -639,6 +639,7 @@ function AppContent({ initialPath = '/' }) {
         syncSeoHead('/pathcom');
       } else if (cleanPath === '/buzon' || cleanPath.startsWith('/buzon/')) {
         setCurrentView('inbox');
+        syncSeoHead(cleanPath);
       } else {
         setCurrentView('landing');
         syncSeoHead('/');

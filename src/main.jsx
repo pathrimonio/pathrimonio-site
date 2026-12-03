@@ -1,17 +1,29 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
+import { normalizePathname } from './config/siteConfig';
 import './index.css';
+
+const PRERENDERED_PATHS = new Set([
+  '/',
+  '/formalia',
+  '/pathcom',
+  '/legal/aviso-legal',
+  '/legal/privacidad',
+  '/legal/cookies',
+  '/legal/libro-reclamaciones'
+]);
 
 const rootEl = document.getElementById('root');
 const initialPath = typeof window !== 'undefined' ? window.location.pathname : '/';
+const normalizedInitialPath = normalizePathname(initialPath);
 
-// Hydrate only when pre-rendered HTML elements are present (SSG production)
 const hasPrerenderedChildren = Array.from(rootEl.childNodes).some(
   (node) => node.nodeType === 1
 );
 
-if (hasPrerenderedChildren) {
+// Solo hidratar cuando el HTML estático corresponde exactamente a la ruta prerenderizada
+if (hasPrerenderedChildren && PRERENDERED_PATHS.has(normalizedInitialPath)) {
   ReactDOM.hydrateRoot(
     rootEl,
     <React.StrictMode>
@@ -19,6 +31,9 @@ if (hasPrerenderedChildren) {
     </React.StrictMode>
   );
 } else {
+  if (hasPrerenderedChildren) {
+    rootEl.innerHTML = '';
+  }
   ReactDOM.createRoot(rootEl).render(
     <React.StrictMode>
       <App initialPath={initialPath} />

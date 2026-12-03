@@ -10,6 +10,7 @@ import {
   listProjectInboxItems,
   upvoteProjectInboxItem
 } from '../../services/projectInboxService';
+import { isSupabaseConfigured, supabase } from '../../lib/supabase';
 
 export default function PublicProjectInboxPage({
   projects = [],
@@ -18,21 +19,16 @@ export default function PublicProjectInboxPage({
   onNavigateHome,
   onOpenPortal
 }) {
-  const validInitialProject = useMemo(() => {
-    if (initialProjectId && projects.some((p) => p.id === initialProjectId)) {
-      return initialProjectId;
-    }
-    return projects[0]?.id || 'pathway';
-  }, [initialProjectId, projects]);
-
-  const [projectId, setProjectId] = useState(validInitialProject);
+  const cleanInitialId = String(initialProjectId || '').trim();
+  const [remoteProjects, setRemoteProjects] = useState([]);
+  const [projectId, setProjectId] = useState(cleanInitialId || projects[0]?.id || 'pathway');
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
-  const [type, setType] = useState('report');
+  const [type, setType] = useState('suggestion');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [severity, setSeverity] = useState('medium');
@@ -42,12 +38,60 @@ export default function PublicProjectInboxPage({
   const [reporterEmail, setReporterEmail] = useState(currentUser?.email || '');
 
   useEffect(() => {
-    setProjectId(validInitialProject);
-  }, [validInitialProject]);
+    if (cleanInitialId) {
+      setProjectId(cleanInitialId);
+    }
+  }, [cleanInitialId]);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) return;
+    let active = true;
+    supabase
+      .from('projects')
+      .select('id, name, short_name, subtitle, description, status, version')
+      .order('name')
+      .then(({ data, error }) => {
+        if (active && !error && Array.isArray(data)) {
+          setRemoteProjects(
+            data.map((row) => ({
+              id: row.id,
+              name: row.name,
+              shortName: row.short_name || row.name,
+              subtitle: row.subtitle || '',
+              description: row.description || '',
+              status: row.status || '',
+              version: row.version || ''
+            }))
+          );
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const mergedProjects = useMemo(() => {
+    const byId = new Map();
+    for (const p of projects) {
+      if (p?.id) byId.set(p.id, p);
+    }
+    for (const p of remoteProjects) {
+      if (p?.id) byId.set(p.id, { ...(byId.get(p.id) || {}), ...p });
+    }
+    if (projectId && !byId.has(projectId)) {
+      byId.set(projectId, {
+        id: projectId,
+        name: projectId,
+        shortName: projectId,
+        description: 'Proyecto en desarrollo gestionado dentro de Pathrimonio.'
+      });
+    }
+    return Array.from(byId.values());
+  }, [projects, remoteProjects, projectId]);
 
   const activeProject = useMemo(
-    () => projects.find((p) => p.id === projectId) || projects[0],
-    [projects, projectId]
+    () => mergedProjects.find((p) => p.id === projectId) || mergedProjects[0],
+    [mergedProjects, projectId]
   );
 
   useEffect(() => {
@@ -161,7 +205,7 @@ export default function PublicProjectInboxPage({
                   onChange={(e) => setProjectId(e.target.value)}
                   className="w-full bg-surface-container border border-outline-variant rounded px-3 py-2 text-xs text-white"
                 >
-                  {projects.map((p) => (
+                  {mergedProjects.map((p) => (
                     <option key={p.id} value={p.id}>{p.name}</option>
                   ))}
                 </select>
