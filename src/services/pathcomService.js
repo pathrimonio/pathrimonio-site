@@ -14,6 +14,8 @@ import { runPathcomWorkspaceIntelligence } from '../lib/pathcom/intelligenceAnal
 import { applyApprovedPayloadToState, markQueueItemReviewed } from '../lib/pathcom/approvalEffects.js';
 import { runPathcomAgentTurn } from '../lib/pathcom/agentEngine.js';
 import { buildChatTurnMessages, filterChatHistory, normalizeChatProjectId } from '../lib/pathcom/chatHistory.js';
+import { searchMemoriesInList, upsertMemoryInList } from '../lib/pathcom/memory.js';
+import { sumTurnUsage } from '../lib/pathcom/usage.js';
 
 const LOCAL_PATHCOM_STATE_KEY = 'pathcom_workspace_state_v1';
 // Tope para no agotar la cuota de localStorage (~5 MB) compartida con el resto del portal.
@@ -271,7 +273,8 @@ function readLocalState() {
     validations: [],
     siteProjects: [...SEED_SITE_PROJECTS],
     queue: [],
-    messages: []
+    messages: [],
+    memories: []
   };
   if (typeof localStorage === 'undefined') return defaults;
   try {
@@ -284,7 +287,8 @@ function readLocalState() {
       validations: Array.isArray(parsed.validations) ? parsed.validations : [],
       siteProjects: Array.isArray(parsed.siteProjects) && parsed.siteProjects.length ? parsed.siteProjects : defaults.siteProjects,
       queue: Array.isArray(parsed.queue) ? parsed.queue : [],
-      messages: Array.isArray(parsed.messages) ? parsed.messages : []
+      messages: Array.isArray(parsed.messages) ? parsed.messages : [],
+      memories: Array.isArray(parsed.memories) ? parsed.memories : []
     };
   } catch {
     return defaults;
@@ -465,6 +469,22 @@ function createLocalBrowserRepo() {
     },
     async listChatMessages(userId, { projectId = null } = {}) {
       return filterChatHistory(state.messages, { userId, projectId });
+    },
+    async saveMemory(memory) {
+      const result = upsertMemoryInList(state.memories, memory);
+      state.memories = result.list;
+      persist();
+      return { memory: result.memory, updated: result.updated };
+    },
+    async listMemories({ userId, projectId = null, query = '', type = null, limit } = {}) {
+      return searchMemoriesInList(state.memories, { userId, projectId, query, type, limit });
+    },
+    async forgetMemory({ userId, id }) {
+      const target = state.memories.find((m) => m.id === id && m.user_id === userId && !m.deleted_at);
+      if (!target) return false;
+      state.memories = state.memories.filter((m) => m.id !== id);
+      persist();
+      return true;
     }
   };
 }
@@ -525,6 +545,42 @@ export async function fetchPathcomChatHistory(currentUser, projectId = null) {
     return data.messages || [];
   } catch {
     return createLocalBrowserRepo().listChatMessages(actor.userId, { projectId });
+  }
+}
+
+export async function fetchPathcomMemories(currentUser, projectId = null, { query = '' } = {}) {
+  const actor = buildClientActor(currentUser);
+  if (!actor.userId) return { memories: [], source: 'none' };
+  const scopeId = normalizeChatProjectId(projectId);
+  const params = new URLSearchParams();
+  if (scopeId) params.set('project_id', scopeId);
+  if (query) params.set('q', query);
+  try {
+    const data = await apiFetchJson(`/api/v1/pathcom/memory${params.size ? `?${params}` : ''}`, { method: 'GET' });
+    return { memories: data.memories || [], source: 'api' };
+  } catch {
+    const memories = await createLocalBrowserRepo().listMemories({ userId: actor.userId, projectId: scopeId, query, limit: 30 });
+    return { memories, source: 'local' };
+  }
+}
+
+export async function forgetPathcomMemory(currentUser, memoryId) {
+  const actor = buildClientActor(currentUser);
+  try {
+    await apiFetchJson(`/api/v1/pathcom/memory?id=${encodeURIComponent(memoryId)}`, { method: 'DELETE' });
+    return true;
+  } catch (err) {
+    if (err?.status === 404) return false;
+    return createLocalBrowserRepo().forgetMemory({ userId: actor.userId, id: memoryId });
+  }
+}
+
+// Sin API (desarrollo local) no hay telemetría de claves del servidor: se devuelve null y la UI lo indica.
+export async function fetchPathcomUsage() {
+  try {
+    return await apiFetchJson('/api/v1/pathcom/usage', { method: 'GET' });
+  } catch {
+    return null;
   }
 }
 
@@ -614,7 +670,7 @@ export async function sendPathcomChat(message, currentUser, options = {}) {
     for (const msg of buildChatTurnMessages({ actor, projectId, message, turnResult: res })) {
       await localRepo.saveChatMessage(msg);
     }
-    return { actor, ...res };
+    return { actor, ...res, usage: sumTurnUsage(res.attempt_logs) };
   }
 }
 

@@ -3,6 +3,7 @@ import { executePathcomTool } from './toolExecutor.js';
 import { parseDeterministicIntent } from './agent/intentRouter.js';
 import { compactToolResultForLlm, finalizeReplyText, summarizeToolExecutions } from './agent/replyFormatters.js';
 import { buildSystemPrompt } from './agent/systemPrompt.js';
+import { MEMORY_CONTEXT_LIMIT, buildMemoryContextBlock } from './memory.js';
 import { GEMINI_FUNCTION_DECLARATIONS, OPENAI_TOOLS } from './agent/toolDeclarations.js';
 
 const MAX_TOOL_HOPS = 3;
@@ -176,10 +177,10 @@ function getGeminiModelCandidates() {
 // Un turno LLM puede encadenar hasta MAX_TOOL_HOPS llamadas a herramientas antes de responder.
 // Si el modelo no pide herramientas en el primer salto, se prueba el router determinista para no
 // perder intenciones claras (p. ej. "limpia tablas redundantes") por una respuesta solo de texto.
-async function runGeminiToolTurn({ message, actor, repo, featureFlags, clientTimezone, history, creds, contextProjectId = null, contextProject = null }) {
+async function runGeminiToolTurn({ message, actor, repo, featureFlags, clientTimezone, history, creds, contextProjectId = null, contextProject = null, memoryContext = '' }) {
   const attemptLogs = [];
   const baseContents = buildGeminiHistoryContents(history, message);
-  const systemText = buildSystemPrompt(actor, clientTimezone, contextProjectId, contextProject);
+  const systemText = buildSystemPrompt(actor, clientTimezone, contextProjectId, contextProject, memoryContext);
 
   for (const { model, extraConfig } of getGeminiModelCandidates()) {
     const contents = baseContents.map((c) => ({ role: c.role, parts: c.parts.map((p) => ({ ...p })) }));
@@ -287,13 +288,13 @@ function buildOpenAiMessages({ history, message, systemText }) {
   return [{ role: 'system', content: systemText }, ...recentMsgs];
 }
 
-async function runOpenAiCompatibleToolTurn({ message, actor, repo, featureFlags, clientTimezone, history, creds, contextProjectId = null, contextProject = null }) {
+async function runOpenAiCompatibleToolTurn({ message, actor, repo, featureFlags, clientTimezone, history, creds, contextProjectId = null, contextProject = null, memoryContext = '' }) {
   const attemptLogs = [];
   const model = creds.model;
   const messages = buildOpenAiMessages({
     history,
     message,
-    systemText: buildSystemPrompt(actor, clientTimezone, contextProjectId, contextProject)
+    systemText: buildSystemPrompt(actor, clientTimezone, contextProjectId, contextProject, memoryContext)
   });
   const toolExecutions = [];
   const finish = (replyText) =>
@@ -376,6 +377,21 @@ async function runOpenAiCompatibleToolTurn({ message, actor, repo, featureFlags,
   return { ok: false, attempt_logs: attemptLogs };
 }
 
+// La memoria enriquece el turno pero nunca debe impedirlo: sin tabla o sin sesión se responde igual.
+async function loadMemoryContext({ repo, actor, contextProjectId }) {
+  if (!actor?.userId || typeof repo?.listMemories !== 'function') return '';
+  try {
+    const memories = await repo.listMemories({
+      userId: actor.userId,
+      projectId: contextProjectId,
+      limit: MEMORY_CONTEXT_LIMIT
+    });
+    return buildMemoryContextBlock(memories);
+  } catch (_) {
+    return '';
+  }
+}
+
 /**
  * Ejecuta un turno conversacional de Pathcom: prueba la cadena de proveedores LLM con tool calling
  * y, si ninguno responde, usa el router determinista con el mismo enforcement RBAC.
@@ -392,7 +408,8 @@ export async function runPathcomAgentTurn({
 }) {
   const cleanMsg = String(message || '').trim();
   const attemptLogs = [];
-  const turnArgs = { message: cleanMsg, actor, repo, featureFlags, clientTimezone, history, contextProjectId, contextProject };
+  const memoryContext = await loadMemoryContext({ repo, actor, contextProjectId });
+  const turnArgs = { message: cleanMsg, actor, repo, featureFlags, clientTimezone, history, contextProjectId, contextProject, memoryContext };
 
   for (const creds of getAiProviderChain()) {
     const llmResult =

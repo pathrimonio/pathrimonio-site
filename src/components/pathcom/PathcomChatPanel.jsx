@@ -30,12 +30,12 @@ export default function PathcomChatPanel({
 
   return (
     <div
-      className={`rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden flex flex-col ${
-        compact ? 'h-full border-0 rounded-none' : ''
+      className={`rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] flex flex-col ${
+        compact ? 'h-full border-0 rounded-none overflow-hidden' : ''
       }`}
     >
       {!compact && (
-        <div className="px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)] flex items-center justify-between gap-2">
+        <div className="relative z-20 px-4 py-3 rounded-t-[12px] border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)] flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
             <Bot size={15} className="text-[var(--accent-text)]" />
             <span>Consola Conversacional Pathcom</span>
@@ -106,7 +106,7 @@ export default function PathcomChatPanel({
         <div ref={scrollEndRef} />
       </div>
 
-      <div className={`border-t border-[var(--border-subtle)] bg-[var(--bg-page)]/60 flex flex-col gap-2.5 ${compact ? 'p-3' : 'p-4 gap-3'}`}>
+      <div className={`border-t border-[var(--border-subtle)] bg-[var(--bg-page)]/60 flex flex-col gap-2.5 ${compact ? 'p-3' : 'p-4 gap-3 rounded-b-[12px]'}`}>
         <div className="flex flex-wrap gap-1.5">
           {visibleQuickActions.map((qa) => (
             <button

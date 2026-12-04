@@ -5,6 +5,20 @@ export function parseDeterministicIntent(message = '', clientTimezone = 'America
   const lower = text.toLowerCase();
   const isStaff = isPathcomStaffRole(actor?.roleCode);
 
+  const rememberMatch = text.match(/^(?:pathcom,?\s*)?(?:recuerda|recu[eé]rdame|anota|memoriza|guarda en (?:tu )?memoria)\s+(?:que\s+)?(.{4,})$/i);
+  if (rememberMatch && actor?.userId) {
+    const content = rememberMatch[1].trim();
+    return {
+      toolName: 'memory_tool',
+      operation: 'save_memory',
+      args: { title: content.slice(0, 80), content, project_id: contextProjectId || null }
+    };
+  }
+
+  if (/(qu[eé]\s+recuerdas|qu[eé]\s+tienes\s+en\s+(tu\s+)?memoria|mis\s+memorias|lista(r)?\s+(las\s+)?memorias)/i.test(lower) && actor?.userId) {
+    return { toolName: 'memory_tool', operation: 'list_memories', args: { project_id: contextProjectId || null } };
+  }
+
   if (/(club|pathrimonio\s*fit|fitness|deportivo\s+fit)/i.test(lower)) {
     return {
       toolName: 'clubs_domain_tool',

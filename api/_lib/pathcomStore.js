@@ -5,6 +5,7 @@ import { normalizeFormaliaCanvasSummary } from '../../src/lib/pathcom/toolExecut
 import { applyApprovedPayloadToState, markQueueItemReviewed } from '../../src/lib/pathcom/approvalEffects.js';
 import { CHAT_HISTORY_LIMIT, filterChatHistory, normalizeChatProjectId } from '../../src/lib/pathcom/chatHistory.js';
 import { flowFromRow, ruleFromRow } from '../../src/lib/flows/flowRows.js';
+import { MEMORY_SEARCH_LIMIT, searchMemoriesInList, upsertMemoryInList } from '../../src/lib/pathcom/memory.js';
 import { listFormaliaSessionsArchive } from './store.js';
 
 function getSupabaseServerClient() {
@@ -272,6 +273,7 @@ export function createMemoryPathcomRepo(seed = {}) {
   const siteProjects = [...(seed.siteProjects || DEFAULT_SITE_PROJECTS)];
   const queue = [...(seed.queue || [])];
   const chatHistory = [...(seed.chatHistory || [])];
+  let memories = [...(seed.memories || [])];
   const formaliaSessions = [...(seed.formaliaSessions || [])];
   const inboxItems = [...(seed.inboxItems || [])];
   const portalProjects = [...(seed.portalProjects || [])];
@@ -446,6 +448,19 @@ export function createMemoryPathcomRepo(seed = {}) {
     },
     async listChatMessages(userId, { projectId = null } = {}) {
       return filterChatHistory(chatHistory, { userId, projectId });
+    },
+    async saveMemory(memory) {
+      const result = upsertMemoryInList(memories, memory);
+      memories = result.list;
+      return { memory: result.memory, updated: result.updated };
+    },
+    async listMemories({ userId, projectId = null, query = '', type = null, limit } = {}) {
+      return searchMemoriesInList(memories, { userId, projectId, query, type, limit });
+    },
+    async forgetMemory({ userId, id }) {
+      const before = memories.length;
+      memories = memories.filter((m) => !(m.id === id && m.user_id === userId));
+      return memories.length < before;
     },
     async listProjectInboxItems({ projectId = null, type = null, status = null } = {}) {
       let filtered = [...inboxItems];
@@ -706,9 +721,41 @@ export async function loadPathcomFeatureFlags() {
  * Repositorio productivo Supabase con respaldo transparente a memoria
  * en caso las tablas aún no existan en un entorno de desarrollo.
  */
-export function getServerPathcomRepo() {
+function getSupabaseUserClient(accessToken) {
+  const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
+  const key = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY;
+  if (!url || !key || !accessToken) return null;
+  return createClient(url, key, {
+    auth: { persistSession: false },
+    global: { headers: { Authorization: `Bearer ${accessToken}` } }
+  });
+}
+
+// 42703 al filtrar y PGRST204 al insertar: la migración que agrega la columna aún no se aplicó.
+function isMissingColumnError(error, column) {
+  if (!error) return false;
+  return (error.code === '42703' || error.code === 'PGRST204') && String(error.message || '').includes(column);
+}
+
+const quotePostgrestValue = (value) => `"${String(value).replace(/["\\]/g, (c) => `\\${c}`)}"`;
+
+function buildMemoryTsQuery(query) {
+  const terms = String(query || '')
+    .toLowerCase()
+    .split(/[^a-z0-9áéíóúüñ]+/)
+    .filter((t) => t.length > 2)
+    .slice(0, 8);
+  return terms.join(' | ');
+}
+
+const MEMORY_COLUMNS =
+  'id, user_id, project_id, scope, type, title, content, topic_key, pinned, revision_count, source, created_at, updated_at, deleted_at';
+
+export function getServerPathcomRepo({ accessToken = null } = {}) {
   const sb = getSupabaseServerClient();
   if (!sb) return fallbackMemoryRepo;
+  // Sin service role la RLS de historial y memoria solo deja pasar al dueño autenticado con su propio JWT.
+  const ownerSb = process.env.SUPABASE_SERVICE_ROLE_KEY ? sb : getSupabaseUserClient(accessToken) || sb;
 
   return {
     async createPathLog(row) {
@@ -1068,24 +1115,112 @@ export function getServerPathcomRepo() {
 
     async saveChatMessage(msg) {
       await fallbackMemoryRepo.saveChatMessage(msg);
+      if (!msg.user_id) return msg;
       try {
-        if (msg.user_id) {
-          await sb.from('pathcom_chat_messages').insert(msg);
+        let { error } = await ownerSb.from('pathcom_chat_messages').insert(msg);
+        if (isMissingColumnError(error, 'project_id')) {
+          const { project_id: _scope, ...legacyRow } = msg;
+          ({ error } = await ownerSb.from('pathcom_chat_messages').insert(legacyRow));
         }
-      } catch (_) {}
+        if (error) console.warn('[pathcom] historial no persistido:', error.code, error.message);
+      } catch (err) {
+        console.warn('[pathcom] historial no persistido:', err?.message);
+      }
       return msg;
     },
 
     async listChatMessages(userId, { projectId = null } = {}) {
       if (!userId) return [];
       const scopeId = normalizeChatProjectId(projectId);
+      const runQuery = (scoped) => {
+        let query = ownerSb.from('pathcom_chat_messages').select('*').eq('user_id', userId);
+        if (scoped) query = scopeId ? query.eq('project_id', scopeId) : query.is('project_id', null);
+        return query.order('created_at', { ascending: false }).limit(CHAT_HISTORY_LIMIT);
+      };
       try {
-        let query = sb.from('pathcom_chat_messages').select('*').eq('user_id', userId);
-        query = scopeId ? query.eq('project_id', scopeId) : query.is('project_id', null);
-        const { data, error } = await query.order('created_at', { ascending: false }).limit(CHAT_HISTORY_LIMIT);
-        if (!error && Array.isArray(data) && data.length > 0) return data.reverse();
-      } catch (_) {}
+        let { data, error } = await runQuery(true);
+        if (isMissingColumnError(error, 'project_id')) ({ data, error } = await runQuery(false));
+        if (error) console.warn('[pathcom] historial no leído:', error.code, error.message);
+        else if (Array.isArray(data) && data.length > 0) return data.reverse();
+      } catch (err) {
+        console.warn('[pathcom] historial no leído:', err?.message);
+      }
       return fallbackMemoryRepo.listChatMessages(userId, { projectId: scopeId });
+    },
+
+    async saveMemory(memory) {
+      try {
+        if (memory.topic_key) {
+          let finder = ownerSb
+            .from('pathcom_memories')
+            .select(MEMORY_COLUMNS)
+            .eq('user_id', memory.user_id)
+            .eq('topic_key', memory.topic_key)
+            .is('deleted_at', null);
+          finder = memory.project_id ? finder.eq('project_id', memory.project_id) : finder.is('project_id', null);
+          const { data: existing, error: findError } = await finder.maybeSingle();
+          if (!findError && existing) {
+            const patch = {
+              type: memory.type,
+              title: memory.title,
+              content: memory.content,
+              scope: memory.scope,
+              pinned: memory.pinned || existing.pinned,
+              revision_count: (existing.revision_count || 1) + 1
+            };
+            const { data, error } = await ownerSb
+              .from('pathcom_memories')
+              .update(patch)
+              .eq('id', existing.id)
+              .select(MEMORY_COLUMNS)
+              .single();
+            if (!error && data) return { memory: data, updated: true };
+          }
+        }
+        const { data, error } = await ownerSb.from('pathcom_memories').insert(memory).select(MEMORY_COLUMNS).single();
+        if (!error && data) return { memory: data, updated: false };
+        console.warn('[pathcom] memoria no persistida:', error?.code, error?.message);
+      } catch (err) {
+        console.warn('[pathcom] memoria no persistida:', err?.message);
+      }
+      return fallbackMemoryRepo.saveMemory(memory);
+    },
+
+    async listMemories({ userId, projectId = null, query = '', type = null, limit = MEMORY_SEARCH_LIMIT } = {}) {
+      if (!userId) return [];
+      const scopeId = normalizeChatProjectId(projectId);
+      try {
+        let request = ownerSb.from('pathcom_memories').select(MEMORY_COLUMNS).eq('user_id', userId).is('deleted_at', null);
+        request = scopeId
+          ? request.or(`scope.eq.personal,project_id.eq.${quotePostgrestValue(scopeId)}`)
+          : request.or('scope.eq.personal,project_id.is.null');
+        if (type) request = request.eq('type', type);
+        const tsQuery = buildMemoryTsQuery(query);
+        if (tsQuery) request = request.textSearch('search', tsQuery, { config: 'spanish' });
+        const { data, error } = await request
+          .order('pinned', { ascending: false })
+          .order('updated_at', { ascending: false })
+          .limit(limit);
+        if (!error && Array.isArray(data)) return data;
+        console.warn('[pathcom] memoria no leída:', error?.code, error?.message);
+      } catch (err) {
+        console.warn('[pathcom] memoria no leída:', err?.message);
+      }
+      return fallbackMemoryRepo.listMemories({ userId, projectId: scopeId, query, type, limit });
+    },
+
+    async forgetMemory({ userId, id }) {
+      const removedLocally = await fallbackMemoryRepo.forgetMemory({ userId, id });
+      try {
+        const { data, error } = await ownerSb
+          .from('pathcom_memories')
+          .update({ deleted_at: new Date().toISOString() })
+          .eq('id', id)
+          .eq('user_id', userId)
+          .select('id');
+        if (!error) return Array.isArray(data) && data.length > 0;
+      } catch (_) {}
+      return removedLocally;
     },
 
     async listProjectInboxItems({ projectId = null, type = null, status = null } = {}) {

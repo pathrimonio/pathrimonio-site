@@ -194,6 +194,34 @@ export const PATHCOM_TOOL_REGISTRY = {
           'Aplica correcciones estructurales (PK o FK inferida) sobre atributos del modelado de datos.'
       }
     }
+  },
+  memory_tool: {
+    name: 'memory_tool',
+    domain: 'core',
+    featureFlag: null,
+    label: 'Memoria persistente de Pathcom',
+    operations: {
+      save_memory: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Guarda o actualiza (por topic_key) una decisión, preferencia, requisito o dato del usuario.'
+      },
+      search_memory: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Busca en las memorias propias del proyecto activo y personales.'
+      },
+      list_memories: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Lista las memorias más recientes y fijadas.'
+      },
+      forget_memory: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Olvida una memoria propia.'
+      }
+    }
   }
 };
 

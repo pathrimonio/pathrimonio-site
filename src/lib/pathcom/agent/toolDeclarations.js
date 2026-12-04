@@ -154,6 +154,34 @@ export const GEMINI_FUNCTION_DECLARATIONS = [
       },
       required: ['operation']
     }
+  },
+  {
+    name: 'memory_tool',
+    description:
+      'Memoria persistente del usuario en Pathcom (modelo Engram). save_memory guarda decisiones, preferencias, requisitos, riesgos o pendientes; reutilizar el mismo topic_key actualiza la memoria en lugar de duplicarla. search_memory busca en memorias previas; list_memories lista las recientes; forget_memory olvida una.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        operation: { type: 'STRING', enum: ['save_memory', 'search_memory', 'list_memories', 'forget_memory'] },
+        type: { type: 'STRING', enum: ['decision', 'preference', 'fact', 'requirement', 'risk', 'todo', 'summary'] },
+        title: { type: 'STRING', description: 'Título breve y buscable de la memoria' },
+        content: { type: 'STRING', description: 'Qué se decidió o aprendió, con el porqué si se conoce' },
+        topic_key: {
+          type: 'STRING',
+          description: 'Clave estable tema/subtema (p. ej. "modelo-datos/clientes", "preferencias/formato-respuesta")'
+        },
+        scope: {
+          type: 'STRING',
+          enum: ['project', 'personal'],
+          description: 'project = del proyecto activo; personal = preferencia del usuario en todos sus proyectos'
+        },
+        query: { type: 'STRING', description: 'search_memory: términos a buscar' },
+        memory_id: { type: 'STRING', description: 'forget_memory: id de la memoria' },
+        project_id: { type: 'STRING' },
+        pinned: { type: 'BOOLEAN', description: 'Fijar para que siempre esté en el contexto' }
+      },
+      required: ['operation']
+    }
   }
 ];
 

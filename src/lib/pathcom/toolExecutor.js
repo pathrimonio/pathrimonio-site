@@ -5,6 +5,7 @@ import {
   isPathcomStaffRole
 } from './rbacPolicy.js';
 import { runPathcomWorkspaceIntelligence } from './intelligenceAnalyzer.js';
+import { handleMemoryTool } from './memoryTool.js';
 
 export function isValidIanaTimeZone(tz) {
   if (!tz || typeof tz !== 'string') return 'America/Lima';
@@ -219,6 +220,9 @@ export async function executePathcomTool({
   }
   if (toolName === 'sdd_intelligence_tool') {
     return handleSddIntelligenceTool({ actor: safeActor, operation, args, repo });
+  }
+  if (toolName === 'memory_tool') {
+    return handleMemoryTool({ actor: safeActor, operation, args, repo });
   }
 
   return {

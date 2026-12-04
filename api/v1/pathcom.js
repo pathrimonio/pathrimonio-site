@@ -10,7 +10,9 @@ import {
   loadPathcomFeatureFlags,
   resolveServerActor
 } from '../_lib/pathcomStore.js';
-import { recordApiUsageEvent } from '../_lib/store.js';
+import { getApiUsageSummary, recordApiUsageEvent } from '../_lib/store.js';
+import { handleMemoryTool } from '../../src/lib/pathcom/memoryTool.js';
+import { sumTurnUsage, summarizePathcomUsage } from '../../src/lib/pathcom/usage.js';
 import { buildChatTurnMessages, normalizeChatProjectId } from '../../src/lib/pathcom/chatHistory.js';
 
 function resolveRouteAction(req) {
@@ -21,6 +23,8 @@ function resolveRouteAction(req) {
   if (cleanUrl.endsWith('/projects')) return 'site_projects';
   if (cleanUrl.endsWith('/pathway-sync')) return 'pathway_sync';
   if (cleanUrl.endsWith('/history')) return 'history';
+  if (cleanUrl.endsWith('/memory')) return 'memory';
+  if (cleanUrl.endsWith('/usage')) return 'usage';
   if (/\/timeline$/.test(cleanUrl)) return 'timeline';
   if (/\/logs$/.test(cleanUrl)) return 'logs';
   if (/\/validate$/.test(cleanUrl)) return 'validate';
@@ -46,7 +50,10 @@ export default async function handler(req, res) {
   const action = resolveRouteAction(req);
   const body = parseJsonBody(req);
   const actor = await resolveServerActor(req);
-  const repo = getServerPathcomRepo();
+  const authHeader = req.headers?.authorization || req.headers?.Authorization || '';
+  const repo = getServerPathcomRepo({
+    accessToken: authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : null
+  });
   const featureFlags = await loadPathcomFeatureFlags();
 
   // 1. POST /api/v1/pathcom/chat
@@ -100,7 +107,8 @@ export default async function handler(req, res) {
       reply_text: turnResult.reply_text,
       tool_executions: turnResult.tool_executions,
       rbac_denied: Boolean(turnResult.rbac_denied),
-      engine_source: turnResult.engine_source
+      engine_source: turnResult.engine_source,
+      usage: sumTurnUsage(turnResult.attempt_logs)
     });
   }
 
@@ -306,6 +314,38 @@ export default async function handler(req, res) {
       return res.status(result.rbac_denied ? 403 : 400).json(result);
     }
     return res.status(200).json(result.data);
+  }
+
+  // GET /api/v1/pathcom/memory?project_id=&q=  ·  DELETE /api/v1/pathcom/memory?id=
+  if (action === 'memory') {
+    if (!actor.userId) return res.status(401).json({ error: 'Inicia sesión para ver la memoria de Pathcom.' });
+    const projectId = normalizeChatProjectId(req.query?.project_id);
+    if (req.method === 'GET') {
+      const result = await handleMemoryTool({
+        actor,
+        operation: req.query?.q ? 'search_memory' : 'list_memories',
+        args: { project_id: projectId, query: req.query?.q || '', limit: 30 },
+        repo
+      });
+      return res.status(result.ok ? 200 : 400).json({ project_id: projectId, memories: result.data?.memories || [], error: result.error });
+    }
+    if (req.method === 'DELETE') {
+      const result = await handleMemoryTool({ actor, operation: 'forget_memory', args: { memory_id: req.query?.id }, repo });
+      return res.status(result.ok ? 200 : 404).json(result);
+    }
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
+
+  // GET /api/v1/pathcom/usage
+  if (action === 'usage') {
+    if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
+    if (!actor.authenticated) return res.status(401).json({ error: 'Inicia sesión para ver el consumo de tokens.' });
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      return res.status(200).json(summarizePathcomUsage(await getApiUsageSummary({ days: 1 })));
+    } catch (err) {
+      return res.status(500).json({ error: err?.message || 'No se pudo calcular el consumo.' });
+    }
   }
 
   // 9. GET /api/v1/pathcom/history

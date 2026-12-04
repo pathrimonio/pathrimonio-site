@@ -17,6 +17,9 @@ import {
   fetchPathcomBootstrap,
   fetchPathcomChatHistory,
   fetchPathcomIntelligence,
+  fetchPathcomMemories,
+  fetchPathcomUsage,
+  forgetPathcomMemory,
   resolvePathcomApproval,
   sendPathcomChat,
   validateMarketPath
@@ -25,6 +28,8 @@ import PathTimeline from './PathTimeline';
 import PathMarketView from './PathMarketView';
 import PathcomChatPanel from './PathcomChatPanel';
 import PathcomIntelligenceView from './PathcomIntelligenceView';
+import PathcomTokenUsage from './PathcomTokenUsage';
+import PathcomMemoryPanel from './PathcomMemoryPanel';
 import ProjectsOpsTab from './console/ProjectsOpsTab';
 import TimelineTab from './console/TimelineTab';
 import { isPathcomStaffRole } from '../../lib/pathcom/rbacPolicy';
@@ -71,6 +76,12 @@ export default function PathcomConsole({
   const [intelligenceReport, setIntelligenceReport] = useState(null);
   const [intelLoading, setIntelLoading] = useState(false);
 
+  const [tokenUsage, setTokenUsage] = useState(null);
+  const [tokenUsageLoading, setTokenUsageLoading] = useState(false);
+  const [lastTurnUsage, setLastTurnUsage] = useState(null);
+  const [memories, setMemories] = useState([]);
+  const [memoriesLoading, setMemoriesLoading] = useState(false);
+
   const [promptInput, setPromptInput] = useState('');
   const [chatBusy, setChatBusy] = useState(false);
   // Las respuestas que llegan tras cambiar de proyecto pertenecen a otra conversación y no deben pintarse aquí.
@@ -103,7 +114,38 @@ export default function PathcomConsole({
   const canSyncPathway = ['partner', 'collaborator', 'admin'].includes(actor.roleCode);
   const pendingCount = approvals.filter((a) => a.status === 'PENDING').length;
 
-  const loadBootstrap = async () => {
+  const loadTokenUsage = async () => {
+    setTokenUsageLoading(true);
+    try {
+      setTokenUsage(await fetchPathcomUsage());
+    } finally {
+      setTokenUsageLoading(false);
+    }
+  };
+
+  const loadMemories = async (projectId = selectedIntelProjectId) => {
+    if (!currentUser) {
+      setMemories([]);
+      return;
+    }
+    setMemoriesLoading(true);
+    try {
+      const res = await fetchPathcomMemories(currentUser, projectId);
+      if (projectId === chatProjectRef.current) setMemories(res.memories);
+    } finally {
+      setMemoriesLoading(false);
+    }
+  };
+
+  const handleForgetMemory = async (memory) => {
+    if (!window.confirm(`¿Olvidar "${memory.title}"? Pathcom dejará de usarla.`)) return;
+    const removed = await forgetPathcomMemory(currentUser, memory.id);
+    if (removed) setMemories((prev) => prev.filter((m) => m.id !== memory.id));
+    onNotify?.(removed ? 'Memoria olvidada.' : 'No se pudo olvidar la memoria.');
+  };
+
+  // keepChat: tras una herramienta solo se refrescan datos; recargar el historial pisaría la conversación en pantalla.
+  const loadBootstrap = async ({ keepChat = false } = {}) => {
     const projectId = selectedIntelProjectId;
     setLoading(true);
     try {
@@ -115,7 +157,7 @@ export default function PathcomConsole({
       setLogs(data.logs || []);
       setApprovals(data.approvals || []);
       onSiteProjectsChange?.(data.siteProjects || []);
-      applyChatHistory(data.messages, data.actor, projectId);
+      if (!keepChat) applyChatHistory(data.messages, data.actor, projectId);
     } finally {
       setLoading(false);
     }
@@ -152,7 +194,12 @@ export default function PathcomConsole({
 
   useEffect(() => {
     loadBootstrap();
+    if (currentUser) loadTokenUsage();
   }, [currentUser?.email, currentUser?.role]);
+
+  useEffect(() => {
+    loadMemories(selectedIntelProjectId);
+  }, [currentUser?.email, selectedIntelProjectId]);
 
   const isFirstChatScopeRef = useRef(true);
   useEffect(() => {
@@ -213,6 +260,9 @@ export default function PathcomConsole({
         tool_executions: res.tool_executions || [],
         rbac_denied: Boolean(res.rbac_denied)
       });
+      if (res.usage) setLastTurnUsage(res.usage);
+      if (currentUser) loadTokenUsage();
+      if ((res.tool_executions || []).some((t) => t.ok && t.tool_name === 'memory_tool')) loadMemories(projectId);
       // El servidor ya persistió la limpieza; el portal mantiene sus tablas en memoria y debe reflejarla.
       const cleanup = (res.tool_executions || []).find(
         (t) => t.ok && t.operation === 'cleanup_redundant_tables' && t.data?.applied?.length
@@ -223,8 +273,8 @@ export default function PathcomConsole({
           if (appliedIds.has(String(finding.redundant.id))) await onDeprecateTableFromPathcom(finding);
         }
       }
-      if ((res.tool_executions || []).some((t) => t.ok)) {
-        await loadBootstrap();
+      if ((res.tool_executions || []).some((t) => t.ok && t.tool_name !== 'memory_tool')) {
+        await loadBootstrap({ keepChat: true });
       }
     } catch (err) {
       appendIfSameProject({
@@ -463,12 +513,27 @@ export default function PathcomConsole({
                     chatBusy={chatBusy}
                     headerExtra={
                       actor.authenticated && (
-                        <span
-                          title="El historial de mensajes se guarda por proyecto"
-                          className="px-1.5 py-0.5 rounded bg-[var(--accent-soft)] border border-[var(--accent-border)] font-mono text-[10px] font-semibold text-[var(--accent-text)]"
-                        >
-                          Historial · {chatScopeLabel}
-                        </span>
+                        <>
+                          <span
+                            title="El historial de mensajes se guarda por proyecto"
+                            className="px-1.5 py-0.5 rounded bg-[var(--accent-soft)] border border-[var(--accent-border)] font-mono text-[10px] font-semibold text-[var(--accent-text)]"
+                          >
+                            Historial · {chatScopeLabel}
+                          </span>
+                          <PathcomMemoryPanel
+                            memories={memories}
+                            loading={memoriesLoading}
+                            scopeLabel={chatScopeLabel}
+                            onForget={handleForgetMemory}
+                            onOpen={() => loadMemories()}
+                          />
+                          <PathcomTokenUsage
+                            usage={tokenUsage}
+                            lastTurn={lastTurnUsage}
+                            loading={tokenUsageLoading}
+                            onRefresh={loadTokenUsage}
+                          />
+                        </>
                       )
                     }
                   />

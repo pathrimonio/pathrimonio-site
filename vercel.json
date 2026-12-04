@@ -40,6 +40,8 @@
     { "source": "/api/v1/pathcom/pathway-sync", "destination": "/api/v1/pathcom?action=pathway_sync" },
     { "source": "/api/v1/pathcom/intelligence", "destination": "/api/v1/pathcom?action=intelligence" },
     { "source": "/api/v1/pathcom/history", "destination": "/api/v1/pathcom?action=history" },
+    { "source": "/api/v1/pathcom/memory", "destination": "/api/v1/pathcom?action=memory" },
+    { "source": "/api/v1/pathcom/usage", "destination": "/api/v1/pathcom?action=usage" },
     { "source": "/api/v1/paths/:userId/timeline", "destination": "/api/v1/pathcom?action=timeline&userId=:userId" },
     { "source": "/api/v1/paths/logs", "destination": "/api/v1/pathcom?action=logs" },
     { "source": "/api/v1/market/paths/:id/validate", "destination": "/api/v1/pathcom?action=validate&id=:id" },

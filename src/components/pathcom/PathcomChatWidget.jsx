@@ -4,9 +4,11 @@ import {
   buildClientActor,
   fetchPathcomBootstrap,
   fetchPathcomChatHistory,
+  fetchPathcomUsage,
   sendPathcomChat
 } from '../../services/pathcomService';
 import PathcomChatPanel from './PathcomChatPanel';
+import PathcomTokenUsage from './PathcomTokenUsage';
 
 const ROLE_DISPLAY = {
   guest: 'Visitante',
@@ -32,6 +34,18 @@ export default function PathcomChatWidget({
   const [messages, setMessages] = useState([]);
   const [promptInput, setPromptInput] = useState('');
   const [chatBusy, setChatBusy] = useState(false);
+  const [tokenUsage, setTokenUsage] = useState(null);
+  const [tokenUsageLoading, setTokenUsageLoading] = useState(false);
+  const [lastTurnUsage, setLastTurnUsage] = useState(null);
+
+  const loadTokenUsage = async () => {
+    setTokenUsageLoading(true);
+    try {
+      setTokenUsage(await fetchPathcomUsage());
+    } finally {
+      setTokenUsageLoading(false);
+    }
+  };
 
   // Las respuestas que llegan tras cambiar de proyecto pertenecen a otra conversación y no deben pintarse aquí.
   const chatProjectRef = useRef(activeProjectId);
@@ -66,6 +80,7 @@ export default function PathcomChatWidget({
     }
     applyChatHistory(data.messages, data.actor, projectId);
     setHydrated(true);
+    if (data.actor?.authenticated) loadTokenUsage();
   };
 
   useEffect(() => {
@@ -135,6 +150,8 @@ export default function PathcomChatWidget({
         tool_executions: res.tool_executions || [],
         rbac_denied: Boolean(res.rbac_denied)
       });
+      if (res.usage) setLastTurnUsage(res.usage);
+      if (actor.authenticated) loadTokenUsage();
       if ((res.tool_executions || []).some((t) => t.ok)) {
         const refreshed = await fetchPathcomBootstrap(currentUser);
         if (refreshed?.siteProjects) {
@@ -161,7 +178,7 @@ export default function PathcomChatWidget({
           aria-label="Chat interactivo con Pathcom"
           className="w-[calc(100vw-2rem)] sm:w-[390px] max-h-[78vh] rounded-[14px] border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl overflow-hidden flex flex-col animate-fadeIn"
         >
-          <div className="px-3.5 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)] flex items-center justify-between gap-2">
+          <div className="relative z-20 px-3.5 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <div className="w-7 h-7 rounded-full bg-[var(--accent-primary)] text-[var(--accent-text-on-solid)] flex items-center justify-center shrink-0">
                 <Bot size={15} strokeWidth={2.2} />
@@ -182,6 +199,14 @@ export default function PathcomChatWidget({
             </div>
 
             <div className="flex items-center gap-1 shrink-0">
+              {actor.authenticated && (
+                <PathcomTokenUsage
+                  usage={tokenUsage}
+                  lastTurn={lastTurnUsage}
+                  loading={tokenUsageLoading}
+                  onRefresh={loadTokenUsage}
+                />
+              )}
               {onOpenFullPathcom && (
                 <button
                   type="button"
