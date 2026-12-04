@@ -3,9 +3,13 @@ export function buildPriorityActions({
   viewRedundancies,
   dataVisibility,
   dataModelHealth,
-  businessIntelligence
+  businessIntelligence,
+  flowsGovernance = null,
+  storiesCount = 0
 }) {
   const actions = [];
+
+  if (flowsGovernance) actions.push(...buildFlowActions(flowsGovernance, storiesCount));
 
   if (rolesGovernance.ghostRoles.length > 0) {
     const first = rolesGovernance.ghostRoles[0];
@@ -105,5 +109,72 @@ export function buildPriorityActions({
     });
   }
 
+  return actions;
+}
+
+function buildFlowActions(flows, storiesCount) {
+  const actions = [];
+  if (!flows.hasData) {
+    if (storiesCount > 0) {
+      actions.push({
+        id: 'ACT-FLOWS-MISSING',
+        pillar: 'flows',
+        severity: 'media',
+        title: 'El proyecto no tiene procesos de negocio ni reglas modelados',
+        detail: `Hay ${storiesCount} historia(s) sin un proceso que explique cómo opera el negocio. Modela los procesos principales y sus reglas en Procesos & Flujos.`,
+        targetTab: 'flows'
+      });
+    }
+    return actions;
+  }
+
+  const broken = flows.flowsWithIssues.filter((f) => f.highCount > 0);
+  if (broken.length > 0 || flows.brokenReferences.length > 0) {
+    const first = broken[0]?.flow;
+    actions.push({
+      id: 'ACT-FLOWS-STRUCTURE',
+      pillar: 'flows',
+      severity: 'alta',
+      title: `${broken.length} flujo(s) con errores de estructura y ${flows.brokenReferences.length} referencia(s) rotas`,
+      detail: first
+        ? `${first.code} "${first.name}": ${broken[0].issues.find((i) => i.severity === 'alta')?.message || 'revisa sus pasos'}`
+        : 'Hay pasos que apuntan a actores, interfaces, tablas o reglas que ya no existen.',
+      targetTab: 'flows'
+    });
+  }
+
+  if (flows.businessWithoutSoftware.length > 0) {
+    const first = flows.businessWithoutSoftware[0];
+    actions.push({
+      id: 'ACT-FLOWS-UNIMPLEMENTED',
+      pillar: 'flows',
+      severity: 'media',
+      title: `${flows.businessWithoutSoftware.length} proceso(s) de negocio sin flujo de software que los implemente`,
+      detail: `Por ejemplo ${first.code} "${first.name}". Define cómo lo resuelve el sistema: pantallas, tablas y reglas.`,
+      targetTab: 'flows'
+    });
+  }
+
+  if (flows.unusedRules.length > 0) {
+    actions.push({
+      id: 'ACT-RULES-UNUSED',
+      pillar: 'flows',
+      severity: 'media',
+      title: `${flows.unusedRules.length} regla(s) de negocio vigentes que ningún paso aplica`,
+      detail: `Ejemplo: ${flows.unusedRules[0].code} "${flows.unusedRules[0].name}". Asígnala al paso donde debe validarse o márcala como derogada.`,
+      targetTab: 'flows'
+    });
+  }
+
+  if (flows.storiesWithoutFlow.length > 0) {
+    actions.push({
+      id: 'ACT-STORIES-WITHOUT-FLOW',
+      pillar: 'flows',
+      severity: 'baja',
+      title: `${flows.storiesWithoutFlow.length} historia(s) de usuario fuera de cualquier flujo`,
+      detail: 'Enlázalas al proceso o flujo de software que las cubre para cerrar la trazabilidad.',
+      targetTab: 'flows'
+    });
+  }
   return actions;
 }

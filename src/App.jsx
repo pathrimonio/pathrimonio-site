@@ -100,6 +100,8 @@ import PartnerDashboardView from './components/portal/PartnerDashboardView';
 import CollaboratorPresalesView from './components/portal/CollaboratorPresalesView';
 import ProjectsManagementView from './components/portal/ProjectsManagementView';
 import ProjectInboxView from './components/portal/ProjectInboxView';
+import BusinessFlowsView from './components/portal/flows/BusinessFlowsView';
+import useProjectFlows from './components/portal/flows/useProjectFlows';
 import PublicProjectInboxPage from './components/portal/PublicProjectInboxPage';
 import { compileProcessToPortalBundle } from './lib/formalia/compilers';
 import {
@@ -2009,6 +2011,8 @@ function AppContent({ initialPath = '/' }) {
   // Pathcom audita solo el proyecto activo del portal; los elementos legados sin projectId
   // ya fueron asignados a su proyecto por los filtros project*, por eso se normalizan aquí.
   const pathcomScopeId = effectiveScopedProjectId === '__none__' ? activeProject.id : effectiveScopedProjectId;
+  const flowsApi = useProjectFlows(pathcomScopeId, { onError: notify });
+  const canManageFlows = getRoleDefinition(currentUser?.role, roleDefinitions)?.actions?.canManageFlows !== false;
   const pathcomWorkspaceData = useMemo(() => {
     const isConsolidated = pathcomScopeId === 'all';
     const withScope = (list) =>
@@ -2029,6 +2033,8 @@ function AppContent({ initialPath = '/' }) {
       stories: withScope(projectStories),
       interfaces: withScope(projectInterfaces),
       dataModels: withScope(projectDataModels),
+      businessFlows: flowsApi.flows,
+      businessRules: flowsApi.rules,
       files: projectFiles,
       teamMembers: projectUsers.map((u) => ({
         id: u.id,
@@ -2046,7 +2052,7 @@ function AppContent({ initialPath = '/' }) {
           }
         : null
     };
-  }, [pathcomScopeId, activeProject.id, activeProject.name, visibleProjects, actors, stories, interfaces, dataModels, files, projectUsers, currentUser, currentPortalUser]);
+  }, [pathcomScopeId, activeProject.id, activeProject.name, visibleProjects, actors, stories, interfaces, dataModels, files, projectUsers, currentUser, currentPortalUser, flowsApi.flows, flowsApi.rules]);
 
   // Pathcom nunca borra tablas: las marca "Obsoleto" tras repuntar sus FKs entrantes a la tabla canónica.
   const handleDeprecateTableFromPathcom = (finding) => {
@@ -3151,6 +3157,20 @@ function AppContent({ initialPath = '/' }) {
                       onSiteProjectsChange={(list) =>
                         setPublishedSiteProjects((list || []).filter((p) => p.is_published))
                       }
+                      onNotify={notify}
+                    />
+                  )}
+                  {activePortalTab === 'flows' && (
+                    <BusinessFlowsView
+                      activeProject={activeProject}
+                      activeProjectId={pathcomScopeId}
+                      actors={projectActors}
+                      stories={projectStories}
+                      interfaces={projectInterfaces}
+                      dataModels={projectDataModels}
+                      flowsApi={flowsApi}
+                      canEdit={Boolean(currentUser) && canManageFlows}
+                      currentUser={currentUser}
                       onNotify={notify}
                     />
                   )}

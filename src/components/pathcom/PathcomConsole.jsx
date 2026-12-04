@@ -174,6 +174,8 @@ export default function PathcomConsole({
     workspaceData?.stories,
     workspaceData?.interfaces,
     workspaceData?.dataModels,
+    workspaceData?.businessFlows,
+    workspaceData?.businessRules,
     workspaceData?.teamMembers,
     workspaceData?.viewer,
     logs.length,

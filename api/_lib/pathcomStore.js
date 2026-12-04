@@ -4,6 +4,7 @@ import { DEFAULT_PATHCOM_MODULE_FLAGS, isPathcomStaffRole } from '../../src/lib/
 import { normalizeFormaliaCanvasSummary } from '../../src/lib/pathcom/toolExecutor.js';
 import { applyApprovedPayloadToState, markQueueItemReviewed } from '../../src/lib/pathcom/approvalEffects.js';
 import { CHAT_HISTORY_LIMIT, filterChatHistory, normalizeChatProjectId } from '../../src/lib/pathcom/chatHistory.js';
+import { flowFromRow, ruleFromRow } from '../../src/lib/flows/flowRows.js';
 import { listFormaliaSessionsArchive } from './store.js';
 
 function getSupabaseServerClient() {
@@ -278,6 +279,8 @@ export function createMemoryPathcomRepo(seed = {}) {
   const portalStories = [...(seed.portalStories || [])];
   const portalInterfaces = [...(seed.portalInterfaces || [])];
   const portalDataModels = [...(seed.portalDataModels || [])];
+  const portalBusinessFlows = [...(seed.portalBusinessFlows || [])];
+  const portalBusinessRules = [...(seed.portalBusinessRules || [])];
 
   return {
     async createPathLog(row) {
@@ -531,6 +534,8 @@ export function createMemoryPathcomRepo(seed = {}) {
         stories: portalStories.filter(inScope),
         interfaces: portalInterfaces.filter(inScope),
         dataModels: portalDataModels.filter(inScope),
+        businessFlows: portalBusinessFlows.filter(inScope),
+        businessRules: portalBusinessRules.filter(inScope),
         formaliaSessions: formaliaList,
         pathLogs: await this.listPathLogs({
           userId: isStaff ? null : actor?.userId || null,
@@ -1307,6 +1312,12 @@ export function getServerPathcomRepo() {
             }
           : null;
 
+        // Sin la migración business_flows Supabase responde con error: el análisis sigue sin flujos.
+        const [flowsRes, rulesRes] = await Promise.all([
+          applyProjectFilter(sb.from('business_flows').select('*')),
+          applyProjectFilter(sb.from('business_rules').select('*'))
+        ]);
+
         const [formaliaSessions, pathLogs, marketPaths, inboxItems] = await Promise.all([
           this.listFormaliaSessionsSummary({
             mineOnly: !isStaff,
@@ -1347,6 +1358,8 @@ export function getServerPathcomRepo() {
           })),
           interfaces: mappedInterfaces,
           dataModels: mappedModels,
+          businessFlows: (flowsRes.data || []).map(flowFromRow),
+          businessRules: (rulesRes.data || []).map(ruleFromRow),
           formaliaSessions,
           pathLogs,
           marketPaths,

@@ -7,13 +7,15 @@ import {
   BarChart3,
   RefreshCw,
   Sparkles,
-  Lock
+  Lock,
+  Workflow
 } from 'lucide-react';
 import BusinessIntelligencePillar from './intelligence/BusinessIntelligencePillar';
 import RolesPillar from './intelligence/RolesPillar';
 import ViewsPillar from './intelligence/ViewsPillar';
 import DataVisibilityPillar from './intelligence/DataVisibilityPillar';
 import DataModelPillar from './intelligence/DataModelPillar';
+import FlowsPillar from './intelligence/FlowsPillar';
 import { isPathcomStaffRole } from '../../lib/pathcom/rbacPolicy';
 
 const SUBTABS = [
@@ -21,7 +23,8 @@ const SUBTABS = [
   { id: 'roles', label: 'Roles & Actores', icon: Users },
   { id: 'views', label: 'Redundancias en Vistas', icon: Layers },
   { id: 'data_visibility', label: 'Datos en Interfaces', icon: Eye },
-  { id: 'data_model', label: 'Modelado de Datos', icon: Database }
+  { id: 'data_model', label: 'Modelado de Datos', icon: Database },
+  { id: 'flows', label: 'Procesos & Reglas', icon: Workflow }
 ];
 
 
@@ -148,7 +151,8 @@ export default function PathcomIntelligenceView({
     dataVisibility,
     dataModelHealth,
     businessIntelligence,
-    priorityActions
+    priorityActions,
+    flowsGovernance = null
   } = report;
 
   const runAction = async (id, fn) => {
@@ -227,7 +231,7 @@ export default function PathcomIntelligenceView({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
         <ScoreCard
           label="Inteligencia de Negocios"
           value={businessIntelligence.globalScore}
@@ -268,6 +272,18 @@ export default function PathcomIntelligenceView({
           icon={Database}
           active={activePillar === 'data_model'}
           onClick={() => setActivePillar('data_model')}
+        />
+        <ScoreCard
+          label="Procesos & Reglas"
+          value={flowsGovernance?.hasData ? flowsGovernance.flowsHealthScore : 0}
+          hint={
+            flowsGovernance?.hasData
+              ? `${flowsGovernance.businessWithoutSoftware.length} procesos sin software · ${flowsGovernance.unusedRules.length} reglas sin aplicar`
+              : 'Sin procesos ni reglas modelados'
+          }
+          icon={Workflow}
+          active={activePillar === 'flows'}
+          onClick={() => setActivePillar('flows')}
         />
       </div>
 
@@ -332,6 +348,10 @@ export default function PathcomIntelligenceView({
           effectiveInterfaces={effectiveInterfaces}
           onBindDataToInterface={onBindDataToInterface}
         />
+      )}
+
+      {activePillar === 'flows' && (
+        <FlowsPillar flowsGovernance={flowsGovernance} onAskPathcom={onAskPathcom} onNavigatePortalTab={onNavigatePortalTab} />
       )}
 
       {activePillar === 'data_model' && (

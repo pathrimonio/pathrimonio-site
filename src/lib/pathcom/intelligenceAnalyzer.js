@@ -1,3 +1,4 @@
+import { analyzeFlows } from '../flows/flowAnalysis.js';
 import { analyzeBusinessIntelligencePillar } from './intelligence/businessIntelligencePillar.js';
 import { analyzeDataModelPillar } from './intelligence/dataModelPillar.js';
 import { analyzeDataVisibilityPillar } from './intelligence/dataVisibilityPillar.js';
@@ -9,7 +10,7 @@ import { analyzeViewsRedundancyPillar } from './intelligence/viewsPillar.js';
 
 /**
  * Ejecuta la auditoría unificada de Pathcom sobre roles, redundancia de vistas,
- * visibilidad de datos en UI, integridad del modelado de datos e inteligencia de negocios.
+ * visibilidad de datos en UI, integridad del modelado de datos, procesos y reglas de negocio e inteligencia de negocios.
  */
 export function runPathcomWorkspaceIntelligence({
   projectId = 'all',
@@ -18,6 +19,8 @@ export function runPathcomWorkspaceIntelligence({
   stories = [],
   interfaces = [],
   dataModels = [],
+  businessFlows = [],
+  businessRules = [],
   formaliaSessions = [],
   pathLogs = [],
   marketPaths = [],
@@ -36,6 +39,8 @@ export function runPathcomWorkspaceIntelligence({
   const scopedInterfaces = interfaces.filter(matchScope);
   const scopedModelsWithDeprecated = dataModels.filter(matchScope);
   const scopedModels = scopedModelsWithDeprecated.filter((t) => !isDeprecatedTable(t));
+  const scopedFlows = businessFlows.filter(matchScope);
+  const scopedRules = businessRules.filter(matchScope);
   const scopedInbox = inboxItems.filter((i) => inScope(i.project_id));
   const scopedFormalia = formaliaSessions.filter((s) => inScope(s.project_id, { allowUnassigned: true }));
   const scopedTeam = (Array.isArray(teamMembers) ? teamMembers : []).filter((m) =>
@@ -63,6 +68,15 @@ export function runPathcomWorkspaceIntelligence({
     interfaces: scopedInterfaces
   });
 
+  const flowsGovernance = analyzeFlows({
+    flows: scopedFlows,
+    rules: scopedRules,
+    actors: scopedActors,
+    stories: scopedStories,
+    interfaces: scopedInterfaces,
+    dataModels: scopedModels
+  });
+
   const businessIntelligence = analyzeBusinessIntelligencePillar({
     stories: scopedStories,
     interfaces: scopedInterfaces,
@@ -74,7 +88,8 @@ export function runPathcomWorkspaceIntelligence({
     rolesGovernance,
     viewRedundancies,
     dataVisibility,
-    dataModelHealth
+    dataModelHealth,
+    flowsGovernance
   });
 
   const priorityActions = buildPriorityActions({
@@ -82,7 +97,9 @@ export function runPathcomWorkspaceIntelligence({
     viewRedundancies,
     dataVisibility,
     dataModelHealth,
-    businessIntelligence
+    businessIntelligence,
+    flowsGovernance,
+    storiesCount: scopedStories.length
   });
 
   return {
@@ -99,6 +116,8 @@ export function runPathcomWorkspaceIntelligence({
       interfaces: scopedInterfaces.length,
       dataModels: scopedModels.length,
       deprecatedDataModels: scopedModelsWithDeprecated.length - scopedModels.length,
+      businessFlows: scopedFlows.length,
+      businessRules: scopedRules.length,
       teamMembers: scopedTeam.length
     },
     viewerWorkspace: buildViewerWorkspace({
@@ -118,6 +137,7 @@ export function runPathcomWorkspaceIntelligence({
     viewRedundancies,
     dataVisibility,
     dataModelHealth,
+    flowsGovernance,
     businessIntelligence,
     priorityActions
   };

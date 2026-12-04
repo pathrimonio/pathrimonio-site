@@ -20,6 +20,7 @@ export default function Sidebar({
     { id: 'actors', label: 'Actores & Roles', icon: 'badge', badge: 'ROL' },
     { id: 'stories', label: 'Historias de Usuario', icon: 'view_kanban', badge: 'US' },
     { id: 'interfaces', label: 'Interfaces de Software', icon: 'devices', badge: 'UI/UX' },
+    { id: 'flows', label: 'Procesos & Flujos', icon: 'schema', badge: 'BPM' },
     { id: 'formalia', label: 'FORMALIA (Flujos → HUs)', icon: 'auto_awesome', badge: 'IA' },
     { id: 'pathcom', label: 'Pathcom & Market', icon: 'route', badge: 'OPS' },
     { id: 'inbox', label: 'Buzón de Proyecto', icon: 'inbox', badge: 'FEED' },

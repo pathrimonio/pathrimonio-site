@@ -11,7 +11,8 @@ export function analyzeBusinessIntelligencePillar({
   rolesGovernance,
   viewRedundancies,
   dataVisibility,
-  dataModelHealth
+  dataModelHealth,
+  flowsGovernance = null
 }) {
   const completedStories = stories.filter((s) => isCompletedStatus(s.status)).length;
   const storiesCompletionPct = stories.length ? Math.round((completedStories / stories.length) * 100) : 0;
@@ -119,13 +120,15 @@ export function analyzeBusinessIntelligencePillar({
     .slice(0, 3)
     .map((s) => ({ id: s.id, title: s.title, upvotes: Number(s.upvotes || 0), projectId: s.project_id }));
 
-  const globalScore = clampScore(
-    (rolesGovernance.rolesHealthScore +
-      viewRedundancies.viewsEfficiencyScore +
-      dataVisibility.dataCoveragePct +
-      dataModelHealth.schemaHealthScore) /
-      4
-  );
+  // Un proyecto sin procesos modelados no se penaliza en la nota global: ese hueco lo señala una acción prioritaria.
+  const pillarScores = [
+    rolesGovernance.rolesHealthScore,
+    viewRedundancies.viewsEfficiencyScore,
+    dataVisibility.dataCoveragePct,
+    dataModelHealth.schemaHealthScore,
+    ...(flowsGovernance?.hasData ? [flowsGovernance.flowsHealthScore] : [])
+  ];
+  const globalScore = clampScore(pillarScores.reduce((acc, v) => acc + v, 0) / pillarScores.length);
 
   const roleDashboardGaps = analyzeRoleDashboardGaps({ rolesGovernance, interfaces, recommendedBiMetrics });
   const staffing = rolesGovernance.teamStaffing;

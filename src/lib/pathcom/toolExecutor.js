@@ -952,6 +952,9 @@ async function handleSddIntelligenceTool({ actor, operation, args, repo }) {
       `Eficiencia Vistas ${report.viewRedundancies.viewsEfficiencyScore}% (${report.viewRedundancies.redundantPairs.length} redundancias) · ` +
       `Datos visibles en UI ${report.dataVisibility.dataCoveragePct}% (${report.dataVisibility.unexposedCount} pendientes) · ` +
       `Modelo de Datos ${report.dataModelHealth.schemaHealthScore}% (${report.dataModelHealth.inferredMissingForeignKeys.length} FKs por vincular).` +
+      (report.flowsGovernance?.hasData
+        ? ` Procesos & Reglas ${report.flowsGovernance.flowsHealthScore}% (${report.flowsGovernance.businessWithoutSoftware.length} procesos sin flujo de software, ${report.flowsGovernance.unusedRules.length} reglas sin aplicar, ${report.flowsGovernance.storiesWithoutFlow.length} historias fuera de flujos).`
+        : ' Sin procesos de negocio ni reglas modelados.') +
       (report.rolesGovernance.teamStaffing?.hasTeamData
         ? ` Equipo: ${report.rolesGovernance.teamStaffing.teamSize} miembro(s), ${report.rolesGovernance.teamStaffing.staffedRolesPct}% de roles con responsable.`
         : '') +

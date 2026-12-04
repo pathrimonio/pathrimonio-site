@@ -1,4 +1,5 @@
 import { requireSupabase } from './supabase.js';
+import { flowFromRow, ruleFromRow } from './flows/flowRows.js';
 
 // ── Helpers ───────────────────────────────────────────────────
 const check = ({ data, error }) => {
@@ -825,4 +826,67 @@ export async function upsertProjectArchitectureArtifact(artifact) {
     .single();
   if (error) throw error;
   return mapArchitectureArtifact(data);
+}
+
+// ── Procesos de negocio, flujos de software y reglas ──────────
+export async function fetchProjectFlowsAndRules(projectId) {
+  const db = requireSupabase();
+  const scope = (query) => (projectId && projectId !== 'all' ? query.eq('project_id', projectId) : query);
+  const [flows, rules] = await Promise.all([
+    scope(db.from('business_flows').select('*')).order('code'),
+    scope(db.from('business_rules').select('*')).order('code')
+  ]);
+  return {
+    flows: check(flows).map(flowFromRow),
+    rules: check(rules).map(ruleFromRow)
+  };
+}
+
+export async function saveBusinessFlow(flow) {
+  const db = requireSupabase();
+  check(await db.from('business_flows').upsert({
+    id: flow.id,
+    project_id: flow.projectId,
+    code: flow.code,
+    kind: flow.kind,
+    name: flow.name,
+    objective: flow.objective || '',
+    module: flow.module || 'General',
+    trigger_event: flow.triggerEvent || '',
+    expected_outcome: flow.expectedOutcome || '',
+    owner_actor_id: orNull(flow.ownerActorId),
+    status: flow.status,
+    implements_flow_id: orNull(flow.implementsFlowId),
+    linked_story_ids: flow.linkedStoryIds || [],
+    steps: flow.steps || [],
+    author: orNull(flow.author)
+  }, { onConflict: 'id' }));
+}
+
+export async function deleteBusinessFlow(id) {
+  const db = requireSupabase();
+  check(await db.from('business_flows').delete().eq('id', id));
+}
+
+export async function saveBusinessRule(rule) {
+  const db = requireSupabase();
+  check(await db.from('business_rules').upsert({
+    id: rule.id,
+    project_id: rule.projectId,
+    code: rule.code,
+    name: rule.name,
+    statement: rule.statement || '',
+    category: rule.category,
+    status: rule.status,
+    source: rule.source || '',
+    linked_story_ids: rule.linkedStoryIds || [],
+    linked_interface_ids: rule.linkedInterfaceIds || [],
+    linked_data_model_ids: rule.linkedDataModelIds || [],
+    author: orNull(rule.author)
+  }, { onConflict: 'id' }));
+}
+
+export async function deleteBusinessRule(id) {
+  const db = requireSupabase();
+  check(await db.from('business_rules').delete().eq('id', id));
 }

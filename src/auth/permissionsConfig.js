@@ -7,6 +7,7 @@ export const SYSTEM_MODULES = [
   { id: 'actors', label: 'Actores & Roles', icon: 'badge', badge: 'ROL', desc: 'Matriz de usuarios del negocio y permisos de acceso' },
   { id: 'stories', label: 'Historias de Usuario', icon: 'view_kanban', badge: 'US', desc: 'Requerimientos funcionales y criterios de aceptación' },
   { id: 'interfaces', label: 'Interfaces de Software', icon: 'devices', badge: 'UI/UX', desc: 'Fichas de interfaces, mockups y puntos interactivos' },
+  { id: 'flows', label: 'Procesos & Flujos', icon: 'schema', badge: 'BPM', desc: 'Procesos de negocio, flujos de software y reglas de negocio con trazabilidad' },
   { id: 'formalia', label: 'FORMALIA (Flujos → HUs)', icon: 'auto_awesome', badge: 'IA', desc: 'Workspaces, lienzos permanentes, chats y solución web' },
   { id: 'pathcom', label: 'Pathcom & Market', icon: 'route', badge: 'OPS', desc: 'Consola Pathcom, registros cronológicos, Pathrimonio Market y aprobaciones' },
   { id: 'inbox', label: 'Buzón de Proyecto', icon: 'inbox', badge: 'FEED', desc: 'Reportes de errores y sugerencias de usuarios por cada proyecto en desarrollo' },
@@ -27,6 +28,7 @@ export const SYSTEM_ACTIONS = [
   { id: 'canCreateRoles', label: 'Crear y modificar roles del negocio en sus proyectos', module: 'actors' },
   { id: 'canCreateStories', label: 'Crear y modificar historias de usuario', module: 'stories' },
   { id: 'canCreateInterfaces', label: 'Crear y modificar interfaces / maquetación web', module: 'interfaces' },
+  { id: 'canManageFlows', label: 'Modelar procesos de negocio, flujos de software y reglas', module: 'flows' },
   { id: 'canImplementWeb', label: 'Usar "Implementar en solución web" desde FORMALIA', module: 'formalia' },
   { id: 'canUsePartnerPanel', label: 'Acceder al Panel de Socio, referidos y canje de créditos', module: 'partnerPanel' },
   { id: 'canReviewSubmissions', label: 'Revisar cotizaciones, expedientes y cambios post-envío', module: 'presalesReview' },
@@ -110,7 +112,7 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     badgeColor: 'bg-primary/20 text-primary border-primary/40',
     avatarBg: 'bg-primary',
     allowedTabs: [
-      'actors', 'stories', 'interfaces', 'formalia', 'pathcom', 'inbox', 'implementationStatus',
+      'actors', 'stories', 'interfaces', 'flows', 'formalia', 'pathcom', 'inbox', 'implementationStatus',
       'partnerPanel', 'presalesReview', 'projectsManager', 'architecture', 'dataModel', 'files',
       'backlog', 'sprints', 'docs', 'settings'
     ],
@@ -118,6 +120,7 @@ export const DEFAULT_ROLE_DEFINITIONS = {
       canCreateRoles: true,
       canCreateStories: true,
       canCreateInterfaces: true,
+      canManageFlows: true,
       canImplementWeb: true,
       canUsePartnerPanel: true,
       canReviewSubmissions: true,
@@ -142,13 +145,14 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     badgeColor: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40',
     avatarBg: 'bg-cyan-600',
     allowedTabs: [
-      'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'formalia', 'pathcom', 'inbox',
+      'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'flows', 'formalia', 'pathcom', 'inbox',
       'architecture', 'dataModel', 'files', 'backlog', 'sprints', 'docs'
     ],
     actions: {
       canCreateRoles: true,
       canCreateStories: true,
       canCreateInterfaces: true,
+      canManageFlows: true,
       canImplementWeb: true,
       canUsePartnerPanel: false,
       canReviewSubmissions: true,
@@ -172,11 +176,12 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     color: 'text-emerald-400',
     badgeColor: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
     avatarBg: 'bg-emerald-600',
-    allowedTabs: ['actors', 'stories', 'interfaces', 'formalia', 'pathcom', 'inbox', 'implementationStatus', 'partnerPanel'],
+    allowedTabs: ['actors', 'stories', 'interfaces', 'flows', 'formalia', 'pathcom', 'inbox', 'implementationStatus', 'partnerPanel'],
     actions: {
       canCreateRoles: true,
       canCreateStories: true,
       canCreateInterfaces: true,
+      canManageFlows: true,
       canImplementWeb: true,
       canUsePartnerPanel: true,
       canReviewSubmissions: false,
@@ -198,11 +203,12 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     color: 'text-amber-400',
     badgeColor: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
     avatarBg: 'bg-amber-600',
-    allowedTabs: ['actors', 'stories', 'interfaces', 'formalia', 'pathcom', 'inbox', 'implementationStatus'],
+    allowedTabs: ['actors', 'stories', 'interfaces', 'flows', 'formalia', 'pathcom', 'inbox', 'implementationStatus'],
     actions: {
       canCreateRoles: true,
       canCreateStories: true,
       canCreateInterfaces: true,
+      canManageFlows: true,
       canImplementWeb: true,
       canUsePartnerPanel: false,
       canReviewSubmissions: false,
@@ -226,13 +232,14 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     badgeColor: 'bg-purple-500/20 text-purple-300 border-purple-500/40',
     avatarBg: 'bg-purple-500',
     allowedTabs: [
-      'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'formalia', 'pathcom', 'inbox',
+      'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'flows', 'formalia', 'pathcom', 'inbox',
       'architecture', 'dataModel', 'files', 'backlog', 'sprints', 'docs'
     ],
     actions: {
       canCreateRoles: true,
       canCreateStories: true,
       canCreateInterfaces: true,
+      canManageFlows: true,
       canImplementWeb: true,
       canUsePartnerPanel: false,
       canReviewSubmissions: true,
@@ -257,13 +264,14 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     badgeColor: 'bg-blue-500/20 text-blue-300 border-blue-500/40',
     avatarBg: 'bg-blue-500',
     allowedTabs: [
-      'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'formalia', 'pathcom', 'inbox',
+      'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'flows', 'formalia', 'pathcom', 'inbox',
       'architecture', 'dataModel', 'files', 'backlog', 'sprints', 'docs'
     ],
     actions: {
       canCreateRoles: true,
       canCreateStories: true,
       canCreateInterfaces: true,
+      canManageFlows: true,
       canImplementWeb: true,
       canUsePartnerPanel: false,
       canReviewSubmissions: true,
@@ -288,13 +296,14 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     badgeColor: 'bg-teal-500/20 text-teal-300 border-teal-500/40',
     avatarBg: 'bg-teal-500',
     allowedTabs: [
-      'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'formalia', 'inbox',
+      'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'flows', 'formalia', 'inbox',
       'architecture', 'files', 'docs'
     ],
     actions: {
       canCreateRoles: false,
       canCreateStories: false,
       canCreateInterfaces: false,
+      canManageFlows: false,
       canImplementWeb: false,
       canUsePartnerPanel: false,
       canReviewSubmissions: true,
@@ -359,6 +368,10 @@ export function getRoleDefinition(role, roleDefinitions) {
   return defs['Usuario Registrado'] || DEFAULT_ROLE_DEFINITIONS['Usuario Registrado'];
 }
 
+// Las definiciones guardadas reemplazan allowedTabs por completo: sin esto, un módulo nuevo nunca
+// aparecería a quien ya personalizó roles. seenTabs distingue "módulo nuevo" de "módulo quitado a propósito".
+const TABS_KNOWN_BEFORE_SEEN_TRACKING = SYSTEM_MODULES.map((m) => m.id).filter((id) => id !== 'flows');
+
 export function loadRoleDefinitions() {
   try {
     const raw = localStorage.getItem(ROLE_PERMISSIONS_STORAGE_KEY);
@@ -368,12 +381,15 @@ export function loadRoleDefinitions() {
       Object.keys(parsed).forEach(roleKey => {
         const defaultRole = DEFAULT_ROLE_DEFINITIONS[roleKey] || {};
         const parsedRole = parsed[roleKey] || {};
+        const seenTabs = Array.isArray(parsedRole.seenTabs) ? parsedRole.seenTabs : TABS_KNOWN_BEFORE_SEEN_TRACKING;
+        const unseenDefaultTabs = (defaultRole.allowedTabs || []).filter((tab) => !seenTabs.includes(tab));
         merged[roleKey] = {
           ...defaultRole,
           ...parsedRole,
           allowedTabs: Array.isArray(parsedRole.allowedTabs)
-            ? [...parsedRole.allowedTabs]
+            ? Array.from(new Set([...parsedRole.allowedTabs, ...unseenDefaultTabs]))
             : (defaultRole.allowedTabs || []),
+          seenTabs: SYSTEM_MODULES.map((m) => m.id),
           actions: {
             ...(defaultRole.actions || {}),
             ...(parsedRole.actions || {})
