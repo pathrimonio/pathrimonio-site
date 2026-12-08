@@ -222,6 +222,99 @@ export const PATHCOM_TOOL_REGISTRY = {
         description: 'Olvida una memoria propia.'
       }
     }
+  },
+  flows_tool: {
+    name: 'flows_tool',
+    domain: 'core',
+    featureFlag: null,
+    label: 'Procesos de negocio, flujos de software y reglas',
+    operations: {
+      list_flows: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Lista procesos de negocio, flujos de software y reglas del proyecto, con el catálogo de roles, pantallas y tablas.'
+      },
+      // La membresía al proyecto se valida al guardar, igual que las fichas de actores.
+      create_flow: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Crea o refina un proceso de negocio o un flujo de software con sus pasos enlazados.'
+      },
+      create_rule: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Registra o actualiza una regla de negocio del proyecto.'
+      },
+      // Siempre pasan por confirmación (riskGate); la membresía se valida en origen y destino al guardar.
+      delete_flow: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Elimina un proceso o flujo del proyecto tras la confirmación del usuario.'
+      },
+      move_flow: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Mueve un proceso o flujo a otro proyecto tras la confirmación del usuario.'
+      }
+    }
+  },
+  // El código fuente es del equipo técnico; el servidor además solo lo habilita en localhost.
+  local_repo_tool: {
+    name: 'local_repo_tool',
+    domain: 'core',
+    featureFlag: null,
+    label: 'Lectura de repositorios locales',
+    operations: {
+      list_repos: {
+        allowedRoles: ['collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Lista los proyectos con repositorio local disponible en este equipo.'
+      },
+      list_tree: {
+        allowedRoles: ['collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Muestra la estructura de carpetas y archivos del repositorio local de un proyecto.'
+      },
+      read_file: {
+        allowedRoles: ['collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Lee un archivo de texto del repositorio local (sin secretos).'
+      },
+      search_code: {
+        allowedRoles: ['collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Busca texto en el código del repositorio local.'
+      }
+    }
+  },
+  change_risk_tool: {
+    name: 'change_risk_tool',
+    domain: 'core',
+    featureFlag: null,
+    label: 'Riesgos de cambios del software',
+    operations: {
+      assess_change: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Evalúa impacto y riesgos de un cambio propuesto sin aplicarlo.'
+      },
+      // El RBAC de la operación confirmada se vuelve a validar al ejecutarla.
+      confirm_change: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Aplica un cambio de riesgo alto que quedó esperando la confirmación del usuario.'
+      },
+      cancel_change: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Descarta un cambio pendiente de confirmación.'
+      },
+      list_decisions: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Lista la bitácora de decisiones y riesgos del proyecto.'
+      }
+    }
   }
 };
 

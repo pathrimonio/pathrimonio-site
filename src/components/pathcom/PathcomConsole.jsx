@@ -13,13 +13,16 @@ import {
 import {
   DEFAULT_PATHCOM_MODULE_FLAGS,
   applyPathcomIntelligenceAction,
+  assessPathcomIntelligenceAction,
   detectBrowserTimezone,
+  fetchPathcomDecisions,
   fetchPathcomBootstrap,
   fetchPathcomChatHistory,
   fetchPathcomIntelligence,
   fetchPathcomMemories,
   fetchPathcomUsage,
   forgetPathcomMemory,
+  recordPathcomDecision,
   resolvePathcomApproval,
   sendPathcomChat,
   validateMarketPath
@@ -27,9 +30,11 @@ import {
 import PathTimeline from './PathTimeline';
 import PathMarketView from './PathMarketView';
 import PathcomChatPanel from './PathcomChatPanel';
+import { toClientHistoryPayload } from '../../lib/pathcom/chatHistory';
 import PathcomIntelligenceView from './PathcomIntelligenceView';
 import PathcomTokenUsage from './PathcomTokenUsage';
 import PathcomMemoryPanel from './PathcomMemoryPanel';
+import RiskConfirmDialog from './risk/RiskConfirmDialog';
 import ProjectsOpsTab from './console/ProjectsOpsTab';
 import TimelineTab from './console/TimelineTab';
 import { isPathcomStaffRole } from '../../lib/pathcom/rbacPolicy';
@@ -62,6 +67,7 @@ export default function PathcomConsole({
   const [actor, setActor] = useState({ roleCode: 'guest', authenticated: false, userName: 'Visitante' });
   const [featureFlags, setFeatureFlags] = useState(DEFAULT_PATHCOM_MODULE_FLAGS);
   const [messages, setMessages] = useState([]);
+  const [historyNotPersisted, setHistoryNotPersisted] = useState(false);
   const [logs, setLogs] = useState([]);
   const [marketPaths, setMarketPaths] = useState([]);
   const [siteProjects, setSiteProjects] = useState([]);
@@ -81,6 +87,9 @@ export default function PathcomConsole({
   const [lastTurnUsage, setLastTurnUsage] = useState(null);
   const [memories, setMemories] = useState([]);
   const [memoriesLoading, setMemoriesLoading] = useState(false);
+  const [decisions, setDecisions] = useState([]);
+  const [decisionsLoading, setDecisionsLoading] = useState(false);
+  const [riskPrompt, setRiskPrompt] = useState(null);
 
   const [promptInput, setPromptInput] = useState('');
   const [chatBusy, setChatBusy] = useState(false);
@@ -122,6 +131,31 @@ export default function PathcomConsole({
       setTokenUsageLoading(false);
     }
   };
+
+  const loadDecisions = async (projectId = selectedIntelProjectId) => {
+    if (!currentUser) {
+      setDecisions([]);
+      return;
+    }
+    setDecisionsLoading(true);
+    try {
+      const res = await fetchPathcomDecisions(currentUser, projectId);
+      if (projectId === chatProjectRef.current) setDecisions(res.decisions);
+    } finally {
+      setDecisionsLoading(false);
+    }
+  };
+
+  const askRiskConfirmation = (assessment) =>
+    new Promise((resolve) => {
+      setRiskPrompt({
+        assessment,
+        resolve: (accepted) => {
+          setRiskPrompt(null);
+          resolve(accepted);
+        }
+      });
+    });
 
   const loadMemories = async (projectId = selectedIntelProjectId) => {
     if (!currentUser) {
@@ -199,6 +233,7 @@ export default function PathcomConsole({
 
   useEffect(() => {
     loadMemories(selectedIntelProjectId);
+    loadDecisions(selectedIntelProjectId);
   }, [currentUser?.email, selectedIntelProjectId]);
 
   const isFirstChatScopeRef = useRef(true);
@@ -233,6 +268,7 @@ export default function PathcomConsole({
     const text = String(textOverride ?? promptInput).trim();
     if (!text || chatBusy) return;
     if (!textOverride) setPromptInput('');
+    const history = toClientHistoryPayload(messages);
 
     const userBubble = {
       id: `local-u-${Date.now()}`,
@@ -251,8 +287,10 @@ export default function PathcomConsole({
         projectId: selectedIntelProjectId,
         projectName: workspaceProject?.name || null,
         projectRole: viewer?.projectRole || null,
-        workspaceData: enrichedWorkspaceData
+        workspaceData: enrichedWorkspaceData,
+        history
       });
+      setHistoryNotPersisted(res.history_persisted === false);
       appendIfSameProject({
         id: `local-a-${Date.now()}`,
         sender: 'assistant',
@@ -263,6 +301,7 @@ export default function PathcomConsole({
       if (res.usage) setLastTurnUsage(res.usage);
       if (currentUser) loadTokenUsage();
       if ((res.tool_executions || []).some((t) => t.ok && t.tool_name === 'memory_tool')) loadMemories(projectId);
+      if ((res.tool_executions || []).some((t) => t.data?.risk_assessment || t.tool_name === 'change_risk_tool')) loadDecisions(projectId);
       // El servidor ya persistió la limpieza; el portal mantiene sus tablas en memoria y debe reflejarla.
       const cleanup = (res.tool_executions || []).find(
         (t) => t.ok && t.operation === 'cleanup_redundant_tables' && t.data?.applied?.length
@@ -302,17 +341,32 @@ export default function PathcomConsole({
   };
 
   // En el portal, App aplica los cambios en su estado (y los persiste); fuera de él se usa la API del servidor.
+  // Mismo criterio que el chat: con riesgo alto o crítico se muestran impacto y mitigaciones y se pide confirmar.
   const runIntelligenceAction = async ({ applyInPortal, serverPayload, successMessage, errorMessage }) => {
+    const payload = serverPayload();
+    const assessment = assessPathcomIntelligenceAction(payload, enrichedWorkspaceData);
+    const confirmed = assessment?.requiresConfirmation ? await askRiskConfirmation(assessment) : true;
+    if (!confirmed) {
+      await recordPathcomDecision(currentUser, { payload, status: 'cancelled', assessment, resultSummary: 'Cancelado en Inteligencia' });
+      onNotify?.('Cambio cancelado: no se modificó nada.');
+      loadDecisions(selectedIntelProjectId);
+      return;
+    }
     try {
       if (applyInPortal) {
         await applyInPortal();
+        // El servidor registra sus propias ejecuciones; las aplicadas en el portal se registran aquí.
+        await recordPathcomDecision(currentUser, { payload, status: 'executed', assessment, resultSummary: successMessage });
       } else {
-        const res = await applyPathcomIntelligenceAction(serverPayload(), currentUser);
+        const res = await applyPathcomIntelligenceAction({ ...payload, risk_confirmed: Boolean(assessment?.requiresConfirmation) }, currentUser);
         onNotify?.(res?.summary || successMessage);
       }
       await loadIntelligence(selectedIntelProjectId);
     } catch (err) {
+      if (applyInPortal) await recordPathcomDecision(currentUser, { payload, status: 'failed', assessment, resultSummary: err?.message || errorMessage });
       onNotify?.(err?.message || errorMessage);
+    } finally {
+      loadDecisions(selectedIntelProjectId);
     }
   };
 
@@ -323,6 +377,7 @@ export default function PathcomConsole({
         operation: 'register_missing_actor',
         project_id: ghost.projectId,
         name: ghost.roleName,
+        kind: ghost.suggestedActor?.kind || 'business',
         category: ghost.suggestedActor?.category || 'Operativo',
         permission_level: ghost.suggestedActor?.permissionLevel || 'Operación Estándar',
         system_areas: ghost.suggestedActor?.systemAreas || [],
@@ -511,6 +566,11 @@ export default function PathcomConsole({
                     onPromptChange={setPromptInput}
                     onSendChat={handleSendChat}
                     chatBusy={chatBusy}
+                    historyNotice={
+                      historyNotPersisted
+                        ? 'El servidor no pudo guardar este historial; queda guardado solo en este navegador.'
+                        : null
+                    }
                     headerExtra={
                       actor.authenticated && (
                         <>
@@ -629,6 +689,9 @@ export default function PathcomConsole({
                 onBindDataToInterface={handleBindDataField}
                 onApplyDataModelFix={handleApplySchemaFix}
                 onRequireAuth={onOpenPortal}
+                decisions={decisions}
+                decisionsLoading={decisionsLoading}
+                onRefreshDecisions={() => loadDecisions(selectedIntelProjectId)}
               />
             )}
 
@@ -677,6 +740,11 @@ export default function PathcomConsole({
           </>
         )}
       </div>
+      <RiskConfirmDialog
+        assessment={riskPrompt?.assessment || null}
+        onConfirm={() => riskPrompt?.resolve(true)}
+        onCancel={() => riskPrompt?.resolve(false)}
+      />
     </section>
   );
 }

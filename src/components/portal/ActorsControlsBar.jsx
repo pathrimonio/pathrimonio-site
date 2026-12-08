@@ -1,14 +1,27 @@
 import React from 'react';
 import SectionInfoPopover from './SectionInfoPopover';
 import BusinessAreasPopover from './BusinessAreasPopover';
+import { ACTOR_KINDS, analyzeActorRoleMapping, splitActorsByKind } from '../../lib/actors/actorKinds';
+
+export const ACTOR_SECTION_TABS = [
+  { id: 'business', label: ACTOR_KINDS.business.plural, icon: ACTOR_KINDS.business.icon },
+  { id: 'software_role', label: ACTOR_KINDS.software_role.plural, icon: ACTOR_KINDS.software_role.icon },
+  { id: 'matrix', label: 'Matriz Actor ↔ Rol', icon: 'table_chart' }
+];
 
 export default function ActorsControlsBar({
   actors = [],
   stories = [],
   projectUsers = [],
-  onManageUsers
+  interfaces = [],
+  onManageUsers,
+  activeTab = 'business',
+  onTabChange
 }) {
-  const totalActors = actors.length;
+  const { business, softwareRoles } = splitActorsByKind(actors);
+  const mapping = analyzeActorRoleMapping({ actors, interfaces, stories });
+  const mappingGaps = mapping.actorsWithoutRole.length + mapping.rolesWithoutActor.length + mapping.brokenLinks.length;
+  const tabCounts = { business: business.length, software_role: softwareRoles.length, matrix: mappingGaps };
 
   // Unique system areas covered
   const coveredAreas = new Set();
@@ -38,14 +51,15 @@ export default function ActorsControlsBar({
             <div className="min-w-0">
               <div className="flex items-center gap-x-2 flex-wrap">
                 <h1 className="font-space text-base sm:text-lg text-white font-semibold tracking-tight truncate">
-                  Actores & Roles del Negocio
+                  Actores & Roles
                 </h1>
                 <SectionInfoPopover
-                  title="Actores & Roles del Negocio"
+                  title="Actores del negocio y roles de usuario del software"
                   description={
                     <>
-                      Define quiénes interactúan con el software, sus responsabilidades y permisos por área de negocio antes de formular Historias de Usuario.{' '}
-                      <span>Los roles registrados aparecen automáticamente en el <strong>Combobox</strong> de redacción de Historias de Usuario.</span>
+                      Los <strong>actores del negocio</strong> son quienes participan en el proceso (vendedor, cliente, proveedor), usen o no el sistema.{' '}
+                      Los <strong>roles de usuario del software</strong> son los perfiles de acceso del sistema que se construye (administrador, cajero), con sus permisos y pantallas.{' '}
+                      <span>La matriz indica con qué rol inicia sesión cada actor. Ambos aparecen en el <strong>Combobox</strong> de Historias de Usuario.</span>
                     </>
                   }
                 />
@@ -58,12 +72,26 @@ export default function ActorsControlsBar({
 
           {/* Quick Metrics Bar */}
           <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap">
-            {/* Metric 1: Actores */}
             <div className="flex items-center gap-2 bg-surface-container-low border border-outline-variant px-3 py-1.5 rounded-xl">
-              <span className="material-symbols-outlined text-[18px] text-primary">groups</span>
+              <span className="material-symbols-outlined text-[18px] text-emerald-400">groups</span>
               <div className="flex flex-col">
-                <span className="font-space text-[10px] text-on-surface-variant uppercase tracking-wider">Actores</span>
-                <span className="font-mono text-xs font-bold text-white">{totalActors} Registrados</span>
+                <span className="font-space text-[10px] text-on-surface-variant uppercase tracking-wider">Actores · Roles</span>
+                <span className="font-mono text-xs font-bold text-white">
+                  {business.length} · {softwareRoles.length}
+                </span>
+              </div>
+            </div>
+
+            <div
+              className="flex items-center gap-2 bg-surface-container-low border border-outline-variant px-3 py-1.5 rounded-xl"
+              title="Actores que usan el sistema y ya tienen rol de usuario asignado"
+            >
+              <span className="material-symbols-outlined text-[18px] text-sky-400">link</span>
+              <div className="flex flex-col">
+                <span className="font-space text-[10px] text-on-surface-variant uppercase tracking-wider">Mapeo</span>
+                <span className={`font-mono text-xs font-bold ${mapping.mappedPct < 100 ? 'text-amber-300' : 'text-white'}`}>
+                  {mapping.mappedPct}% con rol
+                </span>
               </div>
             </div>
 
@@ -96,6 +124,38 @@ export default function ActorsControlsBar({
           </div>
         </div>
 
+        {onTabChange && (
+          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Actores y roles">
+            {ACTOR_SECTION_TABS.map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => onTabChange(tab.id)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border font-space text-xs font-semibold cursor-pointer transition-colors ${
+                    active
+                      ? 'bg-primary/15 border-primary text-primary'
+                      : 'bg-surface-container-low border-outline-variant text-on-surface-variant hover:text-white'
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-[16px]">{tab.icon}</span>
+                  <span>{tab.label}</span>
+                  <span
+                    className={`font-mono text-[10px] px-1.5 rounded ${
+                      tab.id === 'matrix' && tabCounts.matrix > 0 ? 'bg-amber-500/20 text-amber-300' : 'bg-surface-container-high'
+                    }`}
+                    title={tab.id === 'matrix' ? 'Huecos de mapeo detectados' : undefined}
+                  >
+                    {tabCounts[tab.id]}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
     </section>
   );

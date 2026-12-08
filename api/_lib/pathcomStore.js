@@ -4,8 +4,9 @@ import { DEFAULT_PATHCOM_MODULE_FLAGS, isPathcomStaffRole } from '../../src/lib/
 import { normalizeFormaliaCanvasSummary } from '../../src/lib/pathcom/toolExecutor.js';
 import { applyApprovedPayloadToState, markQueueItemReviewed } from '../../src/lib/pathcom/approvalEffects.js';
 import { CHAT_HISTORY_LIMIT, filterChatHistory, normalizeChatProjectId } from '../../src/lib/pathcom/chatHistory.js';
-import { flowFromRow, ruleFromRow } from '../../src/lib/flows/flowRows.js';
+import { flowFromRow, flowToRow, ruleFromRow, ruleToRow } from '../../src/lib/flows/flowRows.js';
 import { MEMORY_SEARCH_LIMIT, searchMemoriesInList, upsertMemoryInList } from '../../src/lib/pathcom/memory.js';
+import { filterDecisions, toDecisionRow, upsertDecisionInList } from '../../src/lib/pathcom/risk/decisionStore.js';
 import { listFormaliaSessionsArchive } from './store.js';
 
 function getSupabaseServerClient() {
@@ -274,6 +275,7 @@ export function createMemoryPathcomRepo(seed = {}) {
   const queue = [...(seed.queue || [])];
   const chatHistory = [...(seed.chatHistory || [])];
   let memories = [...(seed.memories || [])];
+  let changeDecisions = [...(seed.changeDecisions || [])];
   const formaliaSessions = [...(seed.formaliaSessions || [])];
   const inboxItems = [...(seed.inboxItems || [])];
   const portalProjects = [...(seed.portalProjects || [])];
@@ -462,6 +464,16 @@ export function createMemoryPathcomRepo(seed = {}) {
       memories = memories.filter((m) => !(m.id === id && m.user_id === userId));
       return memories.length < before;
     },
+    async saveChangeDecision(decision) {
+      changeDecisions = upsertDecisionInList(changeDecisions, decision);
+      return changeDecisions.find((d) => d.id === decision.id);
+    },
+    async getChangeDecision(id) {
+      return changeDecisions.find((d) => d.id === id) || null;
+    },
+    async listChangeDecisions(query = {}) {
+      return filterDecisions(changeDecisions, query);
+    },
     async listProjectInboxItems({ projectId = null, type = null, status = null } = {}) {
       let filtered = [...inboxItems];
       if (projectId && projectId !== 'all') {
@@ -561,6 +573,23 @@ export function createMemoryPathcomRepo(seed = {}) {
         }),
         inboxItems: inboxItems.filter(inScope)
       };
+    },
+    async upsertBusinessFlow(flow) {
+      const idx = portalBusinessFlows.findIndex((f) => f.id === flow.id);
+      if (idx >= 0) portalBusinessFlows[idx] = flow;
+      else portalBusinessFlows.push(flow);
+      return flow;
+    },
+    async deleteBusinessFlow(flow) {
+      const idx = portalBusinessFlows.findIndex((f) => f.id === flow.id);
+      if (idx >= 0) portalBusinessFlows.splice(idx, 1);
+      return { deleted: idx >= 0 };
+    },
+    async upsertBusinessRule(rule) {
+      const idx = portalBusinessRules.findIndex((r) => r.id === rule.id);
+      if (idx >= 0) portalBusinessRules[idx] = rule;
+      else portalBusinessRules.push(rule);
+      return rule;
     },
     async upsertActorRecord(actorPayload) {
       const idx = portalActors.findIndex((a) => a.id === actorPayload.id);
@@ -732,6 +761,31 @@ function getSupabaseUserClient(accessToken) {
 }
 
 // 42703 al filtrar y PGRST204 al insertar: la migración que agrega la columna aún no se aplicó.
+// Fuera del equipo técnico solo se edita el modelo de proyectos propios o donde se es miembro.
+async function canEditProjectModel(sb, actor, projectId) {
+  if (isPathcomStaffRole(actor?.roleCode) || !actor?.userId) return true;
+  try {
+    const [{ data: member }, { data: proj }] = await Promise.all([
+      sb.from('project_members').select('project_id').eq('project_id', projectId).eq('user_id', actor.userId).maybeSingle(),
+      sb.from('projects').select('id, client').eq('id', projectId).maybeSingle()
+    ]);
+    const email = String(actor?.userEmail || '').toLowerCase();
+    return Boolean(member) || (email && String(proj?.client || '').toLowerCase() === email);
+  } catch {
+    return true;
+  }
+}
+
+async function upsertProjectModelRow(sb, { table, row, actor, fallback, label }) {
+  if (!(await canEditProjectModel(sb, actor, row.project_id))) {
+    return { rbac_denied: true, error: `Solo puedes editar ${label} en proyectos donde eres miembro o propietario.` };
+  }
+  const saved = await fallback();
+  const { error } = await sb.from(table).upsert(row, { onConflict: 'id' });
+  if (error) throw new Error(`No se pudo guardar en ${table}: ${error.message}`);
+  return saved;
+}
+
 function isMissingColumnError(error, column) {
   if (!error) return false;
   return (error.code === '42703' || error.code === 'PGRST204') && String(error.message || '').includes(column);
@@ -1122,11 +1176,15 @@ export function getServerPathcomRepo({ accessToken = null } = {}) {
           const { project_id: _scope, ...legacyRow } = msg;
           ({ error } = await ownerSb.from('pathcom_chat_messages').insert(legacyRow));
         }
-        if (error) console.warn('[pathcom] historial no persistido:', error.code, error.message);
+        if (error) {
+          console.warn('[pathcom] historial no persistido:', error.code, error.message);
+          return { ...msg, persisted: false };
+        }
+        return { ...msg, persisted: true };
       } catch (err) {
         console.warn('[pathcom] historial no persistido:', err?.message);
+        return { ...msg, persisted: false };
       }
-      return msg;
     },
 
     async listChatMessages(userId, { projectId = null } = {}) {
@@ -1221,6 +1279,38 @@ export function getServerPathcomRepo({ accessToken = null } = {}) {
         if (!error) return Array.isArray(data) && data.length > 0;
       } catch (_) {}
       return removedLocally;
+    },
+
+    async saveChangeDecision(decision) {
+      const local = await fallbackMemoryRepo.saveChangeDecision(decision);
+      try {
+        const { error } = await ownerSb.from('pathcom_change_decisions').upsert(toDecisionRow(local), { onConflict: 'id' });
+        if (error) console.warn('[pathcom] decisión no persistida:', error.code, error.message);
+      } catch (err) {
+        console.warn('[pathcom] decisión no persistida:', err?.message);
+      }
+      return local;
+    },
+
+    async getChangeDecision(id) {
+      try {
+        const { data, error } = await ownerSb.from('pathcom_change_decisions').select('*').eq('id', id).maybeSingle();
+        if (!error && data) return data;
+      } catch (_) {}
+      return fallbackMemoryRepo.getChangeDecision(id);
+    },
+
+    async listChangeDecisions({ userId = null, projectId = null, status = null, limit = 50, includeAllUsers = false } = {}) {
+      try {
+        let query = ownerSb.from('pathcom_change_decisions').select('*').order('created_at', { ascending: false }).limit(Math.min(limit, 200));
+        if (userId && !includeAllUsers) query = query.eq('user_id', userId);
+        if (projectId && projectId !== 'all') query = query.eq('project_id', projectId);
+        if (status) query = query.eq('status', status);
+        const { data, error } = await query;
+        if (!error && Array.isArray(data)) return data;
+        if (error) console.warn('[pathcom] bitácora de decisiones no leída:', error.code, error.message);
+      } catch (_) {}
+      return fallbackMemoryRepo.listChangeDecisions({ userId, projectId, status, limit, includeAllUsers });
     },
 
     async listProjectInboxItems({ projectId = null, type = null, status = null } = {}) {
@@ -1479,7 +1569,11 @@ export function getServerPathcomRepo({ accessToken = null } = {}) {
             systemAreas: a.system_areas || [],
             assignedWorker: a.assigned_worker,
             assignedWorkerName: a.assigned_worker_name,
-            status: a.status
+            status: a.status,
+            kind: a.kind === 'software_role' ? 'software_role' : 'business',
+            usesSystem: a.uses_system !== false,
+            softwareRoleIds: a.software_role_ids || [],
+            roleKey: a.role_key || null
           })),
           stories: (storiesRes.data || []).map((s) => ({
             id: s.id,
@@ -1504,6 +1598,38 @@ export function getServerPathcomRepo({ accessToken = null } = {}) {
         };
       } catch (_) {}
       return fallbackMemoryRepo.listPortalWorkspaceSnapshot({ projectId, actor });
+    },
+
+    async upsertBusinessFlow(flow, actor) {
+      return upsertProjectModelRow(ownerSb, {
+        table: 'business_flows',
+        row: flowToRow(flow),
+        actor,
+        label: 'procesos y flujos',
+        fallback: () => fallbackMemoryRepo.upsertBusinessFlow(flow)
+      });
+    },
+
+    async deleteBusinessFlow(flow, actor) {
+      if (!(await canEditProjectModel(ownerSb, actor, flow.projectId))) {
+        return { rbac_denied: true, error: 'Solo puedes eliminar procesos y flujos en proyectos donde eres miembro o propietario.' };
+      }
+      await fallbackMemoryRepo.deleteBusinessFlow(flow);
+      // Con RLS, un borrado sin permiso no da error: afecta 0 filas. Sin esta comprobación se informaría un éxito falso.
+      const { data, error } = await ownerSb.from('business_flows').delete().eq('id', flow.id).select('id');
+      if (error) throw new Error(`No se pudo eliminar de business_flows: ${error.message}`);
+      if (!data?.length) throw new Error('La base de datos no eliminó el proceso (sin permiso o ya no existía). No se aplicó ningún cambio.');
+      return { deleted: true };
+    },
+
+    async upsertBusinessRule(rule, actor) {
+      return upsertProjectModelRow(ownerSb, {
+        table: 'business_rules',
+        row: ruleToRow(rule),
+        actor,
+        label: 'reglas de negocio',
+        fallback: () => fallbackMemoryRepo.upsertBusinessRule(rule)
+      });
     },
 
     async upsertActorRecord(actorPayload, actor) {
@@ -1542,7 +1668,12 @@ export function getServerPathcomRepo({ accessToken = null } = {}) {
           system_areas: Array.isArray(actorPayload.systemAreas) ? actorPayload.systemAreas : [],
           status: actorPayload.status || 'Activo'
         };
-        const { data, error } = await sb.from('actors').upsert(row, { onConflict: 'id' }).select('*').single();
+        const kindRow = actorPayload.kind === 'software_role' ? { ...row, kind: 'software_role' } : row;
+        let { data, error } = await sb.from('actors').upsert(kindRow, { onConflict: 'id' }).select('*').single();
+        // Sin la migración actor_kinds la columna no existe: se guarda igual, como actor del negocio.
+        if (error && kindRow !== row && isMissingColumnError(error, 'kind')) {
+          ({ data, error } = await sb.from('actors').upsert(row, { onConflict: 'id' }).select('*').single());
+        }
         if (!error && data) {
           return {
             ...memSaved,

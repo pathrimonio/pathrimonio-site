@@ -8,7 +8,8 @@ import {
   RefreshCw,
   Sparkles,
   Lock,
-  Workflow
+  Workflow,
+  ShieldAlert
 } from 'lucide-react';
 import BusinessIntelligencePillar from './intelligence/BusinessIntelligencePillar';
 import RolesPillar from './intelligence/RolesPillar';
@@ -16,6 +17,7 @@ import ViewsPillar from './intelligence/ViewsPillar';
 import DataVisibilityPillar from './intelligence/DataVisibilityPillar';
 import DataModelPillar from './intelligence/DataModelPillar';
 import FlowsPillar from './intelligence/FlowsPillar';
+import RisksPillar from './intelligence/RisksPillar';
 import { isPathcomStaffRole } from '../../lib/pathcom/rbacPolicy';
 
 const SUBTABS = [
@@ -24,7 +26,8 @@ const SUBTABS = [
   { id: 'views', label: 'Redundancias en Vistas', icon: Layers },
   { id: 'data_visibility', label: 'Datos en Interfaces', icon: Eye },
   { id: 'data_model', label: 'Modelado de Datos', icon: Database },
-  { id: 'flows', label: 'Procesos & Reglas', icon: Workflow }
+  { id: 'flows', label: 'Procesos & Reglas', icon: Workflow },
+  { id: 'risks', label: 'Riesgos & Decisiones', icon: ShieldAlert }
 ];
 
 
@@ -84,7 +87,10 @@ export default function PathcomIntelligenceView({
   onAssignMember,
   onDeprecateRedundantTable,
   onNotify,
-  onRequireAuth
+  onRequireAuth,
+  decisions = [],
+  decisionsLoading = false,
+  onRefreshDecisions
 }) {
   const [activePillar, setActivePillar] = useState('bi');
   const [busyActionId, setBusyActionId] = useState(null);
@@ -352,6 +358,10 @@ export default function PathcomIntelligenceView({
 
       {activePillar === 'flows' && (
         <FlowsPillar flowsGovernance={flowsGovernance} onAskPathcom={onAskPathcom} onNavigatePortalTab={onNavigatePortalTab} />
+      )}
+
+      {activePillar === 'risks' && (
+        <RisksPillar decisions={decisions} loading={decisionsLoading} onRefresh={onRefreshDecisions} onAskPathcom={onAskPathcom} />
       )}
 
       {activePillar === 'data_model' && (

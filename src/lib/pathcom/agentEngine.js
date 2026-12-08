@@ -5,8 +5,16 @@ import { compactToolResultForLlm, finalizeReplyText, summarizeToolExecutions } f
 import { buildSystemPrompt } from './agent/systemPrompt.js';
 import { MEMORY_CONTEXT_LIMIT, buildMemoryContextBlock } from './memory.js';
 import { GEMINI_FUNCTION_DECLARATIONS, OPENAI_TOOLS } from './agent/toolDeclarations.js';
+import { describeRateLimit, parseProviderRateLimit, readOpenAiRateHeaders } from './rateLimits.js';
 
 const MAX_TOOL_HOPS = 3;
+// Explorar código (buscar, ubicar, leer) o modelar procesos (consultar, crear reglas, crear PN y FS) encadena
+// más llamadas antes de poder responder; el resto de turnos mantiene el tope corto por el tiempo de Vercel.
+const MAX_TOOL_HOPS_EXTENDED = 6;
+const READ_ONLY_OPERATION = /^(list|get|search|read|analyze|assess)_/;
+const isMutatingExecution = (t) => !READ_ONLY_OPERATION.test(String(t?.operation || ''));
+const maxToolHops = (repo, toolExecutions = []) =>
+  repo?.localRepos || toolExecutions.some((t) => t?.tool_name === 'flows_tool') ? MAX_TOOL_HOPS_EXTENDED : MAX_TOOL_HOPS;
 
 function getServerEnv(name) {
   return (typeof process !== 'undefined' && process.env && process.env[name])
@@ -53,7 +61,7 @@ function maskApiKey(key) {
   return key.length <= 10 ? `${key.slice(0, 3)}••••` : `${key.slice(0, 5)}••••${key.slice(-4)}`;
 }
 
-function buildAttemptLog({ creds, model, httpStatus, latencyMs, usage = null, errorMessage = null }) {
+function buildAttemptLog({ creds, model, httpStatus, latencyMs, usage = null, errorMessage = null, rateLimitInfo = null }) {
   const isGemini = creds.provider === 'gemini';
   return {
     key_id: `server_${creds.provider}`,
@@ -73,8 +81,22 @@ function buildAttemptLog({ creds, model, httpStatus, latencyMs, usage = null, er
         }
       : {}),
     latency_ms: latencyMs,
+    ...(rateLimitInfo ? { rate_limit_info: rateLimitInfo } : {}),
     ...(errorMessage ? { error_message: errorMessage } : {})
   };
+}
+
+function buildFailedAttemptLog({ creds, model, res, latencyMs }) {
+  const rateLimitInfo = parseProviderRateLimit({ provider: creds.provider, status: res.status, body: res.errorBody, headers: res.headers, model });
+  const providerMessage = res.errorBody?.error?.message;
+  return buildAttemptLog({
+    creds,
+    model,
+    httpStatus: res.status,
+    latencyMs,
+    rateLimitInfo,
+    errorMessage: rateLimitInfo ? describeRateLimit(rateLimitInfo) : providerMessage ? String(providerMessage).slice(0, 200) : null
+  });
 }
 
 function buildTurnResult({ replyText, toolExecutions, engineSource, model, attemptLogs }) {
@@ -102,6 +124,14 @@ async function runDeterministicTool({ message, clientTimezone, actor, repo, feat
   });
 }
 
+// "Adelante" o "aplícalo" sin un cambio pendiente es conversación normal: prevalece la respuesta del modelo.
+// Un listado de flujos no mejora la respuesta del modelo, que puede estar pidiendo datos para crearlos.
+const isActionableDeterministicResult = (execResult) =>
+  Boolean(execResult) &&
+  execResult.code !== 'NO_PENDING_DECISION' &&
+  // list_flows es solo contexto: la respuesta del modelo es mejor. Borrar o mover sí deben quedar pendientes.
+  !(execResult.tool_name === 'flows_tool' && execResult.operation === 'list_flows');
+
 function runLlmToolCall({ toolName, rawArgs, actor, repo, featureFlags, clientTimezone }) {
   return executePathcomTool({
     actor,
@@ -119,7 +149,8 @@ async function fetchJsonWithTimeout(url, options, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const res = await fetch(url, { ...options, signal: ctrl.signal });
-    return { status: res.status, ok: res.ok, json: res.ok ? await res.json() : null };
+    if (res.ok) return { status: res.status, ok: true, json: await res.json(), headers: res.headers };
+    return { status: res.status, ok: false, json: null, errorBody: await res.json().catch(() => null), headers: res.headers };
   } finally {
     clearTimeout(timer);
   }
@@ -162,16 +193,37 @@ function getGeminiModelCandidates() {
         }
       : null,
     { model: 'gemini-3-flash-preview', extraConfig: { thinkingConfig: { thinkingLevel: 'minimal' } } },
-    { model: 'gemini-2.5-flash', extraConfig: {} },
+    { model: 'gemini-3.5-flash-lite', extraConfig: {} },
     { model: 'gemini-flash-lite-latest', extraConfig: {} }
   ].filter(Boolean);
 
   const seen = new Set();
   return raw.filter((entry) => {
-    if (seen.has(entry.model)) return false;
+    if (seen.has(entry.model) || isModelUnavailable(entry.model)) return false;
     seen.add(entry.model);
     return true;
   });
+}
+
+// Por instancia del servidor: un modelo con la cuota diaria agotada (o retirado) se salta hasta su reinicio
+// en vez de gastar una llamada fallida en cada mensaje.
+const unavailableModels = new Map();
+const RETIRED_MODEL_RETRY_MS = 6 * 60 * 60 * 1000;
+
+function isModelUnavailable(model, now = Date.now()) {
+  const until = unavailableModels.get(model);
+  if (!until) return false;
+  if (until > now) return true;
+  unavailableModels.delete(model);
+  return false;
+}
+
+function rememberUnavailableModel(log) {
+  if (log.http_status === 404) {
+    unavailableModels.set(log.model, Date.now() + RETIRED_MODEL_RETRY_MS);
+  } else if (log.rate_limit_info?.kind === 'requests_per_day' && log.rate_limit_info.resets_at) {
+    unavailableModels.set(log.model, new Date(log.rate_limit_info.resets_at).getTime());
+  }
 }
 
 // Un turno LLM puede encadenar hasta MAX_TOOL_HOPS llamadas a herramientas antes de responder.
@@ -180,7 +232,7 @@ function getGeminiModelCandidates() {
 async function runGeminiToolTurn({ message, actor, repo, featureFlags, clientTimezone, history, creds, contextProjectId = null, contextProject = null, memoryContext = '' }) {
   const attemptLogs = [];
   const baseContents = buildGeminiHistoryContents(history, message);
-  const systemText = buildSystemPrompt(actor, clientTimezone, contextProjectId, contextProject, memoryContext);
+  const systemText = buildSystemPrompt(actor, clientTimezone, contextProjectId, contextProject, memoryContext, repo?.localRepos?.projects?.() || null);
 
   for (const { model, extraConfig } of getGeminiModelCandidates()) {
     const contents = baseContents.map((c) => ({ role: c.role, parts: c.parts.map((p) => ({ ...p })) }));
@@ -188,7 +240,7 @@ async function runGeminiToolTurn({ message, actor, repo, featureFlags, clientTim
     const finish = (replyText) =>
       buildTurnResult({ replyText, toolExecutions, engineSource: 'gemini_tool_calling', model, attemptLogs });
 
-    for (let hop = 0; hop < MAX_TOOL_HOPS; hop++) {
+    for (let hop = 0; hop < maxToolHops(repo, toolExecutions); hop++) {
       const t0 = Date.now();
       let res;
       try {
@@ -220,7 +272,9 @@ async function runGeminiToolTurn({ message, actor, repo, featureFlags, clientTim
       }
 
       if (!res.ok) {
-        attemptLogs.push(buildAttemptLog({ creds, model, httpStatus: res.status, latencyMs: Date.now() - t0 }));
+        const failed = buildFailedAttemptLog({ creds, model, res, latencyMs: Date.now() - t0 });
+        rememberUnavailableModel(failed);
+        attemptLogs.push(failed);
         break;
       }
 
@@ -254,7 +308,7 @@ async function runGeminiToolTurn({ message, actor, repo, featureFlags, clientTim
 
       if (hop === 0) {
         const execResult = await runDeterministicTool({ message, clientTimezone, actor, repo, featureFlags, contextProjectId });
-        if (execResult) {
+        if (isActionableDeterministicResult(execResult)) {
           toolExecutions.push(execResult);
           return finish(summarizeToolExecutions(toolExecutions, actor));
         }
@@ -264,8 +318,9 @@ async function runGeminiToolTurn({ message, actor, repo, featureFlags, clientTim
       return finish(finalizeReplyText(textParts, toolExecutions, actor));
     }
 
-    // Con herramientas ya ejecutadas no se prueba otro modelo: repetiría mutaciones reales.
-    if (toolExecutions.length > 0) {
+    // Con cambios ya aplicados no se prueba otro modelo: repetiría mutaciones reales. Si solo hubo consultas,
+    // otro modelo puede rehacerlas y completar el pedido.
+    if (toolExecutions.some(isMutatingExecution)) {
       return finish(summarizeToolExecutions(toolExecutions, actor));
     }
   }
@@ -294,13 +349,13 @@ async function runOpenAiCompatibleToolTurn({ message, actor, repo, featureFlags,
   const messages = buildOpenAiMessages({
     history,
     message,
-    systemText: buildSystemPrompt(actor, clientTimezone, contextProjectId, contextProject, memoryContext)
+    systemText: buildSystemPrompt(actor, clientTimezone, contextProjectId, contextProject, memoryContext, repo?.localRepos?.projects?.() || null)
   });
   const toolExecutions = [];
   const finish = (replyText) =>
     buildTurnResult({ replyText, toolExecutions, engineSource: `${creds.provider}_tool_calling`, model, attemptLogs });
 
-  for (let hop = 0; hop < MAX_TOOL_HOPS; hop++) {
+  for (let hop = 0; hop < maxToolHops(repo, toolExecutions); hop++) {
     const t0 = Date.now();
     let res;
     try {
@@ -327,7 +382,7 @@ async function runOpenAiCompatibleToolTurn({ message, actor, repo, featureFlags,
     }
 
     if (!res.ok) {
-      attemptLogs.push(buildAttemptLog({ creds, model, httpStatus: res.status, latencyMs: Date.now() - t0 }));
+      attemptLogs.push(buildFailedAttemptLog({ creds, model, res, latencyMs: Date.now() - t0 }));
       break;
     }
 
@@ -339,7 +394,8 @@ async function runOpenAiCompatibleToolTurn({ message, actor, repo, featureFlags,
         model,
         httpStatus: 200,
         latencyMs: Date.now() - t0,
-        usage: { prompt: usage.prompt_tokens, output: usage.completion_tokens, total: usage.total_tokens }
+        usage: { prompt: usage.prompt_tokens, output: usage.completion_tokens, total: usage.total_tokens },
+        rateLimitInfo: readOpenAiRateHeaders(res.headers)
       })
     );
 
@@ -362,7 +418,7 @@ async function runOpenAiCompatibleToolTurn({ message, actor, repo, featureFlags,
 
     if (hop === 0) {
       const execResult = await runDeterministicTool({ message, clientTimezone, actor, repo, featureFlags, contextProjectId });
-      if (execResult) {
+      if (isActionableDeterministicResult(execResult)) {
         toolExecutions.push(execResult);
         return finish(summarizeToolExecutions(toolExecutions, actor));
       }
@@ -371,7 +427,7 @@ async function runOpenAiCompatibleToolTurn({ message, actor, repo, featureFlags,
     return finish(finalizeReplyText(choiceMsg.content, toolExecutions, actor));
   }
 
-  if (toolExecutions.length > 0) {
+  if (toolExecutions.some(isMutatingExecution)) {
     return finish(summarizeToolExecutions(toolExecutions, actor));
   }
   return { ok: false, attempt_logs: attemptLogs };

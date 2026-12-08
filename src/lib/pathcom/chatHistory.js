@@ -40,3 +40,32 @@ export function buildChatTurnMessages({ actor, projectId, message, turnResult, n
     }
   ];
 }
+
+export const CLIENT_HISTORY_MAX_MESSAGES = 12;
+const CLIENT_HISTORY_MAX_CHARS = 4000;
+
+// Lo que el usuario ve en pantalla es el contexto al que se refiere ("1", "la segunda"): se acota en tamaño y
+// solo se aceptan turnos user/assistant para que el cliente no pueda inyectar mensajes de sistema.
+export function sanitizeClientHistory(raw, { max = CLIENT_HISTORY_MAX_MESSAGES } = {}) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((m) => m && (m.sender === 'user' || m.sender === 'assistant') && typeof m.content === 'string' && m.content.trim())
+    .slice(-max)
+    .map((m) => ({ sender: m.sender, content: m.content.slice(0, CLIENT_HISTORY_MAX_CHARS) }));
+}
+
+export function pickTurnHistory({ clientHistory = [], storedHistory = [] } = {}) {
+  return clientHistory.length ? clientHistory : storedHistory;
+}
+
+// La bienvenida y los errores de conexión son solo de la interfaz: no forman parte de la conversación.
+export function toClientHistoryPayload(messages) {
+  return sanitizeClientHistory(
+    (Array.isArray(messages) ? messages : []).filter((m) => !String(m?.id || '').includes('welcome') && !String(m?.id || '').includes('-err-'))
+  );
+}
+
+// El servidor es la fuente principal; si no devolvió nada (persistencia caída o sin migrar) se usa la copia del navegador.
+export function pickDisplayedHistory({ serverMessages = [], localMessages = [] } = {}) {
+  return serverMessages.length ? serverMessages : localMessages;
+}

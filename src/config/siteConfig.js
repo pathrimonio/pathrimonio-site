@@ -72,9 +72,13 @@ export const HOME_SEO = {
   path: '/',
   metaTitle: 'Pathrimonio — Software a Medida para la Economía Real',
   metaDescription:
-    'Software operativo a medida desde $1 USD/día por rol. Arquitectura offline-first SQLite, mapeo con FORMALIA y soberanía total de datos para PYMEs.',
+    'Software operativo a medida desde $1 USD/día por rol. Arquitectura offline-first SQLite, mapeo de procesos y soberanía total de datos para PYMEs.',
   ogImage: `${SITE_URL}/assets/images/icono_202609011609.jpg`
 };
+
+// Negocio: Formalia sale de la landing como servicio gratuito; los procesos se modelan solo en Procesos y Flujos.
+// Volver a true reactiva /formalia, sus llamados en la landing y la pestaña propia del portal.
+export const FORMALIA_ENABLED = false;
 
 export const FORMALIA_SEO = {
   path: '/formalia',

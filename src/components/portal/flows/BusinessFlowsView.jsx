@@ -13,6 +13,7 @@ import { analyzeFlows } from '../../../lib/flows/flowAnalysis';
 import SectionInfoPopover from '../SectionInfoPopover';
 import FlowDiagram from './FlowDiagram';
 import FlowEditorModal from './FlowEditorModal';
+import FormaliaImportPanel from './FormaliaImportPanel';
 import RuleEditorModal from './RuleEditorModal';
 import RulesCatalog from './RulesCatalog';
 import TraceabilityPanel from './TraceabilityPanel';
@@ -22,7 +23,8 @@ const SECTIONS = [
   { id: 'business', label: 'Procesos de negocio', icon: 'storefront' },
   { id: 'software', label: 'Flujos de software', icon: 'account_tree' },
   { id: 'rules', label: 'Reglas de negocio', icon: 'gavel' },
-  { id: 'trace', label: 'Trazabilidad', icon: 'hub' }
+  { id: 'trace', label: 'Trazabilidad', icon: 'hub' },
+  { id: 'formalia', label: 'Formalia', icon: 'auto_awesome' }
 ];
 
 const byIdMap = (list) => new Map(list.map((x) => [String(x.id), x]));
@@ -86,6 +88,7 @@ export default function BusinessFlowsView({
   flowsApi,
   canEdit = false,
   currentUser = null,
+  formaliaView = null,
   onNotify
 }) {
   const { flows, rules, loading, source, remoteError, saveFlow, deleteFlow, saveRule, deleteRule } = flowsApi;
@@ -241,10 +244,10 @@ export default function BusinessFlowsView({
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-x-2 flex-wrap">
-                <h1 className="font-space text-base sm:text-lg text-white font-semibold tracking-tight truncate">Procesos & Flujos · {projectLabel}</h1>
+                <h1 className="font-space text-base sm:text-lg text-white font-semibold tracking-tight truncate">Procesos y Flujos · {projectLabel}</h1>
                 <SectionInfoPopover
                   title="Procesos de negocio, flujos de software y reglas"
-                  description="Modela cómo opera el negocio del proyecto, cómo lo implementa el software y qué reglas se deben cumplir. Cada paso se enlaza con actores, interfaces, tablas y reglas para medir la trazabilidad."
+                  description="El único lugar de procesos del proyecto: aquí llegan los que crea Pathcom desde el chat y los lienzos de Formalia. Modela cómo opera el negocio, cómo lo implementa el software y qué reglas se deben cumplir. Cada paso se enlaza con actores, interfaces, tablas y reglas para medir la trazabilidad."
                 />
               </div>
               <p className="font-inter text-xs text-on-surface-variant mt-0.5">
@@ -252,7 +255,7 @@ export default function BusinessFlowsView({
               </p>
             </div>
           </div>
-          {canCreate && (
+          {canCreate && section !== 'formalia' && (
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => handleNewFlow('business')} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-semibold cursor-pointer">
                 <span className="material-symbols-outlined text-[16px]">add</span> Proceso de negocio
@@ -267,14 +270,25 @@ export default function BusinessFlowsView({
           )}
         </div>
 
-        {source === 'local' && (
+        {source === 'local' && section !== 'formalia' && (
           <div className="px-3 py-2 rounded-lg border border-amber-500/30 bg-amber-500/10 text-[11px] text-amber-200">
             {remoteError
               ? 'Los flujos se guardan solo en este navegador: falta aplicar la migración business_flows en Supabase.'
               : 'Modo local: los flujos se guardan en este navegador.'}
           </div>
         )}
-        {isConsolidated && (
+        {canCreate && section !== 'formalia' && (
+          <FormaliaImportPanel
+            projectId={activeProjectId}
+            currentUser={currentUser}
+            flows={flows}
+            actors={actors}
+            saveFlow={saveFlow}
+            onImported={openFlow}
+            onNotify={onNotify}
+          />
+        )}
+        {isConsolidated && section !== 'formalia' && (
           <div className="px-3 py-2 rounded-lg border border-outline-variant bg-surface-container text-[11px] text-on-surface-variant">
             Vista consolidada de solo lectura. Elige un proyecto en "Proyecto Activo" para crear o editar flujos y reglas.
           </div>
@@ -297,8 +311,14 @@ export default function BusinessFlowsView({
         </div>
       </section>
 
-      <div className="px-3 sm:px-4 lg:px-5 py-4">
-        {loading ? (
+      <div className={section === 'formalia' ? 'w-full' : 'px-3 sm:px-4 lg:px-5 py-4'}>
+        {section === 'formalia' ? (
+          formaliaView || (
+            <div className="p-10 rounded-2xl border border-dashed border-outline-variant text-center text-xs text-on-surface-variant">
+              La vista de Formalia no está disponible.
+            </div>
+          )
+        ) : loading ? (
           <div className="p-10 text-center text-xs font-space text-on-surface-variant">Cargando procesos y reglas…</div>
         ) : section === 'rules' ? (
           <RulesCatalog rules={rules} flows={flows} labels={labels} canEdit={canEdit && !isConsolidated} onEdit={setEditingRule} onDelete={handleDeleteRule} />

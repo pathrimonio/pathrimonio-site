@@ -1,4 +1,5 @@
 import { clampScore, getProjectId, isInactiveStatus, jaccard, norm, normEmail, splitRoleLabels, tokenize } from './shared.js';
+import { analyzeActorRoleMapping, getActorKind } from '../../actors/actorKinds.js';
 
 export function analyzeRolesPillar({ actors, stories, interfaces, teamMembers = [] }) {
   const actorMap = new Map();
@@ -11,6 +12,10 @@ export function analyzeRolesPillar({ actors, stories, interfaces, teamMembers = 
       id: a.id,
       projectId: pid,
       name: a.name,
+      kind: getActorKind(a),
+      usesSystem: (a.usesSystem ?? a.uses_system) !== false,
+      softwareRoleIds: a.softwareRoleIds ?? a.software_role_ids ?? [],
+      roleKey: a.roleKey ?? a.role_key ?? null,
       category: a.category || 'Operativo',
       permissionLevel: a.permissionLevel ?? a.permission_level ?? '',
       systemAreas: Array.isArray(a.systemAreas ?? a.system_areas) ? (a.systemAreas ?? a.system_areas) : [],
@@ -47,6 +52,8 @@ export function analyzeRolesPillar({ actors, stories, interfaces, teamMembers = 
         usedInStories: [],
         suggestedActor: {
           projectId: pid,
+          // Quien ve una pantalla inicia sesión: es un rol del software; en historias suele ser un actor del negocio.
+          kind: kind === 'interface' ? 'software_role' : 'business',
           name: trimmed,
           category: 'Operativo',
           permissionLevel: 'Operación Estándar',
@@ -58,6 +65,7 @@ export function analyzeRolesPillar({ actors, stories, interfaces, teamMembers = 
     }
     const ghost = ghostMap.get(k);
     if (kind === 'interface') {
+      ghost.suggestedActor.kind = 'software_role';
       ghost.usedInInterfaces.push({ id: sourceItem.id, title: sourceItem.title, module: sourceItem.module || null });
       if (sourceItem.module && !ghost.suggestedActor.systemAreas.includes(sourceItem.module)) {
         ghost.suggestedActor.systemAreas.push(sourceItem.module);
@@ -92,8 +100,9 @@ export function analyzeRolesPillar({ actors, stories, interfaces, teamMembers = 
 
   const ghostRoles = Array.from(ghostMap.values());
   const orphanActors = normalizedActors.filter((a) => a.storyCount === 0 && a.interfaceCount === 0);
-  const incompleteActors = normalizedActors.filter(
-    (a) => !a.permissionLevel || !a.systemAreas.length || !a.description
+  // El nivel de permiso y las áreas solo aplican a roles del software; un actor del negocio puede no usar el sistema.
+  const incompleteActors = normalizedActors.filter((a) =>
+    a.kind === 'software_role' ? !a.permissionLevel || !a.systemAreas.length || !a.description : !a.description
   );
 
   const overlappingRoles = [];
@@ -102,6 +111,8 @@ export function analyzeRolesPillar({ actors, stories, interfaces, teamMembers = 
       for (let j = i + 1; j < list.length; j += 1) {
         const a = list[i];
         const b = list[j];
+        // Un actor y el rol con el que inicia sesión suelen llamarse igual: no es duplicado.
+        if (a.kind !== b.kind) continue;
         const nameSim = jaccard(new Set(tokenize(a.name)), new Set(tokenize(b.name)));
         const areasA = new Set(a.systemAreas.map(norm));
         const areasB = new Set(b.systemAreas.map(norm));
@@ -144,8 +155,50 @@ export function analyzeRolesPillar({ actors, stories, interfaces, teamMembers = 
     incompleteActors,
     overlappingRoles,
     rolesHealthScore: score,
+    actorRoleMapping: summarizeActorRoleMapping({ actors: normalizedActors, stories, interfaces }),
     teamStaffing: analyzeTeamStaffing({ actors: normalizedActors, teamMembers })
   };
+}
+
+function summarizeActorRoleMapping({ actors, stories, interfaces }) {
+  const projectIds = [...new Set(actors.map(getProjectId))];
+  const pick = (list, pid) => list.filter((item) => getProjectId(item) === pid);
+  const brief = (pid) => (a) => ({ id: a.id, projectId: pid, name: a.name });
+  const summary = {
+    businessActors: 0,
+    softwareRoles: 0,
+    actorsOutsideSystem: 0,
+    actorsWithoutRole: [],
+    rolesWithoutActor: [],
+    rolesWithoutScreens: [],
+    screensWithBusinessActor: [],
+    brokenLinks: [],
+    mappedPct: 100,
+    hasIssues: false
+  };
+  let systemActors = 0;
+  let mappedActors = 0;
+  for (const pid of projectIds) {
+    const result = analyzeActorRoleMapping({
+      actors: pick(actors, pid),
+      interfaces: pick(interfaces, pid),
+      stories: pick(stories, pid)
+    });
+    summary.businessActors += result.counts.businessActors;
+    summary.softwareRoles += result.counts.softwareRoles;
+    summary.actorsOutsideSystem += result.counts.actorsOutsideSystem;
+    summary.actorsWithoutRole.push(...result.actorsWithoutRole.map(brief(pid)));
+    summary.rolesWithoutActor.push(...result.rolesWithoutActor.map(brief(pid)));
+    summary.rolesWithoutScreens.push(...result.rolesWithoutScreens.map(brief(pid)));
+    summary.screensWithBusinessActor.push(...result.screensWithBusinessActor.map((s) => ({ ...s, projectId: pid })));
+    summary.brokenLinks.push(...result.brokenLinks.map((l) => ({ ...l, projectId: pid })));
+    const inSystem = result.counts.businessActors - result.counts.actorsOutsideSystem;
+    systemActors += inSystem;
+    mappedActors += inSystem - result.actorsWithoutRole.length;
+    summary.hasIssues = summary.hasIssues || result.hasIssues;
+  }
+  summary.mappedPct = systemActors > 0 ? Math.round((mappedActors / systemActors) * 100) : 100;
+  return summary;
 }
 
 function analyzeTeamStaffing({ actors, teamMembers }) {

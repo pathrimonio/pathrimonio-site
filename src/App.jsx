@@ -55,11 +55,12 @@ import { ConsentProvider } from './context/ConsentContext';
 import ConsentTrackers from './components/consent/ConsentTrackers';
 import CookieBanner from './components/consent/CookieBanner';
 import CookiePreferencesModal from './components/consent/CookiePreferencesModal';
-import { getSeoForPath, normalizePathname } from './config/siteConfig';
+import { FORMALIA_ENABLED, getSeoForPath, normalizePathname } from './config/siteConfig';
 
 // Portal Components
 import LoginPage from './components/portal/LoginPage';
 import Sidebar from './components/portal/Sidebar';
+import usePortalLayout, { MENU_WIDTH, PATHBOT_DOCK_MEDIA, PATHBOT_WIDTH, useMediaQuery } from './components/portal/usePortalLayout';
 import Header from './components/portal/Header';
 import ControlsBar from './components/portal/ControlsBar';
 import StoryBuilder from './components/portal/StoryBuilder';
@@ -79,6 +80,8 @@ import ActorsControlsBar from './components/portal/ActorsControlsBar';
 import ActorBuilder from './components/portal/ActorBuilder';
 import ActorFeed from './components/portal/ActorFeed';
 import ActorDetailModal from './components/portal/ActorDetailModal';
+import ActorRoleMatrix from './components/portal/actors/ActorRoleMatrix';
+import { deriveSoftwareRoleFromActor, isSoftwareRole, toggleRoleForActor } from './lib/actors/actorKinds';
 import FilesControlsBar from './components/portal/FilesControlsBar';
 import FileUploader from './components/portal/FileUploader';
 import FileFeed from './components/portal/FileFeed';
@@ -94,12 +97,14 @@ import FormalIAPortalView from './components/portal/FormalIAPortalView';
 import PathcomConsole from './components/pathcom/PathcomConsole';
 import PathcomChatWidget from './components/pathcom/PathcomChatWidget';
 import { fetchPublishedSiteProjects } from './services/pathcomService';
+import { WORKSPACE_CHANGED_EVENT } from './lib/pathcom/workspaceChanges';
 import AdminUsersView from './components/portal/AdminUsersView';
 import ImplementationTrackerView from './components/portal/ImplementationTrackerView';
 import PartnerDashboardView from './components/portal/PartnerDashboardView';
 import CollaboratorPresalesView from './components/portal/CollaboratorPresalesView';
 import ProjectsManagementView from './components/portal/ProjectsManagementView';
 import ProjectInboxView from './components/portal/ProjectInboxView';
+import AgentTasksView from './components/portal/agentTasks/AgentTasksView';
 import BusinessFlowsView from './components/portal/flows/BusinessFlowsView';
 import useProjectFlows from './components/portal/flows/useProjectFlows';
 import PublicProjectInboxPage from './components/portal/PublicProjectInboxPage';
@@ -215,7 +220,7 @@ function AppContent({ initialPath = '/' }) {
   const [currentView, setCurrentView] = useState(() =>
     isLegalPathname(initialCleanPath)
       ? 'legal'
-      : initialCleanPath === '/formalia'
+      : initialCleanPath === '/formalia' && FORMALIA_ENABLED
         ? 'formalia'
         : initialCleanPath === '/pathcom'
           ? 'pathcom'
@@ -241,6 +246,8 @@ function AppContent({ initialPath = '/' }) {
   // ── Portal nav
   const [activePortalTab, setActivePortalTab] = useState('actors');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const portalLayout = usePortalLayout();
+  const pathbotDocked = useMediaQuery(PATHBOT_DOCK_MEDIA);
 
   // ── Projects (Multi-software)
   const [projects, setProjects] = useState(() => {
@@ -454,6 +461,7 @@ function AppContent({ initialPath = '/' }) {
   const [interfaceSearchQuery, setInterfaceSearchQuery] = useState('');
   const [dataModelSearchQuery, setDataModelSearchQuery] = useState('');
   const [actorSearchQuery, setActorSearchQuery] = useState('');
+  const [actorSectionTab, setActorSectionTab] = useState('business');
   const [fileSearchQuery, setFileSearchQuery] = useState('');
   const [filesViewMode, setFilesViewMode] = useState('tree');
 
@@ -633,7 +641,7 @@ function AppContent({ initialPath = '/' }) {
       } else if (isLegalPathname(cleanPath)) {
         setCurrentView('legal');
         syncSeoHead(cleanPath);
-      } else if (cleanPath === '/formalia') {
+      } else if (cleanPath === '/formalia' && FORMALIA_ENABLED) {
         setCurrentView('formalia');
         syncSeoHead('/formalia');
       } else if (cleanPath === '/pathcom') {
@@ -677,7 +685,7 @@ function AppContent({ initialPath = '/' }) {
     }
 
     if (currentUser) {
-      const targetTab = portalTabParam || (currentUser.source === 'formalia' ? 'formalia' : 'actors');
+      const targetTab = portalTabParam || (currentUser.source === 'formalia' ? (FORMALIA_ENABLED ? 'formalia' : 'flows') : 'actors');
       setActivePortalTab(targetTab);
       setCurrentView('portal');
       setShowLogin(false);
@@ -698,6 +706,18 @@ function AppContent({ initialPath = '/' }) {
       setShowLogin(false);
     }
   }, [currentView, currentUser, authReady]);
+
+  // Enlaces y sesiones antiguas aún abren la pestaña de Formalia: sus procesos viven ahora en Procesos y Flujos.
+  useEffect(() => {
+    if (!FORMALIA_ENABLED && activePortalTab === 'formalia') setActivePortalTab('flows');
+  }, [activePortalTab]);
+
+  useEffect(() => {
+    if (!FORMALIA_ENABLED && normalizePathname(window.location.pathname) === '/formalia') {
+      window.history.replaceState({}, '', '/');
+      setCurrentPath('/');
+    }
+  }, []);
 
   // Restricción estricta de navegación según rol RBAC
   useEffect(() => {
@@ -1010,6 +1030,7 @@ function AppContent({ initialPath = '/' }) {
             setProjects(data.projects);
             setActors(data.actors);
             setStories(data.stories);
+            setInterfaces(data.interfaces);
             setDataModels(data.dataModels);
             setFiles(data.files);
             if (data.interfaceModules.length > 0) {
@@ -1026,11 +1047,16 @@ function AppContent({ initialPath = '/' }) {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'actors' }, scheduleWorkspaceRefresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'stories' }, scheduleWorkspaceRefresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'data_models' }, scheduleWorkspaceRefresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'interfaces' }, scheduleWorkspaceRefresh)
       .subscribe();
+
+    // Realtime no cubre todas las tablas ni todos los entornos: los cambios hechos desde Pathcom se avisan aparte.
+    window.addEventListener(WORKSPACE_CHANGED_EVENT, scheduleWorkspaceRefresh);
 
     return () => {
       cancelled = true;
       if (wsTimer) window.clearTimeout(wsTimer);
+      window.removeEventListener(WORKSPACE_CHANGED_EVENT, scheduleWorkspaceRefresh);
       supabase.removeChannel(workspaceChannel);
     };
   }, [workspaceReady]);
@@ -1083,7 +1109,7 @@ function AppContent({ initialPath = '/' }) {
     if (isLegalPathname(cleanPath)) {
       setCurrentView('legal');
       window.scrollTo({ top: 0, behavior: 'smooth' });
-    } else if (cleanPath === '/formalia') {
+    } else if (cleanPath === '/formalia' && FORMALIA_ENABLED) {
       setCurrentView('formalia');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else if (cleanPath === '/pathcom') {
@@ -1324,7 +1350,7 @@ function AppContent({ initialPath = '/' }) {
     const hashQuery = window.location.hash.split('?')[1] || '';
     const requestedTab = new URLSearchParams(hashQuery).get('tab');
     const pendingAnon = findClaimableAnonymousSession(cleanEmail);
-    const defaultTab = (reconciledUser?.source === 'formalia' || pendingAnon) ? 'formalia' : 'actors';
+    const defaultTab = (reconciledUser?.source === 'formalia' || pendingAnon) ? (FORMALIA_ENABLED ? 'formalia' : 'flows') : 'actors';
     setActivePortalTab(requestedTab || defaultTab);
 
     let nextProjectsSnapshot = projects;
@@ -1869,6 +1895,8 @@ function AppContent({ initialPath = '/' }) {
         return pId === effectiveScopedProjectId;
       });
 
+  const projectSoftwareRoles = projectActors.filter(isSoftwareRole);
+
   // Files & Deliverables scoped to active project
   const projectFiles = (effectiveScopedProjectId === 'all' && isStaffUser)
     ? files
@@ -1885,6 +1913,7 @@ function AppContent({ initialPath = '/' }) {
       category: suggestedActor.category || 'Operativo',
       avatarIcon: 'badge',
       color: 'cyan',
+      kind: suggestedActor.kind === 'software_role' ? 'software_role' : 'business',
       description: suggestedActor.description || `Rol formalizado desde Pathcom (${suggestedActor.name}).`,
       permissionLevel: suggestedActor.permissionLevel || 'Operación Estándar',
       systemAreas: Array.isArray(suggestedActor.systemAreas) ? suggestedActor.systemAreas : [],
@@ -2012,6 +2041,17 @@ function AppContent({ initialPath = '/' }) {
   // ya fueron asignados a su proyecto por los filtros project*, por eso se normalizan aquí.
   const pathcomScopeId = effectiveScopedProjectId === '__none__' ? activeProject.id : effectiveScopedProjectId;
   const flowsApi = useProjectFlows(pathcomScopeId, { onError: notify });
+  const agentTaskWorkspace = useMemo(
+    () => ({
+      actors: projectActors,
+      stories: projectStories,
+      interfaces: projectInterfaces,
+      dataModels: projectDataModels,
+      flows: flowsApi.flows,
+      rules: flowsApi.rules
+    }),
+    [projectActors, projectStories, projectInterfaces, projectDataModels, flowsApi.flows, flowsApi.rules]
+  );
   const canManageFlows = getRoleDefinition(currentUser?.role, roleDefinitions)?.actions?.canManageFlows !== false;
   const pathcomWorkspaceData = useMemo(() => {
     const isConsolidated = pathcomScopeId === 'all';
@@ -2206,10 +2246,41 @@ function AppContent({ initialPath = '/' }) {
     persist(saveActor(newActor), 'actor');
   };
 
-  const handleUpdateActor = (updatedActor) => {
+  // Los vínculos actor → rol viven en el actor: si un rol deja de serlo, se quitan de quienes lo referencian.
+  const detachSoftwareRole = (roleId) => {
+    const holders = actors.filter((a) => (a.softwareRoleIds || []).includes(roleId));
+    for (const holder of holders) {
+      const cleaned = { ...holder, softwareRoleIds: holder.softwareRoleIds.filter((id) => id !== roleId) };
+      setActors(prev => prev.map(a => a.id === cleaned.id ? cleaned : a));
+      persist(saveActor(cleaned), 'actor');
+    }
+  };
+
+  const handleUpdateActor = (updatedActor, { silent = false } = {}) => {
+    const previous = actors.find(a => a.id === updatedActor.id);
     setActors(prev => prev.map(a => a.id === updatedActor.id ? updatedActor : a));
     persist(saveActor(updatedActor), 'actor');
-    notify(`Actor "${updatedActor.name}" actualizado.`);
+    if (previous && isSoftwareRole(previous) && !isSoftwareRole(updatedActor)) detachSoftwareRole(updatedActor.id);
+    if (!silent) notify(`"${updatedActor.name}" actualizado.`);
+  };
+
+  const handleToggleActorRole = (actor, roleId) => {
+    handleUpdateActor(toggleRoleForActor(actor, roleId), { silent: true });
+  };
+
+  const handleToggleActorUsesSystem = (actor) => {
+    const usesSystem = actor.usesSystem === false;
+    handleUpdateActor({ ...actor, usesSystem, softwareRoleIds: usesSystem ? actor.softwareRoleIds || [] : [] }, { silent: true });
+  };
+
+  const handleDeriveSoftwareRole = (actor) => {
+    const role = deriveSoftwareRoleFromActor(actor, {
+      id: `ACT-${Date.now().toString().slice(-4)}${Math.floor(10 + Math.random() * 90)}`,
+      createdAt: new Date().toISOString().split('T')[0]
+    });
+    handleSaveActor(role);
+    handleUpdateActor(toggleRoleForActor(actor, role.id), { silent: true });
+    notify(`Rol de usuario "${role.name}" creado con los permisos de "${actor.name}" y vinculado.`);
   };
 
   const handleDuplicateActor = (actorToClone) => {
@@ -2229,7 +2300,8 @@ function AppContent({ initialPath = '/' }) {
     if (!window.confirm(`¿Eliminar el rol "${actorToDelete?.name || actorId}"?`)) return;
     setActors(prev => prev.filter(a => a.id !== actorId));
     persist(deleteActor(actorId), 'actor');
-    notify('Actor eliminado de la matriz.');
+    if (actorToDelete && isSoftwareRole(actorToDelete)) detachSoftwareRole(actorId);
+    notify(isSoftwareRole(actorToDelete) ? 'Rol de usuario eliminado.' : 'Actor eliminado.');
   };
 
   const handleSelectActorForStory = (actor) => {
@@ -2254,10 +2326,11 @@ function AppContent({ initialPath = '/' }) {
         id: `ACT-${Date.now().toString().slice(-4)}${Math.floor(10 + Math.random() * 90)}`,
         projectId: pId,
         name: trimmed,
+        kind: 'software_role',
         category: 'Operaciones & Negocio',
         avatarIcon: 'badge',
         color: 'primary',
-        description: 'Rol del negocio registrado desde especificación de interfaces.',
+        description: 'Rol de usuario del software registrado desde la especificación de interfaces.',
         permissionLevel: 'Operativo / Escritura',
         systemAreas: [],
         assignedWorker: '',
@@ -2606,14 +2679,30 @@ function AppContent({ initialPath = '/' }) {
     workspaceReady &&
     activePortalTab !== 'pathcom';
 
+  // El header fijo, el contenido y el toast leen estos anchos para dejar libre el espacio de ambas barras.
+  const portalLayoutStyle = {
+    '--portal-left': portalLayout.menuCollapsed ? MENU_WIDTH.collapsed : MENU_WIDTH.expanded,
+    '--portal-right':
+      showPortalChatWidget && pathbotDocked
+        ? portalLayout.pathbotCollapsed
+          ? PATHBOT_WIDTH.collapsed
+          : PATHBOT_WIDTH.expanded
+        : '0px'
+  };
+
   return (
-    <div className="min-h-screen bg-background text-on-surface antialiased flex flex-col selection:bg-primary selection:text-on-primary">
+    <div
+      style={portalLayoutStyle}
+      className="min-h-screen bg-background text-on-surface antialiased flex flex-col selection:bg-primary selection:text-on-primary"
+    >
 
       {/* ── Toast ── */}
       {toastMessage && (
         <div
           className={`fixed ${
-            showPortalChatWidget ? 'bottom-24 right-4 lg:right-6' : 'bottom-[88px] lg:bottom-6 right-4 lg:right-6'
+            showPortalChatWidget
+              ? 'bottom-24 right-4 lg:right-6 xl:bottom-6 xl:right-[calc(var(--portal-right)+1.5rem)]'
+              : 'bottom-[88px] lg:bottom-6 right-4 lg:right-6'
           } z-[95] flex items-center gap-2 px-4 py-2.5 rounded-lg bg-surface-container-high border border-primary text-white text-xs font-space shadow-2xl`}
         >
           <span className="material-symbols-outlined text-primary text-[18px]">info</span>
@@ -2649,7 +2738,7 @@ function AppContent({ initialPath = '/' }) {
             <RolesSection onNavigate={navigateToPath} />
 
             {/* Bloque 3: FormalIA — Demostración de autoridad (Antes / Después) */}
-            <FormalIAShowcaseSection onNavigate={navigateToPath} />
+            {FORMALIA_ENABLED && <FormalIAShowcaseSection onNavigate={navigateToPath} />}
 
             {/* Bloque 4: Programa de Socios + Propósito */}
             <PartnershipSection
@@ -2699,7 +2788,7 @@ function AppContent({ initialPath = '/' }) {
               portalProjects={visibleProjects}
               activeProjectId={activeProjectId}
               onBackHome={() => navigateToPath('/')}
-              onOpenInPortal={() => navigateToPortal('login', 'formalia')}
+              onOpenInPortal={() => navigateToPortal('login', FORMALIA_ENABLED ? 'formalia' : 'flows')}
               onSubmitImplementation={handleSubmitWebImplementation}
               onPreloadQuote={(data) => {
                 setPreloadedFormaliaData(data);
@@ -2819,9 +2908,11 @@ function AppContent({ initialPath = '/' }) {
             currentUser={currentUser}
             roleDefinitions={roleDefinitions}
             outdatedProjectsCount={outdatedProjectsCount}
+            collapsed={portalLayout.menuCollapsed}
+            onToggleCollapsed={() => portalLayout.setMenuCollapsed(!portalLayout.menuCollapsed)}
           />
 
-          <div className="lg:pl-64 flex flex-col flex-1 min-w-0 w-full">
+          <div className="lg:pl-[var(--portal-left)] xl:pr-[var(--portal-right)] transition-[padding] duration-300 flex flex-col flex-1 min-w-0 w-full">
             <Header
               onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
               user={currentUser}
@@ -2907,12 +2998,28 @@ function AppContent({ initialPath = '/' }) {
                       <ActorsControlsBar
                         actors={projectActors}
                         stories={projectStories}
+                        interfaces={projectInterfaces}
+                        activeTab={actorSectionTab}
+                        onTabChange={setActorSectionTab}
                         projectUsers={projectUsers}
                         onManageUsers={activeProjectId !== 'all' && isActionAllowedForRole(currentUser?.role, 'canManageUsers', roleDefinitions) ? () => setIsInviteMemberModalOpen(true) : undefined}
                       />
                       <div className="w-full px-3 sm:px-4 lg:px-5 py-4 sm:py-5">
                         <div className="w-full flex flex-col gap-y-4">
+                          {actorSectionTab === 'matrix' ? (
+                            <ActorRoleMatrix
+                              actors={projectActors}
+                              interfaces={projectInterfaces}
+                              stories={projectStories}
+                              canEdit={Boolean(currentUser) && isActionAllowedForRole(currentUser?.role, 'canCreateRoles', roleDefinitions)}
+                              onToggleRole={handleToggleActorRole}
+                              onToggleUsesSystem={handleToggleActorUsesSystem}
+                              onDeriveRole={handleDeriveSoftwareRole}
+                              onOpenCreate={() => { setActorSectionTab('software_role'); setIsCreateActorModalOpen(true); }}
+                            />
+                          ) : (
                           <ActorFeed
+                            kind={actorSectionTab}
                             actors={projectActors}
                             stories={projectStories}
                             interfaces={projectInterfaces}
@@ -2926,6 +3033,7 @@ function AppContent({ initialPath = '/' }) {
                             onNotify={notify}
                             onOpenCreateModal={() => setIsCreateActorModalOpen(true)}
                           />
+                          )}
                         </div>
                       </div>
 
@@ -2933,6 +3041,8 @@ function AppContent({ initialPath = '/' }) {
                         isOpen={isCreateActorModalOpen}
                         onClose={() => setIsCreateActorModalOpen(false)}
                         onSaveActor={handleSaveActor}
+                        defaultKind={actorSectionTab === 'software_role' ? 'software_role' : 'business'}
+                        softwareRoles={projectSoftwareRoles}
                         onNotify={notify}
                         activeProjectId={effectiveScopedProjectId === '__none__' ? activeProject.id : activeProjectId}
                       />
@@ -3171,6 +3281,27 @@ function AppContent({ initialPath = '/' }) {
                       flowsApi={flowsApi}
                       canEdit={Boolean(currentUser) && canManageFlows}
                       currentUser={currentUser}
+                      formaliaView={
+                        <FormalIAPortalView
+                          currentUser={currentUser}
+                          activeProjectId={activeProjectId}
+                          activeProjectName={activeProject?.shortName || activeProject?.name || 'Proyecto Activo'}
+                          projects={visibleProjects}
+                          onSaveToProjectFiles={handleSaveFile}
+                          onPromoteGraphToProject={handlePromoteFormaliaToProject}
+                          onSubmitImplementation={handleSubmitWebImplementation}
+                          onPreloadQuote={(data) => {
+                            setPreloadedFormaliaData(data);
+                            notify('Blueprint web y roles precargados en el Cotizador.');
+                            navigateToPath('/#cotizador');
+                          }}
+                          onNavigatePortalTab={(tabId) => {
+                            setActivePortalTab(tabId);
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                          }}
+                          onNotify={notify}
+                        />
+                      }
                       onNotify={notify}
                     />
                   )}
@@ -3181,6 +3312,17 @@ function AppContent({ initialPath = '/' }) {
                       projects={visibleProjects}
                       currentUser={currentUser}
                       isStaff={isStaffUser}
+                      onNotify={notify}
+                    />
+                  )}
+                  {activePortalTab === 'agentTasks' && (
+                    <AgentTasksView
+                      activeProject={activeProject}
+                      activeProjectId={pathcomScopeId}
+                      projects={visibleProjects}
+                      workspace={agentTaskWorkspace}
+                      currentUser={currentUser}
+                      canDispatch={Boolean(currentUser) && isStaffUser}
                       onNotify={notify}
                     />
                   )}
@@ -3324,6 +3466,8 @@ function AppContent({ initialPath = '/' }) {
             onClose={() => { setIsActorModalOpen(false); setSelectedActor(null); }}
             onUpdateActor={handleUpdateActor}
             existingStories={projectStories}
+            allActors={projectActors}
+            softwareRoles={projectSoftwareRoles}
             onNotify={notify}
           />
 
@@ -3407,6 +3551,9 @@ function AppContent({ initialPath = '/' }) {
           activeProjectId={activeProject?.id || activeProjectId}
           workspaceData={pathcomWorkspaceData}
           onOpenFullPathcom={() => setActivePortalTab('pathcom')}
+          docked={pathbotDocked}
+          collapsed={portalLayout.pathbotCollapsed}
+          onCollapsedChange={portalLayout.setPathbotCollapsed}
           onSiteProjectsChange={(list) =>
             setPublishedSiteProjects((list || []).filter((p) => p.is_published))
           }

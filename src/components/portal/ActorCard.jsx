@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { ACTOR_KINDS, getActorKind } from '../../lib/actors/actorKinds';
 
 export default function ActorCard({
   actor,
@@ -10,8 +11,12 @@ export default function ActorCard({
   onSelectForStory,
   linkedStoriesCount = 0,
   linkedInterfacesCount = 0,
+  linkedRoles = [],
+  representedActors = [],
   onNotify
 }) {
+  const kind = getActorKind(actor);
+  const isRole = kind === 'software_role';
   const [copiedLink, setCopiedLink] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [shareCoords, setShareCoords] = useState({ top: 0, left: 12, width: 320 });
@@ -120,11 +125,17 @@ export default function ActorCard({
             </span>
           </div>
 
-          {/* Permission Level Badge */}
-          <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-space font-semibold ${colorStyles.badge}`}>
-            <span className="material-symbols-outlined text-[15px]">security</span>
-            <span>{actor.permissionLevel}</span>
-          </div>
+          {isRole ? (
+            <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-space font-semibold ${colorStyles.badge}`}>
+              <span className="material-symbols-outlined text-[15px]">security</span>
+              <span>{actor.permissionLevel || 'Sin nivel'}</span>
+            </div>
+          ) : (
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-space font-semibold bg-emerald-500/10 text-emerald-300 border-emerald-500/30">
+              <span className="material-symbols-outlined text-[15px]">{actor.usesSystem === false ? 'person_off' : 'login'}</span>
+              <span>{actor.usesSystem === false ? 'No usa el sistema' : 'Usa el sistema'}</span>
+            </div>
+          )}
         </div>
 
         {/* Fila inferior: Nombre de Rol y Metadatos */}
@@ -159,9 +170,24 @@ export default function ActorCard({
           </div>
 
           <div className="flex items-center gap-2 mt-1 flex-wrap text-xs">
-            <span className="font-space text-[11px] text-on-surface-variant font-medium">
-              {actor.category}
+            <span
+              className={`inline-flex items-center gap-1 font-space text-[10px] font-bold uppercase tracking-wider ${isRole ? 'text-sky-300' : 'text-emerald-300'}`}
+            >
+              <span className="material-symbols-outlined text-[13px]">{ACTOR_KINDS[kind].icon}</span>
+              {ACTOR_KINDS[kind].label}
             </span>
+            {!isRole && actor.category && (
+              <>
+                <span className="text-on-surface-variant/40">•</span>
+                <span className="font-space text-[11px] text-on-surface-variant font-medium">{actor.category}</span>
+              </>
+            )}
+            {isRole && actor.roleKey && (
+              <>
+                <span className="text-on-surface-variant/40">•</span>
+                <code className="font-mono text-[11px] text-sky-200">{actor.roleKey}</code>
+              </>
+            )}
             <span className="text-on-surface-variant/40">•</span>
             <span className="font-mono text-[11px] text-primary">
               {linkedStoriesCount} {linkedStoriesCount === 1 ? 'Historia' : 'Historias'}
@@ -178,18 +204,50 @@ export default function ActorCard({
       <div className="bg-surface-container-highest/50 border border-outline-variant/70 rounded-xl p-3.5 flex flex-col gap-1.5">
         <span className="font-space font-semibold text-white uppercase text-[11px] tracking-wider flex items-center gap-1.5">
           <span className="material-symbols-outlined text-primary text-[15px]">info</span>
-          <span>Contexto & Responsabilidad del Negocio</span>
+          <span>{isRole ? 'Qué permite este rol en el software' : 'Contexto & Responsabilidad del Negocio'}</span>
         </span>
         <p className="font-jakarta text-xs text-on-surface-variant leading-relaxed">
           {actor.description}
         </p>
       </div>
 
+      <div className="flex flex-col gap-2">
+        <span className="font-space text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+          <span className={`material-symbols-outlined text-[15px] ${isRole ? 'text-emerald-400' : 'text-sky-400'}`}>
+            {isRole ? 'groups' : 'admin_panel_settings'}
+          </span>
+          <span>{isRole ? `Actores del negocio que lo usan (${representedActors.length})` : `Roles de usuario del software (${linkedRoles.length})`}</span>
+        </span>
+        <div className="flex flex-wrap gap-1.5">
+          {(isRole ? representedActors : linkedRoles).map((item) => (
+            <span
+              key={item.id}
+              className={`px-2.5 py-1 rounded-lg border text-[11px] font-mono ${
+                isRole ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200' : 'bg-sky-500/10 border-sky-500/30 text-sky-200'
+              }`}
+            >
+              {item.name}
+            </span>
+          ))}
+          {isRole && representedActors.length === 0 && (
+            <span className="text-amber-300 text-xs italic">Ningún actor del negocio usa este rol.</span>
+          )}
+          {!isRole && actor.usesSystem !== false && linkedRoles.length === 0 && (
+            <span className="text-amber-300 text-xs italic">Usa el sistema pero no tiene rol de usuario asignado.</span>
+          )}
+          {!isRole && actor.usesSystem === false && (
+            <span className="text-on-surface-variant text-xs italic">Participa sin iniciar sesión en el software.</span>
+          )}
+        </div>
+      </div>
+
       {/* ── 3. Permitted System Areas / Modules ── */}
       <div className="flex flex-col gap-2">
         <span className="font-space text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
           <span className="material-symbols-outlined text-cyan-400 text-[15px]">lock_open</span>
-          <span>Áreas de Negocio con Permiso ({actor.systemAreas?.length || 0})</span>
+          <span>
+            {isRole ? 'Módulos con permiso' : 'Áreas de negocio en las que participa'} ({actor.systemAreas?.length || 0})
+          </span>
         </span>
 
         <div className="flex flex-wrap gap-1.5">
@@ -215,7 +273,7 @@ export default function ActorCard({
         <div className="flex items-center gap-2">
           {/* Quick trigger to create User Story with this role */}
           <button
-            onClick={() => onSelectForStory?.(actor.name)}
+            onClick={() => onSelectForStory?.(actor)}
             className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary/10 hover:bg-primary/20 border border-primary/30 text-primary font-space font-semibold text-xs transition-colors"
             title="Crear nueva Historia de Usuario actuando como este Rol"
           >

@@ -1,3 +1,26 @@
+import { describeRiskForReply } from '../risk/riskGate.js';
+import { isAppliedChange } from '../workspaceChanges.js';
+
+// Frases con que el modelo da por hecho un cambio («He eliminado…», «ha quedado depurado»).
+const CLAIMS_APPLIED_CHANGE =
+  /\b(he|hemos)\s+(eliminado|borrado|retirado|movido|trasladado|migrado|depurado|aplicado|actualizado|creado|registrado|vinculado|enlazado|limpiado|guardado|corregido)\b|\b(ha|han)\s+(quedado|sido)\s+(\w+\s+)?(depurad|eliminad|retirad|movid|aplicad|actualizad|cread|registrad|migrad|limpi)\w*/i;
+
+/**
+ * El modelo a veces afirma haber aplicado un cambio que ninguna herramienta ejecutó (por ejemplo tras un
+ * confirm_change sin nada pendiente). La respuesta se corrige con lo que realmente pasó en el turno.
+ */
+export function guardUnappliedClaims(text, toolExecutions = []) {
+  if (!CLAIMS_APPLIED_CHANGE.test(text) || toolExecutions.some(isAppliedChange)) return text;
+  const pending = toolExecutions.some((t) => t.pending_confirmation);
+  const failures = toolExecutions.filter((t) => !t.ok && t.error).map((t) => `• ${t.tool_name} · ${t.operation}: ${t.error}`);
+  const notice = [
+    'Aviso del sistema: en este turno no se aplicó ningún cambio en el portal.',
+    pending ? 'El cambio sigue esperando tu confirmación.' : 'Vuelve a pedirlo para que se ejecute con la herramienta correspondiente.',
+    ...failures
+  ].join('\n');
+  return `${text}\n\n${notice}`;
+}
+
 function buildFormaliaDetailReply(toolResult) {
   const d = toolResult?.data || {};
   const lead = d.most_extensive_canvas || d.sessions?.[0];
@@ -185,8 +208,19 @@ export function summarizeToolExecutions(toolResults = [], actor) {
     return denied.error;
   }
 
-  return toolResults
+  // En turnos con cambios, las consultas previas y los intentos fallidos que luego salieron bien son ruido.
+  const isRead = (r) => /^(list|get)_/.test(String(r.operation || ''));
+  const hasWrites = toolResults.some((r) => r.ok && !isRead(r));
+  const meaningful = toolResults.filter(
+    (r, i) =>
+      !(hasWrites && r.ok && isRead(r)) &&
+      !(!r.ok && toolResults.slice(i + 1).some((o) => o.ok && o.tool_name === r.tool_name && o.operation === r.operation))
+  );
+
+  return meaningful
     .map((r) => {
+      const risk = describeRiskForReply(r);
+      if (risk) return [r.ok ? r.summary : `No se pudo completar (${r.tool_name}): ${r.error}`, risk].join('\n');
       if (!r.ok) return `No se pudo completar (${r.tool_name}): ${r.error}`;
       if (
         r.tool_name === 'projects_ops_tool' &&
@@ -214,7 +248,8 @@ export function compactToolResultForLlm(execResult) {
     tool_name: execResult.tool_name,
     operation: execResult.operation,
     summary: execResult.summary || null,
-    error: execResult.error || null
+    error: execResult.error || null,
+    pending_confirmation: Boolean(execResult.pending_confirmation)
   };
   if (execResult.data !== undefined) {
     const rawStr = JSON.stringify(execResult.data);
@@ -289,5 +324,10 @@ export function finalizeReplyText(rawText, toolExecutions, actor) {
     return cleanText;
   }
 
-  return cleanText || summarizeToolExecutions(toolExecutions, actor);
+  if (!cleanText) return summarizeToolExecutions(toolExecutions, actor);
+  const checkedText = guardUnappliedClaims(cleanText, toolExecutions);
+  // Si el modelo omitió los riesgos de un cambio, se agregan: el usuario siempre debe verlos.
+  const riskBlocks = toolExecutions.map(describeRiskForReply).filter(Boolean);
+  if (riskBlocks.length && !/riesgo/i.test(cleanText)) return [checkedText, ...riskBlocks].join('\n\n');
+  return checkedText;
 }

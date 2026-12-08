@@ -9,7 +9,7 @@ import {
   formatWhatsAppMessage
 } from '../../data/pricingRules';
 import { submitQuoteWithFormaliaHandoff } from '../../services/formaliaService';
-import { PRIVACY_POLICY_VERSION } from '../../config/siteConfig';
+import { FORMALIA_ENABLED, PRIVACY_POLICY_VERSION } from '../../config/siteConfig';
 import EstimatorStepper from './EstimatorStepper';
 import EstimatorSummary from './EstimatorSummary';
 import MobileSummaryBar from './MobileSummaryBar';
@@ -198,20 +198,22 @@ export default function InteractiveEstimator({
           </p>
         </div>
 
-        <div className={`mb-6 p-3.5 rounded-[10px] border flex flex-wrap items-center justify-between gap-3 ${isPreloadedFromFormalia ? 'bg-[var(--accent-soft)] border-[var(--accent-primary)]' : 'bg-[var(--bg-surface)] border-[var(--border-subtle)]'}`}>
-          <div className="flex items-center gap-2.5 text-xs text-[var(--text-primary)]">
-            <Sparkles size={15} className="text-[var(--accent-text)] shrink-0" />
-            <span>
-              {isPreloadedFromFormalia
-                ? <><strong>{preloadedFormaliaData?.web_blueprint_id ? `Solución Web (${preloadedFormaliaData.web_blueprint_id}) y roles precargados desde Formalia.` : 'Configuración precargada desde tu mapa en Formalia.'}</strong> Puedes ajustar cualquier rol libremente.</>
-                : <>¿Todavía no tienes claros qué roles necesitas? Describe tu operación en <strong className="text-[var(--text-primary)]">Formalia</strong> y obtén tu diagrama gratis primero.</>}
-            </span>
+        {FORMALIA_ENABLED && (
+          <div className={`mb-6 p-3.5 rounded-[10px] border flex flex-wrap items-center justify-between gap-3 ${isPreloadedFromFormalia ? 'bg-[var(--accent-soft)] border-[var(--accent-primary)]' : 'bg-[var(--bg-surface)] border-[var(--border-subtle)]'}`}>
+            <div className="flex items-center gap-2.5 text-xs text-[var(--text-primary)]">
+              <Sparkles size={15} className="text-[var(--accent-text)] shrink-0" />
+              <span>
+                {isPreloadedFromFormalia
+                  ? <><strong>{preloadedFormaliaData?.web_blueprint_id ? `Solución Web (${preloadedFormaliaData.web_blueprint_id}) y roles precargados desde Formalia.` : 'Configuración precargada desde tu mapa en Formalia.'}</strong> Puedes ajustar cualquier rol libremente.</>
+                  : <>¿Todavía no tienes claros qué roles necesitas? Describe tu operación en <strong className="text-[var(--text-primary)]">Formalia</strong> y obtén tu diagrama gratis primero.</>}
+              </span>
+            </div>
+            <a href="/formalia" onClick={handleFormaliaLink} className={isPreloadedFromFormalia ? 'text-xs font-medium text-[var(--accent-text)] hover:underline whitespace-nowrap' : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[var(--bg-silver)] hover:bg-[var(--bg-silver-hover)] border border-[var(--border-silver)] text-[var(--text-on-silver)] text-xs font-semibold transition-colors whitespace-nowrap'}>
+              <span>{isPreloadedFromFormalia ? 'Volver a editar en Formalia →' : 'Mapear mi negocio gratis con Formalia'}</span>
+              {!isPreloadedFromFormalia && <ArrowRight size={13} />}
+            </a>
           </div>
-          <a href="/formalia" onClick={handleFormaliaLink} className={isPreloadedFromFormalia ? 'text-xs font-medium text-[var(--accent-text)] hover:underline whitespace-nowrap' : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[var(--bg-silver)] hover:bg-[var(--bg-silver-hover)] border border-[var(--border-silver)] text-[var(--text-on-silver)] text-xs font-semibold transition-colors whitespace-nowrap'}>
-            <span>{isPreloadedFromFormalia ? 'Volver a editar en Formalia →' : 'Mapear mi negocio gratis con Formalia'}</span>
-            {!isPreloadedFromFormalia && <ArrowRight size={13} />}
-          </a>
-        </div>
+        )}
 
         <EstimatorStepper activeStep={activeStep} onStepClick={goToStep} />
 

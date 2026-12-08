@@ -4,6 +4,7 @@ import {
   ACTOR_CATEGORY_OPTIONS, 
   PERMISSION_LEVEL_OPTIONS 
 } from '../../data/initialActors';
+import { ACTOR_KINDS, actorsUsingRole, getActorKind, splitActorsByKind } from '../../lib/actors/actorKinds';
 
 export default function ActorFeed({
   actors = [],
@@ -17,19 +18,21 @@ export default function ActorFeed({
   searchQuery,
   setSearchQuery,
   onNotify,
-  onOpenCreateModal
+  onOpenCreateModal,
+  kind = 'business'
 }) {
+  const isRoleTab = kind === 'software_role';
+  const { softwareRoles } = splitActorsByKind(actors);
+  const rolesById = new Map(softwareRoles.map((r) => [r.id, r]));
+  const actorsOfKind = actors.filter((a) => getActorKind(a) === kind);
   const [selectedCategory, setSelectedCategory] = useState('Todas');
   const [selectedPermission, setSelectedPermission] = useState('Todos');
   const [sortBy, setSortBy] = useState('name'); // 'name' | 'stories' | 'permission'
 
   // Filter actors
-  const filteredActors = actors.filter(actor => {
-    // Category filter
-    const matchCategory = selectedCategory === 'Todas' || actor.category === selectedCategory;
-
-    // Permission level filter
-    const matchPermission = selectedPermission === 'Todos' || actor.permissionLevel === selectedPermission;
+  const filteredActors = actorsOfKind.filter(actor => {
+    const matchCategory = isRoleTab || selectedCategory === 'Todas' || actor.category === selectedCategory;
+    const matchPermission = !isRoleTab || selectedPermission === 'Todos' || actor.permissionLevel === selectedPermission;
 
     // Search query
     const q = (searchQuery || '').toLowerCase().trim();
@@ -41,6 +44,7 @@ export default function ActorFeed({
       (actor.category && actor.category.toLowerCase().includes(q)) ||
       (actor.assignedWorkerName && actor.assignedWorkerName.toLowerCase().includes(q)) ||
       (actor.assignedWorker && actor.assignedWorker.toLowerCase().includes(q)) ||
+      (actor.roleKey && actor.roleKey.toLowerCase().includes(q)) ||
       (actor.systemAreas && actor.systemAreas.some(area => area.toLowerCase().includes(q)));
 
     return matchCategory && matchPermission && matchQ;
@@ -114,6 +118,7 @@ export default function ActorFeed({
           <div className="grid grid-cols-2 sm:flex items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
             
             {/* Category Filter */}
+            {!isRoleTab && (
             <div className="w-full min-w-0 sm:w-auto sm:min-w-[140px] flex items-center gap-1.5 bg-surface-container-highest px-2.5 sm:px-3 py-1.5 rounded-xl border border-outline-variant hover:border-outline focus-within:border-primary transition-colors overflow-hidden">
               <span className="material-symbols-outlined text-primary text-[16px] shrink-0">category</span>
               <select
@@ -128,8 +133,10 @@ export default function ActorFeed({
                 ))}
               </select>
             </div>
+            )}
 
             {/* Permission Level Filter */}
+            {isRoleTab && (
             <div className="w-full min-w-0 sm:w-auto sm:min-w-[140px] flex items-center gap-1.5 bg-surface-container-highest px-2.5 sm:px-3 py-1.5 rounded-xl border border-outline-variant hover:border-outline focus-within:border-primary transition-colors overflow-hidden">
               <span className="material-symbols-outlined text-secondary text-[16px] shrink-0">shield</span>
               <select
@@ -144,6 +151,7 @@ export default function ActorFeed({
                 ))}
               </select>
             </div>
+            )}
           </div>
 
           {/* Sort By, Reset & Action Button */}
@@ -159,7 +167,9 @@ export default function ActorFeed({
               >
                 <option value="name" className="bg-surface-container-highest text-white">Alfabético</option>
                 <option value="stories" className="bg-surface-container-highest text-white">HU Vinculadas</option>
-                <option value="permission" className="bg-surface-container-highest text-white">Nivel de Permiso</option>
+                {isRoleTab && (
+                  <option value="permission" className="bg-surface-container-highest text-white">Nivel de Permiso</option>
+                )}
               </select>
             </div>
 
@@ -184,10 +194,10 @@ export default function ActorFeed({
               <button
                 onClick={onOpenCreateModal}
                 className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-primary text-on-primary hover:bg-[#e09419] font-space text-xs font-semibold shadow-sm transition-all whitespace-nowrap cursor-pointer active:scale-[0.98] shrink-0"
-                title="Registrar nuevo rol o actor del negocio"
+                title={isRoleTab ? 'Registrar nuevo rol de usuario del software' : 'Registrar nuevo actor del negocio'}
               >
                 <span className="material-symbols-outlined text-[16px]">person_add</span>
-                <span>Registrar</span>
+                <span>{isRoleTab ? 'Registrar rol' : 'Registrar actor'}</span>
               </button>
             )}
           </div>
@@ -197,7 +207,9 @@ export default function ActorFeed({
 
       {/* ── Total Count Indicator ── */}
       <div className="flex items-center justify-between text-xs text-on-surface-variant font-space px-1">
-        <span>Mostrando <strong>{sortedActors.length}</strong> de {actors.length} actores registrados</span>
+        <span>
+          Mostrando <strong>{sortedActors.length}</strong> de {actorsOfKind.length} {ACTOR_KINDS[kind].plural.toLowerCase()}
+        </span>
         <span>Haz clic en <strong>"Compartir"</strong> para invitar a tus colaboradores</span>
       </div>
 
@@ -207,17 +219,17 @@ export default function ActorFeed({
           <div className="w-14 h-14 rounded-2xl bg-surface-container-high border border-outline-variant flex items-center justify-center text-on-surface-variant">
             <span className="material-symbols-outlined text-[32px]">group_off</span>
           </div>
-          <h3 className="font-space text-base font-bold text-white">No se encontraron actores o roles</h3>
-          <p className="font-jakarta text-xs text-on-surface-variant max-w-md">
-            No hay roles que coincidan con los filtros seleccionados. Prueba limpiando la búsqueda o registra un nuevo actor de negocio.
-          </p>
+          <h3 className="font-space text-base font-bold text-white">
+            {actorsOfKind.length ? 'Sin coincidencias' : `Aún no hay ${ACTOR_KINDS[kind].plural.toLowerCase()}`}
+          </h3>
+          <p className="font-jakarta text-xs text-on-surface-variant max-w-md">{ACTOR_KINDS[kind].hint}</p>
           {onOpenCreateModal && (
             <button
               onClick={onOpenCreateModal}
               className="mt-2 flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-on-primary hover:bg-[#e09419] font-space text-xs font-semibold shadow-sm transition-all"
             >
               <span className="material-symbols-outlined text-[16px]">person_add</span>
-              <span>Registrar Primer Actor</span>
+              <span>{isRoleTab ? 'Registrar primer rol' : 'Registrar primer actor'}</span>
             </button>
           )}
         </div>
@@ -234,6 +246,8 @@ export default function ActorFeed({
               onSelectForStory={onSelectForStory}
               linkedStoriesCount={getLinkedStoriesCount(actor.name)}
               linkedInterfacesCount={getLinkedInterfacesCount(actor.name)}
+              linkedRoles={(actor.softwareRoleIds || []).map((id) => rolesById.get(id)).filter(Boolean)}
+              representedActors={isRoleTab ? actorsUsingRole(actor.id, actors) : []}
               onNotify={onNotify}
             />
           ))}

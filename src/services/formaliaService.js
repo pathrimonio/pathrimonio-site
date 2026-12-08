@@ -270,9 +270,20 @@ export function clearLocalFormaliaSession() {
   } catch (_) {}
 }
 
+async function withSessionAuth(options = {}) {
+  if (!isSupabaseConfigured || !supabase) return options;
+  try {
+    const { data } = await supabase.auth.getSession();
+    const token = data?.session?.access_token;
+    return token ? { ...options, headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` } } : options;
+  } catch (_) {
+    return options;
+  }
+}
+
 async function tryApiJson(url, options) {
   try {
-    const res = await fetch(url, options);
+    const res = await fetch(url, await withSessionAuth(options));
     const contentType = res.headers.get('content-type') || '';
     if (!contentType.includes('application/json')) return null;
     const data = await res.json();

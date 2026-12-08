@@ -1,4 +1,6 @@
-export const FAQS = [
+import { FORMALIA_ENABLED } from '../config/siteConfig.js';
+
+const ALL_FAQS = [
   {
     q: '¿Qué pasa si supero los 100 clientes activos en el mes?',
     a: 'Tu operación nunca se bloquea ni detiene tus ventas. Si superas el tramo base en un mes de alta demanda, el sistema sigue funcionando con normalidad y te avisamos con transparencia para evaluar si te conviene ampliar tu capacidad o mantenerte en tu plan actual.'
@@ -17,6 +19,9 @@ export const FAQS = [
   },
   {
     q: '¿Qué hago si todavía no tengo claros mis procesos antes de cotizar?',
+    requiresFormalia: true,
     a: 'Puedes entrar gratis a Formalia antes de cotizar nada. Solo cuentas en palabras simples cómo trabaja hoy tu equipo y obtienes al instante un diagrama ordenado por roles para entender qué pantallas necesitas realmente.'
   }
 ];
+
+export const FAQS = ALL_FAQS.filter((faq) => FORMALIA_ENABLED || !faq.requiresFormalia).map(({ requiresFormalia, ...faq }) => faq);

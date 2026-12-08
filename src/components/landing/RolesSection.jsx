@@ -1,4 +1,5 @@
 import React from 'react';
+import { FORMALIA_ENABLED } from '../../config/siteConfig';
 import {
   Building2,
   Receipt,
@@ -183,19 +184,21 @@ export default function RolesSection({ onNavigate }) {
             ¿Solo necesitas 2 roles o toda la operación conectada? Arma tu combinación exacta sin licencias sobrantes.
           </p>
           <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <a
-              href="/formalia"
-              onClick={(e) => {
-                if (onNavigate) {
-                  e.preventDefault();
-                  onNavigate('/formalia');
-                }
-              }}
-              className="group inline-flex items-center gap-2 px-4 py-2 rounded-[6px] bg-[var(--hsl-dark-card)] hover:bg-[var(--hsl-dark-subtle)] border border-[var(--hsl-dark-border)] text-[var(--hsl-dark-text)] text-xs font-semibold transition-colors cursor-pointer"
-            >
-              <Sparkles size={13} className="text-[var(--accent-primary)]" />
-              <span>Ordenar roles en Formalia</span>
-            </a>
+            {FORMALIA_ENABLED && (
+              <a
+                href="/formalia"
+                onClick={(e) => {
+                  if (onNavigate) {
+                    e.preventDefault();
+                    onNavigate('/formalia');
+                  }
+                }}
+                className="group inline-flex items-center gap-2 px-4 py-2 rounded-[6px] bg-[var(--hsl-dark-card)] hover:bg-[var(--hsl-dark-subtle)] border border-[var(--hsl-dark-border)] text-[var(--hsl-dark-text)] text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <Sparkles size={13} className="text-[var(--accent-primary)]" />
+                <span>Ordenar roles en Formalia</span>
+              </a>
+            )}
             <a
               href="#cotizador"
               className="btn-accent group inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold cursor-pointer"

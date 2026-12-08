@@ -7,9 +7,10 @@ import {
   saveBusinessFlow,
   saveBusinessRule
 } from '../../../lib/supabaseData';
-import { normalizeFlow, normalizeRule } from '../../../lib/flows/flowModel';
+import { LOCAL_FLOWS_STORAGE_KEY, normalizeFlow, normalizeRule } from '../../../lib/flows/flowModel';
+import { FLOWS_CHANGED_EVENT } from '../../../lib/pathcom/flowsTool';
 
-const LOCAL_FLOWS_KEY = 'pathrimonio_business_flows_v1';
+const LOCAL_FLOWS_KEY = LOCAL_FLOWS_STORAGE_KEY;
 
 function readLocalCache() {
   try {
@@ -41,6 +42,7 @@ export default function useProjectFlows(projectId, { onError } = {}) {
   const [source, setSource] = useState(isSupabaseConfigured ? 'supabase' : 'local');
   const [remoteError, setRemoteError] = useState(null);
   const cacheRef = useRef(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const onErrorRef = useRef(onError);
   onErrorRef.current = onError;
 
@@ -53,6 +55,19 @@ export default function useProjectFlows(projectId, { onError } = {}) {
     cacheRef.current = mutate(getCache());
     writeLocalCache(cacheRef.current);
   };
+
+  // Pathcom crea procesos y flujos desde el chat: la vista se recarga para mostrarlos sin refrescar la página.
+  useEffect(() => {
+    const onChanged = (event) => {
+      const changedProject = event?.detail?.projectId;
+      if (!changedProject || changedProject === projectId || projectId === 'all') {
+        cacheRef.current = null;
+        setReloadKey((k) => k + 1);
+      }
+    };
+    window.addEventListener(FLOWS_CHANGED_EVENT, onChanged);
+    return () => window.removeEventListener(FLOWS_CHANGED_EVENT, onChanged);
+  }, [projectId]);
 
   useEffect(() => {
     if (!projectId) return undefined;
@@ -98,7 +113,7 @@ export default function useProjectFlows(projectId, { onError } = {}) {
     return () => {
       cancelled = true;
     };
-  }, [projectId]);
+  }, [projectId, reloadKey]);
 
   const persistRemote = (operation, label) => {
     if (source !== 'supabase') return;

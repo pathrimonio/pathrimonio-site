@@ -1,4 +1,5 @@
 import { loadArchiflyAiConfig } from './archiflyAiService';
+import { supabase, isSupabaseConfigured } from '../lib/supabase.js';
 
 const CLIENT_API_USAGE_KEY = 'pathrimonio_client_api_usage_v1';
 const LOCAL_QUOTA_OVERRIDES_KEY = 'pathrimonio_api_quota_overrides_v1';
@@ -212,14 +213,31 @@ function buildOfflineSummary(days = 7) {
   return enrichSummaryWithPortalByok(base);
 }
 
+async function authHeaders() {
+  if (!isSupabaseConfigured || !supabase) return {};
+  try {
+    const { data } = await supabase.auth.getSession();
+    const token = data?.session?.access_token;
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  } catch {
+    return {};
+  }
+}
+
+const isJson = (res) => (res.headers.get('content-type') || '').includes('application/json');
+
+async function readAccessError(res) {
+  if (res.status !== 401 && res.status !== 403) return null;
+  const data = isJson(res) ? await res.json().catch(() => ({})) : {};
+  return data.error || 'No tienes permiso para ver el consumo de API.';
+}
+
 export async function fetchAdminApiUsage(days = 7) {
   try {
-    const res = await fetch(`/api/v1/admin/api-usage?days=${days}`);
-    const contentType = res.headers.get('content-type') || '';
-    if (res.ok && contentType.includes('application/json')) {
-      const data = await res.json();
-      return enrichSummaryWithPortalByok(data);
-    }
+    const res = await fetch(`/api/v1/admin/api-usage?days=${days}`, { headers: await authHeaders() });
+    const accessError = await readAccessError(res);
+    if (accessError) return { ...buildOfflineSummary(days), access_error: accessError };
+    if (res.ok && isJson(res)) return enrichSummaryWithPortalByok(await res.json());
   } catch (_) {}
   return buildOfflineSummary(days);
 }
@@ -227,11 +245,12 @@ export async function fetchAdminApiUsage(days = 7) {
 export async function probeServerApiKeys() {
   const res = await fetch('/api/v1/admin/api-usage', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
     body: JSON.stringify({ action: 'probe' })
   });
-  const contentType = res.headers.get('content-type') || '';
-  if (!res.ok || !contentType.includes('application/json')) {
+  const accessError = await readAccessError(res);
+  if (accessError) throw new Error(accessError);
+  if (!res.ok || !isJson(res)) {
     throw new Error('La verificación de claves de servidor requiere conexión con /api/v1/admin/api-usage.');
   }
   const data = await res.json();
@@ -242,22 +261,22 @@ export async function probeServerApiKeys() {
 }
 
 export async function saveApiKeyQuotaLimit(patch) {
-  saveLocalQuotaOverride(patch);
+  let res = null;
   try {
-    const res = await fetch('/api/v1/admin/api-usage', {
+    res = await fetch('/api/v1/admin/api-usage', {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
       body: JSON.stringify(patch)
     });
-    const contentType = res.headers.get('content-type') || '';
-    if (res.ok && contentType.includes('application/json')) {
-      const data = await res.json();
-      return {
-        ...data,
-        summary: enrichSummaryWithPortalByok(data.summary)
-      };
-    }
   } catch (_) {}
+  // Un rechazo de permisos no se disfraza de guardado local: el tope del servidor no cambió.
+  const accessError = res ? await readAccessError(res) : null;
+  if (accessError) throw new Error(accessError);
+  saveLocalQuotaOverride(patch);
+  if (res?.ok && isJson(res)) {
+    const data = await res.json();
+    return { ...data, summary: enrichSummaryWithPortalByok(data.summary) };
+  }
   return {
     ok: true,
     quota: patch,

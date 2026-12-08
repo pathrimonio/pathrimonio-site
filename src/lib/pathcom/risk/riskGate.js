@@ -1,0 +1,166 @@
+import { assessChangeRisk, buildDecisionRecord, changeFromProposal, changeFromToolCall, formatRiskForChat } from './changeRisk.js';
+
+export const DECISION_CONFIRMATION_TTL_MS = 30 * 60 * 1000;
+
+// Repos sin almacenamiento de decisiones (stubs de pruebas): la confirmación sigue funcionando dentro del proceso.
+const volatileDecisions = new Map();
+
+const makeDecisionId = () =>
+  `DEC-${Date.now().toString(36).toUpperCase()}${Math.floor(100 + Math.random() * 900)}`;
+
+export async function saveDecision(repo, decision) {
+  if (repo?.saveChangeDecision) return repo.saveChangeDecision(decision);
+  volatileDecisions.set(decision.id, decision);
+  return decision;
+}
+
+export async function getDecision(repo, id) {
+  if (!id) return null;
+  if (repo?.getChangeDecision) return repo.getChangeDecision(id);
+  return volatileDecisions.get(id) || null;
+}
+
+export async function listDecisions(repo, query = {}) {
+  if (repo?.listChangeDecisions) return repo.listChangeDecisions(query);
+  return [...volatileDecisions.values()]
+    .filter((d) => (!query.userId || d.user_id === query.userId) && (!query.status || d.status === query.status))
+    .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+}
+
+async function loadWorkspace({ repo, actor, projectId }) {
+  if (!repo?.listPortalWorkspaceSnapshot) return {};
+  try {
+    return (await repo.listPortalWorkspaceSnapshot({ projectId: projectId || 'all', actor })) || {};
+  } catch {
+    return {};
+  }
+}
+
+export async function assessToolCall({ repo, actor, toolName, operation, args }) {
+  const change = changeFromToolCall(toolName, operation, args);
+  if (!change) return null;
+  const workspace = await loadWorkspace({ repo, actor, projectId: change.projectId });
+  return assessChangeRisk({ change, workspace });
+}
+
+function withRisk(result, assessment, decisionId) {
+  const data = result.data && typeof result.data === 'object' && !Array.isArray(result.data) ? result.data : {};
+  return {
+    ...result,
+    summary: result.summary ? `${result.summary} · Riesgo ${assessment.levelLabel.toLowerCase()} (${assessment.score}/100).` : result.summary,
+    data: { ...data, risk_assessment: assessment, decision_id: decisionId }
+  };
+}
+
+/**
+ * Evalúa el riesgo de un cambio antes de ejecutarlo. Con riesgo alto o crítico no ejecuta: deja la
+ * decisión pendiente para que el usuario la confirme con change_risk_tool.confirm_change.
+ * `confirmedDecision` solo llega desde confirm_change; nunca desde los argumentos del modelo.
+ */
+export async function runWithRiskGate({ actor, toolName, operation, args, repo, execute, confirmedDecision = null, source = 'chat' }) {
+  const assessment = await assessToolCall({ repo, actor, toolName, operation, args });
+  if (!assessment) return execute();
+
+  const decisionId = confirmedDecision?.id || makeDecisionId();
+  const base = { id: decisionId, actor, assessment, toolName, operation, args, source };
+
+  if (assessment.requiresConfirmation && !confirmedDecision) {
+    const decision = await saveDecision(repo, buildDecisionRecord({ ...base, status: 'pending_confirmation' }));
+    return {
+      ok: true,
+      pending_confirmation: true,
+      tool_name: toolName,
+      operation,
+      summary: `No apliqué el cambio todavía. ${assessment.summary} Responde «confirmo» para aplicarlo o «cancelar» para descartarlo (decisión ${decisionId}).`,
+      data: { risk_assessment: assessment, decision_id: decisionId, decision }
+    };
+  }
+
+  const result = await execute();
+  const status = !result?.ok ? 'failed' : confirmedDecision ? 'confirmed_executed' : 'executed';
+  await saveDecision(
+    repo,
+    buildDecisionRecord({
+      ...base,
+      status,
+      resultSummary: result?.ok ? result.summary || null : result?.error || 'Error sin detalle'
+    })
+  );
+  return result?.ok ? withRisk(result, assessment, decisionId) : { ...result, data: { ...(result?.data || {}), risk_assessment: assessment, decision_id: decisionId } };
+}
+
+async function findPendingDecision({ repo, actor, decisionId, projectId }) {
+  if (decisionId) return getDecision(repo, decisionId);
+  const pending = await listDecisions(repo, { userId: actor.userId, status: 'pending_confirmation', projectId: projectId || null, limit: 5 });
+  return pending[0] || null;
+}
+
+const isExpired = (decision, now = Date.now()) => now - new Date(decision.created_at).getTime() > DECISION_CONFIRMATION_TTL_MS;
+
+export async function handleChangeRiskTool({ actor, operation, args, repo, executeTool }) {
+  const tool = 'change_risk_tool';
+  if (!actor?.userId) {
+    return { ok: false, code: 'AUTH_REQUIRED', tool_name: tool, operation, error: 'Inicia sesión para evaluar o confirmar cambios.' };
+  }
+  const projectId = args.project_id && args.project_id !== 'all' ? String(args.project_id) : null;
+
+  if (operation === 'assess_change') {
+    const change = changeFromProposal(args);
+    const workspace = await loadWorkspace({ repo, actor, projectId });
+    const assessment = assessChangeRisk({ change, workspace });
+    const decision = await saveDecision(
+      repo,
+      buildDecisionRecord({ id: makeDecisionId(), actor, assessment, toolName: null, operation: null, args, status: 'assessed', source: 'proposal' })
+    );
+    return {
+      ok: true,
+      tool_name: tool,
+      operation,
+      summary: `Evaluación sin aplicar cambios. ${assessment.summary}`,
+      data: { risk_assessment: assessment, decision_id: decision.id }
+    };
+  }
+
+  if (operation === 'confirm_change' || operation === 'cancel_change') {
+    const decision = await findPendingDecision({ repo, actor, decisionId: args.decision_id, projectId });
+    if (!decision || decision.status !== 'pending_confirmation') {
+      return { ok: false, code: 'NO_PENDING_DECISION', tool_name: tool, operation, error: 'No tienes cambios esperando confirmación.' };
+    }
+    if (decision.user_id !== actor.userId) {
+      return { ok: false, rbac_denied: true, code: 'RBAC_FORBIDDEN', tool_name: tool, operation, error: 'Solo quien pidió el cambio puede confirmarlo o cancelarlo.' };
+    }
+    if (operation === 'cancel_change') {
+      const cancelled = await saveDecision(repo, { ...decision, status: 'cancelled', decided_at: new Date().toISOString() });
+      return { ok: true, tool_name: tool, operation, summary: `Cambio descartado: ${decision.change_label} «${decision.target_label || ''}». No se modificó nada.`, data: { decision: cancelled } };
+    }
+    if (isExpired(decision)) {
+      await saveDecision(repo, { ...decision, status: 'cancelled', decided_at: new Date().toISOString(), result_summary: 'Confirmación vencida' });
+      return { ok: false, code: 'DECISION_EXPIRED', tool_name: tool, operation, error: 'La confirmación venció (30 min). Vuelve a pedir el cambio para reevaluar su riesgo con los datos actuales.' };
+    }
+    // Se ejecutan los argumentos guardados, no los que traiga el modelo, y el RBAC se vuelve a comprobar.
+    const result = await executeTool({ toolName: decision.tool_name, operation: decision.operation, args: decision.args || {}, confirmedDecision: decision });
+    return { ...result, confirmed_decision_id: decision.id };
+  }
+
+  if (operation === 'list_decisions') {
+    const decisions = await listDecisions(repo, { userId: actor.userId, projectId, status: args.status || null, limit: Math.min(Number(args.limit) || 10, 50) });
+    return {
+      ok: true,
+      tool_name: tool,
+      operation,
+      summary: decisions.length
+        ? `${decisions.length} decisión(es) registradas: ${decisions.slice(0, 3).map((d) => `${d.change_label} «${d.target_label || ''}» (${d.risk_level}, ${d.status})`).join('; ')}.`
+        : 'Aún no hay decisiones registradas en este proyecto.',
+      data: { decisions }
+    };
+  }
+
+  return { ok: false, code: 'UNKNOWN_OPERATION', tool_name: tool, operation, error: 'Operación no soportada.' };
+}
+
+export function describeRiskForReply(execResult) {
+  const assessment = execResult?.data?.risk_assessment;
+  if (!assessment) return '';
+  const text = formatRiskForChat(assessment);
+  return execResult.pending_confirmation ? `${text}\n¿Confirmas el cambio? Responde «confirmo» o «cancelar».` : text;
+}

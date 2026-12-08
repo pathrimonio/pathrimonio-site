@@ -23,6 +23,27 @@ export function buildPriorityActions({
     });
   }
 
+  const mapping = rolesGovernance.actorRoleMapping;
+  // Solo tiene sentido exigir el mapeo cuando el proyecto ya modela roles del software.
+  if (mapping && mapping.softwareRoles > 0 && (mapping.actorsWithoutRole.length || mapping.screensWithBusinessActor.length)) {
+    const parts = [];
+    if (mapping.actorsWithoutRole.length) {
+      parts.push(`${mapping.actorsWithoutRole.length} actor(es) que usan el sistema sin rol de usuario (p. ej. "${mapping.actorsWithoutRole[0].name}")`);
+    }
+    if (mapping.screensWithBusinessActor.length) {
+      const screen = mapping.screensWithBusinessActor[0];
+      parts.push(`${mapping.screensWithBusinessActor.length} pantalla(s) asignadas a un actor del negocio en vez de a un rol (p. ej. "${screen.title || screen.interfaceId}" → ${screen.roleName})`);
+    }
+    actions.push({
+      id: 'ACT-ACTOR-ROLE-MAPPING',
+      pillar: 'roles',
+      severity: 'media',
+      title: `Mapeo Actor ↔ Rol del software incompleto (${mapping.mappedPct}% de actores con rol)`,
+      detail: `${parts.join('; ')}. Complétalo en Actores & Roles › Matriz Actor ↔ Rol.`,
+      targetTab: 'roles'
+    });
+  }
+
   if (viewRedundancies.redundantPairs.length > 0) {
     const top = viewRedundancies.redundantPairs[0];
     const topGroup = viewRedundancies.consolidationGroups[0];

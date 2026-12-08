@@ -1,4 +1,5 @@
 import { isPathcomStaffRole } from '../rbacPolicy.js';
+import { parseChangeProposalText, parseRiskConfirmation } from '../risk/proposalParser.js';
 
 export function parseDeterministicIntent(message = '', clientTimezone = 'America/Lima', actor = {}, contextProjectId = null) {
   const text = String(message || '').trim();
@@ -15,6 +16,31 @@ export function parseDeterministicIntent(message = '', clientTimezone = 'America
     };
   }
 
+  const confirmation = actor?.userId ? parseRiskConfirmation(text) : null;
+  if (confirmation) {
+    return {
+      toolName: 'change_risk_tool',
+      operation: confirmation.operation,
+      args: { decision_id: confirmation.decisionId, project_id: contextProjectId || null }
+    };
+  }
+
+  const proposal = actor?.userId ? parseChangeProposalText(text, { projectId: contextProjectId || null }) : null;
+  if (proposal) {
+    return { toolName: 'change_risk_tool', operation: 'assess_change', args: proposal };
+  }
+
+  // Mover un proceso entre proyectos va antes que el resto: «al proyecto X» no debe leerse como consulta de proyectos.
+  const moveMatch = /\b(?:mueve|mover|mu[eé]velo|traslada|trasladar|pasa|pasar)\b.*?\b((?:PN|FS)-\d{1,4})\b.*?\b(?:a|al|hacia)\s+(?:el\s+)?(?:proyecto\s+)?([\p{L}\d][\p{L}\d _-]{1,40}?)[.!?]*$/iu.exec(text.trim());
+  if (actor?.userId && moveMatch) {
+    return {
+      toolName: 'flows_tool',
+      operation: 'move_flow',
+      args: { project_id: contextProjectId || null, flow: moveMatch[1].toUpperCase(), target_project_id: moveMatch[2].trim() }
+    };
+  }
+
+
   if (/(qu[eé]\s+recuerdas|qu[eé]\s+tienes\s+en\s+(tu\s+)?memoria|mis\s+memorias|lista(r)?\s+(las\s+)?memorias)/i.test(lower) && actor?.userId) {
     return { toolName: 'memory_tool', operation: 'list_memories', args: { project_id: contextProjectId || null } };
   }
@@ -30,7 +56,9 @@ export function parseDeterministicIntent(message = '', clientTimezone = 'America
   const mentionsTables = /\b(tablas?|entidades|modelo\s+de\s+datos|esquema)\b/i.test(lower);
   const mentionsRedundancy = /(redundan|duplicad|repetid|sobrant|innecesari|obsolet|consolid)/i.test(lower);
   const wantsCleanup = /(limpi|depur|elimin|borr|retir|quit|archiv|consolid|unific|fusion)/i.test(lower);
-  if (mentionsTables && (mentionsRedundancy || wantsCleanup) && !/vistas?|pantallas?|interfaz|interfaces/i.test(lower)) {
+  // "Elimina la tabla ventas" apunta a una tabla concreta: se evalúa su riesgo más abajo, no es una limpieza.
+  const targetsOneTable = !mentionsRedundancy && /\btabla\s+[«"']?[\w.]+/i.test(text) && !/\btablas\b/i.test(lower);
+  if (mentionsTables && (mentionsRedundancy || wantsCleanup) && !targetsOneTable && !/vistas?|pantallas?|interfaz|interfaces/i.test(lower)) {
     return {
       toolName: 'sdd_intelligence_tool',
       operation: 'cleanup_redundant_tables',
@@ -96,7 +124,17 @@ export function parseDeterministicIntent(message = '', clientTimezone = 'America
     };
   }
 
-  if (/(formalia|lienzo|canvas|diagrama|expediente)/i.test(lower)) {
+  const mentionsFormalia = /(formalia|lienzo|canvas|expediente)/i.test(lower);
+  const asksToRemoveOrMove = /\b(elimin|borr|quit|retir|suprim|muev|mover|trasl)\w*/i.test(lower);
+  if (!mentionsFormalia && !asksToRemoveOrMove && /\b(flujos?|procesos?|diagrama\w*|reglas?\s+de\s+negocio)\b/i.test(lower)) {
+    return {
+      toolName: 'flows_tool',
+      operation: 'list_flows',
+      args: { project_id: argsProjectMatch(text, contextProjectId) }
+    };
+  }
+
+  if (mentionsFormalia) {
     const wantsGlobalDossiers = /(expedientes?|todos\s+los|clientes|plataforma|equipo)/i.test(lower);
     const sortBy = /(recient|[uú]ltim|nuevo)/i.test(lower)
       ? 'recent'
@@ -193,6 +231,16 @@ export function parseDeterministicIntent(message = '', clientTimezone = 'America
         client_timezone: clientTimezone
       }
     };
+  }
+
+  // Órdenes de cambio sin herramienta directa ("elimina el rol X"): no se ejecutan, se evalúa su riesgo.
+  const directChange = actor?.userId ? parseChangeProposalText(text, { projectId: contextProjectId || null, imperative: true }) : null;
+  // Borrar un proceso sí tiene herramienta: queda pendiente de «confirmo» en vez de solo evaluarse.
+  if (directChange?.change_type === 'flow.delete' && directChange.target) {
+    return { toolName: 'flows_tool', operation: 'delete_flow', args: { project_id: directChange.project_id, flow: directChange.target } };
+  }
+  if (directChange) {
+    return { toolName: 'change_risk_tool', operation: 'assess_change', args: directChange };
   }
 
   return null;

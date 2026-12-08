@@ -35,6 +35,8 @@ export const RULE_STATUSES = {
 
 export const RULE_CODE_PREFIX = 'RN';
 
+export const LOCAL_FLOWS_STORAGE_KEY = 'pathrimonio_business_flows_v1';
+
 const uid = (prefix) => `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`.toUpperCase();
 
 const asArray = (value) => (Array.isArray(value) ? value.filter((v) => v !== null && v !== undefined && v !== '') : []);

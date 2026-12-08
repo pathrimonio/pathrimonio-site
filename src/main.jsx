@@ -6,7 +6,6 @@ import './index.css';
 
 const PRERENDERED_PATHS = new Set([
   '/',
-  '/formalia',
   '/pathcom',
   '/legal/aviso-legal',
   '/legal/privacidad',

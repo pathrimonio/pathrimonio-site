@@ -6,6 +6,9 @@ import {
 } from './rbacPolicy.js';
 import { runPathcomWorkspaceIntelligence } from './intelligenceAnalyzer.js';
 import { handleMemoryTool } from './memoryTool.js';
+import { handleLocalRepoTool } from './localRepoTool.js';
+import { handleFlowsTool } from './flowsTool.js';
+import { handleChangeRiskTool, runWithRiskGate } from './risk/riskGate.js';
 
 export function isValidIanaTimeZone(tz) {
   if (!tz || typeof tz !== 'string') return 'America/Lima';
@@ -180,7 +183,9 @@ export async function executePathcomTool({
   operation,
   args = {},
   repo,
-  featureFlags = DEFAULT_PATHCOM_MODULE_FLAGS
+  featureFlags = DEFAULT_PATHCOM_MODULE_FLAGS,
+  confirmedDecision = null,
+  riskSource = 'chat'
 }) {
   const safeActor = actor || { roleCode: 'guest', userId: null, userEmail: null, userName: 'Visitante' };
   const authCheck = canExecutePathcomTool({
@@ -203,6 +208,29 @@ export async function executePathcomTool({
     };
   }
 
+  if (toolName === 'change_risk_tool') {
+    return handleChangeRiskTool({
+      actor: safeActor,
+      operation,
+      args,
+      repo,
+      executeTool: (call) => executePathcomTool({ actor: safeActor, repo, featureFlags, riskSource, ...call })
+    });
+  }
+
+  return runWithRiskGate({
+    actor: safeActor,
+    toolName,
+    operation,
+    args,
+    repo,
+    confirmedDecision,
+    source: riskSource,
+    execute: () => dispatchPathcomTool({ actor: safeActor, toolName, operation, args, repo })
+  });
+}
+
+async function dispatchPathcomTool({ actor: safeActor, toolName, operation, args, repo }) {
   if (toolName === 'path_log_tool') {
     return handlePathLogTool({ actor: safeActor, operation, args, repo });
   }
@@ -223,6 +251,12 @@ export async function executePathcomTool({
   }
   if (toolName === 'memory_tool') {
     return handleMemoryTool({ actor: safeActor, operation, args, repo });
+  }
+  if (toolName === 'local_repo_tool') {
+    return handleLocalRepoTool({ operation, args, repo });
+  }
+  if (toolName === 'flows_tool') {
+    return handleFlowsTool({ actor: safeActor, operation, args, repo });
   }
 
   return {
@@ -1006,6 +1040,7 @@ async function handleSddIntelligenceTool({ actor, operation, args, repo }) {
         id: args.id || makeId('ACT').slice(0, 14),
         projectId,
         name,
+        kind: args.kind === 'software_role' ? 'software_role' : 'business',
         category: args.category || 'Operativo',
         permissionLevel: args.permission_level || 'Operación Estándar',
         systemAreas: Array.isArray(args.system_areas) ? args.system_areas : [],

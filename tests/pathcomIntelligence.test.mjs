@@ -448,15 +448,19 @@ test('El modelo estrella bi.* no genera FKs, tablas aisladas ni duplicados falso
   assert.deepEqual(byRedundant.user.fkRepoints.map((r) => `${r.tableName}.${r.attribute}->${r.foreignKey}`), ['reviews.user_id->users(id)']);
 });
 
-test('"limpia tablas redundantes" ejecuta la limpieza en vez de repetir la auditoría', async () => {
+test('"limpia tablas redundantes" ejecuta la limpieza (tras confirmar el riesgo) en vez de repetir la auditoría', async () => {
   const repo = createMemoryPathcomRepo(redundantTablesSeed());
-  const turn = await runPathcomAgentTurn({
+  const ask = await runPathcomAgentTurn({
     message: 'Si, limpia tablas redundantes',
     actor: makeActor('admin'),
     repo,
     contextProjectId: 'sihay'
   });
-  assert.deepEqual(turn.tool_executions.map((t) => t.operation), ['cleanup_redundant_tables']);
+  assert.deepEqual(ask.tool_executions.map((t) => t.operation), ['cleanup_redundant_tables']);
+  assert.equal(ask.tool_executions[0].pending_confirmation, true);
+  assert.equal(ask.tool_executions[0].data.risk_assessment.targetFound, true);
+
+  const turn = await runPathcomAgentTurn({ message: 'confirmo', actor: makeActor('admin'), repo, contextProjectId: 'sihay' });
   assert.match(turn.reply_text, /Limpieza aplicada/);
 
   const snap = await repo.listPortalWorkspaceSnapshot({ projectId: 'sihay', actor: makeActor('admin') });
@@ -473,11 +477,20 @@ test('"limpia tablas redundantes" ejecuta la limpieza en vez de repetir la audit
 
 test('Fuera del equipo técnico la limpieza de tablas pasa por la Bandeja de Aprobaciones', async () => {
   const repo = createMemoryPathcomRepo(redundantTablesSeed());
-  const res = await executePathcomTool({
-    actor: makeActor('user', 'USR-OWNER', 'owner@pyme.pe'),
+  const owner = makeActor('user', 'USR-OWNER', 'owner@pyme.pe');
+  const pending = await executePathcomTool({
+    actor: owner,
     toolName: 'sdd_intelligence_tool',
     operation: 'cleanup_redundant_tables',
     args: { project_id: 'sihay', apply: true },
+    repo
+  });
+  assert.equal(pending.pending_confirmation, true);
+  const res = await executePathcomTool({
+    actor: owner,
+    toolName: 'change_risk_tool',
+    operation: 'confirm_change',
+    args: { decision_id: pending.data.decision_id },
     repo
   });
   assert.equal(res.ok, true);

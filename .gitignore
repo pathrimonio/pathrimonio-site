@@ -11,3 +11,6 @@ Thumbs.db
 .vercel
 Credenciales/
 .agents/
+
+# Rutas locales de repositorios para Pathcom (cada equipo tiene las suyas)
+pathcom.local.json

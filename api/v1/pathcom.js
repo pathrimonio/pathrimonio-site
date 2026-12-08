@@ -1,7 +1,8 @@
 import { runPathcomAgentTurn } from '../../src/lib/pathcom/agentEngine.js';
 import {
   canReviewApprovalItem,
-  filterVisibleSiteProjects
+  filterVisibleSiteProjects,
+  isPathcomStaffRole
 } from '../../src/lib/pathcom/rbacPolicy.js';
 import { executePathcomTool } from '../../src/lib/pathcom/toolExecutor.js';
 import { validateInboxPayload } from '../../src/lib/projectInbox.js';
@@ -10,10 +11,13 @@ import {
   loadPathcomFeatureFlags,
   resolveServerActor
 } from '../_lib/pathcomStore.js';
-import { getApiUsageSummary, recordApiUsageEvent } from '../_lib/store.js';
+import { getApiUsageSummary, getClientIp, hashClientIp, recordApiUsageEvent } from '../_lib/store.js';
 import { handleMemoryTool } from '../../src/lib/pathcom/memoryTool.js';
+import { assessToolCall, listDecisions, saveDecision } from '../../src/lib/pathcom/risk/riskGate.js';
+import { buildDecisionRecord } from '../../src/lib/pathcom/risk/changeRisk.js';
 import { sumTurnUsage, summarizePathcomUsage } from '../../src/lib/pathcom/usage.js';
-import { buildChatTurnMessages, normalizeChatProjectId } from '../../src/lib/pathcom/chatHistory.js';
+import { createLocalRepoReader, isLocalRepoAccessAllowed } from '../_lib/localRepoFiles.js';
+import { buildChatTurnMessages, normalizeChatProjectId, pickTurnHistory, sanitizeClientHistory } from '../../src/lib/pathcom/chatHistory.js';
 
 function resolveRouteAction(req) {
   if (req.query?.action) return String(req.query.action);
@@ -25,6 +29,7 @@ function resolveRouteAction(req) {
   if (cleanUrl.endsWith('/history')) return 'history';
   if (cleanUrl.endsWith('/memory')) return 'memory';
   if (cleanUrl.endsWith('/usage')) return 'usage';
+  if (cleanUrl.endsWith('/decisions')) return 'decisions';
   if (/\/timeline$/.test(cleanUrl)) return 'timeline';
   if (/\/logs$/.test(cleanUrl)) return 'logs';
   if (/\/validate$/.test(cleanUrl)) return 'validate';
@@ -51,9 +56,11 @@ export default async function handler(req, res) {
   const body = parseJsonBody(req);
   const actor = await resolveServerActor(req);
   const authHeader = req.headers?.authorization || req.headers?.Authorization || '';
-  const repo = getServerPathcomRepo({
+  const baseRepo = getServerPathcomRepo({
     accessToken: authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : null
   });
+  // Se deriva por prototipo: el repo en memoria es compartido entre peticiones y no debe quedar con lectura local.
+  const repo = isLocalRepoAccessAllowed(req) ? Object.assign(Object.create(baseRepo), { localRepos: createLocalRepoReader() }) : baseRepo;
   const featureFlags = await loadPathcomFeatureFlags();
 
   // 1. POST /api/v1/pathcom/chat
@@ -68,7 +75,11 @@ export default async function handler(req, res) {
 
     const clientTimezone = body.client_timezone || actor.timezone || 'America/Lima';
     const chatProjectId = normalizeChatProjectId(body.project_id);
-    const history = actor.userId ? await repo.listChatMessages(actor.userId, { projectId: chatProjectId }) : [];
+    const clientHistory = sanitizeClientHistory(body.history);
+    const history = pickTurnHistory({
+      clientHistory,
+      storedHistory: actor.userId && !clientHistory.length ? await repo.listChatMessages(actor.userId, { projectId: chatProjectId }) : []
+    });
 
     const turnResult = await runPathcomAgentTurn({
       message,
@@ -88,12 +99,22 @@ export default async function handler(req, res) {
     });
 
     if (Array.isArray(turnResult.attempt_logs)) {
-      await Promise.all(turnResult.attempt_logs.map((ev) => recordApiUsageEvent(ev).catch(() => null)));
+      const attribution = {
+        user_id: actor.userId || null,
+        user_email: actor.userEmail || null,
+        user_role: actor.roleCode || 'guest',
+        ip_hash: actor.userId ? null : hashClientIp(getClientIp(req)),
+        turn_id: `turn_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+      };
+      await Promise.all(turnResult.attempt_logs.map((ev) => recordApiUsageEvent({ ...ev, ...attribution }).catch(() => null)));
     }
 
+    let historyPersisted = null;
     if (actor.userId) {
+      historyPersisted = true;
       for (const msg of buildChatTurnMessages({ actor, projectId: chatProjectId, message, turnResult })) {
-        await repo.saveChatMessage(msg);
+        const saved = await repo.saveChatMessage(msg);
+        if (saved?.persisted === false) historyPersisted = false;
       }
     }
 
@@ -108,7 +129,8 @@ export default async function handler(req, res) {
       tool_executions: turnResult.tool_executions,
       rbac_denied: Boolean(turnResult.rbac_denied),
       engine_source: turnResult.engine_source,
-      usage: sumTurnUsage(turnResult.attempt_logs)
+      usage: sumTurnUsage(turnResult.attempt_logs),
+      history_persisted: historyPersisted
     });
   }
 
@@ -336,13 +358,54 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
+  // GET/POST /api/v1/pathcom/decisions — bitácora de decisiones y riesgos de cambios
+  if (action === 'decisions') {
+    if (!actor.userId) return res.status(401).json({ error: 'Inicia sesión para ver la bitácora de decisiones.' });
+    const projectId = normalizeChatProjectId(req.query?.project_id ?? body.project_id);
+    if (req.method === 'GET') {
+      res.setHeader('Cache-Control', 'no-store');
+      const decisions = await listDecisions(repo, {
+        userId: actor.userId,
+        projectId,
+        status: req.query?.status || null,
+        limit: Number(req.query?.limit) || 50,
+        includeAllUsers: isPathcomStaffRole(actor.roleCode)
+      });
+      return res.status(200).json({ project_id: projectId, decisions });
+    }
+    if (req.method === 'POST') {
+      // Acciones aplicadas desde los botones de Inteligencia: el riesgo se recalcula aquí, no se confía en el cliente.
+      const operation = String(body.operation || '');
+      const status = ['executed', 'failed', 'cancelled'].includes(body.status) ? body.status : 'executed';
+      const args = body.args && typeof body.args === 'object' ? body.args : {};
+      const assessment = await assessToolCall({ repo, actor, toolName: 'sdd_intelligence_tool', operation, args });
+      if (!assessment) return res.status(400).json({ error: 'La operación no corresponde a un cambio del software.' });
+      const decision = await saveDecision(
+        repo,
+        buildDecisionRecord({
+          id: `DEC-${Date.now().toString(36).toUpperCase()}${Math.floor(100 + Math.random() * 900)}`,
+          actor,
+          assessment,
+          toolName: 'sdd_intelligence_tool',
+          operation,
+          args,
+          status,
+          source: 'intelligence_ui',
+          resultSummary: body.result_summary ? String(body.result_summary).slice(0, 500) : null
+        })
+      );
+      return res.status(200).json({ decision });
+    }
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
+
   // GET /api/v1/pathcom/usage
   if (action === 'usage') {
     if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
     if (!actor.authenticated) return res.status(401).json({ error: 'Inicia sesión para ver el consumo de tokens.' });
     res.setHeader('Cache-Control', 'no-store');
     try {
-      return res.status(200).json(summarizePathcomUsage(await getApiUsageSummary({ days: 1 })));
+      return res.status(200).json(summarizePathcomUsage(await getApiUsageSummary({ days: 1, me: actor })));
     } catch (err) {
       return res.status(500).json({ error: err?.message || 'No se pudo calcular el consumo.' });
     }
@@ -458,18 +521,23 @@ export default async function handler(req, res) {
       if (!allowedOps.has(op)) {
         return res.status(400).json({ error: 'Operación de inteligencia SDD no soportada.' });
       }
+      // El botón de Inteligencia ya mostró los riesgos y el usuario confirmó en la interfaz.
+      const uiConfirmed = body.risk_confirmed === true;
+      const { risk_confirmed: _confirmed, ...args } = body;
       const result = await executePathcomTool({
         actor,
         toolName: 'sdd_intelligence_tool',
         operation: op,
-        args: body,
+        args,
         repo,
-        featureFlags
+        featureFlags,
+        riskSource: 'intelligence_ui',
+        confirmedDecision: uiConfirmed ? { id: `DEC-${Date.now().toString(36).toUpperCase()}UI` } : null
       });
       if (!result.ok) {
         return res.status(result.rbac_denied ? 403 : 400).json(result);
       }
-      return res.status(200).json({ ok: true, summary: result.summary, ...result.data });
+      return res.status(200).json({ ok: true, summary: result.summary, pending_confirmation: Boolean(result.pending_confirmation), ...result.data });
     }
 
     return res.status(405).json({ error: 'Method not allowed' });

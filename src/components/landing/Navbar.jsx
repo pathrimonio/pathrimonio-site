@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { FORMALIA_ENABLED } from '../../config/siteConfig';
 import { Menu, X, ArrowRight, Sun, Moon } from 'lucide-react';
 
 export default function Navbar({
@@ -13,7 +14,7 @@ export default function Navbar({
 
   const navLinks = [
     { name: 'Roles', href: isSubpage ? '/#roles' : '#roles' },
-    { name: 'Formalia', href: isSubpage ? '/formalia' : '#formalia-demo' },
+    ...(FORMALIA_ENABLED ? [{ name: 'Formalia', href: isSubpage ? '/formalia' : '#formalia-demo' }] : []),
     { name: 'Pathcom', href: '/pathcom' },
     { name: 'Socios', href: isSubpage ? '/#socios' : '#socios' },
     { name: 'Cotizador', href: isSubpage ? '/#cotizador' : '#cotizador' },

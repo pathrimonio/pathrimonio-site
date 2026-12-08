@@ -5,6 +5,9 @@ import {
   saveApiKeyQuotaLimit,
   PLAN_TIER_PRESETS
 } from '../../services/apiUsageService';
+import { describeBlockReset, describeRecoveredBlock, formatLimaTime } from '../../lib/pathcom/usage';
+import { RATE_LIMIT_KIND_LABELS } from '../../lib/pathcom/rateLimits';
+import UserUsageTable from './apiUsage/UserUsageTable';
 
 function formatNumber(n = 0) {
   return new Intl.NumberFormat('es-PE').format(Number(n) || 0);
@@ -17,7 +20,8 @@ function formatTimeLima(iso) {
       timeZone: 'America/Lima',
       hour: '2-digit',
       minute: '2-digit',
-      second: '2-digit'
+      second: '2-digit',
+      hourCycle: 'h23'
     }).format(new Date(iso));
   } catch {
     return String(iso).slice(11, 19);
@@ -46,7 +50,9 @@ function getStatusPill(healthStatus) {
     case 'critical':
       return { label: 'Crítico (>= 90% cuota)', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/35', dot: 'bg-rose-400' };
     case 'rate_limited':
-      return { label: 'Límite Alcanzado (429)', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/40', dot: 'bg-rose-400' };
+      return { label: 'Bloqueada por cuota (429)', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/40', dot: 'bg-rose-400' };
+    case 'recovered':
+      return { label: 'Operativa · hubo 429 hoy', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/35', dot: 'bg-amber-400' };
     case 'error':
       return { label: 'Error de Proveedor', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/35', dot: 'bg-rose-400' };
     default:
@@ -171,6 +177,14 @@ export default function AdminApiUsageView({ currentUser, onNotify }) {
 
   return (
     <div className="flex flex-col gap-5">
+      {usageData?.access_error && (
+        <div role="alert" className="px-4 py-3 rounded-xl border border-rose-500/40 bg-rose-500/10 text-xs font-jakarta text-rose-100 flex items-center gap-2">
+          <span className="material-symbols-outlined text-[18px] text-rose-300">lock</span>
+          <span>
+            {usageData.access_error} Lo que ves abajo es solo el registro local de este navegador, no el consumo del servidor.
+          </span>
+        </div>
+      )}
       {/* Barra de Control y Contexto */}
       <div className="p-3.5 sm:p-4 rounded-2xl bg-surface-container-low border border-outline-variant flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5 text-xs">
@@ -314,7 +328,7 @@ export default function AdminApiUsageView({ currentUser, onNotify }) {
               Estado y Límites Diarios por Clave Conectada
             </h2>
             <p className="font-jakarta text-xs text-on-surface-variant">
-              Consumo real capturado desde <code>usageMetadata</code> / <code>usage</code> y cabeceras <code>x-ratelimit-*</code> comparado contra el límite de plan configurado.
+              Consumo real capturado desde <code>usageMetadata</code> / <code>usage</code> y cabeceras <code>x-ratelimit-*</code>. Hay dos tipos de límite: el <strong>tope configurado</strong> aquí (referencia de tu plan) y el <strong>límite del proveedor</strong>, que Google aplica por modelo y por minuto o día y solo se conoce cuando responde 429.
             </p>
           </div>
         </div>
@@ -372,7 +386,7 @@ export default function AdminApiUsageView({ currentUser, onNotify }) {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-lg bg-surface-container-low border border-outline-variant/60">
                   <div className="flex flex-col gap-1.5">
                     <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-space text-on-surface-variant">Peticiones Diarias (RPD)</span>
+                      <span className="font-space text-on-surface-variant">Peticiones / día (tope configurado)</span>
                       <span className="font-mono font-bold text-white">
                         {formatNumber(usage.requests)} / {formatNumber(k.daily_request_limit)}
                       </span>
@@ -391,7 +405,7 @@ export default function AdminApiUsageView({ currentUser, onNotify }) {
 
                   <div className="flex flex-col gap-1.5">
                     <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-space text-on-surface-variant">Tokens Diarios (TPD)</span>
+                      <span className="font-space text-on-surface-variant">Tokens / día (tope configurado)</span>
                       <span className="font-mono font-bold text-white">
                         {formatNumber(usage.total_tokens)} / {formatNumber(k.daily_token_limit)}
                       </span>
@@ -407,19 +421,85 @@ export default function AdminApiUsageView({ currentUser, onNotify }) {
                       <span>Lat: {usage.avg_latency_ms || 0} ms</span>
                     </div>
                   </div>
+                  <div className="sm:col-span-2 flex flex-wrap items-center gap-x-4 gap-y-1 pt-2 border-t border-outline-variant/50 font-mono text-[10px] text-on-surface-variant">
+                    <span>Último minuto: <strong className="text-white">{usage.rpm_current || 0}</strong> / {k.rpm_limit} req</span>
+                    <span>Tokens último minuto: <strong className="text-white">{formatNumber(usage.tpm_current)}</strong></span>
+                    <span>
+                      Bloqueos 429 hoy:{' '}
+                      <strong className={usage.rate_limited_count ? 'text-rose-300' : 'text-emerald-400'}>{usage.rate_limited_count || 0}</strong>
+                      {usage.requests ? ` de ${usage.requests} llamadas` : ''}
+                    </span>
+                    <span>Otros errores: <strong className="text-white">{usage.error_count || 0}</strong></span>
+                  </div>
                 </div>
 
-                {/* Modelos activos hoy y resultado de verificación en vivo */}
+                {k.limits?.last_block && (
+                  <div
+                    className={`px-3 py-2.5 rounded-lg border text-[11px] font-jakarta flex flex-col gap-1 ${
+                      k.limits.blocked_now ? 'bg-rose-500/10 border-rose-500/40 text-rose-100' : 'bg-amber-500/5 border-amber-500/30 text-on-surface'
+                    }`}
+                  >
+                    <span className="font-space font-semibold">
+                      {k.limits.blocked_now ? 'Bloqueada ahora' : 'Recuperada'} · último 429 a las {formatTimeLima(k.limits.last_block.at)} en {k.limits.last_block.model}
+                    </span>
+                    <span>
+                      {k.limits.last_block.message}
+                      {k.limits.last_block.kind !== 'unknown' ? ` — límite de ${RATE_LIMIT_KIND_LABELS[k.limits.last_block.kind]} del proveedor, no el tope configurado aquí.` : '.'}
+                    </span>
+                    <span className="font-mono text-[10px] text-on-surface-variant">
+                      {k.limits.blocked_now ? describeBlockReset(k.limits.last_block) : describeRecoveredBlock(k.limits.last_block)}
+                      {k.provider === 'gemini' && k.limits.last_block.kind === 'requests_per_day'
+                        ? ` · Las cuotas diarias de Gemini se reinician a medianoche del Pacífico (${formatLimaTime(k.limits.last_block.resets_at)} en Lima).`
+                        : ''}
+                    </span>
+                  </div>
+                )}
+
+                {k.models_today?.length > 0 ? (
+                  <div className="overflow-x-auto rounded-lg border border-outline-variant/60">
+                    <table className="w-full text-left font-mono text-[10px]">
+                      <thead className="bg-surface-container-low text-on-surface-variant uppercase">
+                        <tr>
+                          <th className="px-2.5 py-1.5">Modelo</th>
+                          <th className="px-2 py-1.5 text-right">Req</th>
+                          <th className="px-2 py-1.5 text-right">Tokens</th>
+                          <th className="px-2 py-1.5 text-right">429</th>
+                          <th className="px-2 py-1.5 text-right">Últ. min</th>
+                          <th className="px-2.5 py-1.5">Cuota informada</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-outline-variant/40 text-on-surface">
+                        {k.models_today.map((m) => (
+                          <tr key={m.model}>
+                            <td className="px-2.5 py-1.5 text-white whitespace-nowrap">{m.model}</td>
+                            <td className="px-2 py-1.5 text-right">{m.requests}</td>
+                            <td className="px-2 py-1.5 text-right">{formatNumber(m.tokens)}</td>
+                            <td className={`px-2 py-1.5 text-right ${m.rate_limited ? 'text-rose-300' : ''}`}>{m.rate_limited || 0}</td>
+                            <td className="px-2 py-1.5 text-right whitespace-nowrap">{m.rpm_current || 0} · {formatNumber(m.tpm_current)} tok</td>
+                            <td className="px-2.5 py-1.5 text-on-surface-variant">
+                              {m.observed_quota?.quota_value
+                                ? `${m.observed_quota.quota_value} ${RATE_LIMIT_KIND_LABELS[m.observed_quota.kind] || ''}${
+                                    m.observed_quota.resets_at && new Date(m.observed_quota.resets_at) > new Date()
+                                      ? ` · agotado hasta ${formatLimaTime(m.observed_quota.resets_at)}`
+                                      : ''
+                                  }`
+                                : '—'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : null}
+
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    {(k.models_today && k.models_today.length > 0 ? k.models_today : (k.configured_models || []).map((m) => ({ model: m, requests: 0 }))).map((m) => (
-                      <span
-                        key={m.model}
-                        className="px-2 py-0.5 rounded bg-surface-container-low border border-outline-variant font-mono text-[10px] text-on-surface"
-                      >
-                        {m.model}{m.requests > 0 ? ` · ${m.requests} req` : ''}
-                      </span>
-                    ))}
+                    {!k.models_today?.length &&
+                      (k.configured_models || []).map((m) => (
+                        <span key={m} className="px-2 py-0.5 rounded bg-surface-container-low border border-outline-variant font-mono text-[10px] text-on-surface">
+                          {m}
+                        </span>
+                      ))}
                   </div>
 
                   <button
@@ -535,6 +615,8 @@ export default function AdminApiUsageView({ currentUser, onNotify }) {
           })}
         </div>
       </div>
+
+      <UserUsageTable userLimits={usageData?.user_limits} />
 
       {/* Historial de Últimos 7 Días + Bitácora Reciente */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">

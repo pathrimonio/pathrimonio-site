@@ -136,6 +136,11 @@ export const GEMINI_FUNCTION_DECLARATIONS = [
         },
         name: { type: 'STRING', description: 'Nombre del rol/actor a registrar formalmente.' },
         category: { type: 'STRING', description: 'Categoría del rol (Operativo, Directivo, etc.).' },
+        kind: {
+          type: 'STRING',
+          enum: ['business', 'software_role'],
+          description: 'business = actor del negocio; software_role = rol de usuario del software (perfil de acceso).'
+        },
         permission_level: { type: 'STRING', description: 'Nivel de permiso del rol.' },
         interface_id: { type: 'STRING', description: 'ID de la interfaz destino para bind_data_to_interface.' },
         data_model_id: { type: 'STRING', description: 'ID del modelo de datos para fix o vinculación.' },
@@ -179,6 +184,125 @@ export const GEMINI_FUNCTION_DECLARATIONS = [
         memory_id: { type: 'STRING', description: 'forget_memory: id de la memoria' },
         project_id: { type: 'STRING' },
         pinned: { type: 'BOOLEAN', description: 'Fijar para que siempre esté en el contexto' }
+      },
+      required: ['operation']
+    }
+  },
+  {
+    name: 'change_risk_tool',
+    description:
+      'Riesgos de cambios del software. assess_change evalúa impacto (historias, pantallas, tablas, procesos, reglas, actores) y riesgos de un cambio propuesto SIN aplicarlo: úsalo cuando el usuario pregunte "qué pasa si…", "qué riesgos tiene…" o pida un cambio que no tiene herramienta directa (eliminar un rol, borrar o renombrar una columna o tabla, eliminar una interfaz, regla o proceso). confirm_change aplica un cambio que quedó en pending_confirmation, SOLO si el usuario lo confirmó explícitamente en su último mensaje. cancel_change lo descarta. list_decisions muestra la bitácora de decisiones.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        operation: { type: 'STRING', enum: ['assess_change', 'confirm_change', 'cancel_change', 'list_decisions'] },
+        change_type: {
+          type: 'STRING',
+          enum: [
+            'actor.create',
+            'actor.delete',
+            'actor.rename',
+            'actor.permissions',
+            'interface.bind_field',
+            'interface.delete',
+            'data.set_foreign_key',
+            'data.set_primary_key',
+            'data.deprecate_tables',
+            'data.drop_table',
+            'data.drop_column',
+            'data.rename',
+            'data.change_type',
+            'flow.delete',
+            'rule.change',
+            'rule.delete',
+            'story.delete',
+            'content.publish',
+            'other'
+          ],
+          description: 'Tipo del cambio propuesto (assess_change).'
+        },
+        target: { type: 'STRING', description: 'Nombre de la entidad: rol/actor, tabla, tabla.columna, título de interfaz, código o nombre de regla/proceso.' },
+        target_id: { type: 'STRING', description: 'Id exacto de la entidad si se conoce.' },
+        table_name: { type: 'STRING' },
+        attribute: { type: 'STRING' },
+        interface_id: { type: 'STRING' },
+        foreign_key: { type: 'STRING', description: 'Referencia tabla(columna) para data.set_foreign_key.' },
+        new_value: { type: 'STRING', description: 'Nuevo nombre, tipo o nivel de permiso propuesto.' },
+        description: { type: 'STRING', description: 'El cambio tal como lo pidió el usuario.' },
+        decision_id: { type: 'STRING', description: 'confirm_change/cancel_change: id de la decisión pendiente (si se omite, la más reciente).' },
+        status: { type: 'STRING', description: 'list_decisions: filtrar por estado.' },
+        project_id: { type: 'STRING' }
+      },
+      required: ['operation']
+    }
+  },
+  {
+    name: 'flows_tool',
+    description:
+      'Procesos de negocio (PN, cómo opera la empresa), flujos de software (FS, cómo lo resuelve el sistema) y reglas de negocio (RN) del proyecto. list_flows muestra lo existente y el catálogo de roles, pantallas y tablas; create_flow crea o refina un proceso o flujo con sus pasos; create_rule registra una regla; delete_flow elimina un proceso o flujo; move_flow lo mueve a otro proyecto (ambos quedan esperando confirmación del usuario).',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        operation: { type: 'STRING', enum: ['list_flows', 'create_flow', 'create_rule', 'delete_flow', 'move_flow'] },
+        project_id: { type: 'STRING', description: 'Proyecto donde está hoy el proceso o flujo.' },
+        flow: { type: 'STRING', description: 'delete_flow/move_flow: código del proceso o flujo (PN-003, FS-001). Usa el código: los nombres se repiten.' },
+        target_project_id: { type: 'STRING', description: 'move_flow: proyecto destino.' },
+        kind: { type: 'STRING', enum: ['business', 'software'], description: 'create_flow: business = proceso de negocio; software = flujo del sistema.' },
+        name: { type: 'STRING', description: 'Nombre del proceso, flujo o regla. Repetir un nombre existente lo actualiza.' },
+        objective: { type: 'STRING' },
+        module: { type: 'STRING', description: 'Módulo o área (Ventas, Caja, Inventario...).' },
+        trigger_event: { type: 'STRING', description: 'Qué dispara el flujo.' },
+        expected_outcome: { type: 'STRING', description: 'Resultado esperado al terminar.' },
+        owner: { type: 'STRING', description: 'Rol responsable (nombre exacto del catálogo).' },
+        implements: { type: 'STRING', description: 'Solo software: código o nombre del proceso de negocio que implementa.' },
+        steps: {
+          type: 'ARRAY',
+          description:
+            'Pasos en orden. Sin "next" cada paso sigue al siguiente de la lista. En una decisión pon next con cada rama, y en el último paso de cada rama pon next hacia donde continúa (si no, caería en la rama siguiente).',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              label: { type: 'STRING', description: 'Acción corta en infinitivo (Registrar pedido, Validar stock).' },
+              type: { type: 'STRING', enum: ['start', 'task', 'system', 'decision', 'end'], description: 'task = lo hace una persona; system = lo hace el software.' },
+              description: { type: 'STRING' },
+              actor: { type: 'STRING', description: 'Rol que ejecuta el paso (nombre del catálogo).' },
+              interface: { type: 'STRING', description: 'Pantalla donde ocurre (título del catálogo).' },
+              tables: { type: 'ARRAY', items: { type: 'STRING' }, description: 'Tablas que lee o escribe.' },
+              rules: { type: 'ARRAY', items: { type: 'STRING' }, description: 'Códigos o nombres de reglas que aplica.' },
+              next: {
+                type: 'ARRAY',
+                items: {
+                  type: 'OBJECT',
+                  properties: {
+                    step: { type: 'NUMBER', description: 'Número (1 = primero) del paso destino.' },
+                    label: { type: 'STRING', description: 'Condición de la rama (Sí, No, Stock insuficiente...).' }
+                  }
+                }
+              }
+            }
+          }
+        },
+        statement: { type: 'STRING', description: 'create_rule: enunciado verificable de la regla.' },
+        category: { type: 'STRING', enum: ['validation', 'calculation', 'permission', 'constraint', 'policy', 'automation'] },
+        source: { type: 'STRING', description: 'create_rule: de dónde sale la regla (normativa, gerencia, código...).' }
+      },
+      required: ['operation']
+    }
+  },
+  {
+    name: 'local_repo_tool',
+    description:
+      'Lee el código real de los proyectos de software en el equipo del usuario (solo con el portal en localhost): estructura de carpetas, contenido de archivos y búsqueda de texto. Solo lectura; nunca devuelve secretos.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        operation: { type: 'STRING', enum: ['list_repos', 'list_tree', 'read_file', 'search_code'] },
+        project_id: { type: 'STRING', description: 'Proyecto cuyo repositorio se lee (por defecto el proyecto activo).' },
+        path: { type: 'STRING', description: 'Ruta relativa a la raíz del repositorio (carpeta para list_tree/search_code, archivo para read_file).' },
+        depth: { type: 'NUMBER', description: 'list_tree: niveles de carpetas (1-3).' },
+        query: { type: 'STRING', description: 'search_code: texto a buscar (nombre de función, componente, tabla, ruta...).' },
+        start_line: { type: 'NUMBER', description: 'read_file: primera línea (para archivos largos).' },
+        end_line: { type: 'NUMBER', description: 'read_file: última línea.' }
       },
       required: ['operation']
     }
