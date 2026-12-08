@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { buildBacklogColumns, readStoryView, rememberStoryView } from '../../lib/portal/portalNavigation';
 
 export default function StoryFeed({ 
   stories, 
@@ -11,7 +12,11 @@ export default function StoryFeed({
   setSearchQuery,
   onOpenCreateModal
 }) {
-  const [viewMode, setViewMode] = useState('cards'); // 'cards' | 'compact'
+  const [viewMode, setViewModeState] = useState(readStoryView);
+  const setViewMode = (mode) => {
+    setViewModeState(mode);
+    rememberStoryView(mode);
+  };
   const [sortBy, setSortBy] = useState('priority'); // 'priority' | 'id'
   const [expandedCriteria, setExpandedCriteria] = useState({});
 
@@ -95,6 +100,14 @@ export default function StoryFeed({
             >
               <span className="material-symbols-outlined text-[16px]">table_rows</span>
             </button>
+            <button
+              onClick={() => setViewMode('backlog')}
+              className={`p-1.5 rounded-lg transition-colors ${viewMode === 'backlog' ? 'bg-surface-container-high text-primary' : 'text-on-surface-variant hover:text-white'}`}
+              title="Backlog por prioridad"
+              aria-label="Backlog por prioridad"
+            >
+              <span className="material-symbols-outlined text-[16px]">view_kanban</span>
+            </button>
           </div>
 
           {/* Nueva Historia Button */}
@@ -127,6 +140,8 @@ export default function StoryFeed({
             </button>
           )}
         </div>
+      ) : viewMode === 'backlog' ? (
+        <BacklogBoard stories={sortedStories} onEditStory={onEditStory} />
       ) : viewMode === 'compact' ? (
         /* Compact Table View */
         <div className="bg-surface-container-low border border-outline-variant rounded-lg overflow-x-auto">
@@ -424,6 +439,57 @@ export default function StoryFeed({
         </button>
       </div>
 
+    </div>
+  );
+}
+
+const PRIORITY_TONE = {
+  Bloqueante: 'text-error',
+  Alta: 'text-primary',
+  Media: 'text-white',
+  Baja: 'text-on-surface-variant',
+  'Sin prioridad': 'text-on-surface-variant'
+};
+
+function BacklogBoard({ stories, onEditStory }) {
+  const columns = buildBacklogColumns(stories);
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5">
+      {columns.map(({ priority, stories: items }) => (
+        <section
+          key={priority}
+          aria-label={`Prioridad ${priority}`}
+          className="bg-surface-container-low border border-outline-variant rounded-lg p-3 flex flex-col gap-2 min-w-0"
+        >
+          <header className="flex items-center justify-between border-b border-outline-variant pb-2">
+            <span className={`font-space text-xs font-bold uppercase ${PRIORITY_TONE[priority] || 'text-white'}`}>{priority}</span>
+            <span className="px-2 py-0.5 rounded bg-surface-container-high text-on-surface-variant font-mono text-[10px]">{items.length}</span>
+          </header>
+          {items.length === 0 ? (
+            <p className="font-jakarta text-[11px] text-on-surface-variant py-2">Sin historias.</p>
+          ) : (
+            items.map((story) => {
+              const criteria = story.criteria || [];
+              const done = criteria.filter((c) => c.checked).length;
+              return (
+                <button
+                  key={story.id}
+                  type="button"
+                  onClick={() => onEditStory(story)}
+                  className="text-left p-2.5 rounded bg-surface-container border border-outline-variant/60 hover:border-primary/50 transition-colors flex flex-col gap-1 text-xs min-w-0"
+                >
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-primary font-mono font-bold">{story.id}</span>
+                    <span className="font-mono text-[10px] text-on-surface-variant">{done}/{criteria.length} DoD</span>
+                  </span>
+                  <span className="text-white font-medium line-clamp-2">{story.action || `Como ${story.role}`}</span>
+                  <span className="text-[10px] text-on-surface-variant truncate">{story.module}</span>
+                </button>
+              );
+            })
+          )}
+        </section>
+      ))}
     </div>
   );
 }

@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import ProjectSelector from './ProjectSelector';
+import { groupNavItems, readOpenNavGroups, rememberOpenNavGroups } from '../../lib/portal/portalNavigation';
 import { getRoleDefinition, normalizeRoleCode } from '../../auth/permissionsConfig';
 import { MENU_WIDTH, useMediaQuery } from './usePortalLayout';
 import { FORMALIA_ENABLED } from '../../config/siteConfig';
@@ -24,31 +25,38 @@ export default function Sidebar({
   const isDesktop = useMediaQuery('(min-width: 1024px)');
   const compact = collapsed && isDesktop;
 
+  const [openGroups, setOpenGroups] = useState(readOpenNavGroups);
+  const toggleGroup = (groupId) => {
+    setOpenGroups((prev) => {
+      const next = { ...prev, [groupId]: !prev[groupId] };
+      rememberOpenNavGroups(next);
+      return next;
+    });
+  };
+
+  // Solo los contadores que piden una acción llevan insignia; las etiquetas fijas por módulo eran ruido.
   const allNavItems = [
-    { id: 'actors', label: 'Actores & Roles', icon: 'badge', badge: 'ROL' },
-    { id: 'stories', label: 'Historias de Usuario', icon: 'view_kanban', badge: 'US' },
-    { id: 'interfaces', label: 'Interfaces de Software', icon: 'devices', badge: 'UI/UX' },
-    { id: 'flows', label: 'Procesos y Flujos', icon: 'schema', badge: 'BPM' },
-    ...(FORMALIA_ENABLED ? [{ id: 'formalia', label: 'FORMALIA (Flujos → HUs)', icon: 'auto_awesome', badge: 'IA' }] : []),
-    { id: 'pathcom', label: 'Pathcom & Market', icon: 'route', badge: 'OPS' },
-    { id: 'inbox', label: 'Buzón de Proyecto', icon: 'inbox', badge: 'FEED' },
-    { id: 'agentTasks', label: 'Tareas para Agentes', icon: 'smart_toy', badge: 'AGENT' },
-    { id: 'implementationStatus', label: 'Estado & Diffs Web', icon: 'rocket_launch', badge: 'DIFF' },
-    { id: 'partnerPanel', label: 'Panel de Socio', icon: 'workspace_premium', badge: 'SOCIO' },
-    { id: 'presalesReview', label: 'Preventa & Cotizaciones', icon: 'assignment_turned_in', badge: 'TECH' },
+    { id: 'actors', label: 'Actores & Roles', icon: 'badge' },
+    { id: 'stories', label: 'Historias de Usuario', icon: 'view_kanban' },
+    { id: 'interfaces', label: 'Interfaces de Software', icon: 'devices' },
+    { id: 'flows', label: 'Procesos y Flujos', icon: 'schema' },
+    ...(FORMALIA_ENABLED ? [{ id: 'formalia', label: 'FORMALIA (Flujos → HUs)', icon: 'auto_awesome' }] : []),
+    { id: 'pathcom', label: 'Pathcom & Market', icon: 'route' },
+    { id: 'inbox', label: 'Buzón de Proyecto', icon: 'inbox' },
+    { id: 'agentTasks', label: 'Tareas para Agentes', icon: 'smart_toy' },
+    { id: 'implementationStatus', label: 'Estado & Diffs Web', icon: 'rocket_launch' },
+    { id: 'partnerPanel', label: 'Panel de Socio', icon: 'workspace_premium' },
+    { id: 'presalesReview', label: 'Preventa & Cotizaciones', icon: 'assignment_turned_in' },
     {
       id: 'projectsManager',
       label: 'Manejo de Proyectos',
       icon: 'deployed_code_update',
-      badge: outdatedProjectsCount > 0 ? `${outdatedProjectsCount}` : 'SYNC'
+      badge: outdatedProjectsCount > 0 ? `${outdatedProjectsCount}` : null
     },
-    { id: 'architecture', label: 'Arquitectura de Software', icon: 'account_tree', badge: 'ARCH' },
-    { id: 'dataModel', label: 'Arquitectura de Datos', icon: 'database', badge: 'DB' },
-    { id: 'files', label: 'Archivos & Manifiestos', icon: 'folder_open', badge: 'FILES' },
-    { id: 'backlog', label: 'Backlog', icon: 'format_list_bulleted' },
-    { id: 'sprints', label: 'Sprints & Ciclos', icon: 'timelapse' },
-    { id: 'docs', label: 'Docs de Arquitectura', icon: 'article', badge: 'DOCS' },
-    { id: 'settings', label: 'Administración & RBAC', icon: 'admin_panel_settings', badge: 'ADMIN' }
+    { id: 'architecture', label: 'Arquitectura de Software', icon: 'account_tree' },
+    { id: 'dataModel', label: 'Arquitectura de Datos', icon: 'database' },
+    { id: 'files', label: 'Archivos & Manifiestos', icon: 'folder_open' },
+    { id: 'settings', label: 'Administración & RBAC', icon: 'admin_panel_settings' }
   ];
 
   // Restricción estricta según el rol y matriz de permisos
@@ -58,8 +66,7 @@ export default function Sidebar({
   const allowedTabs = roleConfig?.allowedTabs || ['actors', 'stories', 'interfaces', 'formalia', 'implementationStatus'];
 
   const navItems = allNavItems.filter(item => allowedTabs.includes(item.id));
-  const projectsManagerItem = navItems.find(item => item.id === 'projectsManager');
-  const mainNavItems = navItems.filter(item => item.id !== 'projectsManager');
+  const navGroups = groupNavItems(navItems);
   const activeProject = projects.find((p) => p.id === activeProjectId);
 
   const renderNavItem = (item) => {
@@ -114,15 +121,60 @@ export default function Sidebar({
           <span className="truncate">{item.label}</span>
         </div>
         {item.badge && (
-          <span className={`px-1.5 py-0.2 rounded font-mono text-[9px] uppercase tracking-wider ${
-            isActive
-              ? 'bg-primary/20 text-primary border border-primary/40 font-bold'
-              : 'bg-surface-container-high text-on-surface-variant'
-          }`}>
+          <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-on-primary font-mono text-[10px] font-bold leading-[18px] text-center">
             {item.badge}
           </span>
         )}
       </button>
+    );
+  };
+
+  const renderNavGroup = (group, index) => {
+    if (compact) {
+      return (
+        <div key={group.id} className={`flex flex-col gap-y-1 ${index > 0 ? 'pt-2 mt-1 border-t border-outline-variant/50' : ''}`}>
+          {group.items.map(renderNavItem)}
+        </div>
+      );
+    }
+
+    const containsActive = group.items.some((item) => item.id === activeTab);
+    const isOpen = !group.collapsible || containsActive || Boolean(openGroups[group.id]);
+    const pendingCount = group.items.reduce((sum, item) => sum + (Number(item.badge) || 0), 0);
+    const headingId = `nav-group-${group.id}`;
+    const heading = (
+      <span id={headingId} className="font-space text-[10px] uppercase tracking-[0.14em] text-on-surface-variant/80">
+        {group.label}
+      </span>
+    );
+
+    return (
+      <div key={group.id} role="group" aria-labelledby={headingId} className={`flex flex-col gap-y-1 ${index > 0 ? 'pt-3' : ''}`}>
+        {group.collapsible ? (
+          <button
+            type="button"
+            onClick={() => toggleGroup(group.id)}
+            disabled={containsActive}
+            aria-expanded={isOpen}
+            className="flex items-center justify-between px-3 py-1 rounded hover:bg-surface-container-low disabled:hover:bg-transparent transition-colors"
+          >
+            {heading}
+            <span className="flex items-center gap-1.5">
+              {!isOpen && pendingCount > 0 && (
+                <span className="min-w-[16px] h-[16px] px-1 rounded-full bg-primary text-on-primary font-mono text-[9px] font-bold leading-[16px] text-center">
+                  {pendingCount}
+                </span>
+              )}
+              {!containsActive && (
+                <span className="material-symbols-outlined text-[16px] text-on-surface-variant">{isOpen ? 'expand_less' : 'expand_more'}</span>
+              )}
+            </span>
+          </button>
+        ) : (
+          <div className="px-3 py-1">{heading}</div>
+        )}
+        {isOpen && group.items.map(renderNavItem)}
+      </div>
     );
   };
 
@@ -191,12 +243,6 @@ export default function Sidebar({
             </div>
           )}
 
-          {projectsManagerItem && (
-            <div className="pt-0.5">
-              {renderNavItem(projectsManagerItem)}
-            </div>
-          )}
-
           {/* Project Switcher Selector */}
           {compact ? (
             <button
@@ -232,8 +278,8 @@ export default function Sidebar({
               </span>
             </div>
           )}
-          <nav className="flex flex-col gap-y-1 pt-1" aria-label="Módulos del portal">
-            {mainNavItems.map(renderNavItem)}
+          <nav className="flex flex-col pt-1" aria-label="Módulos del portal">
+            {navGroups.map(renderNavGroup)}
           </nav>
         </div>
 

@@ -92,12 +92,12 @@ import TreeFileDetailModal from './components/portal/TreeFileDetailModal';
 import SoftwareArchitectureView from './components/portal/SoftwareArchitectureView';
 import NewProjectModal from './components/portal/NewProjectModal';
 import InviteProjectMemberModal from './components/portal/InviteProjectMemberModal';
-import { BacklogView, SprintsView, DocsView, SettingsView } from './components/portal/ExtraViews';
 import FormalIAPortalView from './components/portal/FormalIAPortalView';
 import PathcomConsole from './components/pathcom/PathcomConsole';
 import PathcomChatWidget from './components/pathcom/PathcomChatWidget';
 import { fetchPublishedSiteProjects } from './services/pathcomService';
 import { WORKSPACE_CHANGED_EVENT } from './lib/pathcom/workspaceChanges';
+import { resolveRetiredTab, rememberStoryView } from './lib/portal/portalNavigation';
 import AdminUsersView from './components/portal/AdminUsersView';
 import ImplementationTrackerView from './components/portal/ImplementationTrackerView';
 import PartnerDashboardView from './components/portal/PartnerDashboardView';
@@ -710,6 +710,11 @@ function AppContent({ initialPath = '/' }) {
   // Enlaces y sesiones antiguas aún abren la pestaña de Formalia: sus procesos viven ahora en Procesos y Flujos.
   useEffect(() => {
     if (!FORMALIA_ENABLED && activePortalTab === 'formalia') setActivePortalTab('flows');
+    const retired = resolveRetiredTab(activePortalTab);
+    if (retired) {
+      if (retired.storyView) rememberStoryView(retired.storyView);
+      setActivePortalTab(retired.tab);
+    }
   }, [activePortalTab]);
 
   useEffect(() => {
@@ -721,7 +726,7 @@ function AppContent({ initialPath = '/' }) {
 
   // Restricción estricta de navegación según rol RBAC
   useEffect(() => {
-    if (currentView === 'portal' && currentUser) {
+    if (currentView === 'portal' && currentUser && !resolveRetiredTab(activePortalTab)) {
       const userRole = currentUser.role || 'Usuario Registrado';
       const isAllowed = isTabAllowedForRole(userRole, activePortalTab, roleDefinitions);
       if (!isAllowed) {
@@ -3429,9 +3434,6 @@ function AppContent({ initialPath = '/' }) {
                       />
                     </div>
                   )}
-                  {activePortalTab === 'backlog'   && <BacklogView stories={projectStories} />}
-                  {activePortalTab === 'sprints'   && <SprintsView />}
-                  {activePortalTab === 'docs'      && <DocsView />}
                   {activePortalTab === 'settings'  && (
                     <AdminUsersView
                       currentUser={currentUser}

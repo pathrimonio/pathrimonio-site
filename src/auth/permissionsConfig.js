@@ -19,9 +19,6 @@ export const SYSTEM_MODULES = [
   { id: 'architecture', label: 'Arquitectura de Software', icon: 'account_tree', badge: 'ARCH', desc: 'Capas Clean/Hexagonal, contratos abstractos y síntesis con archify' },
   { id: 'dataModel', label: 'Arquitectura de Datos', icon: 'database', badge: 'DB', desc: 'Tablas relacionales, DER y esquemas de arquitectura' },
   { id: 'files', label: 'Archivos & Manifiestos', icon: 'folder_open', badge: 'FILES', desc: 'Entregables, árboles AST y métodos abstractos' },
-  { id: 'backlog', label: 'Backlog', icon: 'format_list_bulleted', badge: 'PLAN', desc: 'Priorización consolidada de historias' },
-  { id: 'sprints', label: 'Sprints & Ciclos', icon: 'timelapse', badge: 'AGILE', desc: 'Métricas de velocidad y cadencia de desarrollo' },
-  { id: 'docs', label: 'Docs de Arquitectura', icon: 'article', badge: 'DOCS', desc: 'Estándares de arquitectura, manifiestos y guías técnicas' },
   { id: 'settings', label: 'Administración Pathrimonio', icon: 'admin_panel_settings', badge: 'ADMIN', desc: 'Tarifas pricing-config, referidos, impacto comunitario, usuarios y auditoría' }
 ];
 
@@ -114,8 +111,7 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     avatarBg: 'bg-primary',
     allowedTabs: [
       'actors', 'stories', 'interfaces', 'flows', 'formalia', 'pathcom', 'inbox', 'agentTasks', 'implementationStatus',
-      'partnerPanel', 'presalesReview', 'projectsManager', 'architecture', 'dataModel', 'files',
-      'backlog', 'sprints', 'docs', 'settings'
+      'partnerPanel', 'presalesReview', 'projectsManager', 'architecture', 'dataModel', 'files', 'settings'
     ],
     actions: {
       canCreateRoles: true,
@@ -147,7 +143,7 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     avatarBg: 'bg-cyan-600',
     allowedTabs: [
       'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'flows', 'formalia', 'pathcom', 'inbox', 'agentTasks',
-      'architecture', 'dataModel', 'files', 'backlog', 'sprints', 'docs'
+      'architecture', 'dataModel', 'files'
     ],
     actions: {
       canCreateRoles: true,
@@ -234,7 +230,7 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     avatarBg: 'bg-purple-500',
     allowedTabs: [
       'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'flows', 'formalia', 'pathcom', 'inbox', 'agentTasks',
-      'architecture', 'dataModel', 'files', 'backlog', 'sprints', 'docs'
+      'architecture', 'dataModel', 'files'
     ],
     actions: {
       canCreateRoles: true,
@@ -266,7 +262,7 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     avatarBg: 'bg-blue-500',
     allowedTabs: [
       'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'flows', 'formalia', 'pathcom', 'inbox',
-      'architecture', 'dataModel', 'files', 'backlog', 'sprints', 'docs'
+      'architecture', 'dataModel', 'files'
     ],
     actions: {
       canCreateRoles: true,
@@ -298,7 +294,7 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     avatarBg: 'bg-teal-500',
     allowedTabs: [
       'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'flows', 'formalia', 'inbox',
-      'architecture', 'files', 'docs'
+      'architecture', 'files'
     ],
     actions: {
       canCreateRoles: false,
@@ -372,6 +368,7 @@ export function getRoleDefinition(role, roleDefinitions) {
 // Las definiciones guardadas reemplazan allowedTabs por completo: sin esto, un módulo nuevo nunca
 // aparecería a quien ya personalizó roles. seenTabs distingue "módulo nuevo" de "módulo quitado a propósito".
 const MODULES_ADDED_AFTER_SEEN_TRACKING = ['flows', 'agentTasks'];
+const SYSTEM_MODULE_IDS = new Set(SYSTEM_MODULES.map((m) => m.id));
 const TABS_KNOWN_BEFORE_SEEN_TRACKING = SYSTEM_MODULES.map((m) => m.id).filter((id) => !MODULES_ADDED_AFTER_SEEN_TRACKING.includes(id));
 
 export function loadRoleDefinitions() {
@@ -388,8 +385,9 @@ export function loadRoleDefinitions() {
         merged[roleKey] = {
           ...defaultRole,
           ...parsedRole,
+          // Las vistas retiradas del portal siguen en roles guardados antes de retirarlas.
           allowedTabs: Array.isArray(parsedRole.allowedTabs)
-            ? Array.from(new Set([...parsedRole.allowedTabs, ...unseenDefaultTabs]))
+            ? Array.from(new Set([...parsedRole.allowedTabs, ...unseenDefaultTabs])).filter((tab) => SYSTEM_MODULE_IDS.has(tab))
             : (defaultRole.allowedTabs || []),
           seenTabs: SYSTEM_MODULES.map((m) => m.id),
           actions: {
