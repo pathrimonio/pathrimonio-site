@@ -17,7 +17,7 @@ import { assessToolCall, listDecisions, saveDecision } from '../../src/lib/pathc
 import { buildDecisionRecord } from '../../src/lib/pathcom/risk/changeRisk.js';
 import { sumTurnUsage, summarizePathcomUsage } from '../../src/lib/pathcom/usage.js';
 import { createLocalRepoReader, isLocalRepoAccessAllowed } from '../_lib/localRepoFiles.js';
-import { listRepoDocs, readRepoDoc } from '../_lib/repoDocs.js';
+import { hasDocsDir, listRepoDocs, readRepoDoc } from '../_lib/repoDocs.js';
 import { buildChatTurnMessages, normalizeChatProjectId, pickTurnHistory, sanitizeClientHistory } from '../../src/lib/pathcom/chatHistory.js';
 
 function resolveRouteAction(req) {
@@ -412,7 +412,9 @@ export default async function handler(req, res) {
     res.setHeader('Cache-Control', 'no-store');
     const root = process.cwd();
     const requested = req.query?.path;
-    if (!requested) return res.status(200).json({ project_id: 'pathrimonio-site', docs: listRepoDocs(root) });
+    if (!requested) {
+      return res.status(200).json({ project_id: 'pathrimonio-site', docs_dir_present: hasDocsDir(root), docs: listRepoDocs(root) });
+    }
     const doc = readRepoDoc(root, requested);
     if (!doc) return res.status(404).json({ error: 'Ese documento no está en docs/.' });
     return res.status(200).json({ project_id: 'pathrimonio-site', doc });

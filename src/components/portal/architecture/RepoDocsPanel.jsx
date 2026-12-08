@@ -31,6 +31,7 @@ function EmptyState({ icon = 'description', children }) {
 
 function SiteDocs() {
   const [docs, setDocs] = useState([]);
+  const [docsDirPresent, setDocsDirPresent] = useState(true);
   const [listError, setListError] = useState(null);
   const [loading, setLoading] = useState(true);
   const [selectedPath, setSelectedPath] = useState('');
@@ -44,6 +45,7 @@ function SiteDocs() {
     fetchRepoDocs().then((res) => {
       if (cancelled) return;
       setDocs(res.docs);
+      setDocsDirPresent(res.docsDirPresent !== false);
       setListError(res.error ? res : null);
       setSelectedPath((prev) => prev || res.docs[0]?.path || '');
       setLoading(false);
@@ -76,6 +78,10 @@ function SiteDocs() {
       ? 'La documentación interna es solo para colaboradores y administradores con sesión iniciada.'
       : `No se pudo leer docs/: ${listError.error}. En desarrollo local con vite la API no corre; se ve en el sitio desplegado o con vercel dev.`;
     return <EmptyState icon="lock">{message}</EmptyState>;
+  }
+
+  if (!docsDirPresent) {
+    return <EmptyState icon="cloud_off">La carpeta docs/ no viaja con este despliegue (está excluida en .vercelignore), así que aquí no hay documentos que leer.</EmptyState>;
   }
 
   if (docs.length === 0) return <EmptyState>Este repositorio no tiene documentos Markdown en docs/.</EmptyState>;

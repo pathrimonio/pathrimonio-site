@@ -650,7 +650,7 @@ export async function forgetPathcomMemory(currentUser, memoryId) {
 export async function fetchRepoDocs() {
   try {
     const res = await apiFetchJson('/api/v1/pathcom/docs', { method: 'GET' });
-    return { docs: res.docs || [] };
+    return { docs: res.docs || [], docsDirPresent: res.docs_dir_present !== false };
   } catch (err) {
     return { docs: [], error: err?.message || 'No se pudo leer docs/.', status: err?.status || null };
   }

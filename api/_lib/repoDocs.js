@@ -27,6 +27,8 @@ function walkMarkdown(dir, root, out) {
   }
 }
 
+export const hasDocsDir = (root) => existsSync(join(root, DOCS_DIR));
+
 /** Documentos Markdown de docs/ con su título, tamaño y fecha; sin contenido. */
 export function listRepoDocs(root) {
   const docsRoot = join(root, DOCS_DIR);
