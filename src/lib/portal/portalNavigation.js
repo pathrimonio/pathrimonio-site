@@ -1,8 +1,8 @@
 export const NAV_GROUPS = [
-  { id: 'work', label: 'Trabajo', items: ['pathcom', 'agentTasks', 'inbox'] },
+  { id: 'work', label: 'Trabajo', items: ['pathcom', 'agentTasks', 'activity'] },
   { id: 'spec', label: 'Especificación', items: ['flows', 'stories', 'interfaces', 'actors', 'dataModel', 'formalia'] },
   { id: 'code', label: 'Código', items: ['files', 'architecture'] },
-  { id: 'clients', label: 'Clientes & Socios', items: ['implementationStatus', 'presalesReview', 'partnerPanel'], collapsible: true },
+  { id: 'clients', label: 'Comercial', items: ['implementationStatus', 'presalesReview', 'partnerPanel'], collapsible: true },
   { id: 'admin', label: 'Administración', items: ['projectsManager', 'settings'], collapsible: true }
 ];
 
@@ -11,7 +11,8 @@ export const NAV_GROUPS = [
 export const RETIRED_TABS = {
   backlog: { tab: 'stories', storyView: 'backlog' },
   sprints: { tab: 'stories', storyView: 'backlog' },
-  docs: { tab: 'architecture' }
+  docs: { tab: 'architecture' },
+  inbox: { tab: 'activity', activityView: 'inbox' }
 };
 
 export const resolveRetiredTab = (tabId) => RETIRED_TABS[tabId] || null;
@@ -84,4 +85,13 @@ export function buildBacklogColumns(stories = []) {
   const unprioritized = stories.filter((s) => !STORY_PRIORITY_COLUMNS.includes(s.priority)).sort(byPendingThenId);
   if (unprioritized.length) columns.push({ priority: 'Sin prioridad', stories: unprioritized });
   return columns;
+}
+
+// Preventa y Estado & Diffs solo muestran solicitudes que nacen en Formalia: con Formalia en pausa
+// y sin solicitudes previas son pantallas vacías.
+export const FORMALIA_DEPENDENT_TABS = ['implementationStatus', 'presalesReview'];
+
+export function dropDormantTabs(items, { formaliaEnabled = true, implementationRequestCount = 0 } = {}) {
+  if (formaliaEnabled || implementationRequestCount > 0) return items;
+  return items.filter((item) => !FORMALIA_DEPENDENT_TABS.includes(item.id));
 }

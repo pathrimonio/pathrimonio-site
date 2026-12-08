@@ -10,7 +10,7 @@ export const SYSTEM_MODULES = [
   { id: 'flows', label: 'Procesos & Flujos', icon: 'schema', badge: 'BPM', desc: 'Procesos de negocio, flujos de software y reglas de negocio con trazabilidad' },
   { id: 'formalia', label: 'FORMALIA (Flujos → HUs)', icon: 'auto_awesome', badge: 'IA', desc: 'Workspaces, lienzos permanentes, chats y solución web' },
   { id: 'pathcom', label: 'Pathcom & Market', icon: 'route', badge: 'OPS', desc: 'Consola Pathcom, registros cronológicos, Pathrimonio Market y aprobaciones' },
-  { id: 'inbox', label: 'Buzón de Proyecto', icon: 'inbox', badge: 'FEED', desc: 'Reportes de errores y sugerencias de usuarios por cada proyecto en desarrollo' },
+  { id: 'activity', label: 'Actividad', icon: 'timeline', badge: 'FEED', desc: 'Buzón de reportes y sugerencias, avances con hora y bitácora de agentes/MCP por proyecto' },
   { id: 'agentTasks', label: 'Tareas para Agentes', icon: 'smart_toy', badge: 'AGENT', desc: 'Despacho de tareas con contexto SDD y riesgo a los agentes de desarrollo (Claude Code vía MCP)' },
   { id: 'implementationStatus', label: 'Estado de Solicitud & Diff', icon: 'fact_check', badge: 'SOL', desc: 'Seguimiento de revisión, pago, desarrollo y cambios post-envío' },
   { id: 'partnerPanel', label: 'Panel de Socio', icon: 'workspace_premium', badge: 'SOCIO', desc: 'Código de referido, Billetera de Créditos, proyectos, talleres y Pathway' },
@@ -110,7 +110,7 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     badgeColor: 'bg-primary/20 text-primary border-primary/40',
     avatarBg: 'bg-primary',
     allowedTabs: [
-      'actors', 'stories', 'interfaces', 'flows', 'formalia', 'pathcom', 'inbox', 'agentTasks', 'implementationStatus',
+      'actors', 'stories', 'interfaces', 'flows', 'formalia', 'pathcom', 'activity', 'agentTasks', 'implementationStatus',
       'partnerPanel', 'presalesReview', 'projectsManager', 'architecture', 'dataModel', 'files', 'settings'
     ],
     actions: {
@@ -142,7 +142,7 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     badgeColor: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40',
     avatarBg: 'bg-cyan-600',
     allowedTabs: [
-      'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'flows', 'formalia', 'pathcom', 'inbox', 'agentTasks',
+      'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'flows', 'formalia', 'pathcom', 'activity', 'agentTasks',
       'architecture', 'dataModel', 'files'
     ],
     actions: {
@@ -173,7 +173,7 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     color: 'text-emerald-400',
     badgeColor: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
     avatarBg: 'bg-emerald-600',
-    allowedTabs: ['actors', 'stories', 'interfaces', 'flows', 'formalia', 'pathcom', 'inbox', 'implementationStatus', 'partnerPanel'],
+    allowedTabs: ['actors', 'stories', 'interfaces', 'flows', 'formalia', 'pathcom', 'activity', 'implementationStatus', 'partnerPanel'],
     actions: {
       canCreateRoles: true,
       canCreateStories: true,
@@ -200,7 +200,7 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     color: 'text-amber-400',
     badgeColor: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
     avatarBg: 'bg-amber-600',
-    allowedTabs: ['actors', 'stories', 'interfaces', 'flows', 'formalia', 'pathcom', 'inbox', 'implementationStatus'],
+    allowedTabs: ['actors', 'stories', 'interfaces', 'flows', 'formalia', 'pathcom', 'activity', 'implementationStatus'],
     actions: {
       canCreateRoles: true,
       canCreateStories: true,
@@ -229,7 +229,7 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     badgeColor: 'bg-purple-500/20 text-purple-300 border-purple-500/40',
     avatarBg: 'bg-purple-500',
     allowedTabs: [
-      'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'flows', 'formalia', 'pathcom', 'inbox', 'agentTasks',
+      'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'flows', 'formalia', 'pathcom', 'activity', 'agentTasks',
       'architecture', 'dataModel', 'files'
     ],
     actions: {
@@ -261,7 +261,7 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     badgeColor: 'bg-blue-500/20 text-blue-300 border-blue-500/40',
     avatarBg: 'bg-blue-500',
     allowedTabs: [
-      'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'flows', 'formalia', 'pathcom', 'inbox',
+      'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'flows', 'formalia', 'pathcom', 'activity',
       'architecture', 'dataModel', 'files'
     ],
     actions: {
@@ -293,7 +293,7 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     badgeColor: 'bg-teal-500/20 text-teal-300 border-teal-500/40',
     avatarBg: 'bg-teal-500',
     allowedTabs: [
-      'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'flows', 'formalia', 'inbox',
+      'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'flows', 'formalia', 'activity',
       'architecture', 'files'
     ],
     actions: {
@@ -369,6 +369,9 @@ export function getRoleDefinition(role, roleDefinitions) {
 // aparecería a quien ya personalizó roles. seenTabs distingue "módulo nuevo" de "módulo quitado a propósito".
 const MODULES_ADDED_AFTER_SEEN_TRACKING = ['flows', 'agentTasks'];
 const SYSTEM_MODULE_IDS = new Set(SYSTEM_MODULES.map((m) => m.id));
+// El Buzón pasó a ser parte de Actividad: quien tenía (o había quitado) el Buzón conserva esa decisión.
+const MERGED_TABS = { inbox: 'activity' };
+const renameMergedTab = (tab) => MERGED_TABS[tab] || tab;
 const TABS_KNOWN_BEFORE_SEEN_TRACKING = SYSTEM_MODULES.map((m) => m.id).filter((id) => !MODULES_ADDED_AFTER_SEEN_TRACKING.includes(id));
 
 export function loadRoleDefinitions() {
@@ -380,14 +383,15 @@ export function loadRoleDefinitions() {
       Object.keys(parsed).forEach(roleKey => {
         const defaultRole = DEFAULT_ROLE_DEFINITIONS[roleKey] || {};
         const parsedRole = parsed[roleKey] || {};
-        const seenTabs = Array.isArray(parsedRole.seenTabs) ? parsedRole.seenTabs : TABS_KNOWN_BEFORE_SEEN_TRACKING;
+        const seenTabs = Array.isArray(parsedRole.seenTabs) ? parsedRole.seenTabs.map(renameMergedTab) : TABS_KNOWN_BEFORE_SEEN_TRACKING;
+        const storedTabs = Array.isArray(parsedRole.allowedTabs) ? parsedRole.allowedTabs.map(renameMergedTab) : null;
         const unseenDefaultTabs = (defaultRole.allowedTabs || []).filter((tab) => !seenTabs.includes(tab));
         merged[roleKey] = {
           ...defaultRole,
           ...parsedRole,
           // Las vistas retiradas del portal siguen en roles guardados antes de retirarlas.
-          allowedTabs: Array.isArray(parsedRole.allowedTabs)
-            ? Array.from(new Set([...parsedRole.allowedTabs, ...unseenDefaultTabs])).filter((tab) => SYSTEM_MODULE_IDS.has(tab))
+          allowedTabs: storedTabs
+            ? Array.from(new Set([...storedTabs, ...unseenDefaultTabs])).filter((tab) => SYSTEM_MODULE_IDS.has(tab))
             : (defaultRole.allowedTabs || []),
           seenTabs: SYSTEM_MODULES.map((m) => m.id),
           actions: {

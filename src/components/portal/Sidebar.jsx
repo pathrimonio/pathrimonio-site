@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import ProjectSelector from './ProjectSelector';
-import { groupNavItems, readOpenNavGroups, rememberOpenNavGroups } from '../../lib/portal/portalNavigation';
+import { dropDormantTabs, groupNavItems, readOpenNavGroups, rememberOpenNavGroups } from '../../lib/portal/portalNavigation';
 import { getRoleDefinition, normalizeRoleCode } from '../../auth/permissionsConfig';
 import { MENU_WIDTH, useMediaQuery } from './usePortalLayout';
 import { FORMALIA_ENABLED } from '../../config/siteConfig';
@@ -18,6 +18,7 @@ export default function Sidebar({
   currentUser,
   roleDefinitions,
   outdatedProjectsCount = 0,
+  implementationRequestCount = 0,
   collapsed = false,
   onToggleCollapsed
 }) {
@@ -42,7 +43,7 @@ export default function Sidebar({
     { id: 'flows', label: 'Procesos y Flujos', icon: 'schema' },
     ...(FORMALIA_ENABLED ? [{ id: 'formalia', label: 'FORMALIA (Flujos → HUs)', icon: 'auto_awesome' }] : []),
     { id: 'pathcom', label: 'Pathcom & Market', icon: 'route' },
-    { id: 'inbox', label: 'Buzón de Proyecto', icon: 'inbox' },
+    { id: 'activity', label: 'Actividad', icon: 'timeline' },
     { id: 'agentTasks', label: 'Tareas para Agentes', icon: 'smart_toy' },
     { id: 'implementationStatus', label: 'Estado & Diffs Web', icon: 'rocket_launch' },
     { id: 'partnerPanel', label: 'Panel de Socio', icon: 'workspace_premium' },
@@ -65,7 +66,10 @@ export default function Sidebar({
   const roleConfig = getRoleDefinition(userRole, roleDefinitions);
   const allowedTabs = roleConfig?.allowedTabs || ['actors', 'stories', 'interfaces', 'formalia', 'implementationStatus'];
 
-  const navItems = allNavItems.filter(item => allowedTabs.includes(item.id));
+  const navItems = dropDormantTabs(
+    allNavItems.filter((item) => allowedTabs.includes(item.id)),
+    { formaliaEnabled: FORMALIA_ENABLED, implementationRequestCount }
+  );
   const navGroups = groupNavItems(navItems);
   const activeProject = projects.find((p) => p.id === activeProjectId);
 
@@ -216,7 +220,7 @@ export default function Sidebar({
                 aria-label="Volver a la portada de Pathrimonio"
                 className="w-8 h-8 rounded bg-surface-container-high border border-outline-variant flex items-center justify-center hover:border-primary transition-colors"
               >
-                <img src="/assets/images/logo.png" alt="" className="w-4 h-4 object-contain" />
+                <img src="/assets/images/favicon-512.png" alt="" className="w-full h-full object-cover rounded" />
               </button>
               {collapseToggle}
             </div>
@@ -228,7 +232,7 @@ export default function Sidebar({
                 title="Volver a la portada de Pathrimonio"
               >
                 <div className="w-7 h-7 rounded bg-surface-container-high border border-outline-variant flex items-center justify-center group-hover:border-primary transition-colors shrink-0">
-                  <img src="/assets/images/logo.png" alt="Pathrimonio" className="w-4 h-4 object-contain" />
+                  <img src="/assets/images/favicon-512.png" alt="Pathrimonio" className="w-full h-full object-cover rounded" />
                 </div>
                 <img
                   src="/assets/images/Banner_PATHRIMONIO_COMPANY.png"
@@ -295,10 +299,6 @@ export default function Sidebar({
             >
               <span className="material-symbols-outlined text-[16px]">arrow_back</span>
             </button>
-            <span
-              title="Sincronización local · almacenamiento activo en memoria"
-              className="w-2 h-2 rounded-full bg-primary shadow-[0_0_8px_rgba(245,166,35,0.7)] animate-pulse"
-            />
           </div>
         ) : (
           <div className="p-3 flex flex-col gap-2">
@@ -314,17 +314,6 @@ export default function Sidebar({
               </span>
               <span className="material-symbols-outlined text-[14px]">open_in_new</span>
             </button>
-
-            {/* Sync indicator status box */}
-            <div className="p-2.5 rounded bg-surface-container-low border border-outline-variant/60 flex flex-col gap-y-1">
-              <div className="flex items-center justify-between text-on-surface-variant font-space text-[11px]">
-                <span>Sincronización Local</span>
-                <span className="w-2 h-2 rounded-full bg-primary shadow-[0_0_8px_rgba(245,166,35,0.7)] animate-pulse"></span>
-              </div>
-              <p className="text-on-surface-variant font-jakarta text-[11px]">
-                Almacenamiento activo en memoria
-              </p>
-            </div>
           </div>
         )}
 

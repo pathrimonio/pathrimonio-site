@@ -37,6 +37,7 @@ import PathcomMemoryPanel from './PathcomMemoryPanel';
 import RiskConfirmDialog from './risk/RiskConfirmDialog';
 import ProjectsOpsTab from './console/ProjectsOpsTab';
 import TimelineTab from './console/TimelineTab';
+import { rememberActivityView } from '../../lib/portal/activityFeed';
 import { isPathcomStaffRole } from '../../lib/pathcom/rbacPolicy';
 
 const ROLE_DISPLAY = {
@@ -445,6 +446,15 @@ export default function PathcomConsole({
   };
 
   const priorityCount = intelligenceReport?.priorityActions?.length || 0;
+  const timelineInPortal = Boolean(onNavigatePortalTab);
+  const openFullTimeline = () => {
+    if (!timelineInPortal) {
+      setActiveViewTab('timeline');
+      return;
+    }
+    rememberActivityView('progress');
+    onNavigatePortalTab('activity');
+  };
   const navTabs = [
     { id: 'console', label: 'Consola Pathcom', icon: Bot },
     {
@@ -452,7 +462,8 @@ export default function PathcomConsole({
       label: `Inteligencia & Gobernanza${priorityCount ? ` (${priorityCount})` : ''}`,
       icon: BarChart3
     },
-    { id: 'timeline', label: `Línea de Tiempo (${logs.length})`, icon: Clock },
+    // Dentro del portal los avances con hora viven en Actividad, junto al buzón y la bitácora.
+    ...(timelineInPortal ? [] : [{ id: 'timeline', label: `Línea de Tiempo (${logs.length})`, icon: Clock }]),
     { id: 'market', label: `Pathrimonio Market (${marketPaths.length})`, icon: Store },
     {
       id: 'ops',
@@ -654,7 +665,7 @@ export default function PathcomConsole({
                       </span>
                       <button
                         type="button"
-                        onClick={() => setActiveViewTab('timeline')}
+                        onClick={openFullTimeline}
                         className="text-[11px] text-[var(--accent-text)] font-semibold hover:underline cursor-pointer"
                       >
                         Ver todo →
@@ -695,7 +706,7 @@ export default function PathcomConsole({
               />
             )}
 
-            {activeViewTab === 'timeline' && (
+            {activeViewTab === 'timeline' && !timelineInPortal && (
               <TimelineTab
                 actor={actor}
                 logs={logs}

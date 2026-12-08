@@ -179,9 +179,14 @@ export async function deleteProjectInboxItem(id) {
   return true;
 }
 
+let inboxSubscriberSeq = 0;
+
 export function subscribeProjectInbox(projectId, onChange) {
   if (!isSupabaseConfigured || !supabase) return () => {};
-  const channelName = `project-inbox-live:${projectId || 'all'}`;
+  // supabase.channel() devuelve el canal ya suscrito si el nombre se repite, y añadirle callbacks lanza:
+  // Actividad y el Buzón escuchan el mismo proyecto a la vez, así que cada suscriptor lleva su propio nombre.
+  inboxSubscriberSeq += 1;
+  const channelName = `project-inbox-live:${projectId || 'all'}:${inboxSubscriberSeq}`;
   const filter = projectId && projectId !== 'all' ? `project_id=eq.${projectId}` : undefined;
   const channel = supabase
     .channel(channelName)

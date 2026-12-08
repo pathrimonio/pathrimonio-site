@@ -706,6 +706,22 @@ export async function fetchPathcomBootstrap(currentUser, { projectId = null } = 
   }
 }
 
+/** Solo los avances con hora de la ruta del usuario, sin el resto del arranque de Pathcom. */
+export async function fetchPathLogs(currentUser) {
+  const actor = buildClientActor(currentUser);
+  try {
+    const res = await apiFetchJson(`/api/v1/paths/${encodeURIComponent(actor.userId || 'all')}/timeline`, { method: 'GET' });
+    return { actor, logs: res.logs || [] };
+  } catch {
+    const logs = await createLocalBrowserRepo().listPathLogs({
+      userId: actor.userId || null,
+      publicOnly: !actor.authenticated,
+      order: 'desc'
+    });
+    return { actor, logs };
+  }
+}
+
 export async function sendPathcomChat(message, currentUser, options = {}) {
   const actor = buildClientActor(currentUser);
   const clientTimezone = detectBrowserTimezone();

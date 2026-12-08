@@ -98,12 +98,13 @@ import PathcomChatWidget from './components/pathcom/PathcomChatWidget';
 import { fetchPublishedSiteProjects } from './services/pathcomService';
 import { WORKSPACE_CHANGED_EVENT } from './lib/pathcom/workspaceChanges';
 import { resolveRetiredTab, rememberStoryView } from './lib/portal/portalNavigation';
+import { rememberActivityView } from './lib/portal/activityFeed';
 import AdminUsersView from './components/portal/AdminUsersView';
 import ImplementationTrackerView from './components/portal/ImplementationTrackerView';
 import PartnerDashboardView from './components/portal/PartnerDashboardView';
 import CollaboratorPresalesView from './components/portal/CollaboratorPresalesView';
 import ProjectsManagementView from './components/portal/ProjectsManagementView';
-import ProjectInboxView from './components/portal/ProjectInboxView';
+import ActivityView from './components/portal/activity/ActivityView';
 import AgentTasksView from './components/portal/agentTasks/AgentTasksView';
 import BusinessFlowsView from './components/portal/flows/BusinessFlowsView';
 import useProjectFlows from './components/portal/flows/useProjectFlows';
@@ -713,6 +714,7 @@ function AppContent({ initialPath = '/' }) {
     const retired = resolveRetiredTab(activePortalTab);
     if (retired) {
       if (retired.storyView) rememberStoryView(retired.storyView);
+      if (retired.activityView) rememberActivityView(retired.activityView);
       setActivePortalTab(retired.tab);
     }
   }, [activePortalTab]);
@@ -2869,7 +2871,8 @@ function AppContent({ initialPath = '/' }) {
           onNavigateHome={() => navigateToPath('/')}
           onOpenPortal={(pid) => {
             if (pid) setActiveProjectId(pid);
-            navigateToPortal('login', 'inbox');
+            rememberActivityView('inbox');
+            navigateToPortal('login', 'activity');
           }}
         />
       )}
@@ -2913,6 +2916,7 @@ function AppContent({ initialPath = '/' }) {
             currentUser={currentUser}
             roleDefinitions={roleDefinitions}
             outdatedProjectsCount={outdatedProjectsCount}
+            implementationRequestCount={implementationRequests.length}
             collapsed={portalLayout.menuCollapsed}
             onToggleCollapsed={() => portalLayout.setMenuCollapsed(!portalLayout.menuCollapsed)}
           />
@@ -3310,8 +3314,8 @@ function AppContent({ initialPath = '/' }) {
                       onNotify={notify}
                     />
                   )}
-                  {activePortalTab === 'inbox' && (
-                    <ProjectInboxView
+                  {activePortalTab === 'activity' && (
+                    <ActivityView
                       activeProject={activeProject}
                       activeProjectId={activeProjectId}
                       projects={visibleProjects}
