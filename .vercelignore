@@ -8,7 +8,6 @@ dist-ssr
 .env.local
 .env*.local
 Credenciales
-/docs
 stitch_pathrimonio_social_software_portal
 scripts/deploy-supabase.mjs
 scripts/generate-supabase-seed.mjs
