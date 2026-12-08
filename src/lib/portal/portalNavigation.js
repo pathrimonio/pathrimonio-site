@@ -11,7 +11,7 @@ export const NAV_GROUPS = [
 export const RETIRED_TABS = {
   backlog: { tab: 'stories', storyView: 'backlog' },
   sprints: { tab: 'stories', storyView: 'backlog' },
-  docs: { tab: 'architecture' },
+  docs: { tab: 'architecture', architectureView: 'docs' },
   inbox: { tab: 'activity', activityView: 'inbox' }
 };
 
@@ -94,4 +94,25 @@ export const FORMALIA_DEPENDENT_TABS = ['implementationStatus', 'presalesReview'
 export function dropDormantTabs(items, { formaliaEnabled = true, implementationRequestCount = 0 } = {}) {
   if (formaliaEnabled || implementationRequestCount > 0) return items;
   return items.filter((item) => !FORMALIA_DEPENDENT_TABS.includes(item.id));
+}
+
+const ARCHITECTURE_VIEW_KEY = 'pathrimonio_architecture_view_once';
+
+// Pestaña con la que debe abrir Arquitectura la próxima vez (p. ej. un enlace viejo a Docs). Se usa una sola vez.
+export function rememberArchitectureView(view) {
+  try {
+    sessionStorage.setItem(ARCHITECTURE_VIEW_KEY, view);
+  } catch {
+    // Sin almacenamiento Arquitectura abre en su pestaña por defecto.
+  }
+}
+
+export function consumeArchitectureView() {
+  try {
+    const view = sessionStorage.getItem(ARCHITECTURE_VIEW_KEY);
+    sessionStorage.removeItem(ARCHITECTURE_VIEW_KEY);
+    return view || null;
+  } catch {
+    return null;
+  }
 }

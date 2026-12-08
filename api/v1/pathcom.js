@@ -17,6 +17,7 @@ import { assessToolCall, listDecisions, saveDecision } from '../../src/lib/pathc
 import { buildDecisionRecord } from '../../src/lib/pathcom/risk/changeRisk.js';
 import { sumTurnUsage, summarizePathcomUsage } from '../../src/lib/pathcom/usage.js';
 import { createLocalRepoReader, isLocalRepoAccessAllowed } from '../_lib/localRepoFiles.js';
+import { listRepoDocs, readRepoDoc } from '../_lib/repoDocs.js';
 import { buildChatTurnMessages, normalizeChatProjectId, pickTurnHistory, sanitizeClientHistory } from '../../src/lib/pathcom/chatHistory.js';
 
 function resolveRouteAction(req) {
@@ -29,6 +30,7 @@ function resolveRouteAction(req) {
   if (cleanUrl.endsWith('/history')) return 'history';
   if (cleanUrl.endsWith('/memory')) return 'memory';
   if (cleanUrl.endsWith('/usage')) return 'usage';
+  if (cleanUrl.endsWith('/docs')) return 'docs';
   if (cleanUrl.endsWith('/decisions')) return 'decisions';
   if (/\/timeline$/.test(cleanUrl)) return 'timeline';
   if (/\/logs$/.test(cleanUrl)) return 'logs';
@@ -397,6 +399,23 @@ export default async function handler(req, res) {
       return res.status(200).json({ decision });
     }
     return res.status(405).json({ error: 'Method not allowed' });
+  }
+
+  // GET /api/v1/pathcom/docs[?path=docs/x.md]: documentos reales de docs/ de este repositorio.
+  // Son diseño interno: solo para el equipo, nunca en el bundle público.
+  if (action === 'docs') {
+    if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
+    if (!actor.authenticated) return res.status(401).json({ error: 'Inicia sesión para ver la documentación.' });
+    if (!isPathcomStaffRole(actor.roleCode)) {
+      return res.status(403).json({ error: 'La documentación interna es solo para colaboradores y administradores.', code: 'RBAC_FORBIDDEN' });
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    const root = process.cwd();
+    const requested = req.query?.path;
+    if (!requested) return res.status(200).json({ project_id: 'pathrimonio-site', docs: listRepoDocs(root) });
+    const doc = readRepoDoc(root, requested);
+    if (!doc) return res.status(404).json({ error: 'Ese documento no está en docs/.' });
+    return res.status(200).json({ project_id: 'pathrimonio-site', doc });
   }
 
   // GET /api/v1/pathcom/usage

@@ -26,7 +26,7 @@ test('un rol con pocas vistas no ve bloques vacíos y lo desconocido no se pierd
 test('los enlaces viejos caen en la vista que hoy cubre lo mismo', () => {
   assert.deepEqual(resolveRetiredTab('backlog'), { tab: 'stories', storyView: 'backlog' });
   assert.deepEqual(resolveRetiredTab('sprints'), { tab: 'stories', storyView: 'backlog' });
-  assert.equal(resolveRetiredTab('docs').tab, 'architecture');
+  assert.deepEqual(resolveRetiredTab('docs'), { tab: 'architecture', architectureView: 'docs' });
   assert.equal(resolveRetiredTab('stories'), null);
 });
 

@@ -646,6 +646,25 @@ export async function forgetPathcomMemory(currentUser, memoryId) {
 }
 
 // Sin API (desarrollo local) no hay telemetría de claves del servidor: se devuelve null y la UI lo indica.
+/** Documentos de docs/ del repositorio del sitio (solo equipo). Devuelve { docs } o { error, status }. */
+export async function fetchRepoDocs() {
+  try {
+    const res = await apiFetchJson('/api/v1/pathcom/docs', { method: 'GET' });
+    return { docs: res.docs || [] };
+  } catch (err) {
+    return { docs: [], error: err?.message || 'No se pudo leer docs/.', status: err?.status || null };
+  }
+}
+
+export async function fetchRepoDoc(path) {
+  try {
+    const res = await apiFetchJson(`/api/v1/pathcom/docs?path=${encodeURIComponent(path)}`, { method: 'GET' });
+    return { doc: res.doc || null };
+  } catch (err) {
+    return { doc: null, error: err?.message || 'No se pudo abrir el documento.', status: err?.status || null };
+  }
+}
+
 export async function fetchPathcomUsage() {
   try {
     return await apiFetchJson('/api/v1/pathcom/usage', { method: 'GET' });

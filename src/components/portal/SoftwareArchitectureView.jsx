@@ -1,6 +1,8 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import confetti from 'canvas-confetti';
 import SectionInfoPopover from './SectionInfoPopover';
+import RepoDocsPanel from './architecture/RepoDocsPanel';
+import { consumeArchitectureView } from '../../lib/portal/portalNavigation';
 import { getProjectArchitecture } from '../../data/initialArchitectures';
 import {
   loadArchiflyAiConfig,
@@ -122,7 +124,7 @@ export default function SoftwareArchitectureView({
     return projects.find((p) => p.id === effectiveProjectId) || activeProject || null;
   }, [activeProject, effectiveProjectId, projects]);
 
-  const [activeSubTab, setActiveSubTab] = useState('archify'); // 'archify' | 'layers' | 'diagram' | 'contracts' | 'traceability' | 'health'
+  const [activeSubTab, setActiveSubTab] = useState(() => consumeArchitectureView() || 'archify'); // 'archify' | 'docs' | 'layers' | 'diagram' | 'contracts' | 'traceability' | 'health'
   const [selectedLayerId, setSelectedLayerId] = useState('all');
   const [contractSearchQuery, setContractSearchQuery] = useState('');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -896,6 +898,18 @@ export default function SoftwareArchitectureView({
               </button>
 
               <button
+                onClick={() => setActiveSubTab('docs')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-space text-xs transition-colors cursor-pointer ${
+                  activeSubTab === 'docs'
+                    ? 'bg-primary text-[#09090B] font-bold shadow-sm'
+                    : 'text-on-surface-variant hover:text-white'
+                }`}
+              >
+                <span className="material-symbols-outlined text-[16px]">menu_book</span>
+                <span>Documentos</span>
+              </button>
+
+              <button
                 onClick={() => setActiveSubTab('layers')}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-space text-xs transition-colors cursor-pointer ${
                   activeSubTab === 'layers'
@@ -979,6 +993,14 @@ export default function SoftwareArchitectureView({
 
       {/* ── Main View Content Area ── */}
       <main className="w-full px-3 sm:px-4 lg:px-5 py-4 sm:py-5">
+
+        {activeSubTab === 'docs' && (
+          <RepoDocsPanel
+            projectId={effectiveProjectId}
+            projectName={resolvedProject?.shortName || resolvedProject?.name}
+            treeNodes={treeNodes}
+          />
+        )}
 
         {/* TAB 0: VISOR INTERACTIVO ARCHIFY (.HTML) */}
         {activeSubTab === 'archify' && (

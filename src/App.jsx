@@ -97,7 +97,7 @@ import PathcomConsole from './components/pathcom/PathcomConsole';
 import PathcomChatWidget from './components/pathcom/PathcomChatWidget';
 import { fetchPublishedSiteProjects } from './services/pathcomService';
 import { WORKSPACE_CHANGED_EVENT } from './lib/pathcom/workspaceChanges';
-import { resolveRetiredTab, rememberStoryView } from './lib/portal/portalNavigation';
+import { rememberArchitectureView, resolveRetiredTab, rememberStoryView } from './lib/portal/portalNavigation';
 import { rememberActivityView } from './lib/portal/activityFeed';
 import AdminUsersView from './components/portal/AdminUsersView';
 import ImplementationTrackerView from './components/portal/ImplementationTrackerView';
@@ -715,6 +715,7 @@ function AppContent({ initialPath = '/' }) {
     if (retired) {
       if (retired.storyView) rememberStoryView(retired.storyView);
       if (retired.activityView) rememberActivityView(retired.activityView);
+      if (retired.architectureView) rememberArchitectureView(retired.architectureView);
       setActivePortalTab(retired.tab);
     }
   }, [activePortalTab]);
