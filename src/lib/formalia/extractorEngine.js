@@ -27,6 +27,8 @@ REGLAS FUNDAMENTALES DE CONVERSACIÓN Y SEGMENTACIÓN (CERO LIENZOS MONOLÍTICOS
    - Si el usuario pide agregar un rol o actividad respecto a un paso previo, reutiliza exactamente los IDs existentes del ProcessGraphJSON actual (sin duplicar roles) y conecta con "add_edge".
    - Usa "update_step", "remove_step", "update_role", "remove_role", "remove_edge", "reorder_steps" cuando el usuario corrija, renombre o elimine elementos existentes.
    - Si el usuario solo hace una pregunta analítica o pide seccionar lo que ya existe, evita duplicar pasos y devuelve "suggested_subprocesses" con "split_recommended": true cuando existan 2+ subprocesos.
+   - Los pasos con step_type "SUBPROCESS" y "linked_session_id" son nodos que enlazan a otro lienzo del espacio de trabajo: NO los edites, muevas ni elimines; el detalle de ese subproceso se modela en su propio lienzo. Puedes conectarlos con "add_edge".
+   - Si recibes [CONTEXTO DE PROCESOS RELACIONADOS], úsalo para mantener coherencia de roles, nombres y entregables con el proceso padre y los subprocesos; no copies sus pasos a este lienzo salvo que el usuario lo pida.
 3. FLUJO NO LINEAL, DECISIONES Y CUELLOS DE BOTELLA:
    - Modela aprobaciones/validaciones con step_type "GATEWAY_OR_APPROVAL" y condiciones en "add_edge" ("condition": "Si aprueba", "Sin stock", "Pago verificado") cuando existan bifurcaciones o rechazos.
    - Detecta trabajo manual repetitivo (Excel manual, cuaderno/papel, WhatsApp sin registro, llamadas repetitivas, doble digitación) y márcalo con "is_manual_bottleneck": true y una "automation_opportunity" concreta.
@@ -928,7 +930,7 @@ const VALID_STEP_TYPES = new Set(['TRIGGER', 'TASK', 'GATEWAY_OR_APPROVAL', 'NOT
 const VALID_PHASES = new Set(['1_context', '2_roles_steps', '3_handoffs_data', '4_gaps_validation', '5_synthesis']);
 const VALID_DIALOGUE_STATES = new Set(['discovering_scope', 'clarifying_actors', 'mapping_flow', 'refining_details', 'ready_for_synthesis']);
 
-function sanitizeExtractorPayload(rawObj, currentGraph) {
+export function sanitizeExtractorPayload(rawObj, currentGraph) {
   const safe = rawObj && typeof rawObj === 'object' ? { ...rawObj } : {};
 
   if (typeof safe.assistant_message !== 'string' || !safe.assistant_message.trim()) {
@@ -963,9 +965,15 @@ function sanitizeExtractorPayload(rawObj, currentGraph) {
 
   const rawPatches = Array.isArray(safe.graph_patch) ? safe.graph_patch : [];
   const normalizedPatches = [];
+  const linkedStepIds = new Set(
+    (currentGraph?.steps || []).filter((st) => st?.step_type === 'SUBPROCESS').map((st) => st.id)
+  );
 
   for (const p of rawPatches) {
     if (!p || typeof p !== 'object' || !p.op) continue;
+    // Los nodos de subproceso solo se crean o quitan desde la UI de vínculos: el LLM no los toca.
+    const targetStepId = p.op === 'add_step' ? p.step?.id : (p.op === 'update_step' || p.op === 'remove_step') ? p.id : null;
+    if (targetStepId && linkedStepIds.has(String(targetStepId))) continue;
     switch (p.op) {
       case 'set_context':
         normalizedPatches.push({
@@ -1117,7 +1125,12 @@ function sanitizeExtractorPayload(rawObj, currentGraph) {
   return ExtractorResponseSchema.parse(safe);
 }
 
-function buildConversationContents(conversationHistory = [], userMessage, currentGraph, turnCount) {
+function buildRelatedContextBlock(relatedContext = '') {
+  const text = String(relatedContext || '').trim();
+  return text ? `[CONTEXTO DE PROCESOS RELACIONADOS — solo lectura]\n${text}\n\n` : '';
+}
+
+export function buildConversationContents(conversationHistory = [], userMessage, currentGraph, turnCount, relatedContext = '') {
   const recentHistory = Array.isArray(conversationHistory) ? conversationHistory.slice(-12) : [];
   const geminiContents = [];
 
@@ -1137,7 +1150,7 @@ function buildConversationContents(conversationHistory = [], userMessage, curren
 
   // Gemini requiere que la secuencia no empiece o termine mal; si el último fue 'user' por duplicado, evitar duplicarlo
   const graphContextBlock = [
-    `[ESTADO ACTUAL DEL GRAFO — Turno ${turnCount}/15]`,
+    `${buildRelatedContextBlock(relatedContext)}[ESTADO ACTUAL DEL GRAFO — Turno ${turnCount}/15]`,
     JSON.stringify(currentGraph),
     ``,
     `[MENSAJE ACTUAL DEL USUARIO]`,
@@ -1182,13 +1195,13 @@ function readOpenAiRateLimitHeaders(res) {
   return Object.fromEntries(Object.entries(headers).filter(([, v]) => Boolean(v)));
 }
 
-async function callGeminiConversational({ apiKey, userMessage, currentGraph, turnCount, conversationHistory }) {
+async function callGeminiConversational({ apiKey, userMessage, currentGraph, turnCount, conversationHistory, relatedContext = '' }) {
   const candidates = [
     { model: 'gemini-flash-lite-latest', extraConfig: {} },
     { model: 'gemini-3-flash-preview', extraConfig: { thinkingConfig: { thinkingLevel: 'minimal' } } },
     { model: 'gemini-3.1-flash-lite-preview', extraConfig: {} }
   ];
-  const contents = buildConversationContents(conversationHistory, userMessage, currentGraph, turnCount);
+  const contents = buildConversationContents(conversationHistory, userMessage, currentGraph, turnCount, relatedContext);
   const keyFingerprint = maskApiFingerprint(apiKey);
   const attemptLogs = [];
   let lastErr = null;
@@ -1326,7 +1339,7 @@ async function callGeminiConversational({ apiKey, userMessage, currentGraph, tur
   throw error;
 }
 
-async function callOpenAiCompatibleConversational({ config, userMessage, currentGraph, turnCount, conversationHistory }) {
+async function callOpenAiCompatibleConversational({ config, userMessage, currentGraph, turnCount, conversationHistory, relatedContext = '' }) {
   const historyMsgs = (conversationHistory || [])
     .slice(-12)
     .filter((m) => m && m.content)
@@ -1358,7 +1371,7 @@ async function callOpenAiCompatibleConversational({ config, userMessage, current
           ...historyMsgs,
           {
             role: 'user',
-            content: `[ESTADO ACTUAL DEL GRAFO — Turno ${turnCount}/15]\n${JSON.stringify(currentGraph)}\n\n[MENSAJE ACTUAL DEL USUARIO]\n${userMessage}`
+            content: `${buildRelatedContextBlock(relatedContext)}[ESTADO ACTUAL DEL GRAFO — Turno ${turnCount}/15]\n${JSON.stringify(currentGraph)}\n\n[MENSAJE ACTUAL DEL USUARIO]\n${userMessage}`
           }
         ]
       })
@@ -1438,7 +1451,8 @@ export async function extractProcessTurn({
   userMessage,
   currentGraph,
   turnCount = 1,
-  conversationHistory = []
+  conversationHistory = [],
+  relatedContext = ''
 }) {
   const attemptLogs = [];
   const geminiKey = getGeminiApiKey();
@@ -1450,7 +1464,8 @@ export async function extractProcessTurn({
         userMessage,
         currentGraph,
         turnCount,
-        conversationHistory
+        conversationHistory,
+        relatedContext
       });
       return res;
     } catch (err) {
@@ -1469,7 +1484,8 @@ export async function extractProcessTurn({
         userMessage,
         currentGraph,
         turnCount,
-        conversationHistory
+        conversationHistory,
+        relatedContext
       });
       return {
         ...res,

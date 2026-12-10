@@ -1,3 +1,4 @@
+import { handleFormaliaCanvasTool } from './formaliaCanvasTool.js';
 import {
   DEFAULT_PATHCOM_MODULE_FLAGS,
   canExecutePathcomTool,
@@ -58,7 +59,7 @@ export function formatPathTimestamp(isoString, clientTimezone = 'America/Lima') 
  * Normaliza un lienzo o sesión de Formalia con métricas de extensión y vista previa estructural.
  * Acepta tanto registros crudos de formalia_sessions/canvases como resúmenes precalculados.
  */
-export function normalizeFormaliaCanvasSummary(session = {}, { includePlantUml = false } = {}) {
+export function normalizeFormaliaCanvasSummary(session = {}, { includePlantUml = false, includeGraph = false } = {}) {
   const s = session || {};
   const graph = s.process_graph || s.process_graph_json || {};
   const actors = Array.isArray(graph.actors) ? graph.actors : [];
@@ -164,6 +165,8 @@ export function normalizeFormaliaCanvasSummary(session = {}, { includePlantUml =
     entities,
     apis_or_capabilities: apis,
     ...(includePlantUml && latestPlantUml ? { plantuml: latestPlantUml } : {}),
+    // formalia_canvas_tool necesita el grafo para analizar pasos y subprocesos; el resto de salidas no lo exponen.
+    ...(includeGraph && (s.process_graph || s.process_graph_json) ? { process_graph: graph } : {}),
     updated_at: s.updated_at || s.created_at || null
   };
 }
@@ -185,7 +188,8 @@ export async function executePathcomTool({
   repo,
   featureFlags = DEFAULT_PATHCOM_MODULE_FLAGS,
   confirmedDecision = null,
-  riskSource = 'chat'
+  riskSource = 'chat',
+  scopeProjectId = null
 }) {
   const safeActor = actor || { roleCode: 'guest', userId: null, userEmail: null, userName: 'Visitante' };
   const authCheck = canExecutePathcomTool({
@@ -226,11 +230,11 @@ export async function executePathcomTool({
     repo,
     confirmedDecision,
     source: riskSource,
-    execute: () => dispatchPathcomTool({ actor: safeActor, toolName, operation, args, repo })
+    execute: () => dispatchPathcomTool({ actor: safeActor, toolName, operation, args, repo, scopeProjectId })
   });
 }
 
-async function dispatchPathcomTool({ actor: safeActor, toolName, operation, args, repo }) {
+async function dispatchPathcomTool({ actor: safeActor, toolName, operation, args, repo, scopeProjectId = null }) {
   if (toolName === 'path_log_tool') {
     return handlePathLogTool({ actor: safeActor, operation, args, repo });
   }
@@ -257,6 +261,9 @@ async function dispatchPathcomTool({ actor: safeActor, toolName, operation, args
   }
   if (toolName === 'flows_tool') {
     return handleFlowsTool({ actor: safeActor, operation, args, repo });
+  }
+  if (toolName === 'formalia_canvas_tool') {
+    return handleFormaliaCanvasTool({ actor: safeActor, operation, args, repo, scopeProjectId });
   }
 
   return {

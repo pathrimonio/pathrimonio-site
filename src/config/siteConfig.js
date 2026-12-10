@@ -78,7 +78,8 @@ export const HOME_SEO = {
 
 // Negocio: Formalia sale de la landing como servicio gratuito; los procesos se modelan solo en Procesos y Flujos.
 // Volver a true reactiva /formalia, sus llamados en la landing y la pestaña propia del portal.
-export const FORMALIA_ENABLED = false;
+// VITE_FORMALIA_ENABLED=true lo enciende solo en el entorno que la define (p. ej. .env.local para probar en local).
+export const FORMALIA_ENABLED = import.meta.env?.VITE_FORMALIA_ENABLED === 'true';
 
 export const FORMALIA_SEO = {
   path: '/formalia',

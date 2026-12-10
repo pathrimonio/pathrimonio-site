@@ -496,7 +496,7 @@ function createLocalBrowserRepo() {
         if (!Array.isArray(list)) return [];
         const cleanEmail = userEmail ? String(userEmail).trim().toLowerCase() : null;
         return list
-          .map((s) => normalizeFormaliaCanvasSummary(s, { includePlantUml: true }))
+          .map((s) => normalizeFormaliaCanvasSummary(s, { includePlantUml: true, includeGraph: true }))
           .filter((s) => {
             if (!mineOnly) return true;
             if (userId && s.user_id && s.user_id === userId) return true;

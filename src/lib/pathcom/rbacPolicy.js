@@ -258,6 +258,26 @@ export const PATHCOM_TOOL_REGISTRY = {
       }
     }
   },
+  // Solo lectura. El alcance por proyecto lo impone el servidor con el selector del portal, no el modelo;
+  // quien no es staff además solo ve sus propios lienzos.
+  formalia_canvas_tool: {
+    name: 'formalia_canvas_tool',
+    domain: 'core',
+    featureFlag: null,
+    label: 'Análisis de lienzos y subprocesos de Formalia',
+    operations: {
+      list_canvases: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Lista los lienzos de Formalia del proyecto seleccionado con sus subprocesos vinculados.'
+      },
+      analyze_canvas: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Analiza un lienzo: roles, pasos, cuellos de botella, proceso padre y subprocesos.'
+      }
+    }
+  },
   // El código fuente es del equipo técnico; el servidor además solo lo habilita en localhost.
   local_repo_tool: {
     name: 'local_repo_tool',

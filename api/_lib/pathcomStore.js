@@ -423,7 +423,7 @@ export function createMemoryPathcomRepo(seed = {}) {
     async listFormaliaSessionsSummary({ mineOnly = false, userId = null, userEmail = null } = {}) {
       const cleanEmail = userEmail ? String(userEmail).trim().toLowerCase() : null;
       return formaliaSessions
-        .map((s) => normalizeFormaliaCanvasSummary(s, { includePlantUml: true }))
+        .map((s) => normalizeFormaliaCanvasSummary(s, { includePlantUml: true, includeGraph: true }))
         .filter((s) => {
           if (!mineOnly) return true;
           if (userId && s.user_id && s.user_id === userId) return true;
@@ -1090,7 +1090,7 @@ export function getServerPathcomRepo({ accessToken = null } = {}) {
       const mergedById = new Map();
       (sessions || []).forEach((s) => {
         if (!s?.session_id) return;
-        mergedById.set(s.session_id, normalizeFormaliaCanvasSummary(s, { includePlantUml: true }));
+        mergedById.set(s.session_id, normalizeFormaliaCanvasSummary(s, { includePlantUml: true, includeGraph: true }));
       });
 
       try {
@@ -1125,7 +1125,7 @@ export function getServerPathcomRepo({ accessToken = null } = {}) {
               process_graph_json: c.process_graph_json || {},
               updated_at: c.updated_at
             },
-            { includePlantUml: true }
+            { includePlantUml: true, includeGraph: true }
           );
 
           if (mineOnly) {

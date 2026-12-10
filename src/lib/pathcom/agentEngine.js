@@ -120,7 +120,8 @@ async function runDeterministicTool({ message, clientTimezone, actor, repo, feat
     operation: intent.operation,
     args: intent.args,
     repo,
-    featureFlags
+    featureFlags,
+    scopeProjectId: contextProjectId
   });
 }
 
@@ -132,14 +133,15 @@ const isActionableDeterministicResult = (execResult) =>
   // list_flows es solo contexto: la respuesta del modelo es mejor. Borrar o mover sí deben quedar pendientes.
   !(execResult.tool_name === 'flows_tool' && execResult.operation === 'list_flows');
 
-function runLlmToolCall({ toolName, rawArgs, actor, repo, featureFlags, clientTimezone }) {
+function runLlmToolCall({ toolName, rawArgs, actor, repo, featureFlags, clientTimezone, contextProjectId = null }) {
   return executePathcomTool({
     actor,
     toolName,
     operation: rawArgs?.operation || 'list_market',
     args: { ...(rawArgs || {}), client_timezone: clientTimezone },
     repo,
-    featureFlags
+    featureFlags,
+    scopeProjectId: contextProjectId
   });
 }
 
@@ -298,7 +300,7 @@ async function runGeminiToolTurn({ message, actor, repo, featureFlags, clientTim
         contents.push({ role: 'model', parts });
         const responseParts = [];
         for (const call of fnCalls) {
-          const execResult = await runLlmToolCall({ toolName: call.name, rawArgs: call.args, actor, repo, featureFlags, clientTimezone });
+          const execResult = await runLlmToolCall({ toolName: call.name, rawArgs: call.args, actor, repo, featureFlags, clientTimezone, contextProjectId });
           toolExecutions.push(execResult);
           responseParts.push({ functionResponse: { name: call.name, response: compactToolResultForLlm(execResult) } });
         }
@@ -409,7 +411,7 @@ async function runOpenAiCompatibleToolTurn({ message, actor, repo, featureFlags,
         try {
           parsedArgs = tc.function?.arguments ? JSON.parse(tc.function.arguments) : {};
         } catch (_) {}
-        const execResult = await runLlmToolCall({ toolName: tc.function?.name, rawArgs: parsedArgs, actor, repo, featureFlags, clientTimezone });
+        const execResult = await runLlmToolCall({ toolName: tc.function?.name, rawArgs: parsedArgs, actor, repo, featureFlags, clientTimezone, contextProjectId });
         toolExecutions.push(execResult);
         messages.push({ role: 'tool', tool_call_id: tc.id, content: JSON.stringify(compactToolResultForLlm(execResult)) });
       }

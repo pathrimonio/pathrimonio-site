@@ -19,6 +19,7 @@ import {
   generateBlueprintLayout
 } from '../lib/formalia/blueprintGenerator.js';
 import { extractProcessTurn } from '../lib/formalia/extractorEngine.js';
+import { formatRelatedProcessContext } from '../lib/formalia/subprocessLinks.js';
 import {
   generateEngineeringHandoff,
   graphToPlantUML,
@@ -111,6 +112,20 @@ export function saveLocalFormaliaSession(session) {
     localStorage.setItem(FORMALIA_STORAGE_KEY, JSON.stringify(session));
     upsertSessionInLocalArchive(session);
   } catch (_) {}
+}
+
+/**
+ * Guarda una copia local sin cambiar qué lienzo está abierto: solo reemplaza la sesión activa
+ * si es la misma (o si aún no hay ninguna). Persistir otro lienzo no debe abrirlo al recargar.
+ */
+export function storeLocalCanvasCopy(session) {
+  if (!session?.session_id) return;
+  const active = loadLocalFormaliaSession();
+  if (!active || active.session_id === session.session_id) {
+    saveLocalFormaliaSession(session);
+  } else {
+    upsertSessionInLocalArchive(session);
+  }
 }
 
 export function loadLocalWorkspaces() {
@@ -270,15 +285,19 @@ export function clearLocalFormaliaSession() {
   } catch (_) {}
 }
 
-async function withSessionAuth(options = {}) {
-  if (!isSupabaseConfigured || !supabase) return options;
+async function getSessionAccessToken() {
+  if (!isSupabaseConfigured || !supabase) return null;
   try {
     const { data } = await supabase.auth.getSession();
-    const token = data?.session?.access_token;
-    return token ? { ...options, headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` } } : options;
+    return data?.session?.access_token || null;
   } catch (_) {
-    return options;
+    return null;
   }
+}
+
+async function withSessionAuth(options = {}) {
+  const token = await getSessionAccessToken();
+  return token ? { ...options, headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` } } : options;
 }
 
 async function tryApiJson(url, options) {
@@ -443,7 +462,8 @@ export async function sendFormaliaMessage({
   existingVersions = [],
   existingFiles = [],
   accountLink = null,
-  maxTurnsAllowed = null
+  maxTurnsAllowed = null,
+  relatedContext = null
 }) {
   const effectiveMax = maxTurnsAllowed || (accountLink?.user_email || accountLink?.user_id ? AUTH_USER_DAILY_AI_LIMIT : ANON_SESSION_AI_LIMIT);
   if (turnsCount >= effectiveMax && !accountLink?.user_email && !accountLink?.user_id) {
@@ -470,6 +490,7 @@ export async function sendFormaliaMessage({
       message,
       process_graph: currentGraph,
       history: compactHistory,
+      ...(relatedContext ? { related_context: relatedContext } : {}),
       ...(accountLink ? { account_link: accountLink } : {})
     })
   });
@@ -520,7 +541,8 @@ export async function sendFormaliaMessage({
     userMessage: message,
     currentGraph,
     turnCount: nextTurn,
-    conversationHistory: compactHistory
+    conversationHistory: compactHistory,
+    relatedContext: formatRelatedProcessContext(relatedContext)
   });
 
   const updatedGraph = applyGraphPatches(currentGraph, extraction.graph_patch);
@@ -1016,10 +1038,12 @@ async function persistSessionToCloud(session, { account = {}, savedToAccount = t
     updated_at: new Date().toISOString()
   };
 
-  saveLocalFormaliaSession(stampedSession);
+  storeLocalCanvasCopy(stampedSession);
 
-  // 1. Sincronizar primero por endpoint serverless (service_role, fallback de columnas transparente en backend sin errores 400 en consola)
-  const apiSync = await tryApiJson('/api/v1/formalia/archive', {
+  // 1. Sincronizar primero por endpoint serverless (service_role, fallback de columnas transparente en backend sin errores 400 en consola).
+  // /archive exige sesión iniciada: sin token respondería 401 en cada edición de un visitante.
+  const hasAuthToken = Boolean(await getSessionAccessToken());
+  const apiSync = hasAuthToken && await tryApiJson('/api/v1/formalia/archive', {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -1204,7 +1228,7 @@ export async function renameOrMoveFormaliaCanvas({
     updated_at: new Date().toISOString()
   });
 
-  saveLocalFormaliaSession(updated);
+  storeLocalCanvasCopy(updated);
 
   if (currentUser || updated.saved_to_account) {
     await saveFormaliaSessionToAccount(updated, {
@@ -1243,6 +1267,16 @@ export async function deleteFormaliaCanvas(sessionId) {
   }
 
   return true;
+}
+
+/**
+ * Guarda un lienzo que no es el abierto (p. ej. el hijo al vincular un subproceso)
+ * sin pisar la sesión activa en localStorage.
+ */
+export async function persistBackgroundCanvas(session) {
+  if (!session?.session_id) return null;
+  upsertSessionInLocalArchive(session);
+  return session.saved_to_account ? syncLinkedFormaliaSession(session) : persistFormaliaSessionDraft(session);
 }
 
 /**

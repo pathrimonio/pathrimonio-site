@@ -14,7 +14,8 @@ export const StepTypeEnum = z.enum([
   'TASK',
   'GATEWAY_OR_APPROVAL',
   'NOTIFICATION',
-  'END'
+  'END',
+  'SUBPROCESS'
 ]);
 
 export const ChannelEnum = z.enum([
@@ -51,7 +52,15 @@ export const StepSchema = z.object({
   subprocess: z.string().nullable().optional(),
   artifacts: z.array(z.string()).default([]),
   is_manual_bottleneck: z.boolean().default(false),
-  automation_opportunity: z.string().nullable().optional()
+  automation_opportunity: z.string().nullable().optional(),
+  linked_session_id: z.string().nullable().optional()
+});
+
+export const ParentLinkSchema = z.object({
+  parent_session_id: z.string().min(1),
+  parent_title: z.string().optional().default(''),
+  anchor_step_id: z.string().nullable().optional(),
+  linked_at: z.string().optional()
 });
 
 export const SubprocessSegmentSchema = z.object({
@@ -100,6 +109,7 @@ export const ProcessGraphSchema = z.object({
   completeness_score: z.number().min(0).max(100).default(10),
   business_context: BusinessContextSchema,
   workspace_meta: WorkspaceMetaSchema.optional(),
+  parent_link: ParentLinkSchema.nullable().optional(),
   actors: z.array(ActorSchema).default([]),
   steps: z.array(StepSchema).default([]),
   transitions: z.array(TransitionSchema).default([]),
@@ -424,7 +434,10 @@ export function applyGraphPatches(currentGraph, patches = []) {
           subprocess: patch.step.subprocess ? String(patch.step.subprocess).trim() : null,
           artifacts: Array.isArray(patch.step.artifacts) ? patch.step.artifacts : [],
           is_manual_bottleneck: Boolean(patch.step.is_manual_bottleneck),
-          automation_opportunity: patch.step.automation_opportunity || null
+          automation_opportunity: patch.step.automation_opportunity || null,
+          ...(patch.step.step_type === 'SUBPROCESS' && patch.step.linked_session_id
+            ? { linked_session_id: String(patch.step.linked_session_id) }
+            : {})
         };
 
         if (existingIdx >= 0) {

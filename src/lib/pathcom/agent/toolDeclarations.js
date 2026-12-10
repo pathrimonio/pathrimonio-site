@@ -290,6 +290,22 @@ export const GEMINI_FUNCTION_DECLARATIONS = [
     }
   },
   {
+    name: 'formalia_canvas_tool',
+    description:
+      'Lee y analiza los lienzos de Formalia (diagramas de procesos por rol) y sus subprocesos vinculados. list_canvases lista los lienzos con su padre y subprocesos; analyze_canvas devuelve roles, pasos, cuellos de botella, pasos desconectados, proceso padre y subprocesos. Solo lectura. Solo ve los lienzos del proyecto activo; con "Todos los Proyectos" ve todos.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        operation: { type: 'STRING', enum: ['list_canvases', 'analyze_canvas'] },
+        project_id: { type: 'STRING', description: 'Solo con "Todos los Proyectos" activo: filtra por un proyecto. Con un proyecto activo se ignora otro valor.' },
+        session_id: { type: 'STRING', description: 'analyze_canvas: ID del lienzo (FIA-...), de list_canvases.' },
+        query: { type: 'STRING', description: 'analyze_canvas: título del lienzo si no tienes el ID.' },
+        include_subprocesses: { type: 'BOOLEAN', description: 'analyze_canvas: incluye también el análisis de cada subproceso vinculado.' }
+      },
+      required: ['operation']
+    }
+  },
+  {
     name: 'local_repo_tool',
     description:
       'Lee el código real de los proyectos de software en el equipo del usuario (solo con el portal en localhost): estructura de carpetas, contenido de archivos y búsqueda de texto. Solo lectura; nunca devuelve secretos.',

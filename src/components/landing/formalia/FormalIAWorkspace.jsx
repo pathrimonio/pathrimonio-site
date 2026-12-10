@@ -28,6 +28,7 @@ import {
   sendFormaliaMessage,
   convertFormaliaToQuote,
   loadLocalFormaliaSession,
+  loadLocalFormaliaArchive,
   saveLocalFormaliaSession,
   clearLocalFormaliaSession,
   createWelcomeMessage,
@@ -45,8 +46,19 @@ import {
   deleteFormaliaCanvas,
   fetchFormaliaQuota,
   applyManualGraphPatches,
-  splitSessionIntoConciseCanvases
+  splitSessionIntoConciseCanvases,
+  persistBackgroundCanvas
 } from '../../../services/formaliaService';
+import {
+  LINK_ERRORS,
+  buildLinkSubprocessPatches,
+  buildRelatedProcessSummary,
+  buildUnlinkSubprocessPatches,
+  canvasTitleOf,
+  listLinkableCanvases,
+  validateSubprocessLink,
+  withParentLink
+} from '../../../lib/formalia/subprocessLinks';
 import FormalIAChatPanel from './FormalIAChatPanel';
 import FormalIACanvasPanel from './FormalIACanvasPanel';
 import FormalIASaveModal from './FormalIASaveModal';
@@ -311,6 +323,36 @@ export default function FormalIAWorkspace({
   }, [workspaceDirectory, activeWorkspaceId]);
 
   const activeWorkspaceCanvases = activeWorkspace?.canvases || [];
+
+  // Lienzos entre los que se pueden vincular subprocesos: los del espacio activo (con cuenta)
+  // o los generados al seccionar (invitado). La sesión abierta siempre va en su versión más reciente.
+  // La sesión abierta siempre va en su versión más reciente. Un invitado pierde guestCanvases al recargar,
+  // así que también se leen sus lienzos anónimos del archivo local para no romper los vínculos.
+  const linkPool = useMemo(() => {
+    let base = activeWorkspaceCanvases;
+    if (!isAuthenticated) {
+      const byId = new Map();
+      if (clientHydrated) {
+        loadLocalFormaliaArchive()
+          .filter((c) => c?.session_id && c.session_id !== 'FIA-2026-INIT' && !c.saved_to_account && !c.user_email)
+          .forEach((c) => byId.set(c.session_id, normalizeSessionWorkspace(c)));
+      }
+      guestCanvases.forEach((c) => c?.session_id && byId.set(c.session_id, c));
+      base = Array.from(byId.values());
+    }
+    const others = base.filter((c) => c && c.session_id !== session.session_id);
+    return session?.session_id && session.session_id !== 'FIA-2026-INIT' ? [session, ...others] : others;
+  }, [isAuthenticated, clientHydrated, activeWorkspaceCanvases, guestCanvases, session]);
+
+  const relatedSummary = useMemo(
+    () => buildRelatedProcessSummary({ session, sessions: linkPool }),
+    [session, linkPool]
+  );
+
+  const linkableCanvases = useMemo(
+    () => listLinkableCanvases({ currentSession: session, sessions: linkPool }),
+    [session, linkPool]
+  );
   const totalAccountCanvases = useMemo(
     () => workspaceDirectory.reduce((acc, w) => acc + (w.canvases?.length || 0), 0),
     [workspaceDirectory]
@@ -522,6 +564,49 @@ export default function FormalIAWorkspace({
     }
   };
 
+  const replaceCanvasInLists = (updated) => {
+    const swap = (list) => list.map((s) => (s.session_id === updated.session_id ? updated : s));
+    if (isAuthenticated) setAccountSessions(swap);
+    else setGuestCanvases((list) => (list.some((s) => s.session_id === updated.session_id) ? swap(list) : [...list, updated]));
+  };
+
+  const handleOpenLinkedCanvas = (targetSessionId) => {
+    const target = linkPool.find((c) => c.session_id === targetSessionId);
+    if (!target) {
+      setErrorMsg(LINK_ERRORS.missing);
+      return;
+    }
+    handleSwitchCanvas(target);
+  };
+
+  const handleLinkSubprocess = async ({ childSessionId, actorId }) => {
+    const reason = validateSubprocessLink({ parentSession: session, childSessionId, sessions: linkPool });
+    if (reason) {
+      setErrorMsg(LINK_ERRORS[reason] || 'No se pudo vincular el subproceso.');
+      return false;
+    }
+    const child = linkPool.find((c) => c.session_id === childSessionId);
+    const { stepId, patches } = buildLinkSubprocessPatches({ parentSession: session, childSession: child, actorId });
+    handleManualPatch(patches, `Subproceso vinculado: ${canvasTitleOf(child)}`);
+
+    const linkedChild = withParentLink(child, session, stepId);
+    replaceCanvasInLists(linkedChild);
+    await persistBackgroundCanvas(linkedChild).catch(() => null);
+    return true;
+  };
+
+  const handleUnlinkSubprocess = async (childSessionId) => {
+    const patches = buildUnlinkSubprocessPatches(session, childSessionId);
+    if (patches.length === 0) return;
+    const child = linkPool.find((c) => c.session_id === childSessionId);
+    handleManualPatch(patches, `Subproceso desvinculado: ${child ? canvasTitleOf(child) : childSessionId}`);
+    if (child && child.process_graph?.parent_link?.parent_session_id === session.session_id) {
+      const detached = withParentLink(child, null);
+      replaceCanvasInLists(detached);
+      await persistBackgroundCanvas(detached).catch(() => null);
+    }
+  };
+
   const handleStartRenameCanvas = (canvasObj, e) => {
     e?.stopPropagation();
     const currentLabel =
@@ -660,7 +745,8 @@ export default function FormalIAWorkspace({
         existingVersions: session.versions || [],
         existingFiles: session.generated_files || [],
         accountLink: effectiveLink,
-        maxTurnsAllowed: quota?.daily_limit || getAiDailyLimitForRole(currentUser?.role, isAuthenticated)
+        maxTurnsAllowed: quota?.daily_limit || getAiDailyLimitForRole(currentUser?.role, isAuthenticated),
+        relatedContext: relatedSummary
       });
 
       const assistantMsg = {
@@ -1390,6 +1476,11 @@ export default function FormalIAWorkspace({
                 onManualPatch={handleManualPatch}
                 onSplitCanvases={handleSplitIntoConciseCanvases}
                 onSelectCanvas={handleSwitchCanvas}
+                relatedProcesses={relatedSummary}
+                linkableCanvases={linkableCanvases}
+                onLinkSubprocess={handleLinkSubprocess}
+                onUnlinkSubprocess={handleUnlinkSubprocess}
+                onOpenLinkedCanvas={handleOpenLinkedCanvas}
               />
             </div>
 
