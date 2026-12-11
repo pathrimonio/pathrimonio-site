@@ -1,7 +1,7 @@
-import { generateEngineeringHandoff } from '../../src/lib/formalia/compilers.js';
-import { getSession, saveQuoteWithHandoff } from '../_lib/store.js';
+import { generateEngineeringHandoff } from '../../../src/lib/formalia/compilers.js';
+import { getSession, saveQuoteWithHandoff } from '../store.js';
 
-export default async function handler(req, res) {
+export default async function handleQuote(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
