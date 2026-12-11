@@ -59,6 +59,8 @@
     { "source": "/api/v1/market/paths/:id/validate", "destination": "/api/v1/pathcom?action=validate&id=:id" },
     { "source": "/api/v1/market/paths", "destination": "/api/v1/pathcom?action=market_list" },
     { "source": "/api/v1/project-inbox", "destination": "/api/v1/pathcom?action=project_inbox" },
+    { "source": "/api/v1/quotes", "destination": "/api/v1/forms?form=quotes" },
+    { "source": "/api/v1/complaints", "destination": "/api/v1/forms?form=complaints" },
     { "source": "/oauth/consent", "destination": "/" },
     { "source": "/buzon", "destination": "/" },
     { "source": "/buzon/:path*", "destination": "/" },

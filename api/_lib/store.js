@@ -46,10 +46,13 @@ const QUOTA_LEDGER_FALLBACK_ID = 'SYS-AI-QUOTA-V2';
 const PRIVILEGED_QUOTA_ROLES = new Set(['Admin', 'Administrador', 'Colaborador', 'Desarrollador', 'Fintech Lead', 'Auditora de Impacto']);
 
 async function resolveUserRoleFromDb({ sb, userEmail = null, providedRole = null }) {
-  if (providedRole && String(providedRole).trim()) {
-    return String(providedRole).trim();
+  // El rol que manda el navegador no es confiable (cualquiera puede decir "Admin").
+  // Con base disponible manda portal_users; el rol enviado solo se usa en modo
+  // local sin Supabase.
+  if (!sb) {
+    return providedRole && String(providedRole).trim() ? String(providedRole).trim() : null;
   }
-  if (!sb || !userEmail) return null;
+  if (!userEmail) return null;
   try {
     const cleanEmail = String(userEmail).trim().toLowerCase();
     const { data } = await sb

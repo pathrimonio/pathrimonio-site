@@ -458,7 +458,15 @@ export default async function handler(req, res) {
       const type = req.query?.type || 'all';
       const status = req.query?.status || 'all';
       const items = await repo.listProjectInboxItems({ projectId, type, status });
-      return res.status(200).json({ items });
+      const canSeeContacts = actor.roleCode === 'admin' || actor.roleCode === 'collaborator';
+      if (canSeeContacts) return res.status(200).json({ items });
+      // Fuera del equipo, el buzón público no muestra datos de contacto de terceros.
+      const ownEmail = actor.authenticated ? String(actor.userEmail || '').trim().toLowerCase() : '';
+      const publicItems = (items || []).map((item) => {
+        const isOwn = ownEmail && String(item.reporter_email || '').trim().toLowerCase() === ownEmail;
+        return isOwn ? item : { ...item, reporter_email: null, reporter_user_id: null };
+      });
+      return res.status(200).json({ items: publicItems });
     }
 
     if (req.method === 'POST') {
@@ -472,7 +480,19 @@ export default async function handler(req, res) {
       if (!validation.ok) {
         return res.status(400).json({ error: validation.error });
       }
-      const created = await repo.createProjectInboxItem(validation.value);
+      const isStaffAuthor = actor.roleCode === 'admin' || actor.roleCode === 'collaborator';
+      const newItem = isStaffAuthor
+        ? validation.value
+        : {
+            // Un registro nuevo de fuera del equipo nace abierto y sin respuesta ni votos.
+            ...validation.value,
+            status: 'open',
+            staff_response: null,
+            reviewed_by: null,
+            reviewed_at: null,
+            upvotes: 0
+          };
+      const created = await repo.createProjectInboxItem(newItem);
       return res.status(201).json({ status: 'ok', item: created });
     }
 
@@ -484,7 +504,11 @@ export default async function handler(req, res) {
       if (body.action === 'upvote') {
         const updated = await repo.upvoteProjectInboxItem(itemId);
         if (!updated) return res.status(404).json({ error: 'Registro no encontrado.' });
-        return res.status(200).json({ status: 'ok', item: updated });
+        const voterIsStaff = actor.roleCode === 'admin' || actor.roleCode === 'collaborator';
+        return res.status(200).json({
+          status: 'ok',
+          item: voterIsStaff ? updated : { ...updated, reporter_email: null, reporter_user_id: null }
+        });
       }
       const isStaff = actor.roleCode === 'admin' || actor.roleCode === 'collaborator';
       if (!isStaff) {

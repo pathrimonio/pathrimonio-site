@@ -1063,7 +1063,9 @@ async function persistSessionToCloud(session, { account = {}, savedToAccount = t
     return { ok: true, session: stampedSession, cloudSynced: true };
   }
 
-  if (!isSupabaseConfigured || !supabase) {
+  // Sin sesión no hay escritura directa: la RLS solo deja escribir sus lienzos a su dueño autenticado.
+  // Los lienzos de visitantes los guarda la API al crearlos y en cada mensaje a FormalIA.
+  if (!hasAuthToken || !isSupabaseConfigured || !supabase) {
     return { ok: true, session: stampedSession, cloudSynced: false };
   }
 
@@ -1259,7 +1261,7 @@ export async function deleteFormaliaCanvas(sessionId) {
     method: 'DELETE'
   });
 
-  if (isSupabaseConfigured && supabase) {
+  if (isSupabaseConfigured && supabase && (await getSessionAccessToken())) {
     try {
       await supabase.from('formalia_artifact_versions').delete().eq('session_id', sessionId);
       await supabase.from('formalia_sessions').delete().eq('session_id', sessionId);

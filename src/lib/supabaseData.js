@@ -519,6 +519,14 @@ export async function saveDataModel(model, validStoryIds, validInterfaceIds) {
   if (attributes.length > 0) {
     check(await db.from('data_model_attributes').insert(attributes));
   }
+
+  return targetId;
+}
+
+// Pone el enlace de una tabla a su interfaz cuando la interfaz ya está guardada.
+export async function linkDataModelInterface(dataModelId, interfaceId) {
+  const db = requireSupabase();
+  check(await db.from('data_models').update({ linked_interface_id: interfaceId }).eq('id', dataModelId));
 }
 
 export async function deleteDataModel(id) {
@@ -736,6 +744,52 @@ export async function upsertPortalUserRecord(user) {
     color: orNull(user.color),
     permissions: user.permissions || ['read', 'write']
   }, { onConflict: 'id' }));
+}
+
+/**
+ * Lee la lista de usuarios del portal con la sesión actual. Con las reglas de
+ * acceso de portal_users, un usuario ve solo su fila y el equipo ve todas.
+ */
+export async function fetchPortalUsers() {
+  const db = requireSupabase();
+  return check(await db.from('portal_users').select('*').order('name')).map(mapPortalUser);
+}
+
+/**
+ * Crea la fila propia en portal_users solo si no existe (nunca sobrescribe rol,
+ * créditos ni datos de una fila existente). La base fuerza que una cuenta nueva
+ * nazca como "Usuario Registrado".
+ */
+export async function ensureOwnPortalUserRecord(user) {
+  const db = requireSupabase();
+  const email = String(user?.email || '').trim().toLowerCase();
+  if (!user?.id || !email) return null;
+  const { data: existing, error: readError } = await db
+    .from('portal_users')
+    .select('*')
+    .ilike('email', email)
+    .maybeSingle();
+  if (readError) throw readError;
+  if (existing) return mapPortalUser(existing);
+  const { data, error } = await db
+    .from('portal_users')
+    .upsert({
+      id: user.id,
+      email,
+      name: user.name || email,
+      role: 'Usuario Registrado',
+      organization: orNull(user.organization),
+      status: 'active',
+      referral_code: orNull(user.referral_code),
+      source: orNull(user.source) || 'portal_signup',
+      avatar: orNull(user.avatar),
+      color: orNull(user.color),
+      permissions: ['read', 'write', 'create_workspace', 'implement_web', 'send_quote']
+    }, { onConflict: 'id', ignoreDuplicates: true })
+    .select('*')
+    .maybeSingle();
+  if (error) throw error;
+  return data ? mapPortalUser(data) : null;
 }
 
 export async function deletePortalUserRecord(userId) {

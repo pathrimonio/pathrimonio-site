@@ -191,16 +191,24 @@ export default function ProjectInboxView({
   };
 
   const handleUpvote = async (item) => {
-    const updated = await upvoteProjectInboxItem(item);
-    if (updated) {
-      setItems((prev) => prev.map((row) => (row.id === item.id ? updated : row)));
+    try {
+      const updated = await upvoteProjectInboxItem(item);
+      if (updated) {
+        setItems((prev) => prev.map((row) => (row.id === item.id ? updated : row)));
+      }
+    } catch (err) {
+      onNotify?.(err?.message || 'No se pudo registrar el voto.');
     }
   };
 
   const handleDelete = async (id) => {
-    await deleteProjectInboxItem(id);
-    setItems((prev) => prev.filter((row) => row.id !== id));
-    onNotify?.(`Registro ${id} eliminado del buzón.`);
+    try {
+      await deleteProjectInboxItem(id);
+      setItems((prev) => prev.filter((row) => row.id !== id));
+      onNotify?.(`Registro ${id} eliminado del buzón.`);
+    } catch (err) {
+      onNotify?.(err?.message || 'No se pudo eliminar el registro.');
+    }
   };
 
   const handleCopy = async (text, label) => {

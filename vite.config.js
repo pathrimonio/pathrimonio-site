@@ -325,10 +325,10 @@ function resolveApiV1Route(pathname) {
     return { file: 'api/v1/formalia/archive.js', params: {} };
   }
   if (pathname === '/api/v1/quotes') {
-    return { file: 'api/v1/quotes.js', params: {} };
+    return { file: 'api/v1/forms.js', params: { form: 'quotes' } };
   }
   if (pathname === '/api/v1/complaints') {
-    return { file: 'api/v1/complaints.js', params: {} };
+    return { file: 'api/v1/forms.js', params: { form: 'complaints' } };
   }
   if (pathname === '/api/v1/admin/api-usage') {
     return { file: 'api/v1/admin/api-usage.js', params: {} };

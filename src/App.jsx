@@ -16,6 +16,7 @@ import {
   saveInterface,
   deleteInterface,
   saveDataModel,
+  linkDataModelInterface,
   deleteDataModel,
   saveActor,
   deleteActor,
@@ -36,7 +37,9 @@ import {
   fetchProjectArchitectureArtifacts,
   upsertProjectArchitectureArtifact,
   upsertPortalUserRecord,
-  deletePortalUserRecord
+  deletePortalUserRecord,
+  fetchPortalUsers,
+  ensureOwnPortalUserRecord
 } from './lib/supabaseData';
 
 // Landing Components (Minimalist Modern SDD)
@@ -97,6 +100,7 @@ import PathcomConsole from './components/pathcom/PathcomConsole';
 import PathcomChatWidget from './components/pathcom/PathcomChatWidget';
 import { fetchPublishedSiteProjects } from './services/pathcomService';
 import { WORKSPACE_CHANGED_EVENT } from './lib/pathcom/workspaceChanges';
+import { splitInterfaceLinks } from './lib/dataModelInterfaceLinks';
 import { rememberArchitectureView, resolveRetiredTab, rememberStoryView } from './lib/portal/portalNavigation';
 import { rememberActivityView } from './lib/portal/activityFeed';
 import AdminUsersView from './components/portal/AdminUsersView';
@@ -757,6 +761,29 @@ function AppContent({ initialPath = '/' }) {
     });
     return () => { cancelled = true; };
   }, []);
+
+  // Con sesión activa: recargar portal_users con el token del usuario (sin sesión
+  // la base ya no entrega la lista) y crear su propia fila si todavía no existe.
+  useEffect(() => {
+    if (!currentUser?.email || !isSupabaseConfigured || !supabase) return undefined;
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        if (!data?.session || cancelled) return;
+        let list = await fetchPortalUsers();
+        const cleanEmail = String(currentUser.email).trim().toLowerCase();
+        if (!list.some((u) => String(u.email || '').trim().toLowerCase() === cleanEmail)) {
+          const own = await ensureOwnPortalUserRecord(currentUser);
+          if (own) list = [...list, own];
+        }
+        if (!cancelled && list.length > 0) setPortalUsers(list);
+      } catch (error) {
+        console.warn('[Supabase] portal_users', error?.message || error);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [currentUser?.email]);
 
   // Reconciliar rol/billetera de currentUser con directorio DB portal_users al cargar workspace
   useEffect(() => {
@@ -1425,9 +1452,8 @@ function AppContent({ initialPath = '/' }) {
       if (prev.some(u => u.email.toLowerCase() === cleanEmail)) return prev;
       return [...prev, portalRecord];
     });
-    if (!existingDbUser && isSupabaseConfigured) {
-      upsertPortalUserRecord(portalRecord).catch(() => {});
-    }
+    // La fila propia en portal_users se crea (si falta) al detectar la sesión,
+    // en el efecto que recarga la lista de usuarios. Aquí ya no se sobrescribe.
 
     notify(`¡Bienvenido al Portal, ${reconciledUser.name}! Rol activo: ${reconciledUser.role}.`);
   };
@@ -2406,11 +2432,16 @@ function AppContent({ initialPath = '/' }) {
         for (const s of bundle.stories) {
           await saveStory(s);
         }
+        const ifaceLinks = splitInterfaceLinks(bundle.dataModels, bundle.interfaces, nextValidInterfaceIds);
+        const savedModelIds = new Map();
         for (const dm of bundle.dataModels) {
-          await saveDataModel(dm, nextValidStoryIds, nextValidInterfaceIds);
+          savedModelIds.set(dm, await saveDataModel(dm, nextValidStoryIds, ifaceLinks.firstPassValidIds));
         }
         for (const iface of bundle.interfaces) {
           await saveInterface(iface, actorIdLookup, nextValidModelIds, nextValidStoryIds);
+        }
+        for (const { model, interfaceId } of ifaceLinks.deferred) {
+          await linkDataModelInterface(savedModelIds.get(model) || model.id, interfaceId);
         }
         await saveFile(bundle.file);
       } catch (err) {
@@ -2505,8 +2536,15 @@ function AppContent({ initialPath = '/' }) {
         await saveProject(projectObj);
         for (const a of safeActors) await saveActor(a);
         for (const s of safeStories) await saveStory(s);
-        for (const dm of safeModels) await saveDataModel(dm, nextValidStoryIds, nextValidInterfaceIds);
+        const ifaceLinks = splitInterfaceLinks(safeModels, safeInterfaces, nextValidInterfaceIds);
+        const savedModelIds = new Map();
+        for (const dm of safeModels) {
+          savedModelIds.set(dm, await saveDataModel(dm, nextValidStoryIds, ifaceLinks.firstPassValidIds));
+        }
         for (const iface of safeInterfaces) await saveInterface(iface, actorIdLookup, nextValidModelIds, nextValidStoryIds);
+        for (const { model, interfaceId } of ifaceLinks.deferred) {
+          await linkDataModelInterface(savedModelIds.get(model) || model.id, interfaceId);
+        }
         if (bundle.file) await saveFile(bundle.file);
       } catch (err) {
         console.warn('[Implementar en solución web] Persistencia parcial:', err?.message || err);
