@@ -50,7 +50,11 @@ test('la lectura bloquea secretos, rutas fuera del repo y binarios, y redacta cl
     assert.throws(() => readRepoFile(root, { path: '.env' }), { code: 'PATH_BLOCKED' });
     assert.throws(() => readRepoFile(root, { path: 'Credenciales/tokens.txt' }), { code: 'PATH_BLOCKED' });
     assert.throws(() => readRepoFile(root, { path: '../fuera.txt' }), (err) => ['PATH_OUTSIDE_REPO', 'NOT_FOUND'].includes(err.code));
-    assert.throws(() => readRepoFile(root, { path: 'C:/Windows/win.ini' }), { code: 'PATH_OUTSIDE_REPO' });
+    // Una ruta con letra de unidad solo es absoluta en Windows; en Linux (CI) es relativa y no existe en el repo.
+    assert.throws(
+      () => readRepoFile(root, { path: 'C:/Windows/win.ini' }),
+      process.platform === 'win32' ? { code: 'PATH_OUTSIDE_REPO' } : (err) => ['PATH_OUTSIDE_REPO', 'NOT_FOUND'].includes(err.code)
+    );
     assert.throws(() => readRepoFile(root, { path: 'logo.png' }), { code: 'NOT_TEXT' });
 
     const config = readRepoFile(root, { path: 'src/config.js' });

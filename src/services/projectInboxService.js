@@ -33,6 +33,25 @@ async function getAccessToken() {
 }
 
 export async function listProjectInboxItems(projectId = 'all') {
+  // Primero la API: atiende igual a visitantes sin sesión (página pública del
+  // buzón) y al equipo, y oculta los datos de contacto a quien no es del equipo.
+  // La lectura directa a la base solo devuelve lo que las reglas de acceso
+  // permiten a cada usuario, así que queda como respaldo.
+  try {
+    const params = new URLSearchParams();
+    if (projectId && projectId !== 'all') params.set('project_id', projectId);
+    const token = await getAccessToken();
+    const res = await fetch(`/api/v1/project-inbox?${params.toString()}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {}
+    });
+    if (res.ok) {
+      const json = await res.json();
+      if (Array.isArray(json.items)) return json.items;
+    }
+  } catch {
+    // Sin API disponible (modo dev Vite puro): seguir con la base o el almacenamiento local
+  }
+
   if (isSupabaseConfigured && supabase) {
     let query = supabase
       .from('project_inbox_items')
@@ -45,18 +64,6 @@ export async function listProjectInboxItems(projectId = 'all') {
     if (!error && Array.isArray(data)) {
       return data;
     }
-  }
-
-  try {
-    const params = new URLSearchParams();
-    if (projectId && projectId !== 'all') params.set('project_id', projectId);
-    const res = await fetch(`/api/v1/project-inbox?${params.toString()}`);
-    if (res.ok) {
-      const json = await res.json();
-      if (Array.isArray(json.items)) return json.items;
-    }
-  } catch {
-    // Fallback local si no hay API disponible (modo dev Vite puro)
   }
 
   const localItems = readLocalInbox();
@@ -153,8 +160,30 @@ export async function updateProjectInboxItem(id, patch = {}) {
 }
 
 export async function upvoteProjectInboxItem(item) {
+  // El voto pasa por la API (cualquiera puede votar, pero solo el equipo puede
+  // editar un registro directamente en la base).
+  try {
+    const token = await getAccessToken();
+    const res = await fetch('/api/v1/project-inbox', {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      },
+      body: JSON.stringify({ id: item.id, action: 'upvote' })
+    });
+    if (res.ok) {
+      const json = await res.json();
+      if (json.item) return json.item;
+    }
+  } catch {
+    // Sin API: respaldo local
+  }
   const nextVotes = Number(item?.upvotes || 0) + 1;
-  return updateProjectInboxItem(item.id, { upvotes: nextVotes });
+  const current = readLocalInbox();
+  const updated = current.map((row) => (row.id === item.id ? { ...row, upvotes: nextVotes } : row));
+  writeLocalInbox(updated);
+  return updated.find((row) => row.id === item.id) || { ...item, upvotes: nextVotes };
 }
 
 export async function deleteProjectInboxItem(id) {

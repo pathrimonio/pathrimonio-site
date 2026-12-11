@@ -8,13 +8,20 @@ import { pathToFileURL } from 'node:url';
 const PLUGIN_ROOT = 'C:/Users/jhan4/.gemini/config/plugins/pathrimonio-sync';
 const GUARD_PATH = join(PLUGIN_ROOT, 'scripts', 'sync-guard.mjs');
 
+// El plugin vive fuera del repositorio, en la PC de desarrollo. Donde no está
+// (por ejemplo en las pruebas automáticas de GitHub) estas pruebas se saltan.
+const PLUGIN_AVAILABLE = existsSync(GUARD_PATH);
+const SKIP_REASON = PLUGIN_AVAILABLE ? false : `no se encontró el plugin en ${GUARD_PATH}`;
+
 const {
   detectPathrimonioProject,
   evaluateStopSyncHook,
   parseToolInvocation
-} = await import(pathToFileURL(GUARD_PATH).href);
+} = PLUGIN_AVAILABLE ? await import(pathToFileURL(GUARD_PATH).href) : {};
 
-test('parseToolInvocation unwraps quoted transcript.jsonl args cleanly for edit_file and call_mcp_tool', () => {
+const pluginTest = (name, fn) => test(name, { skip: SKIP_REASON }, fn);
+
+pluginTest('parseToolInvocation unwraps quoted transcript.jsonl args cleanly for edit_file and call_mcp_tool', () => {
   const editParsed = parseToolInvocation({
     name: 'edit_file',
     args: {
@@ -37,7 +44,7 @@ test('parseToolInvocation unwraps quoted transcript.jsonl args cleanly for edit_
   assert.equal(mcpParsed.parsedArgs.project_id, 'pathway');
 });
 
-test('detectPathrimonioProject resolves .pathrimonio.json and registry fallback across repos', () => {
+pluginTest('detectPathrimonioProject resolves .pathrimonio.json and registry fallback across repos', () => {
   assert.equal(existsSync(join(PLUGIN_ROOT, 'plugin.json')), true);
   assert.equal(existsSync(join(PLUGIN_ROOT, 'rules', 'AGENTS.md')), true);
   assert.equal(existsSync(join(PLUGIN_ROOT, 'skills', 'pathrimonio-sync', 'SKILL.md')), true);
@@ -62,7 +69,7 @@ test('detectPathrimonioProject resolves .pathrimonio.json and registry fallback 
   assert.equal(unknownProj, null);
 });
 
-test('evaluateStopSyncHook reminds once when project files are edited without MCP sync and avoids loops', () => {
+pluginTest('evaluateStopSyncHook reminds once when project files are edited without MCP sync and avoids loops', () => {
   const registry = [
     { project_id: 'pathway', root_name: 'Pathway', paths: ['F:/Pathway'] }
   ];
