@@ -11,9 +11,11 @@ import {
   saveActor,
   saveStory,
   saveDataModel,
+  linkDataModelInterface,
   saveInterface,
   saveFile
 } from '../lib/supabaseData.js';
+import { splitInterfaceLinks } from '../lib/dataModelInterfaceLinks.js';
 import {
   computeLiveDiffsAgainstBaseline,
   recordSystemAudit
@@ -420,11 +422,18 @@ export async function syncProjectFromCodeCatalog(
       return match?.id || null;
     };
 
+    // Las tablas se guardan antes que las interfaces (las interfaces apuntan a
+    // tablas), así que el enlace a una interfaz del mismo lote se pone al final.
+    const ifaceLinks = splitInterfaceLinks(modelsToUpsert, ifacesToUpsert, validIfaceIds);
+    const savedModelIds = new Map();
     for (const dm of modelsToUpsert) {
-      await saveDataModel(dm, validStoryIds, validIfaceIds);
+      savedModelIds.set(dm, await saveDataModel(dm, validStoryIds, ifaceLinks.firstPassValidIds));
     }
     for (const iface of ifacesToUpsert) {
       await saveInterface(iface, actorIdLookup, validModelIds, validStoryIds);
+    }
+    for (const { model, interfaceId } of ifaceLinks.deferred) {
+      await linkDataModelInterface(savedModelIds.get(model) || model.id, interfaceId);
     }
     for (const f of filesToUpsert) {
       await saveFile(f);
