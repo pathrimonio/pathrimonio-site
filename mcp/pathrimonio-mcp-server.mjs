@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
-import { basename, isAbsolute, relative, resolve } from 'node:path';
+import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { basename, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import plantumlEncoder from 'plantuml-encoder';
@@ -29,11 +29,29 @@ import {
   missingReferences,
   ruleReferenceIds
 } from './businessFlowsPayload.mjs';
-import { PROJECT_SECTIONS, loadProjectSections } from './projectReadModels.mjs';
+import { PROJECT_SECTIONS, loadProjectSections, redactRow } from './projectReadModels.mjs';
+import { DELETABLE_ENTITIES, deleteProjectEntity } from './entityDeletion.mjs';
+import {
+  REPO_CONFIG_FILE,
+  buildRepoConfig,
+  readRepoConfig,
+  serializeRepoConfig,
+  upsertProjectRecord
+} from './projectRegistry.mjs';
+import {
+  AGENT_TARGET_KEYS,
+  AGENT_TASK_PRIORITY_KEYS,
+  IMPLEMENTATION_STATUS_IDS,
+  INBOX_STATUSES,
+  createAgentTask,
+  updateImplementationRequestStatus,
+  updateInboxItemStatus
+} from './workQueues.mjs';
+
 import { createToolRegistry, installTools } from './toolRegistry.mjs';
 
 export const SERVER_NAME = 'pathrimonio-files';
-export const SERVER_VERSION = '1.6.0';
+export const SERVER_VERSION = '1.7.0';
 
 const okResult = (payload) => ({
   content: [{ type: 'text', text: JSON.stringify({ ok: true, ...payload }, null, 2) }]
@@ -972,6 +990,131 @@ server.registerTool(
   }
 );
 
+async function syncDirectoryFromDisk(supabase, {
+  project_id,
+  directory_path,
+  root_name,
+  path_filter = '',
+  extract_abstract_signatures = false,
+  prune_deleted = false
+}) {
+  const scan = scanLocalDirectory({
+    directoryPath: directory_path,
+    rootName: root_name,
+    extractSignatures: extract_abstract_signatures,
+    pathFilter: path_filter
+  });
+
+  const upsertedRows = await upsertNodesBatch(supabase, project_id, scan.rootName, scan.nodes);
+
+  let prunedCount = 0;
+  if (prune_deleted) {
+    const scannedPaths = new Set(scan.nodes.map((n) => n.path));
+    const filterNorm = normalizeRelPath(path_filter);
+    const pageSize = 1000;
+    let from = 0;
+    const staleIds = [];
+
+    while (true) {
+      let q = supabase
+        .from('project_tree_nodes')
+        .select('id, path')
+        .eq('project_id', project_id)
+        .eq('root_name', scan.rootName)
+        .range(from, from + pageSize - 1);
+      if (filterNorm) q = q.like('path', `${filterNorm}%`);
+
+      const { data, error } = await q;
+      if (error) throw error;
+      for (const row of data || []) {
+        if (row.path !== '' && !scannedPaths.has(row.path)) {
+          staleIds.push(row.id);
+        }
+      }
+      if (!data || data.length < pageSize) break;
+      from += pageSize;
+    }
+
+    for (let i = 0; i < staleIds.length; i += 200) {
+      const chunk = staleIds.slice(i, i + 200);
+      const { error: delErr } = await supabase
+        .from('project_tree_nodes')
+        .delete()
+        .in('id', chunk);
+      if (delErr) throw delErr;
+    }
+    prunedCount = staleIds.length;
+  }
+
+  let syncedFilesWithRecords = 0;
+  let totalRecordsSynced = 0;
+  if (extract_abstract_signatures && scan.extractedByPath.size > 0) {
+    const nodeByPath = new Map(upsertedRows.map((row) => [row.path, row]));
+    const entries = Array.from(scan.extractedByPath.entries());
+    const concurrency = 3;
+
+    for (let i = 0; i < entries.length; i += concurrency) {
+      const batch = entries.slice(i, i + concurrency);
+      const results = await Promise.all(batch.map(async ([relPath, records]) => {
+        let node = nodeByPath.get(relPath);
+        if (!node) {
+          const { data } = await supabase
+            .from('project_tree_nodes')
+            .select('*')
+            .eq('project_id', project_id)
+            .eq('root_name', scan.rootName)
+            .eq('path', relPath)
+            .maybeSingle();
+          node = data;
+        }
+        if (!node) return null;
+        return syncRecordsForNode(supabase, {
+          node,
+          incomingRecords: records,
+          replaceExistingForFile: true,
+          sourceTag: 'mcp-agent'
+        });
+      }));
+
+      for (const summary of results) {
+        if (!summary) continue;
+        syncedFilesWithRecords += 1;
+        totalRecordsSynced += summary.totalRecords;
+      }
+    }
+  }
+
+  const filesCount = scan.nodes.filter((n) => !n.isDirectory).length;
+  const foldersCount = scan.nodes.filter((n) => n.isDirectory).length;
+
+  await safeAppendProjectAuditLog(supabase, {
+    projectId: project_id,
+    actionType: 'mcp_tree_sync',
+    targetId: project_id,
+    summary: `Sincronizó árbol ${scan.rootName} (${filesCount} archivos, ${totalRecordsSynced} firmas, ${prunedCount} podados).`,
+    metadata: {
+      project_id,
+      root_name: scan.rootName,
+      path_filter: path_filter || null,
+      files_count: filesCount,
+      total_records: totalRecordsSynced,
+      pruned_count: prunedCount
+    }
+  });
+
+  return {
+    projectId: project_id,
+    rootName: scan.rootName,
+    totalNodesSynced: scan.nodes.length,
+    filesCount,
+    foldersCount,
+    prunedCount,
+    truncated: scan.truncated,
+    syncedFilesWithRecords,
+    totalRecordsSynced
+  };
+}
+
 // 10. sync_directory_from_disk
 server.registerTool(
   'sync_directory_from_disk',
@@ -987,131 +1130,10 @@ server.registerTool(
       prune_deleted: z.boolean().optional().describe('Si true (solo sin path_filter o dentro del prefijo), elimina de Supabase archivos que ya no existen en disco (default false)')
     }
   },
-  async ({
-    project_id,
-    directory_path,
-    root_name,
-    path_filter = '',
-    extract_abstract_signatures = false,
-    prune_deleted = false
-  }) => {
+  async (args) => {
     try {
       const { supabase } = await getSupabaseClient();
-      const scan = scanLocalDirectory({
-        directoryPath: directory_path,
-        rootName: root_name,
-        extractSignatures: extract_abstract_signatures,
-        pathFilter: path_filter
-      });
-
-      const upsertedRows = await upsertNodesBatch(supabase, project_id, scan.rootName, scan.nodes);
-
-      let prunedCount = 0;
-      if (prune_deleted) {
-        const scannedPaths = new Set(scan.nodes.map((n) => n.path));
-        const filterNorm = normalizeRelPath(path_filter);
-        const pageSize = 1000;
-        let from = 0;
-        const staleIds = [];
-
-        while (true) {
-          let q = supabase
-            .from('project_tree_nodes')
-            .select('id, path')
-            .eq('project_id', project_id)
-            .eq('root_name', scan.rootName)
-            .range(from, from + pageSize - 1);
-          if (filterNorm) q = q.like('path', `${filterNorm}%`);
-
-          const { data, error } = await q;
-          if (error) throw error;
-          for (const row of data || []) {
-            if (row.path !== '' && !scannedPaths.has(row.path)) {
-              staleIds.push(row.id);
-            }
-          }
-          if (!data || data.length < pageSize) break;
-          from += pageSize;
-        }
-
-        for (let i = 0; i < staleIds.length; i += 200) {
-          const chunk = staleIds.slice(i, i + 200);
-          const { error: delErr } = await supabase
-            .from('project_tree_nodes')
-            .delete()
-            .in('id', chunk);
-          if (delErr) throw delErr;
-        }
-        prunedCount = staleIds.length;
-      }
-
-      let syncedFilesWithRecords = 0;
-      let totalRecordsSynced = 0;
-      if (extract_abstract_signatures && scan.extractedByPath.size > 0) {
-        const nodeByPath = new Map(upsertedRows.map((row) => [row.path, row]));
-        const entries = Array.from(scan.extractedByPath.entries());
-        const concurrency = 3;
-
-        for (let i = 0; i < entries.length; i += concurrency) {
-          const batch = entries.slice(i, i + concurrency);
-          const results = await Promise.all(batch.map(async ([relPath, records]) => {
-            let node = nodeByPath.get(relPath);
-            if (!node) {
-              const { data } = await supabase
-                .from('project_tree_nodes')
-                .select('*')
-                .eq('project_id', project_id)
-                .eq('root_name', scan.rootName)
-                .eq('path', relPath)
-                .maybeSingle();
-              node = data;
-            }
-            if (!node) return null;
-            return syncRecordsForNode(supabase, {
-              node,
-              incomingRecords: records,
-              replaceExistingForFile: true,
-              sourceTag: 'mcp-agent'
-            });
-          }));
-
-          for (const summary of results) {
-            if (!summary) continue;
-            syncedFilesWithRecords += 1;
-            totalRecordsSynced += summary.totalRecords;
-          }
-        }
-      }
-
-      const filesCount = scan.nodes.filter((n) => !n.isDirectory).length;
-      const foldersCount = scan.nodes.filter((n) => n.isDirectory).length;
-
-      await safeAppendProjectAuditLog(supabase, {
-        projectId: project_id,
-        actionType: 'mcp_tree_sync',
-        targetId: project_id,
-        summary: `Sincronizó árbol ${scan.rootName} (${filesCount} archivos, ${totalRecordsSynced} firmas, ${prunedCount} podados).`,
-        metadata: {
-          project_id,
-          root_name: scan.rootName,
-          path_filter: path_filter || null,
-          files_count: filesCount,
-          total_records: totalRecordsSynced,
-          pruned_count: prunedCount
-        }
-      });
-
-      return okResult({
-        projectId: project_id,
-        rootName: scan.rootName,
-        totalNodesSynced: scan.nodes.length,
-        filesCount,
-        foldersCount,
-        prunedCount,
-        truncated: scan.truncated,
-        syncedFilesWithRecords,
-        totalRecordsSynced
-      });
+      return okResult(await syncDirectoryFromDisk(supabase, args));
     } catch (error) {
       return errResult(error);
     }
@@ -1855,63 +1877,11 @@ server.registerTool(
       agent_name: z.string().optional().describe('Identificador del agente o autor que registra la actualización')
     }
   },
-  async ({
-    project_id,
-    name,
-    short_name,
-    subtitle,
-    description,
-    category,
-    status,
-    client,
-    version,
-    modules,
-    modules_mode = 'merge',
-    changelog_summary,
-    agent_name
-  }) => {
+  async (input) => {
+    const { project_id, changelog_summary, agent_name } = input;
     try {
       const { supabase } = await getSupabaseClient();
-      const { data: existing, error: fetchErr } = await supabase
-        .from('projects')
-        .select('*')
-        .eq('id', project_id)
-        .maybeSingle();
-      if (fetchErr) throw fetchErr;
-
-      const resolvedName = name || existing?.name;
-      if (!resolvedName) {
-        throw new Error(`El proyecto "${project_id}" no existe aún; especifica "name" para registrarlo.`);
-      }
-
-      const existingModules = Array.isArray(existing?.modules) ? existing.modules : [];
-      const nextModules = Array.isArray(modules)
-        ? (modules_mode === 'replace'
-            ? modules
-            : Array.from(new Set([...existingModules, ...modules.filter(Boolean)])))
-        : existingModules;
-
-      const payload = {
-        id: project_id,
-        name: resolvedName,
-        short_name: short_name !== undefined ? short_name : (existing?.short_name ?? null),
-        subtitle: subtitle !== undefined ? subtitle : (existing?.subtitle ?? null),
-        description: description !== undefined ? description : (existing?.description ?? null),
-        category: category !== undefined ? category : (existing?.category ?? null),
-        icon: existing?.icon ?? 'deployed_code',
-        color: existing?.color ?? '#F5A623',
-        status: status !== undefined ? status : (existing?.status ?? 'En Desarrollo'),
-        client: client !== undefined ? client : (existing?.client ?? null),
-        version: version !== undefined ? version : (existing?.version ?? 'v1.0.0'),
-        modules: nextModules
-      };
-
-      const { data: saved, error: upErr } = await supabase
-        .from('projects')
-        .upsert(payload, { onConflict: 'id' })
-        .select('*')
-        .single();
-      if (upErr) throw upErr;
+      const { saved, existing } = await upsertProjectRecord(supabase, input);
 
       const summary = changelog_summary || `Actualizó proyecto ${project_id} a ${saved.version} (${saved.status || 'sin estado'}).`;
       await safeAppendProjectAuditLog(supabase, {
@@ -2855,6 +2825,240 @@ for (const [toolName, section, title, description] of SECTION_TOOLS) {
     }
   );
 }
+
+// Borrado de requisitos: sin confirm solo muestra la vista previa; con confirm borra y deja copia en la bitácora.
+const DELETE_TOOL_TEXT = {
+  actor: ['Eliminar un actor o rol', 'Borra un actor de public.actors.', 'ID del actor (ej. ACT-PS-10)'],
+  story: ['Eliminar una historia de usuario', 'Borra una historia de public.stories junto con sus criterios.', 'ID de la historia (ej. HU-PS-12)'],
+  data_model: ['Eliminar un modelo de datos', 'Borra una tabla de public.data_models junto con sus atributos.', 'ID del modelo o table_name (ej. DM-agent_tasks o agent_tasks)'],
+  business_flow: ['Eliminar un proceso o flujo de software', 'Borra un flujo de public.business_flows.', 'ID o código del flujo (ej. PN-003, FS-001)'],
+  business_rule: ['Eliminar una regla de negocio', 'Borra una regla de public.business_rules.', 'ID o código de la regla (ej. RN-004)']
+};
+
+for (const [kind, config] of Object.entries(DELETABLE_ENTITIES)) {
+  const [title, what, idHelp] = DELETE_TOOL_TEXT[kind];
+  server.registerTool(
+    config.tool,
+    {
+      title,
+      description: `${what} Sin "confirm" no borra nada: devuelve qué se borraría y qué flujos, reglas, interfaces o tablas lo referencian. Para borrar, vuelve a llamar con confirm igual al id (o al código / table_name). Registra el borrado en system_audit_logs con una copia de la fila para poder recrearla. Úsala solo cuando la persona pidió borrar.`,
+      inputSchema: {
+        project_id: z.string().min(1).describe('ID del proyecto al que pertenece'),
+        id: z.string().min(1).describe(idHelp),
+        confirm: z.string().optional().describe('Repite el id (o el código / table_name) para confirmar el borrado; omítelo para ver la vista previa')
+      }
+    },
+    async ({ project_id, id, confirm }) => {
+      try {
+        const { supabase } = await getSupabaseClient();
+        const result = await deleteProjectEntity(supabase, {
+          kind,
+          projectId: project_id,
+          reference: id,
+          confirm,
+          audit: (entry) => safeAppendProjectAuditLog(supabase, entry)
+        });
+        return okResult(result);
+      } catch (error) {
+        return errResult(error);
+      }
+    }
+  );
+}
+
+// Alta de un repositorio local: proyecto + .pathrimonio.json + primera sincronización en una llamada.
+server.registerTool(
+  'register_repository',
+  {
+    title: 'Dar de alta un repositorio local en PATHrimonio',
+    description: `En una sola llamada crea o actualiza el proyecto en public.projects (como update_project_metadata), escribe ${REPO_CONFIG_FILE} en la raíz del repositorio (conservando sus claves) y hace la primera sincronización del árbol (como sync_directory_from_disk). No reasigna un repositorio ya ligado a otro proyecto salvo con overwrite_config. Rutas de Windows como F:\\MiRepo son válidas.`,
+    inputSchema: {
+      project_id: z.string().min(1).describe('ID del proyecto (ej. sihay, crearticulo)'),
+      directory_path: z.string().min(1).describe('Ruta absoluta de la raíz del repositorio (ej. F:\\SiHay)'),
+      name: z.string().optional().describe('Nombre del proyecto; obligatorio si aún no existe'),
+      short_name: z.string().optional(),
+      subtitle: z.string().optional(),
+      description: z.string().optional(),
+      category: z.string().optional(),
+      status: z.string().optional(),
+      client: z.string().optional(),
+      version: z.string().optional(),
+      modules: z.array(z.string()).optional(),
+      modules_mode: z.enum(['merge', 'replace']).optional().default('merge'),
+      root_name: z.string().optional().describe(`Nombre raíz del árbol (default: el de ${REPO_CONFIG_FILE} o el de la carpeta)`),
+      live_url: z.string().optional().describe('URL pública del proyecto, si tiene'),
+      version_source: z.string().optional().describe('Archivo relativo donde vive la versión (ej. package.json)'),
+      extract_abstract_signatures: z.boolean().optional().default(true).describe('Extraer firmas de funciones y clases en la primera sincronización (default true)'),
+      prune_deleted: z.boolean().optional().default(false).describe('Borrar del árbol los archivos que ya no existen en disco'),
+      overwrite_config: z.boolean().optional().default(false).describe(`Permite mover un repositorio cuyo ${REPO_CONFIG_FILE} apunta a otro proyecto`),
+      agent_name: z.string().optional()
+    }
+  },
+  async (input) => {
+    try {
+      const directory = resolve(input.directory_path);
+      if (!existsSync(directory) || !statSync(directory).isDirectory()) {
+        throw new Error(`La carpeta no existe o no es un directorio: ${directory}`);
+      }
+      const existingConfig = readRepoConfig(directory);
+      const rootName = (input.root_name || existingConfig?.root_name || basename(directory) || input.project_id).trim();
+      const config = buildRepoConfig({
+        existing: existingConfig,
+        projectId: input.project_id,
+        rootName,
+        liveUrl: input.live_url,
+        versionSource: input.version_source,
+        overwrite: input.overwrite_config
+      });
+
+      const { supabase } = await getSupabaseClient();
+      const { saved, existing } = await upsertProjectRecord(supabase, input);
+      const knownRoots = await listRootsForProject(supabase, input.project_id);
+
+      const configPath = join(directory, REPO_CONFIG_FILE);
+      writeFileSync(configPath, serializeRepoConfig(config), 'utf8');
+
+      let sync;
+      try {
+        sync = await syncDirectoryFromDisk(supabase, {
+          project_id: input.project_id,
+          directory_path: directory,
+          root_name: rootName,
+          extract_abstract_signatures: input.extract_abstract_signatures,
+          prune_deleted: input.prune_deleted
+        });
+      } catch (syncError) {
+        throw new Error(`El proyecto y ${REPO_CONFIG_FILE} quedaron guardados, pero la sincronización falló: ${syncError?.message || syncError}. Reintenta con sync_directory_from_disk.`);
+      }
+
+      const warnings = [];
+      if (knownRoots.length > 0 && !knownRoots.includes(rootName)) {
+        warnings.push(`El proyecto ya tenía las raíces ${knownRoots.join(', ')}; se agregó "${rootName}" como raíz nueva. Si es el mismo repositorio, vuelve a registrar con root_name igual a la raíz existente.`);
+      }
+
+      await safeAppendProjectAuditLog(supabase, {
+        projectId: input.project_id,
+        actorEmail: input.agent_name || 'agente-mcp@pathrimonio.site',
+        actionType: 'mcp_repository_register',
+        targetId: input.project_id,
+        summary: `${existing ? 'Registró de nuevo' : 'Dio de alta'} el repositorio ${rootName} en ${input.project_id} (${sync.filesCount} archivos, ${sync.totalRecordsSynced} firmas).`,
+        metadata: { project_id: input.project_id, root_name: rootName, created_project: !existing, files_count: sync.filesCount }
+      });
+
+      return okResult({
+        project: saved,
+        created_project: !existing,
+        config_path: configPath,
+        config,
+        sync,
+        warnings
+      });
+    } catch (error) {
+      return errResult(error);
+    }
+  }
+);
+
+// Cola de trabajo: tareas para agentes, buzón y solicitudes de implementación.
+server.registerTool(
+  'create_agent_task',
+  {
+    title: 'Crear una tarea para agentes',
+    description: 'Encola una tarea en public.agent_tasks con el mismo prompt, contexto SDD y evaluación de riesgo que arma el portal (Tareas para Agentes). Si el riesgo pide confirmación, no la crea y devuelve el riesgo para mostrarlo a la persona; si lo aprueba, vuelve a llamar con risk_confirmed: true. Registra el alta en la bitácora.',
+    inputSchema: {
+      project_id: z.string().min(1),
+      title: z.string().min(4).describe('Título corto de la tarea'),
+      instructions: z.string().min(15).describe('Qué debe hacer el agente'),
+      acceptance_criteria: z.array(z.string()).optional().describe('Criterios de aceptación, uno por elemento'),
+      context_refs: z.object({
+        story_ids: z.array(z.string()).optional(),
+        interface_ids: z.array(z.string()).optional(),
+        data_model_ids: z.array(z.string()).optional(),
+        flow_ids: z.array(z.string()).optional(),
+        rule_ids: z.array(z.string()).optional(),
+        actor_ids: z.array(z.string()).optional()
+      }).optional().describe('IDs del proyecto que la tarea toca; se describen en el prompt'),
+      priority: z.enum(AGENT_TASK_PRIORITY_KEYS).optional().default('normal'),
+      target_agent: z.enum(AGENT_TARGET_KEYS).optional().default('claude-code'),
+      risk_confirmed: z.boolean().optional().describe('true solo después de que la persona aprobó el riesgo devuelto'),
+      agent_name: z.string().optional().describe('Quién crea la tarea')
+    }
+  },
+  async (input) => {
+    try {
+      const { supabase } = await getSupabaseClient();
+      const result = await createAgentTask(supabase, {
+        input,
+        audit: (entry) => safeAppendProjectAuditLog(supabase, { ...entry, actorEmail: input.agent_name || undefined })
+      });
+      return okResult(result);
+    } catch (error) {
+      return errResult(error);
+    }
+  }
+);
+
+server.registerTool(
+  'update_inbox_item_status',
+  {
+    title: 'Cambiar el estado de un reporte o sugerencia del buzón',
+    description: `Cambia el estado de un elemento de public.project_inbox_items (${INBOX_STATUSES.join(', ')}), opcionalmente con la respuesta del equipo, y lo registra en la bitácora. Devuelve el elemento sin datos de contacto.`,
+    inputSchema: {
+      id: z.string().min(1).describe('ID del reporte o sugerencia'),
+      project_id: z.string().optional().describe('Opcional: exigir que pertenezca a este proyecto'),
+      status: z.enum(INBOX_STATUSES),
+      staff_response: z.string().optional().describe('Respuesta visible para quien reportó'),
+      agent_name: z.string().optional()
+    }
+  },
+  async ({ id, project_id, status, staff_response, agent_name }) => {
+    try {
+      const { supabase } = await getSupabaseClient();
+      const result = await updateInboxItemStatus(supabase, {
+        id,
+        projectId: project_id,
+        status,
+        staffResponse: staff_response,
+        agentName: agent_name,
+        audit: (entry) => safeAppendProjectAuditLog(supabase, { ...entry, actorEmail: agent_name || undefined })
+      });
+      return okResult({ ...result, item: redactRow(result.item) });
+    } catch (error) {
+      return errResult(error);
+    }
+  }
+);
+
+server.registerTool(
+  'update_implementation_request_status',
+  {
+    title: 'Cambiar el estado de una solicitud de implementación',
+    description: `Avanza una solicitud de public.implementation_requests a otro estado (${IMPLEMENTATION_STATUS_IDS.join(', ')}), agrega la entrada a su historial como lo hace el portal y lo registra en la bitácora. Devuelve la solicitud sin datos de contacto.`,
+    inputSchema: {
+      id: z.string().min(1).describe('ID de la solicitud (ej. IMP-123456)'),
+      project_id: z.string().optional().describe('Opcional: exigir que pertenezca a este proyecto'),
+      status: z.enum(IMPLEMENTATION_STATUS_IDS),
+      note: z.string().optional().describe('Nota técnica del cambio; queda en el historial y en tech_notes'),
+      agent_name: z.string().optional()
+    }
+  },
+  async ({ id, project_id, status, note, agent_name }) => {
+    try {
+      const { supabase } = await getSupabaseClient();
+      const result = await updateImplementationRequestStatus(supabase, {
+        id,
+        projectId: project_id,
+        status,
+        note,
+        agentName: agent_name,
+        audit: (entry) => safeAppendProjectAuditLog(supabase, { ...entry, actorEmail: agent_name || undefined })
+      });
+      return okResult({ ...result, request: redactRow(result.request) });
+    } catch (error) {
+      return errResult(error);
+    }
+  }
+);
 
 async function main() {
   const [{ McpServer }, { StdioServerTransport }] = await Promise.all([

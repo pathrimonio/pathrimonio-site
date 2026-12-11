@@ -31,6 +31,11 @@ El servidor MCP **nunca sube el cuerpo ni la lógica interna** de los archivos:
 | **`sync_directory_from_disk`** | Sincronización incremental de un directorio completo respetando `.gitignore` y carpetas ignoradas, opcionalmente extrayendo firmas y podando archivos borrados. |
 | **`list_archify_artifacts`** | Lista los diagramas `.html` generados con la skill **`archify`** publicados para un proyecto en Supabase. |
 | **`publish_archify_html`** | Publica en Supabase un `.html` autónomo generado por `archify` (ej. `F:\SMATAD\arquitectura_implementacion.html`) para renderizarlo en vivo en la subvista **Arquitectura de Software**. |
+| **`register_repository`** | Da de alta un repositorio local en una sola llamada: crea o actualiza el proyecto, escribe `.pathrimonio.json` en su raíz y hace la primera sincronización del árbol (con firmas por defecto). No reasigna un repo ligado a otro proyecto sin `overwrite_config: true`. |
+| **`delete_actor`**, **`delete_story`**, **`delete_data_model`**, **`delete_business_flow`**, **`delete_business_rule`** | Borran un requisito del proyecto. Sin `confirm` solo muestran la vista previa y quién lo referencia; con `confirm` igual al id (o al código / `table_name`) lo borran y guardan una copia en la bitácora. |
+| **`create_agent_task`** | Encola una tarea en **Tareas para Agentes** con el mismo prompt y evaluación de riesgo del portal. Si el riesgo pide confirmación, no la crea hasta recibir `risk_confirmed: true`. |
+| **`update_inbox_item_status`** | Cambia el estado de un reporte o sugerencia del buzón (`open`, `in_review`, `planned`, `resolved`, `dismissed`) y opcionalmente guarda la respuesta del equipo. |
+| **`update_implementation_request_status`** | Avanza una solicitud de implementación (`enviada` … `entregada`) y agrega la entrada a su historial, igual que el portal. |
 
 ---
 
