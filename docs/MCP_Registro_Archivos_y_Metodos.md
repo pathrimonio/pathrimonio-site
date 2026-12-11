@@ -60,3 +60,7 @@ En Antigravity ya queda registrado globalmente en:
 Para conectar otro cliente MCP (Cursor, Claude Code, Codex, o en otra máquina), copia `mcp/mcp_config.example.json` en `.mcp.json` del proyecto destino o define las variables de entorno:
 - `PATHRIMONIO_SUPABASE_URL`
 - `PATHRIMONIO_SUPABASE_SERVICE_ROLE_KEY` (o `PATHRIMONIO_SUPABASE_ANON_KEY` + `PATHRIMONIO_AGENT_EMAIL` + `PATHRIMONIO_AGENT_PASSWORD`).
+
+## 5. Conector remoto para Claude
+
+El mismo MCP corre en `https://www.pathrimonio.site/api/mcp` con inicio de sesión OAuth del portal, para usarlo como conector personalizado de Claude sin la PC local. Ver `docs/MCP_Remoto_Conector_Claude.md`.

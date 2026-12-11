@@ -1,0 +1,85 @@
+// Herramientas que leen o escriben el disco de la PC donde corre el MCP: en el servidor remoto
+// leerían el sistema de archivos del despliegue, no el repositorio de quien llama.
+export const REMOTE_UNAVAILABLE_TOOLS = new Map([
+  ['sync_modified_file', 'lee el archivo modificado del disco local'],
+  ['sync_directory_from_disk', 'recorre una carpeta del disco local'],
+  ['upload_interface_image', 'lee la imagen del disco local'],
+  ['capture_interface_screenshot', 'abre un navegador instalado en la PC local'],
+  ['register_repository', 'lee la carpeta del repositorio en el disco local']
+]);
+
+// Argumentos con rutas locales dentro de herramientas que sí funcionan en remoto.
+export const LOCAL_PATH_ARGUMENTS = ['local_file_path', 'html_file_path', 'repo_root', 'file_path', 'directory_path'];
+
+// Lecturas que no apuntan a un proyecto: list_projects se filtra por acceso y render_puml no toca datos.
+const READS_WITHOUT_PROJECT = new Set(['list_projects', 'render_puml']);
+
+export const WRITE_MEMBER_ROLES = new Set(['owner', 'editor']);
+
+export function isRemoteAvailable(toolName) {
+  return !REMOTE_UNAVAILABLE_TOOLS.has(toolName);
+}
+
+export function isReadTool(toolName) {
+  return toolName.startsWith('list_') || toolName.startsWith('get_') || toolName === 'render_puml';
+}
+
+export function projectAccess(actor, projectId) {
+  if (!projectId) return { read: false, write: false };
+  if (actor.isStaff) return { read: true, write: true };
+  if (actor.ownedProjectIds.has(projectId)) return { read: true, write: true };
+  const memberRole = actor.memberships.get(projectId);
+  if (!memberRole) return { read: false, write: false };
+  return { read: true, write: WRITE_MEMBER_ROLES.has(memberRole) };
+}
+
+export function accessibleProjectIds(actor) {
+  return new Set([...actor.ownedProjectIds, ...actor.memberships.keys()]);
+}
+
+export function authorizeToolCall(actor, toolName, args = {}) {
+  if (!isRemoteAvailable(toolName)) {
+    return { ok: false, reason: `${toolName} no está disponible en el conector remoto porque ${REMOTE_UNAVAILABLE_TOOLS.get(toolName)}. Úsala desde el MCP local.` };
+  }
+  const localArgs = LOCAL_PATH_ARGUMENTS.filter((name) => args[name] !== undefined && args[name] !== null && args[name] !== '');
+  if (localArgs.length) {
+    return { ok: false, reason: `El conector remoto no lee rutas locales (${localArgs.join(', ')}). Envía el contenido directamente o usa el MCP local.` };
+  }
+  if (actor.isStaff) return { ok: true };
+
+  const projectId = typeof args.project_id === 'string' ? args.project_id.trim() : '';
+  const read = isReadTool(toolName);
+  if (!projectId) {
+    if (read && READS_WITHOUT_PROJECT.has(toolName)) return { ok: true };
+    return { ok: false, reason: `${toolName} requiere un rol de equipo (colaborador o administrador), o un project_id de un proyecto donde seas miembro.` };
+  }
+  const access = projectAccess(actor, projectId);
+  if (read ? access.read : access.write) return { ok: true };
+  return {
+    ok: false,
+    reason: read
+      ? `No eres miembro del proyecto "${projectId}".`
+      : `Solo puedes modificar "${projectId}" si eres su propietario o editor.`
+  };
+}
+
+// list_projects lee todos los proyectos (RLS los deja leer a cualquiera autenticado);
+// fuera del equipo se recorta a los proyectos propios o donde se es miembro.
+export function restrictToolResult(actor, toolName, result) {
+  if (actor.isStaff || toolName !== 'list_projects' || result?.isError) return result;
+  const allowed = accessibleProjectIds(actor);
+  return {
+    ...result,
+    content: (result?.content || []).map((part) => {
+      if (part.type !== 'text') return part;
+      try {
+        const payload = JSON.parse(part.text);
+        if (!Array.isArray(payload.projects)) return part;
+        const projects = payload.projects.filter((p) => allowed.has(p.id));
+        return { ...part, text: JSON.stringify({ ...payload, projects }, null, 2) };
+      } catch {
+        return { type: 'text', text: JSON.stringify({ ok: false, error: 'Respuesta de list_projects no reconocida.' }) };
+      }
+    })
+  };
+}
