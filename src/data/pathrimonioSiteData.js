@@ -2100,7 +2100,7 @@ export const PATHRIMONIO_SITE_INTERFACES = [
       contenido:
         'LegalLayout minimalista (max-w-3xl, tokens Claro/Oscuro), LegalPageRouter y vistas dedicadas LegalAvisoPage, LegalPrivacidadPage y LegalCookiesPage con botón directo a preferencias de cookies.',
       reglas:
-        'Pre-renderizadas vía scripts/prerender.mjs y src/entry-server.jsx para responder HTML completo (HTTP 200 OK) indexable sin esperar hidratación JS, junto a api/robots.js y api/sitemap.js.',
+        'Pre-renderizadas vía scripts/prerender.mjs y src/entry-server.jsx para responder HTML completo (HTTP 200 OK) indexable sin esperar hidratación JS, junto a api/seo.js (robots.txt y sitemap.xml).',
       detalles:
         'Implementado en LegalLayout.jsx, LegalPageRouter.jsx, LegalAvisoPage.jsx, LegalPrivacidadPage.jsx, LegalCookiesPage.jsx, siteConfig.js y scripts/prerender.mjs.'
     },

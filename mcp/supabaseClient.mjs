@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
+import { getRequestContext, isRemoteRuntime } from './requestContext.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '..');
@@ -66,6 +67,13 @@ let cachedClient = null;
 let cachedAuthMode = '';
 
 export async function getSupabaseClient() {
+  const requestContext = getRequestContext();
+  if (requestContext?.supabase) {
+    return { supabase: requestContext.supabase, authMode: requestContext.authMode };
+  }
+  if (isRemoteRuntime()) {
+    throw new Error('Petición remota sin usuario autenticado.');
+  }
   if (cachedClient) return { supabase: cachedClient, authMode: cachedAuthMode };
 
   const cfg = resolveSupabaseConfig();

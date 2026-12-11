@@ -1,8 +1,7 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, isAbsolute, relative, resolve } from 'node:path';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import plantumlEncoder from 'plantuml-encoder';
 import { getSupabaseClient } from './supabaseClient.mjs';
@@ -31,9 +30,10 @@ import {
   ruleReferenceIds
 } from './businessFlowsPayload.mjs';
 import { PROJECT_SECTIONS, loadProjectSections } from './projectReadModels.mjs';
+import { createToolRegistry, installTools } from './toolRegistry.mjs';
 
-const SERVER_NAME = 'pathrimonio-files';
-const SERVER_VERSION = '1.6.0';
+export const SERVER_NAME = 'pathrimonio-files';
+export const SERVER_VERSION = '1.6.0';
 
 const okResult = (payload) => ({
   content: [{ type: 'text', text: JSON.stringify({ ok: true, ...payload }, null, 2) }]
@@ -419,11 +419,9 @@ async function syncRecordsForNode(supabase, {
   };
 }
 
-// ── Definición del servidor MCP ─────────────────────────────────────────
-const server = new McpServer({
-  name: SERVER_NAME,
-  version: SERVER_VERSION
-});
+// ── Herramientas del servidor MCP (las comparten stdio y el servidor remoto) ──
+const server = createToolRegistry();
+export const toolRegistry = server;
 
 // 1. list_projects
 server.registerTool(
@@ -2858,14 +2856,32 @@ for (const [toolName, section, title, description] of SECTION_TOOLS) {
   );
 }
 
-// Iniciar transporte Stdio
 async function main() {
-  const transport = new StdioServerTransport();
-  await server.connect(transport);
+  const [{ McpServer }, { StdioServerTransport }] = await Promise.all([
+    import('@modelcontextprotocol/sdk/server/mcp.js'),
+    import('@modelcontextprotocol/sdk/server/stdio.js')
+  ]);
+  const mcpServer = new McpServer({ name: SERVER_NAME, version: SERVER_VERSION });
+  installTools(mcpServer, toolRegistry);
+  await mcpServer.connect(new StdioServerTransport());
   console.error(`[${SERVER_NAME}] MCP server v${SERVER_VERSION} ready on stdio.`);
 }
 
-main().catch((err) => {
-  console.error(`[${SERVER_NAME}] Fatal startup error:`, err);
-  process.exit(1);
-});
+// El servidor remoto importa este módulo solo por sus herramientas; stdio arranca únicamente
+// cuando Node lo ejecuta como entrada (en Windows la letra de unidad puede venir en otro caso).
+function isEntryModule() {
+  if (!process.argv[1]) return false;
+  try {
+    const normalize = (p) => (process.platform === 'win32' ? realpathSync(p).toLowerCase() : realpathSync(p));
+    return normalize(process.argv[1]) === normalize(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (isEntryModule()) {
+  main().catch((err) => {
+    console.error(`[${SERVER_NAME}] Fatal startup error:`, err);
+    process.exit(1);
+  });
+}

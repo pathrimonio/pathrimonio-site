@@ -253,7 +253,7 @@ function archifyLocalDevPlugin() {
 function seoLocalPlugin() {
   const registerMiddlewares = (middlewares, rootDir, isPreview) => {
     middlewares.use('/robots.txt', async (req, res) => {
-      const { default: robotsHandler } = await import('./api/robots.js');
+      const { default: robotsHandler } = await import('./api/_lib/robotsTxt.js');
       const wrappedRes = {
         statusCode: 200,
         setHeader: (k, v) => res.setHeader(k, v),
@@ -270,7 +270,7 @@ function seoLocalPlugin() {
     });
 
     middlewares.use('/sitemap.xml', async (req, res) => {
-      const { default: sitemapHandler } = await import('./api/sitemap.js');
+      const { default: sitemapHandler } = await import('./api/_lib/sitemapXml.js');
       const wrappedRes = {
         statusCode: 200,
         setHeader: (k, v) => res.setHeader(k, v),
