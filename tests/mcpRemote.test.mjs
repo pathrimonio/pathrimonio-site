@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
 import {
   REMOTE_UNAVAILABLE_TOOLS,
@@ -177,14 +178,14 @@ test('metadatos de recurso protegido apuntan a Supabase Auth y coinciden con la 
   const config = readRemoteConfig(ENV);
   assert.deepEqual(protectedResourceMetadata(config).authorization_servers, ['https://demo.supabase.co/auth/v1']);
   assert.equal(protectedResourceMetadata(config).resource, 'https://www.pathrimonio.site/api/mcp');
-  assert.equal(config.resourceMetadataUrl, 'https://www.pathrimonio.site/.well-known/oauth-protected-resource/api/mcp');
+  assert.equal(config.resourceMetadataUrl, 'https://www.pathrimonio.site/api/mcp?resource_metadata=1');
   assert.equal(
     wwwAuthenticate(config),
-    'Bearer resource_metadata="https://www.pathrimonio.site/.well-known/oauth-protected-resource/api/mcp", scope="email"'
+    'Bearer resource_metadata="https://www.pathrimonio.site/api/mcp?resource_metadata=1", scope="email"'
   );
   const custom = readRemoteConfig({ ...ENV, PATHRIMONIO_MCP_RESOURCE_URL: 'https://mcp.ejemplo.com/', PATHRIMONIO_MCP_ALLOWED_CLIENT_IDS: 'a, b' });
   assert.equal(custom.resourceUrl, 'https://mcp.ejemplo.com');
-  assert.equal(custom.resourceMetadataUrl, 'https://mcp.ejemplo.com/.well-known/oauth-protected-resource');
+  assert.equal(custom.resourceMetadataUrl, 'https://mcp.ejemplo.com?resource_metadata=1');
   assert.deepEqual(custom.allowedClientIds, ['a', 'b']);
 });
 
@@ -236,7 +237,7 @@ test('HTTP: sin token responde 401 con el puntero a los metadatos, y publica los
   const res = fakeRes();
   await handler({ method: 'POST', url: '/api/mcp', headers: {}, body: { jsonrpc: '2.0', id: 1, method: 'tools/list' } }, res);
   assert.equal(res.statusCode, 401);
-  assert.match(res.headers['www-authenticate'], /resource_metadata="https:\/\/www\.pathrimonio\.site\/\.well-known\/oauth-protected-resource\/api\/mcp"/);
+  assert.match(res.headers['www-authenticate'], /resource_metadata="https:\/\/www\.pathrimonio\.site\/api\/mcp\?resource_metadata=1"/);
   assert.equal(log.servers.length, 0);
 
   const meta = fakeRes();
@@ -323,4 +324,14 @@ test('la pantalla de consentimiento muestra el host de retorno y avisa si es la 
   const claude = describeOAuthRequest({ client: { name: 'Claude' }, redirect_uri: 'https://claude.ai/api/mcp/auth_callback', scope: 'email' });
   assert.deepEqual(claude, { clientName: 'Claude', redirectHost: 'claude.ai', loopbackOnly: false, scopes: ['email'] });
   assert.equal(describeOAuthRequest({ redirect_uri: 'http://localhost:3118/callback' }).loopbackOnly, true);
+});
+
+test('Vercel sube la carpeta mcp/ que importa api/mcp.js', () => {
+  const ignored = readFileSync(new URL('../.vercelignore', import.meta.url), 'utf8')
+    .split(/\r?\n/)
+    .map((line) => line.trim().replace(/^\/+|\/+$/g, ''))
+    .filter((line) => line && !line.startsWith('#'));
+  for (const needed of ['mcp', 'mcp/remote', 'src', 'src/auth']) {
+    assert.ok(!ignored.includes(needed), `.vercelignore no debe excluir ${needed}`);
+  }
 });

@@ -13,7 +13,9 @@ scripts/deploy-supabase.mjs
 scripts/generate-supabase-seed.mjs
 scripts/seed-*
 scripts/test-*
-mcp
+# api/mcp.js importa mcp/ (servidor MCP remoto); solo quedan fuera los archivos de uso local.
+mcp/hooks
+mcp/mcp_config.example.json
 run-local.cmd
 run-local.ps1
 *.log
