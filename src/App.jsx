@@ -16,6 +16,7 @@ import {
   saveInterface,
   deleteInterface,
   saveDataModel,
+  linkDataModelInterface,
   deleteDataModel,
   saveActor,
   deleteActor,
@@ -99,6 +100,7 @@ import PathcomConsole from './components/pathcom/PathcomConsole';
 import PathcomChatWidget from './components/pathcom/PathcomChatWidget';
 import { fetchPublishedSiteProjects } from './services/pathcomService';
 import { WORKSPACE_CHANGED_EVENT } from './lib/pathcom/workspaceChanges';
+import { splitInterfaceLinks } from './lib/dataModelInterfaceLinks';
 import { rememberArchitectureView, resolveRetiredTab, rememberStoryView } from './lib/portal/portalNavigation';
 import { rememberActivityView } from './lib/portal/activityFeed';
 import AdminUsersView from './components/portal/AdminUsersView';
@@ -2430,11 +2432,16 @@ function AppContent({ initialPath = '/' }) {
         for (const s of bundle.stories) {
           await saveStory(s);
         }
+        const ifaceLinks = splitInterfaceLinks(bundle.dataModels, bundle.interfaces, nextValidInterfaceIds);
+        const savedModelIds = new Map();
         for (const dm of bundle.dataModels) {
-          await saveDataModel(dm, nextValidStoryIds, nextValidInterfaceIds);
+          savedModelIds.set(dm, await saveDataModel(dm, nextValidStoryIds, ifaceLinks.firstPassValidIds));
         }
         for (const iface of bundle.interfaces) {
           await saveInterface(iface, actorIdLookup, nextValidModelIds, nextValidStoryIds);
+        }
+        for (const { model, interfaceId } of ifaceLinks.deferred) {
+          await linkDataModelInterface(savedModelIds.get(model) || model.id, interfaceId);
         }
         await saveFile(bundle.file);
       } catch (err) {
@@ -2529,8 +2536,15 @@ function AppContent({ initialPath = '/' }) {
         await saveProject(projectObj);
         for (const a of safeActors) await saveActor(a);
         for (const s of safeStories) await saveStory(s);
-        for (const dm of safeModels) await saveDataModel(dm, nextValidStoryIds, nextValidInterfaceIds);
+        const ifaceLinks = splitInterfaceLinks(safeModels, safeInterfaces, nextValidInterfaceIds);
+        const savedModelIds = new Map();
+        for (const dm of safeModels) {
+          savedModelIds.set(dm, await saveDataModel(dm, nextValidStoryIds, ifaceLinks.firstPassValidIds));
+        }
         for (const iface of safeInterfaces) await saveInterface(iface, actorIdLookup, nextValidModelIds, nextValidStoryIds);
+        for (const { model, interfaceId } of ifaceLinks.deferred) {
+          await linkDataModelInterface(savedModelIds.get(model) || model.id, interfaceId);
+        }
         if (bundle.file) await saveFile(bundle.file);
       } catch (err) {
         console.warn('[Implementar en solución web] Persistencia parcial:', err?.message || err);

@@ -519,6 +519,14 @@ export async function saveDataModel(model, validStoryIds, validInterfaceIds) {
   if (attributes.length > 0) {
     check(await db.from('data_model_attributes').insert(attributes));
   }
+
+  return targetId;
+}
+
+// Pone el enlace de una tabla a su interfaz cuando la interfaz ya está guardada.
+export async function linkDataModelInterface(dataModelId, interfaceId) {
+  const db = requireSupabase();
+  check(await db.from('data_models').update({ linked_interface_id: interfaceId }).eq('id', dataModelId));
 }
 
 export async function deleteDataModel(id) {

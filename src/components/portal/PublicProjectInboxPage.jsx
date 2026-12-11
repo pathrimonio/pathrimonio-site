@@ -143,9 +143,13 @@ export default function PublicProjectInboxPage({
   };
 
   const handleUpvote = async (item) => {
-    const updated = await upvoteProjectInboxItem(item);
-    if (updated) {
-      setItems((prev) => prev.map((row) => (row.id === item.id ? updated : row)));
+    try {
+      const updated = await upvoteProjectInboxItem(item);
+      if (updated) {
+        setItems((prev) => prev.map((row) => (row.id === item.id ? updated : row)));
+      }
+    } catch (err) {
+      setErrorMsg(err?.message || 'No se pudo registrar el voto.');
     }
   };
 
