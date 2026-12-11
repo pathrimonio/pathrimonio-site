@@ -1,0 +1,99 @@
+[
+  {
+    "id": "ACT-PS-01",
+    "projectId": "pathrimonio-site",
+    "name": "Administrador Sistémico",
+    "category": "Administración & Gerencia",
+    "avatarIcon": "admin_panel_settings",
+    "color": "amber",
+    "description": "Dueño técnico de Pathrimonio Site con acceso completo a los 10 módulos del portal, gestión de usuarios, definición de roles/permisos RBAC, membresías de proyecto y publicación de arquitectura.",
+    "permissionLevel": "Acceso Total (Admin)",
+    "systemAreas": [
+      "Autenticación & Control RBAC",
+      "Configuración & Permisos",
+      "Arquitectura & Visor Archify (.html)",
+      "Modelado de Datos & DDL SQL"
+    ],
+    "assignedWorker": "admin@pathrimonio.org",
+    "assignedWorkerName": "Administrador Sistémico",
+    "status": "Activo",
+    "createdAt": "2026-11-24",
+    "isPrimaryRole": true
+  },
+  {
+    "id": "ACT-PS-02",
+    "projectId": "pathrimonio-site",
+    "name": "Arquitecto de Software",
+    "category": "Auditoría & Control",
+    "avatarIcon": "account_tree",
+    "color": "emerald",
+    "description": "Responsable de validar las capas Clean/Hexagonal, esquemas DDL PostgreSQL, contratos abstractos sin fuga de código y diagramas interactivos HTML generados con la skill archify.",
+    "permissionLevel": "Aprobador / PO",
+    "systemAreas": [
+      "Arquitectura & Visor Archify (.html)",
+      "Modelado de Datos & DDL SQL",
+      "Árbol de Archivos & MCP AST"
+    ],
+    "assignedWorker": "jhan.lead@pathrimonio.org",
+    "assignedWorkerName": "Arquitecto Principal Pathrimonio",
+    "status": "Activo",
+    "createdAt": "2026-11-24",
+    "isPrimaryRole": true
+  },
+  {
+    "id": "ACT-PS-03",
+    "projectId": "pathrimonio-site",
+    "name": "Product Owner / Analista SDD",
+    "category": "Operaciones & Ventas",
+    "avatarIcon": "view_kanban",
+    "color": "sky",
+    "description": "Especifica actores del negocio, historias de usuario con criterios DoD, prototipos de interfaces con hotspots y vinculación de campos de base de datos por pantalla.",
+    "permissionLevel": "Operativo / Escritura",
+    "systemAreas": [
+      "Actores, Historias & Trazabilidad",
+      "Interfaces Interactivas & Hotspots"
+    ],
+    "assignedWorker": "sofia@pathrimonio.org",
+    "assignedWorkerName": "Sofía V. (Product Owner)",
+    "status": "Activo",
+    "createdAt": "2026-11-24",
+    "isPrimaryRole": true
+  },
+  {
+    "id": "ACT-PS-04",
+    "projectId": "pathrimonio-site",
+    "name": "Agente IA / MCP (pathrimonio-files)",
+    "category": "Auditoría & Control",
+    "avatarIcon": "smart_toy",
+    "color": "violet",
+    "description": "Agente de programación conectado vía stdio MCP (mcp/pathrimonio-mcp-server.mjs) que escanea el árbol real del repositorio con TypeScript AST sin leer cuerpos privados ni secretos, actualizando nodos, métodos y diagramas HTML Archify en tiempo real.",
+    "permissionLevel": "Operativo / Escritura",
+    "systemAreas": [
+      "Árbol de Archivos & MCP AST",
+      "Arquitectura & Visor Archify (.html)"
+    ],
+    "assignedWorker": "carlos@pathrimonio.org",
+    "assignedWorkerName": "Servidor MCP pathrimonio-files v1.0",
+    "status": "Activo",
+    "createdAt": "2026-11-24",
+    "isPrimaryRole": false
+  },
+  {
+    "id": "ACT-PS-05",
+    "projectId": "pathrimonio-site",
+    "name": "Visitante Web / Prospecto B2B",
+    "category": "Usuario Final / B2C",
+    "avatarIcon": "public",
+    "color": "rose",
+    "description": "Visitante público de https://www.pathrimonio.site que explora la propuesta SDD, los pilares de arquitectura sin fuga de código y utiliza el estimador interactivo y modal de contacto.",
+    "permissionLevel": "Consulta / Lectura",
+    "systemAreas": [
+      "Landing Corporativa & Portada"
+    ],
+    "assignedWorker": "contacto@pathrimonio.site",
+    "assignedWorkerName": "Audiencia Pública Web",
+    "status": "Activo",
+    "createdAt": "2026-11-24",
+    "isPrimaryRole": false
+  }
+]

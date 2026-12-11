@@ -133,7 +133,7 @@ test('captureScreenshotsWithPlaywright captures desktop and mobile PNGs from a l
   }
 });
 
-test('MCP pathrimonio-files server registers 29 tools including interface capture, change tracking, render_puml, the agent task queue and business flows/rules', async () => {
+test('MCP pathrimonio-files server registers 39 tools including interface capture, change tracking, render_puml, the agent task queue, business flows/rules and project read models', async () => {
   const transport = new StdioClientTransport({
     command: 'node',
     args: [join(process.cwd(), 'mcp', 'pathrimonio-mcp-server.mjs')]
@@ -158,7 +158,10 @@ test('MCP pathrimonio-files server registers 29 tools including interface captur
     assert.ok(names.has('render_puml'));
     for (const name of ['list_agent_tasks', 'claim_agent_task', 'complete_agent_task']) assert.ok(names.has(name), name);
     for (const name of ['upsert_business_flow', 'upsert_business_rule']) assert.ok(names.has(name), name);
-    assert.equal(tools.length, 29);
+    for (const name of ['get_project_overview', 'list_actors', 'list_stories', 'list_data_models', 'list_business_flows']) {
+      assert.ok(names.has(name), name);
+    }
+    assert.equal(tools.length, 39);
 
     const upsertSchema = tools.find((t) => t.name === 'upsert_interface')?.inputSchema?.properties || {};
     assert.ok(upsertSchema.image && upsertSchema.images && upsertSchema.image_mode && upsertSchema.image_aspect);
