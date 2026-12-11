@@ -1,8 +1,11 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import { normalizePathname } from './config/siteConfig';
+import { OAUTH_CONSENT_PATH } from './lib/oauth/consentRequest';
 import './index.css';
+
+const OAuthConsentPage = lazy(() => import('./components/oauth/OAuthConsentPage'));
 
 const PRERENDERED_PATHS = new Set([
   '/',
@@ -22,7 +25,16 @@ const hasPrerenderedChildren = Array.from(rootEl.childNodes).some(
 );
 
 // Solo hidratar cuando el HTML estático corresponde exactamente a la ruta prerenderizada
-if (hasPrerenderedChildren && PRERENDERED_PATHS.has(normalizedInitialPath)) {
+if (normalizedInitialPath === OAUTH_CONSENT_PATH) {
+  rootEl.innerHTML = '';
+  ReactDOM.createRoot(rootEl).render(
+    <React.StrictMode>
+      <Suspense fallback={null}>
+        <OAuthConsentPage />
+      </Suspense>
+    </React.StrictMode>
+  );
+} else if (hasPrerenderedChildren && PRERENDERED_PATHS.has(normalizedInitialPath)) {
   ReactDOM.hydrateRoot(
     rootEl,
     <React.StrictMode>
