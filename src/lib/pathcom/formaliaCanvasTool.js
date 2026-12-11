@@ -247,6 +247,7 @@ async function groupSubprocesses({ actor, args, repo, scoped, scope }) {
       project_id: scope === ALL_PROJECTS ? null : scope,
       linked: newlyLinked.map((l) => ({ ...l, parent_title: titleOf(l.parent_session_id), child_title: titleOf(l.child_session_id) })),
       already_linked: verified.filter((l) => l.already).map((l) => l.child_session_id),
+      already_applied: newlyLinked.length === 0 && verified.length > 0,
       skipped,
       failed_saves: failedSaves
     }

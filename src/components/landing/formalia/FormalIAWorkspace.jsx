@@ -19,8 +19,7 @@ import {
   createInitialProcessGraph,
   extractWorkspaceMeta,
   generateFormaliaSessionId,
-  SDD_EXAMPLE_LOGISTICS_GRAPH,
-  segmentGraphIntoSubprocesses
+  SDD_EXAMPLE_LOGISTICS_GRAPH
 } from '../../../lib/formalia/schema';
 import { getAiDailyLimitForRole } from '../../../lib/formalia/blueprintSchema';
 import {
@@ -46,7 +45,6 @@ import {
   deleteFormaliaCanvas,
   fetchFormaliaQuota,
   applyManualGraphPatches,
-  splitSessionIntoConciseCanvases,
   persistBackgroundCanvas
 } from '../../../services/formaliaService';
 import {
@@ -543,40 +541,6 @@ export default function FormalIAWorkspace({
     setDiagramUpdatedBadge(false);
   };
 
-  const handleSplitIntoConciseCanvases = async (explicitSegments = null) => {
-    const baseGraph = session?.process_graph;
-    if (!baseGraph || (baseGraph.steps || []).length < 2) return;
-    setWorkspaceBusy(true);
-    setErrorMsg('');
-    try {
-      const splitSessions = await splitSessionIntoConciseCanvases({
-        session,
-        segments: explicitSegments,
-        currentUser
-      });
-      if (!splitSessions || splitSessions.length < 2) return;
-
-      const primary = splitSessions[0];
-      saveLocalFormaliaSession(primary);
-      setSession(primary);
-      setDiagramUpdatedBadge(true);
-
-      if (isAuthenticated) {
-        setSessionSaved(true);
-        const byId = new Map(accountSessions.map((s) => [s.session_id, s]));
-        splitSessions.forEach((s) => byId.set(s.session_id, s));
-        setAccountSessions(Array.from(byId.values()));
-        onSessionListChanged?.();
-      } else {
-        setGuestCanvases(splitSessions);
-      }
-    } catch (err) {
-      setErrorMsg(err?.message || 'No se pudo seccionar el flujo en lienzos concisos.');
-    } finally {
-      setWorkspaceBusy(false);
-    }
-  };
-
   const replaceCanvasInLists = (updated) => {
     const swap = (list) => list.map((s) => (s.session_id === updated.session_id ? updated : s));
     if (isAuthenticated) setAccountSessions(swap);
@@ -701,14 +665,6 @@ export default function FormalIAWorkspace({
   };
 
   const handleSendMessage = async (text) => {
-    if (
-      /^(?:Seccionar ahora en lienzos independientes|Seccionar en lienzos independientes por proceso)$/i.test(String(text || '').trim()) &&
-      segmentGraphIntoSubprocesses(session.process_graph).length >= 2
-    ) {
-      await handleSplitIntoConciseCanvases();
-      return;
-    }
-
     setErrorMsg('');
     const effectiveSessionId =
       session.session_id && session.session_id !== 'FIA-2026-INIT'
@@ -1364,12 +1320,12 @@ export default function FormalIAWorkspace({
             </div>
           )}
 
-          {/* Barra de Lienzos Concisos para visitantes tras seccionar un flujo multi-proceso */}
+          {/* Barra de lienzos del espacio para visitantes con más de un lienzo abierto */}
           {!isAuthenticated && guestCanvases.length >= 2 && (
             <div className="px-3 sm:px-4 py-2 border-b border-[var(--border-subtle)] bg-[#1F2125] text-[#D9DADC] flex items-center gap-1.5 overflow-x-auto">
               <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[#FFC93C] shrink-0 mr-1">
                 <Layers size={13} />
-                <span>Procesos Concisos ({guestCanvases.length}):</span>
+                <span>Lienzos del espacio ({guestCanvases.length}):</span>
               </span>
               {guestCanvases.map((canvasItem) => {
                 const isCurrentCanvas = canvasItem.session_id === session.session_id;
@@ -1458,7 +1414,6 @@ export default function FormalIAWorkspace({
                 onLoadExample={handleLoadExample}
                 onSaveSession={!isPortalEmbedded ? () => setShowSaveModal(true) : undefined}
                 onOpenPortal={onOpenInPortal ? () => onOpenInPortal(session.process_graph) : undefined}
-                onSplitCanvases={handleSplitIntoConciseCanvases}
               />
             </div>
 
@@ -1487,7 +1442,6 @@ export default function FormalIAWorkspace({
                 onRecordArtifact={handleRecordArtifact}
                 onRestoreVersion={handleRestoreVersion}
                 onManualPatch={handleManualPatch}
-                onSplitCanvases={handleSplitIntoConciseCanvases}
                 onSelectCanvas={handleSwitchCanvas}
                 relatedProcesses={relatedSummary}
                 linkableCanvases={linkableCanvases}

@@ -284,6 +284,25 @@ export const PATHCOM_TOOL_REGISTRY = {
       }
     }
   },
+  // Además del rol, el repositorio exige ser miembro o propietario del proyecto para escribir.
+  stories_tool: {
+    name: 'stories_tool',
+    domain: 'core',
+    featureFlag: null,
+    label: 'Historias de usuario del proyecto',
+    operations: {
+      list_stories: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Lista las historias de usuario del proyecto seleccionado.'
+      },
+      create_stories: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Registra historias de usuario con criterios de aceptación en la sección Historias del proyecto.'
+      }
+    }
+  },
   // El código fuente es del equipo técnico; el servidor además solo lo habilita en localhost.
   local_repo_tool: {
     name: 'local_repo_tool',

@@ -1,4 +1,5 @@
 import { handleFormaliaCanvasTool, isAllProjectsScope, scopeCanvases } from './formaliaCanvasTool.js';
+import { handleStoriesTool } from './storiesTool.js';
 import { excludeSubprocessCanvases } from '../formalia/subprocessLinks.js';
 import {
   DEFAULT_PATHCOM_MODULE_FLAGS,
@@ -266,6 +267,9 @@ async function dispatchPathcomTool({ actor: safeActor, toolName, operation, args
   }
   if (toolName === 'formalia_canvas_tool') {
     return handleFormaliaCanvasTool({ actor: safeActor, operation, args, repo, scopeProjectId });
+  }
+  if (toolName === 'stories_tool') {
+    return handleStoriesTool({ actor: safeActor, operation, args, repo, scopeProjectId });
   }
 
   return {

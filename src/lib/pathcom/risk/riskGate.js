@@ -124,7 +124,11 @@ export async function handleChangeRiskTool({ actor, operation, args, repo, execu
   if (operation === 'confirm_change' || operation === 'cancel_change') {
     const decision = await findPendingDecision({ repo, actor, decisionId: args.decision_id, projectId });
     if (!decision || decision.status !== 'pending_confirmation') {
-      return { ok: false, code: 'NO_PENDING_DECISION', tool_name: tool, operation, error: 'No tienes cambios esperando confirmación.' };
+      // Sin el estado real, el modelo inventa por qué no hubo nada que confirmar.
+      const prior = decision
+        ? ` La decisión ${decision.id} ya está en estado «${decision.status}»${decision.result_summary ? `: ${decision.result_summary}` : ''}.`
+        : '';
+      return { ok: false, code: 'NO_PENDING_DECISION', tool_name: tool, operation, error: `No tienes cambios esperando confirmación.${prior}`, data: decision ? { decision_status: decision.status, result_summary: decision.result_summary || null } : undefined };
     }
     if (decision.user_id !== actor.userId) {
       return { ok: false, rbac_denied: true, code: 'RBAC_FORBIDDEN', tool_name: tool, operation, error: 'Solo quien pidió el cambio puede confirmarlo o cancelarlo.' };

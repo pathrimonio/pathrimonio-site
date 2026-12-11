@@ -319,6 +319,35 @@ export const GEMINI_FUNCTION_DECLARATIONS = [
     }
   },
   {
+    name: 'stories_tool',
+    description:
+      'Historias de usuario del proyecto activo (sección «Historias de usuario» del portal). list_stories las lista; create_stories las registra de verdad en la base con sus criterios de aceptación y devuelve los IDs (US-...) verificados. Es la única forma de registrar historias: memory_tool no las registra en esa sección.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        operation: { type: 'STRING', enum: ['list_stories', 'create_stories'] },
+        project_id: { type: 'STRING', description: 'Solo con "Todos los Proyectos" activo: proyecto de las historias.' },
+        stories: {
+          type: 'ARRAY',
+          description: 'create_stories: historias en formato Como <role> quiero <action> para <benefit>.',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              module: { type: 'STRING', description: 'Módulo o proceso (p. ej. el lienzo de Formalia de origen).' },
+              role: { type: 'STRING', description: 'Rol o actor ("Como ...").' },
+              action: { type: 'STRING', description: 'Qué quiere hacer ("quiero ...").' },
+              benefit: { type: 'STRING', description: 'Para qué ("para ...").' },
+              priority: { type: 'STRING', enum: ['Alta', 'Media', 'Baja'] },
+              criteria: { type: 'ARRAY', items: { type: 'STRING' }, description: 'Criterios de aceptación.' }
+            },
+            required: ['role', 'action']
+          }
+        }
+      },
+      required: ['operation']
+    }
+  },
+  {
     name: 'local_repo_tool',
     description:
       'Lee el código real de los proyectos de software en el equipo del usuario (solo con el portal en localhost): estructura de carpetas, contenido de archivos y búsqueda de texto. Solo lectura; nunca devuelve secretos.',

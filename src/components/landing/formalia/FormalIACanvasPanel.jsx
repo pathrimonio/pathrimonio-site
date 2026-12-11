@@ -278,7 +278,6 @@ export default function FormalIACanvasPanel({
   onRecordArtifact,
   onRestoreVersion,
   onManualPatch,
-  onSplitCanvases,
   onSelectCanvas,
   relatedProcesses = null,
   linkableCanvases = [],
@@ -974,7 +973,7 @@ export default function FormalIACanvasPanel({
         </form>
       )}
 
-      {/* ── Barra de Segmentación y Seccionamiento en Procesos Concisos (0 turnos IA) ── */}
+      {/* ── Barra de filtros de subprocesos agrupados dentro del mismo lienzo ── */}
       {(detectedSegments.length >= 2 || (activeView === 'swimlanes' && steps.length >= 6)) && (
         <div
           data-export-ignore="true"
@@ -1013,18 +1012,6 @@ export default function FormalIACanvasPanel({
               );
             })}
           </div>
-
-          {onSplitCanvases && detectedSegments.length >= 2 && (
-            <button
-              type="button"
-              onClick={() => onSplitCanvases(detectedSegments)}
-              title="Separa cada proceso conciso en su propio lienzo independiente dentro de este espacio (0 turnos IA)"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] bg-[#FFC93C] hover:bg-[#FFD561] text-[#2B2D31] text-[11px] font-bold shadow-xs transition-colors cursor-pointer shrink-0"
-            >
-              <Layers size={12} />
-              <span>Seccionar en {detectedSegments.length} lienzos</span>
-            </button>
-          )}
         </div>
       )}
 
@@ -1137,7 +1124,7 @@ export default function FormalIACanvasPanel({
               </div>
             </div>
 
-            {/* Nivel 2: Operativos (Core) — Agrupados en Procesos Concisos */}
+            {/* Nivel 2: Operativos (Core) — Agrupados en Subprocesos del mismo lienzo */}
             <div className="p-4 rounded-[10px] border-2 border-[#FFC93C] bg-[var(--accent-soft)] space-y-3">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-[var(--accent-text)] font-semibold">
@@ -1145,25 +1132,15 @@ export default function FormalIACanvasPanel({
                 </span>
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] font-mono text-[var(--text-secondary)]">
-                    {detectedSegments.length} {detectedSegments.length === 1 ? 'proceso' : 'procesos concisos'} · {steps.length} pasos
+                    {detectedSegments.length} {detectedSegments.length === 1 ? 'subproceso' : 'subprocesos'} · {steps.length} pasos
                   </span>
-                  {onSplitCanvases && detectedSegments.length >= 2 && (
-                    <button
-                      type="button"
-                      onClick={() => onSplitCanvases(detectedSegments)}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] bg-[#FFC93C] hover:bg-[#FFD561] text-[#2B2D31] text-[10px] font-bold cursor-pointer"
-                    >
-                      <Layers size={11} />
-                      <span>Separar en lienzos</span>
-                    </button>
-                  )}
                 </div>
               </div>
 
               {workspaceCanvases.length >= 2 && (
                 <div className="p-2.5 rounded-[8px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-2">
                   <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
-                    Lienzos Concisos del Espacio ({workspaceCanvases.length})
+                    Lienzos del espacio ({workspaceCanvases.length})
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                     {workspaceCanvases.map((c) => {
@@ -1197,7 +1174,7 @@ export default function FormalIACanvasPanel({
 
               {steps.length === 0 ? (
                 <p className="text-xs text-[var(--text-secondary)]">
-                  Describe el flujo operativo en el chat para ver la cadena de valor seccionada en procesos concisos.
+                  Describe el flujo operativo en el chat para ver la cadena de valor agrupada en subprocesos dentro de este lienzo.
                 </p>
               ) : detectedSegments.length >= 2 ? (
                 <div className="space-y-3">

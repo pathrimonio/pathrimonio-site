@@ -22,7 +22,8 @@ const ASKS_FOR_CONFIRMATION = /responde\s+[«"']?\s*confirmo|pendiente\s+de\s+co
  * Si pide «confirmo» sin una decisión pendiente real, se avisa de que confirmar no hará nada.
  */
 export function guardUnappliedClaims(text, toolExecutions = []) {
-  const applied = toolExecutions.some(isAppliedChange);
+  // «Ya estaba aplicado» respalda la afirmación: el estado pedido existe y quedó verificado al releer.
+  const applied = toolExecutions.some((t) => isAppliedChange(t) || (t.ok && t.data?.already_applied));
   const pending = toolExecutions.some((t) => t.pending_confirmation);
   const failures = toolExecutions.filter((t) => !t.ok && t.error).map((t) => `• ${t.tool_name} · ${t.operation}: ${t.error}`);
 

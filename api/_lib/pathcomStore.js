@@ -420,6 +420,14 @@ export function createMemoryPathcomRepo(seed = {}) {
       }
       return item;
     },
+    async listProjectStories({ projectId }) {
+      return portalStories.filter((s) => (s.project_id ?? s.projectId) === projectId).map((s) => ({ ...s, criteria: [...(s.criteria || [])] }));
+    },
+    async createProjectStories({ projectId, stories, author }) {
+      const ids = nextStoryIds(portalStories.map((s) => s.id), stories.length);
+      storyRowsFromDrafts({ ids, projectId, stories, author }).forEach((row, i) => portalStories.push({ ...row, criteria: stories[i].criteria }));
+      return { ids };
+    },
     async saveFormaliaCanvasGraph({ sessionId, processGraph }) {
       const target = formaliaSessions.find((s) => s.session_id === sessionId);
       if (!target) return null;
@@ -769,6 +777,47 @@ function getSupabaseUserClient(accessToken) {
 
 // 42703 al filtrar y PGRST204 al insertar: la migración que agrega la columna aún no se aplicó.
 // Fuera del equipo técnico solo se edita el modelo de proyectos propios o donde se es miembro.
+
+const STORY_ID_PATTERN = /^US-(\d+)$/;
+// Los IDs de historias son US-<n> globales en la tabla: el siguiente parte del mayor número existente.
+export function nextStoryIds(existingIds = [], count = 1) {
+  const max = existingIds.reduce((m, id) => {
+    const n = Number(String(id).match(STORY_ID_PATTERN)?.[1]);
+    return Number.isFinite(n) && n > m ? n : m;
+  }, 0);
+  return Array.from({ length: count }, (_, i) => `US-${max + 1 + i}`);
+}
+
+const storyFromRow = (row) => ({
+  id: row.id,
+  project_id: row.project_id,
+  module: row.module,
+  priority: row.priority,
+  status: row.status,
+  role: row.role,
+  action: row.action,
+  benefit: row.benefit,
+  criteria: (row.story_criteria || []).sort((a, b) => (a.position ?? 0) - (b.position ?? 0)).map((c) => c.text)
+});
+
+const storyRowsFromDrafts = ({ ids, projectId, stories, author }) =>
+  stories.map((s, i) => ({
+    id: ids[i],
+    project_id: projectId,
+    module: s.module,
+    priority: s.priority,
+    status: 'Pendiente',
+    role: s.role,
+    action: s.action,
+    benefit: s.benefit || null,
+    attachments_count: 0,
+    author,
+    created_at_label: 'Hoy'
+  }));
+
+const criteriaRowsFromDrafts = ({ ids, stories }) =>
+  stories.flatMap((s, i) => s.criteria.map((text, position) => ({ story_id: ids[i], id: String(position + 1), text, checked: false, position })));
+
 async function canEditProjectModel(sb, actor, projectId) {
   if (isPathcomStaffRole(actor?.roleCode) || !actor?.userId) return true;
   try {
@@ -1084,6 +1133,29 @@ export function getServerPathcomRepo({ accessToken = null } = {}) {
         return updatedQueue || memResult;
       } catch (_) {}
       return memResult;
+    },
+
+    async listProjectStories({ projectId }) {
+      const { data, error } = await sb.from('stories').select('*, story_criteria(*)').eq('project_id', projectId).order('id');
+      if (error) throw new Error(`No se pudieron leer las historias: ${error.message}`);
+      return (data || []).map(storyFromRow);
+    },
+
+    async createProjectStories({ projectId, stories, author }, actor) {
+      if (!(await canEditProjectModel(ownerSb, actor, projectId))) {
+        return { rbac_denied: true, error: 'Solo puedes registrar historias en proyectos donde eres miembro o propietario.' };
+      }
+      const { data: idRows, error: idError } = await sb.from('stories').select('id').like('id', 'US-%');
+      if (idError) throw new Error(`No se pudo calcular el ID de las historias: ${idError.message}`);
+      const ids = nextStoryIds((idRows || []).map((r) => r.id), stories.length);
+      const { error } = await ownerSb.from('stories').insert(storyRowsFromDrafts({ ids, projectId, stories, author }));
+      if (error) throw new Error(`No se pudieron guardar las historias: ${error.message}`);
+      const criteria = criteriaRowsFromDrafts({ ids, stories });
+      if (criteria.length) {
+        const { error: critError } = await ownerSb.from('story_criteria').insert(criteria);
+        if (critError) throw new Error(`Historias guardadas sin criterios de aceptación: ${critError.message}`);
+      }
+      return { ids };
     },
 
     // Devuelve el grafo releído de la base: quien llama verifica con él que el cambio quedó guardado.

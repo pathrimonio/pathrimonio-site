@@ -199,3 +199,63 @@ test('se descarta la respuesta que afirma una reorganización que no ocurrió', 
   const fakeConfirm = guardUnappliedClaims('Estado: PENDIENTE DE CONFIRMACIÓN. Responde "Confirmo" para aplicar.', []);
   assert.match(fakeConfirm, /no hay ningún cambio registrado esperando confirmación/);
 });
+
+// --- Confirmación repetida e historias de usuario ---
+
+import { nextStoryIds } from '../api/_lib/pathcomStore.js';
+
+test('reconfirmar una agrupación ya aplicada explica el estado real y no se trata como respuesta inventada', async () => {
+  const repo = groupingRepo();
+  const pending = await exec(repo, 'group_subprocesses', { parent_session_id: 'FIA-10', child_session_ids: ['FIA-11'] });
+  const decisionId = pending.data.decision_id;
+  await exec(repo, 'confirm_change', { decision_id: decisionId }, 'crearticulo', 'change_risk_tool');
+
+  const again = await exec(repo, 'confirm_change', { decision_id: decisionId }, 'crearticulo', 'change_risk_tool');
+  assert.equal(again.code, 'NO_PENDING_DECISION');
+  assert.match(again.error, /ya está en estado «confirmed_executed»/);
+
+  await exec(repo, 'group_subprocesses', { parent_session_id: 'FIA-10', child_session_ids: ['FIA-11'] });
+  const repeat = await exec(repo, 'confirm_change', {}, 'crearticulo', 'change_risk_tool');
+  assert.equal(repeat.ok, true);
+  assert.equal(repeat.data.already_applied, true);
+  assert.equal(guardUnappliedClaims('Los lienzos ya han quedado vinculados.', [repeat]), 'Los lienzos ya han quedado vinculados.');
+});
+
+const storyArgs = {
+  stories: [
+    { module: 'Diseño y Composición', role: 'Revisor visual', action: 'aprobar o rechazar la composición', benefit: 'publicar solo piezas validadas', priority: 'Alta', criteria: ['Ve la vista previa', 'Puede rechazar con comentario'] },
+    { role: 'Dueño del negocio', action: 'registrar el rubro de su comercio' }
+  ]
+};
+
+test('create_stories registra en Historias del proyecto seleccionado y verifica releyendo', async () => {
+  const repo = createMemoryPathcomRepo({ portalStories: [{ id: 'US-201', project_id: 'pathway', role: 'X', action: 'Y', criteria: [] }] });
+  const res = await exec(repo, 'create_stories', storyArgs, 'crearticulo', 'stories_tool');
+  assert.equal(res.ok, true, res.error);
+  assert.deepEqual(res.data.created.map((s) => s.id), ['US-202', 'US-203']);
+  assert.ok(res.data.created.every((s) => s.project_id === 'crearticulo'));
+  assert.deepEqual(res.data.created[0].criteria, ['Ve la vista previa', 'Puede rechazar con comentario']);
+  assert.equal(isAppliedChange(res), true);
+
+  const dup = await exec(repo, 'create_stories', storyArgs, 'crearticulo', 'stories_tool');
+  assert.equal(dup.data.created.length, 0);
+  assert.equal(dup.data.already_applied, true);
+
+  const out = await exec(repo, 'create_stories', { ...storyArgs, project_id: 'pathway' }, 'crearticulo', 'stories_tool');
+  assert.equal(out.code, 'OUT_OF_PROJECT_SCOPE');
+});
+
+test('create_stories no informa historias si el guardado falla o no se relee', async () => {
+  const repo = createMemoryPathcomRepo({});
+  repo.createProjectStories = async () => { throw new Error('RLS'); };
+  const failed = await exec(repo, 'create_stories', storyArgs, 'crearticulo', 'stories_tool');
+  assert.equal(failed.ok, false);
+  assert.match(failed.error, /No se registró ninguna historia/);
+
+  const ghost = createMemoryPathcomRepo({});
+  ghost.createProjectStories = async () => ({ ids: ['US-900'] });
+  const notSaved = await exec(ghost, 'create_stories', storyArgs, 'crearticulo', 'stories_tool');
+  assert.equal(notSaved.ok, false);
+  assert.equal(isAppliedChange(notSaved), false);
+  assert.equal(nextStoryIds(['US-7', 'US-PS-10', 'US-12'], 2).join(), 'US-13,US-14');
+});

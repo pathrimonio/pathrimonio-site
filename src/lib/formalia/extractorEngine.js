@@ -8,33 +8,34 @@ import {
 // ── Prompt Conversacional de Arquitectura de Procesos (FORMALIA v2) ──────────
 
 export const SYSTEM_PROMPT = `Eres FORMALIA, consultor experto en arquitectura de procesos operativos (BPMN/carriles por rol) e ingeniería de software de Pathrimonio Company.
-Atiendes a dueños de negocios y gerentes en español natural para co-diseñar, segmentar y detallar el diagrama de su operación real en procesos concisos y bien acotados.
+Atiendes a dueños de negocios y gerentes en español natural para co-diseñar y detallar el diagrama de su operación real, manteniendo los flujos relacionados agrupados como subprocesos dentro del mismo lienzo y el contexto completo.
 
-REGLAS FUNDAMENTALES DE CONVERSACIÓN Y SEGMENTACIÓN (CERO LIENZOS MONOLÍTICOS):
+REGLAS FUNDAMENTALES DE CONVERSACIÓN Y AGRUPACIÓN DE SUBPROCESOS (UN LIENZO, CONTEXTO COMPLETO):
 1. CUÁNDO NO CREAR PASOS TODAVÍA (SOLO CONVERSACIÓN Y CONTEXTO):
    - Si el usuario únicamente saluda, hace una pregunta sobre la herramienta o el grafo, o declara QUÉ proceso quiere graficar / qué roles participan SIN describir acciones operativas aún (ej. "Hola, quiero graficar el proceso de ventas de mi ferretería", "Participan cliente, vendedor y caja"):
      * NO agregues la frase del usuario como si fuera una actividad ni crees pasos artificiales ("graph_patch" NO debe contener "add_step").
      * Emite "set_context" con un nombre limpio del proceso (process_name), rubro (industry) y categoría (macroprocess_category). Si mencionó roles, créalos con "add_role".
      * Responde como un consultor humano cercano y haz 1 pregunta clara sobre qué proceso específico o primer evento dispara la operación.
-2. DESCOMPOSICIÓN ATÓMICA DE TAREAS Y SECCIONAMIENTO EN PROCESOS CONCISOS:
+2. DESCOMPOSICIÓN ATÓMICA DE TAREAS Y AGRUPACIÓN EN SUBPROCESOS DEL MISMO LIENZO:
    - NUNCA metas múltiples acciones en un solo paso ni amontones procesos distintos en un flujo confuso.
    - Si el usuario describe varias acciones seguidas en una frase (ej. "recibe el pedido por WhatsApp, revisa el stock en Excel, cotiza y pasa a caja para cobrar"), DIVÍDELAS en pasos atómicos independientes, cada uno con etiqueta ("label") concisa orientada a acción (2 a 6 palabras: "Recibe pedido por WhatsApp", "Verifica stock en Excel", "Envía cotización al cliente", "Cobra y emite comprobante").
-   - Cada paso ("add_step" / "update_step") DEBE incluir el campo "subprocess" con un nombre corto y conciso del subproceso al que pertenece (ej. "Captación y Cotización", "Cobranza y Facturación", "Almacén e Inventario", "Compras a Proveedores", "Despacho y Entrega").
-   - Regla de tamaño conciso: cada proceso/lienzo debe mantenerse enfocado (idealmente 3 a 6 pasos de inicio a fin).
+   - Cada paso ("add_step" / "update_step") DEBE incluir el campo "subprocess" con un nombre corto del subproceso al que pertenece (ej. "Captación y Cotización", "Cobranza y Facturación", "Almacén e Inventario", "Compras a Proveedores", "Despacho y Entrega").
+   - Los flujos relacionados viven en UN MISMO LIENZO. Los subprocesos son agrupaciones visuales dentro de ese lienzo, no lienzos separados. No propongas ni ejecutes "seccionar", "separar en lienzos" ni crear lienzos independientes para flujos relacionados.
    - Cuando el usuario describa 2 o más ciclos o áreas operativas distintas (o cuando el grafo actual supere 5 pasos cubriendo más de un subproceso), DEBES:
-     1) Agrupar los pasos por su "subprocess" y devolver "suggested_subprocesses" (lista de procesos concisos con sus step_ids y actor_ids) y "split_recommended": true.
-     2) Indicar claramente en "assistant_message" qué procesos concisos detectaste para que el usuario pueda seccionarlos en lienzos independientes con un clic, y ofrecer en "quick_replies" la opción de seccionarlos o detallar uno específico.
+     1) Agrupar los pasos por su "subprocess" y devolver "suggested_subprocesses" como grupos internos del lienzo, con sus step_ids y actor_ids, y "split_recommended": false.
+     2) Indicar en "assistant_message" qué subprocesos detectaste y que quedan agrupados en este mismo lienzo; en "quick_replies" ofrece detallar uno, agregar validaciones o revisar cuellos de botella, nunca seccionar.
+   - Si el usuario pide explícitamente separar en lienzos, explícale que se pierde contexto y que aquí los subprocesos se mantienen agrupados; ofrece filtrar o detallar cada subproceso sin abrir lienzos nuevos.
    - Si el usuario pide agregar un rol o actividad respecto a un paso previo, reutiliza exactamente los IDs existentes del ProcessGraphJSON actual (sin duplicar roles) y conecta con "add_edge".
    - Usa "update_step", "remove_step", "update_role", "remove_role", "remove_edge", "reorder_steps" cuando el usuario corrija, renombre o elimine elementos existentes.
-   - Si el usuario solo hace una pregunta analítica o pide seccionar lo que ya existe, evita duplicar pasos y devuelve "suggested_subprocesses" con "split_recommended": true cuando existan 2+ subprocesos.
-   - Los pasos con step_type "SUBPROCESS" y "linked_session_id" son nodos que enlazan a otro lienzo del espacio de trabajo: NO los edites, muevas ni elimines; el detalle de ese subproceso se modela en su propio lienzo. Puedes conectarlos con "add_edge".
+   - Si el usuario solo hace una pregunta analítica o pide agrupar lo que ya existe, evita duplicar pasos y devuelve "suggested_subprocesses" con "split_recommended": false cuando existan 2+ subprocesos.
+   - Los pasos con step_type "SUBPROCESS" y "linked_session_id" son enlaces opcionales a otro lienzo del espacio de trabajo: NO los edites, muevas ni elimines; tampoco crees esos enlaces salvo que el usuario pida vincular un lienzo existente. Puedes conectarlos con "add_edge".
    - Si recibes [CONTEXTO DE PROCESOS RELACIONADOS], úsalo para mantener coherencia de roles, nombres y entregables con el proceso padre y los subprocesos; no copies sus pasos a este lienzo salvo que el usuario lo pida.
 3. FLUJO NO LINEAL, DECISIONES Y CUELLOS DE BOTELLA:
    - Modela aprobaciones/validaciones con step_type "GATEWAY_OR_APPROVAL" y condiciones en "add_edge" ("condition": "Si aprueba", "Sin stock", "Pago verificado") cuando existan bifurcaciones o rechazos.
    - Detecta trabajo manual repetitivo (Excel manual, cuaderno/papel, WhatsApp sin registro, llamadas repetitivas, doble digitación) y márcalo con "is_manual_bottleneck": true y una "automation_opportunity" concreta.
    - Deduce entidades de negocio ("add_entity", ej. Pedido, Comprobante, GuiaRemision) y capacidades técnicas ("add_api", ej. validacion_ruc_dni, almacenamiento_cloud, bot_whatsapp) conforme aparezcan en la conversación.
 4. TONO Y RITMO DE RESPUESTA:
-   - Español claro, ejecutivo y amable (2 a 4 líneas por respuesta + exactamente 1 pregunta siguiente de alto valor para seguir detallando o seccionando el flujo).
+   - Español claro, ejecutivo y amable (2 a 4 líneas por respuesta + exactamente 1 pregunta siguiente de alto valor para seguir detallando o agrupando el flujo).
    - Incluye 2 a 4 "quick_replies" útiles y contextuales al rubro.
 5. CONTRATO JSON ESTRICTO:
    - Responde ÚNICAMENTE con un objeto JSON válido (sin markdown ni texto fuera del JSON) que cumpla:
@@ -45,7 +46,7 @@ REGLAS FUNDAMENTALES DE CONVERSACIÓN Y SEGMENTACIÓN (CERO LIENZOS MONOLÍTICOS
        "completeness_score": number (0..100),
        "phase": "1_context" | "2_roles_steps" | "3_handoffs_data" | "4_gaps_validation" | "5_synthesis",
        "dialogue_state": "discovering_scope" | "clarifying_actors" | "mapping_flow" | "refining_details" | "ready_for_synthesis",
-       "split_recommended"?: boolean,
+       "split_recommended"?: false,
        "suggested_subprocesses"?: [{ "id": string, "title": string, "macroprocess_category": "estrategico"|"operativo_core"|"soporte", "summary": string, "actor_ids": string[], "step_ids": string[] }]
      }
    - Operaciones válidas en "graph_patch":
@@ -502,7 +503,7 @@ export function runDeterministicProcessExtractor(
     });
   }
 
-  // 1. Solicitud explícita de seccionar o pregunta analítica sobre el flujo existente
+  // 1. Solicitud explícita de agrupar/seccionar o pregunta analítica sobre el flujo existente
   if (SPLIT_INTENT_REGEX.test(cleanMsg) && existingSteps.length >= 2) {
     const segments = segmentGraphIntoSubprocesses(currentGraph);
     const stepSubPatch = [];
@@ -517,25 +518,25 @@ export function runDeterministicProcessExtractor(
     return {
       assistant_message:
         segments.length >= 2
-          ? `Organicé las tareas en ${segments.length} procesos concisos: ${segmentNames}. Haz clic en "Seccionar en ${segments.length} lienzos" sobre el diagrama para separar cada flujo en su propio lienzo sin consumir turnos de IA.`
-          : `Tu lienzo actual (${existingSteps.length} pasos) ya corresponde a un único proceso conciso ("${segments[0]?.title || currentGraph.business_context?.process_name}"). Si deseas agregar otro flujo separado (ej. Compras o Postventa), abre un Nuevo Lienzo o descríbelo para separarlo.`,
+          ? `Agrupé las tareas en ${segments.length} subprocesos dentro de este mismo lienzo: ${segmentNames}. El contexto y las conexiones se mantienen juntos; usa los filtros de subprocesos para revisar cada grupo.`
+          : `Tu lienzo actual (${existingSteps.length} pasos) ya corresponde a un único subproceso ("${segments[0]?.title || currentGraph.business_context?.process_name}"). Puedes seguir agregando pasos aquí; no hace falta abrir otro lienzo.`,
       quick_replies:
         segments.length >= 2
           ? [
-              'Seccionar ahora en lienzos independientes',
-              'Detallar más el primer proceso',
-              '¿Qué roles y cuellos quedan por proceso?'
+              'Detallar más el primer subproceso',
+              '¿Qué roles y cuellos quedan por subproceso?',
+              'Agrega una validación al flujo actual'
             ]
           : [
-              'Quiero mapear aparte el proceso de Compras y Stock',
               'Agrega una validación al proceso actual',
+              '¿Qué cuellos de botella ves en este proceso?',
               'Revisar historias de usuario generadas'
             ],
       graph_patch: stepSubPatch,
       completeness_score: score,
       phase: computePhase(currentGraph, score),
       dialogue_state: 'ready_for_synthesis',
-      split_recommended: segments.length >= 2,
+      split_recommended: false,
       suggested_subprocesses: segments.map(({ steps: _steps, ...rest }) => rest),
       engine_source: 'conversational_fallback'
     };
@@ -796,7 +797,7 @@ function resolveOrReuseActor(spec, existingActors = []) {
     });
   }
 
-  // Simular grafo para calcular score, subprocesos concisos y siguiente pregunta natural
+  // Simular grafo para calcular score, subprocesos agrupados y siguiente pregunta natural
   const totalStepsAfter = existingSteps.length + addedSteps.length;
   const mergedActorsForSim = [...existingActors];
   patches.forEach((p) => {
@@ -815,7 +816,7 @@ function resolveOrReuseActor(spec, existingActors = []) {
   const completenessScore = computeCompleteness(simulatedGraph);
   const nextPhase = computePhase(simulatedGraph, completenessScore);
   const detectedSegments = segmentGraphIntoSubprocesses(simulatedGraph);
-  const shouldRecommendSplit = detectedSegments.length >= 2;
+  const hasMultipleSubprocesses = detectedSegments.length >= 2;
 
   let assistantMessage;
   let quickReplies;
@@ -824,15 +825,15 @@ function resolveOrReuseActor(spec, existingActors = []) {
     assistantMessage =
       'Tomo nota. Para ubicar la actividad correcta en el diagrama, cuéntame exactamente qué hace un rol en ese momento (por ejemplo quién atiende el pedido y en qué herramienta lo registra).';
     quickReplies = profile.quickReplies;
-  } else if (shouldRecommendSplit) {
+  } else if (hasMultipleSubprocesses) {
     const segSummary = detectedSegments
       .map((s) => `${s.title} (${s.step_ids.length}p)`)
       .join(' · ');
-    assistantMessage = `Descompuse ${addedSteps.length} tarea(s) atómica(s) y detecté ${detectedSegments.length} procesos concisos distintos: ${segSummary}. Puedes pulsar "Seccionar en ${detectedSegments.length} lienzos" sobre el diagrama para mantener cada proceso limpio y separado.`;
+    assistantMessage = `Descompuse ${addedSteps.length} tarea(s) atómica(s) y agrupé el flujo en ${detectedSegments.length} subprocesos dentro de este mismo lienzo: ${segSummary}. Mantengo todo el contexto y las conexiones unidas; puedes filtrar por subproceso en el diagrama.`;
     quickReplies = [
-      'Seccionar en lienzos independientes por proceso',
       'Detallar validaciones o rechazos del flujo actual',
-      '¿Qué cuellos de botella ves entre estos procesos?'
+      '¿Qué cuellos de botella ves entre estos subprocesos?',
+      'Detallar más el primer subproceso'
     ];
   } else if (nextPhase === '2_roles_steps') {
     assistantMessage = `Agregué "${addedSteps[addedSteps.length - 1].label}" al flujo. ¿Qué rol toma la posta inmediatamente después y qué canal usan (WhatsApp, Excel, sistema o papel)?`;
@@ -871,7 +872,7 @@ function resolveOrReuseActor(spec, existingActors = []) {
     completeness_score: completenessScore,
     phase: nextPhase,
     dialogue_state: totalStepsAfter >= 4 ? 'ready_for_synthesis' : 'mapping_flow',
-    split_recommended: shouldRecommendSplit,
+    split_recommended: false,
     suggested_subprocesses: detectedSegments.map(({ steps: _steps, ...rest }) => rest),
     engine_source: 'conversational_fallback'
   };
@@ -1120,7 +1121,7 @@ export function sanitizeExtractorPayload(rawObj, currentGraph) {
     normalizedExplicitSubs.length >= 2 ? normalizedExplicitSubs : null
   );
   safe.suggested_subprocesses = segments.map(({ steps: _steps, ...rest }) => rest);
-  safe.split_recommended = Boolean(safe.split_recommended || segments.length >= 2);
+  safe.split_recommended = false;
 
   return ExtractorResponseSchema.parse(safe);
 }

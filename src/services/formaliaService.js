@@ -1411,6 +1411,69 @@ const PRIVILEGED_REVIEWER_ROLES = new Set([
   'Auditora de Impacto'
 ]);
 
+function isConsolidatedFormaliaCanvas(session) {
+  return Boolean(session?.process_graph?.workspace_meta?.consolidated_at);
+}
+
+function hasLegacySplitMarker(session) {
+  const messages = Array.isArray(session?.messages) ? session.messages : [];
+  if (messages.some((message) => /proceso conciso/i.test(String(message?.content || '')))) {
+    return true;
+  }
+  const versions = Array.isArray(session?.versions) ? session.versions : [];
+  return versions.some((version) =>
+    /seccionado en proceso conciso/i.test(
+      String(version?.name || version?.label || version?.title || '')
+    )
+  );
+}
+
+function pruneLegacySplitLocalSessions({
+  mergedMap,
+  remoteSessions,
+  localArchive,
+  activeSessionId
+}) {
+  const remote = Array.isArray(remoteSessions) ? remoteSessions : [];
+  const consolidatedWorkspaces = new Set(
+    remote
+      .filter(isConsolidatedFormaliaCanvas)
+      .map((session) => session?.workspace_id)
+      .filter(Boolean)
+  );
+  if (consolidatedWorkspaces.size === 0) return [];
+
+  const remoteIds = new Set(remote.map((session) => session?.session_id).filter(Boolean));
+  const prunedIds = [];
+  for (const [id, session] of mergedMap.entries()) {
+    if (remoteIds.has(id)) continue;
+    if (!session?.saved_to_account) continue;
+    if (!consolidatedWorkspaces.has(session.workspace_id)) continue;
+    if (!hasLegacySplitMarker(session)) continue;
+    mergedMap.delete(id);
+    prunedIds.push(id);
+  }
+
+  if (prunedIds.length > 0) {
+    const removed = new Set(prunedIds);
+    try {
+      localStorage.setItem(
+        FORMALIA_ARCHIVE_KEY,
+        JSON.stringify(
+          (Array.isArray(localArchive) ? localArchive : []).filter(
+            (session) => !removed.has(session?.session_id)
+          )
+        )
+      );
+      if (activeSessionId && removed.has(activeSessionId)) {
+        localStorage.removeItem(FORMALIA_STORAGE_KEY);
+      }
+    } catch (_) {}
+  }
+
+  return prunedIds;
+}
+
 export async function fetchFormaliaArchive({ userId = null, userEmail = null, role = null, workspaceId = null } = {}) {
   const localArchive = loadLocalFormaliaArchive();
   const active = loadLocalFormaliaSession();
@@ -1445,9 +1508,12 @@ export async function fetchFormaliaArchive({ userId = null, userEmail = null, ro
   if (mineOnly) params.set('mine_only', '1');
   const qs = params.toString() ? `?${params.toString()}` : '';
 
+  let remoteSessions = [];
+
   // 1. Intentar API serverless
   const apiRes = await tryApiJson(`/api/v1/formalia/archive${qs}`, { method: 'GET' });
   if (apiRes && !apiRes._apiError && Array.isArray(apiRes.sessions)) {
+    remoteSessions = apiRes.sessions;
     apiRes.sessions.forEach((remote) => {
       const local = mergedMap.get(remote.session_id);
       mergedMap.set(remote.session_id, {
@@ -1485,6 +1551,7 @@ export async function fetchFormaliaArchive({ userId = null, userEmail = null, ro
         .limit(180);
 
       if (sessions) {
+        remoteSessions = sessions;
         const bySession = new Map();
         (artifacts || []).forEach((a) => {
           if (!bySession.has(a.session_id)) bySession.set(a.session_id, []);
@@ -1503,6 +1570,13 @@ export async function fetchFormaliaArchive({ userId = null, userEmail = null, ro
       }
     } catch (_) {}
   }
+
+  pruneLegacySplitLocalSessions({
+    mergedMap,
+    remoteSessions,
+    localArchive,
+    activeSessionId: active?.session_id
+  });
 
   return Array.from(mergedMap.values())
     .filter((s) => !String(s.session_id || '').startsWith('SYS-'))
@@ -1535,7 +1609,8 @@ function mergeArtifacts(a = [], b = []) {
 }
 
 /**
- * Secciona una sesión monolítica en múltiples lienzos concisos dentro del mismo espacio de trabajo (0 turnos IA).
+ * Utilidad legada: secciona una sesión en múltiples lienzos dentro del mismo espacio de trabajo.
+ * El flujo conversacional ya no la usa; los flujos relacionados se mantienen agrupados en un lienzo.
  */
 export async function splitSessionIntoConciseCanvases({
   session,

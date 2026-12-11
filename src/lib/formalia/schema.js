@@ -673,7 +673,7 @@ export const SDD_EXAMPLE_LOGISTICS_GRAPH = {
   }
 };
 
-// ── 5. Motor de Segmentación en Procesos Concisos y Múltiples Lienzos ────────
+// ── 5. Motor de Segmentación y Agrupación en Subprocesos del mismo Lienzo ───
 
 const SUBPROCESS_RULES = [
   {
@@ -749,7 +749,7 @@ function inferMacroCategoryForTitle(title = '', defaultCat = 'operativo_core') {
 }
 
 /**
- * Agrupa los pasos de un ProcessGraphJSON en procesos concisos y cohesivos (ideal 2-6 pasos por lienzo).
+ * Agrupa los pasos de un ProcessGraphJSON en subprocesos cohesivos dentro del mismo lienzo (ideal 2-6 pasos por subproceso).
  */
 export function segmentGraphIntoSubprocesses(graph = {}, explicitSubprocesses = null) {
   const steps = Array.isArray(graph?.steps) ? graph.steps : [];
@@ -894,7 +894,8 @@ export function segmentGraphIntoSubprocesses(graph = {}, explicitSubprocesses = 
 }
 
 /**
- * Convierte un grafo monolítico en múltiples lienzos ProcessGraphJSON independientes y concisos.
+ * Utilidad legada: convierte un grafo en múltiples lienzos ProcessGraphJSON independientes.
+ * El flujo conversacional ya no la usa; los flujos relacionados se agrupan en un mismo lienzo.
  */
 export function buildSplitCanvasGraphs(graph = {}, segments = null) {
   const resolvedSegments = Array.isArray(segments) && segments.length > 0
