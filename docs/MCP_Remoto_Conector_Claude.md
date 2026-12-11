@@ -5,7 +5,7 @@ El MCP `pathrimonio-files` también corre como servidor remoto en `https://www.p
 ## Cómo funciona
 
 - **Transporte:** Streamable HTTP del SDK de MCP, sin estado. Cada `POST` crea un servidor MCP nuevo con las mismas herramientas que el MCP local (`mcp/pathrimonio-mcp-server.mjs` las registra en `mcp/toolRegistry.mjs` y ambos modos las comparten).
-- **Autorización:** OAuth 2.1 con el **servidor OAuth de Supabase Auth**, el mismo login del portal. El MCP es solo el *resource server*: publica sus metadatos (RFC 9728) en `/.well-known/oauth-protected-resource/api/mcp`, responde `401` con `WWW-Authenticate` y valida cada token con Supabase Auth.
+- **Autorización:** OAuth 2.1 con el **servidor OAuth de Supabase Auth**, el mismo login del portal. El MCP es solo el *resource server*: publica sus metadatos (RFC 9728) en `/api/mcp?resource_metadata=1` (también en `/.well-known/oauth-protected-resource/api/mcp`), responde `401` con `WWW-Authenticate` y valida cada token con Supabase Auth.
 - **Permisos:** las herramientas usan un cliente de Supabase con la llave anon y el token de la persona, así que RLS ve a esa persona y nunca a `service_role`. Además el servidor aplica los roles del portal:
   - Administrador y Colaborador: todas las herramientas en todos los proyectos.
   - Otros roles: solo proyectos propios o donde son miembros; escriben solo como propietario o editor. `list_projects` muestra solo esos proyectos.
@@ -39,7 +39,7 @@ No hace falta ninguna migración: las tablas, RLS y la función `is_portal_staff
 
 ## 3. Desplegar y comprobar
 
-Al unir el PR a `master`, Vercel despliega `api/mcp.js`. Para no pasar el límite de 12 funciones del plan Hobby, `robots.txt` y `sitemap.xml` comparten ahora la función `api/seo.js`.
+Al unir el PR a `master`, Vercel despliega `api/mcp.js`. La función importa la carpeta `mcp/`, así que `.vercelignore` no debe excluirla. Para no pasar el límite de 12 funciones del plan Hobby, `robots.txt` y `sitemap.xml` comparten ahora la función `api/seo.js`.
 
 Comprobaciones rápidas:
 
@@ -48,7 +48,7 @@ Comprobaciones rápidas:
 curl -i -X POST https://www.pathrimonio.site/api/mcp
 
 # Debe devolver resource = https://www.pathrimonio.site/api/mcp y el servidor de Supabase
-curl https://www.pathrimonio.site/.well-known/oauth-protected-resource/api/mcp
+curl https://www.pathrimonio.site/api/mcp?resource_metadata=1
 ```
 
 Usa siempre `www.pathrimonio.site`: el dominio sin `www` redirige y Claude exige que la URL coincida exactamente.

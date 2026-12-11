@@ -9,14 +9,13 @@ export function readRemoteConfig(env = process.env) {
   const anonKey = firstSet(env, ['PATHRIMONIO_SUPABASE_ANON_KEY', 'SUPABASE_ANON_KEY', 'VITE_SUPABASE_ANON_KEY']);
   // Claude exige que `resource` sea idéntico a la URL que se pega al agregar el conector.
   const resourceUrl = (env.PATHRIMONIO_MCP_RESOURCE_URL || DEFAULT_RESOURCE_URL).replace(/\/+$/, '');
-  const resourceOrigin = new URL(resourceUrl).origin;
-  const resourcePath = new URL(resourceUrl).pathname;
   return {
     supabaseUrl,
     anonKey,
     resourceUrl,
     authorizationServer: supabaseUrl ? `${supabaseUrl}/auth/v1` : '',
-    resourceMetadataUrl: `${resourceOrigin}/.well-known/oauth-protected-resource${resourcePath === '/' ? '' : resourcePath}`,
+    // Claude sigue el puntero del 401; apuntar a la propia función no depende de que /.well-known se enrute.
+    resourceMetadataUrl: `${resourceUrl}?resource_metadata=1`,
     allowedClientIds: splitList(env.PATHRIMONIO_MCP_ALLOWED_CLIENT_IDS),
     scopes: splitList(env.PATHRIMONIO_MCP_SCOPES || 'email')
   };
