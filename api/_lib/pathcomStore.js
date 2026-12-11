@@ -725,7 +725,8 @@ export async function resolveServerActor(req) {
       .ilike('email', cleanEmail)
       .maybeSingle();
 
-    const rawRole = portalRow?.role || authUser.user_metadata?.role || 'Usuario Registrado';
+    // El rol sale de portal_users; los metadatos de la cuenta los puede editar el propio usuario.
+    const rawRole = portalRow?.role || 'Usuario Registrado';
     return {
       authenticated: true,
       roleCode: normalizeRoleCode(rawRole),
