@@ -30,9 +30,10 @@ import {
   missingReferences,
   ruleReferenceIds
 } from './businessFlowsPayload.mjs';
+import { PROJECT_SECTIONS, loadProjectSections } from './projectReadModels.mjs';
 
 const SERVER_NAME = 'pathrimonio-files';
-const SERVER_VERSION = '1.5.0';
+const SERVER_VERSION = '1.6.0';
 
 const okResult = (payload) => ({
   content: [{ type: 'text', text: JSON.stringify({ ok: true, ...payload }, null, 2) }]
@@ -2780,6 +2781,82 @@ server.registerTool(
     }
   }
 );
+
+// Lectura completa del proyecto (solo lectura, sin datos personales ni cuerpos pesados)
+const sectionEnum = z.enum(PROJECT_SECTIONS);
+
+server.registerTool(
+  'get_project_overview',
+  {
+    title: 'Leer toda la información de un proyecto',
+    description: 'Devuelve en una sola llamada todo lo registrado para un proyecto: ficha, raíces y conteos del árbol, actores, historias con criterios, interfaces, modelos de datos con atributos, flujos y reglas de negocio, diagramas de arquitectura, tareas para agentes, bitácora, buzón, archivos, espacios y lienzos de FormalIA, solicitudes de implementación y miembros por rol. Incluye conteos y un resumen de pendientes. Solo lectura. Omite correos, nombres de usuarios e IPs; los cuerpos pesados (HTML, transcripciones, grafos completos) solo con include_content=true.',
+    inputSchema: {
+      project_id: z.string().min(1).describe('ID del proyecto (ej. crearticulo, sihay)'),
+      sections: z.array(sectionEnum).optional().describe('Secciones a incluir (default: todas)'),
+      limit: z.number().int().min(1).max(1000).optional().default(200).describe('Máximo de filas por sección'),
+      include_content: z.boolean().optional().default(false).describe('Incluir cuerpos completos: grafos de lienzos, blueprints, HTML de arquitectura, transcripciones')
+    }
+  },
+  async ({ project_id, sections, limit = 200, include_content = false }) => {
+    try {
+      const { supabase } = await getSupabaseClient();
+      const wanted = sections?.length ? [...new Set(['project', ...sections])] : PROJECT_SECTIONS;
+      const result = await loadProjectSections(supabase, project_id, { sections: wanted, limit, includeContent: include_content });
+      if (result.sections.project?.ok && !result.sections.project.items) {
+        return errResult(new Error(`El proyecto "${project_id}" no existe. Usa list_projects para ver los IDs.`));
+      }
+      return okResult({ projectId: project_id, ...result });
+    } catch (error) {
+      return errResult(error);
+    }
+  }
+);
+
+const SECTION_TOOLS = [
+  ['list_actors', 'actors', 'Listar actores del proyecto', 'Actores y roles registrados del proyecto.'],
+  ['list_stories', 'stories', 'Listar historias de usuario', 'Historias de usuario con sus criterios de aceptación ordenados.'],
+  ['list_data_models', 'data_models', 'Listar modelos de datos', 'Tablas del modelo de datos con sus atributos ordenados.'],
+  ['list_business_flows', 'business_flows', 'Listar flujos de negocio', 'Procesos de negocio y flujos de sistema (PN/FS) del proyecto.'],
+  ['list_business_rules', 'business_rules', 'Listar reglas de negocio', 'Reglas de negocio (RN) del proyecto.'],
+  ['list_formalia_canvases', 'formalia', 'Listar espacios y lienzos de FormalIA', 'Espacios de trabajo, lienzos con resumen del grafo, sesiones y blueprints web de FormalIA ligados al proyecto (incluye ws_proj_<id>).'],
+  ['list_project_inbox', 'inbox', 'Listar buzón del proyecto', 'Reportes y sugerencias del buzón del proyecto, sin datos de contacto de quien reporta.'],
+  ['list_implementation_requests', 'implementation_requests', 'Listar solicitudes de implementación', 'Solicitudes de implementación del proyecto con su estado y modificaciones pendientes.'],
+  ['list_project_files', 'files', 'Listar archivos adjuntos del proyecto', 'Metadatos de los archivos adjuntos del proyecto (sin contenido).']
+];
+
+const matchesSearch = (item, search) => !search || JSON.stringify(item).toLowerCase().includes(search.toLowerCase());
+
+for (const [toolName, section, title, description] of SECTION_TOOLS) {
+  server.registerTool(
+    toolName,
+    {
+      title,
+      description: `${description} Solo lectura; omite correos, nombres de usuarios e IPs.`,
+      inputSchema: {
+        project_id: z.string().min(1).describe('ID del proyecto'),
+        search: z.string().optional().describe('Filtrar filas que contengan este texto'),
+        limit: z.number().int().min(1).max(1000).optional().default(200),
+        include_content: z.boolean().optional().default(false).describe('Incluir cuerpos completos (grafos, blueprints, transcripciones)')
+      }
+    },
+    async ({ project_id, search, limit = 200, include_content = false }) => {
+      try {
+        const { supabase } = await getSupabaseClient();
+        const { sections } = await loadProjectSections(supabase, project_id, { sections: [section], limit, includeContent: include_content });
+        const entry = sections[section];
+        if (!entry.ok) throw new Error(entry.error);
+        let items = entry.items;
+        if (Array.isArray(items)) items = items.filter((item) => matchesSearch(item, search));
+        else if (section === 'formalia' && search) {
+          items = { ...items, canvases: items.canvases.filter((c) => matchesSearch(c, search)), sessions: items.sessions.filter((s) => matchesSearch(s, search)) };
+        }
+        return okResult({ projectId: project_id, section, count: Array.isArray(items) ? items.length : entry.count, items });
+      } catch (error) {
+        return errResult(error);
+      }
+    }
+  );
+}
 
 // Iniciar transporte Stdio
 async function main() {
