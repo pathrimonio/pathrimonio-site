@@ -1,17 +1,25 @@
 import { isPathcomStaffRole } from './rbacPolicy.js';
 import {
+  LINK_ERRORS,
+  buildLinkSubprocessPatches,
   buildRelatedProcessSummary,
   canvasTitleOf,
+  excludeSubprocessCanvases,
   getLinkedChildIds,
   isSubprocessStep,
   resolveParentSession,
-  toSessionMap
+  toSessionMap,
+  validateSubprocessLink,
+  withParentLink
 } from '../formalia/subprocessLinks.js';
+import { applyGraphPatches } from '../formalia/schema.js';
 
 const TOOL = 'formalia_canvas_tool';
 const ALL_PROJECTS = 'all';
 const MAX_LISTED = 40;
 const MAX_STEPS_ANALYZED = 40;
+const MAX_GROUPS = 10;
+const MAX_LINKS_PER_CALL = 60;
 
 const lower = (v) => String(v || '').trim().toLowerCase();
 
@@ -124,6 +132,127 @@ function findCanvas(scoped, { session_id: sessionId, query } = {}) {
   );
 }
 
+function toIdList(raw) {
+  const list = Array.isArray(raw) ? raw : String(raw || '').split(',');
+  return [...new Set(list.map((v) => String(v || '').trim()).filter(Boolean))];
+}
+
+/** Acepta `groups` o un único grupo en los campos de primer nivel. */
+export function normalizeSubprocessGroups(args = {}) {
+  const source = Array.isArray(args.groups) && args.groups.length ? args.groups : [args];
+  return source
+    .slice(0, MAX_GROUPS)
+    .map((g) => ({
+      parentId: g?.parent_session_id ? String(g.parent_session_id).trim() : null,
+      parentQuery: g?.parent_query ? String(g.parent_query).trim() : null,
+      childIds: toIdList(g?.child_session_ids),
+      actorId: g?.actor_id ? String(g.actor_id) : null
+    }))
+    .filter((g) => (g.parentId || g.parentQuery) && g.childIds.length);
+}
+
+/**
+ * Aplica los vínculos padre → subproceso y solo da por vinculado lo que se relee guardado.
+ * El modelo no puede declarar éxito: el resultado lista lo vinculado y lo omitido con su motivo.
+ */
+async function groupSubprocesses({ actor, args, repo, scoped, scope }) {
+  if (!actor?.userId) {
+    return { ok: false, code: 'AUTH_REQUIRED', tool_name: TOOL, operation: 'group_subprocesses', error: 'Inicia sesión para reorganizar lienzos.' };
+  }
+  if (typeof repo?.saveFormaliaCanvasGraph !== 'function') {
+    return { ok: false, code: 'NOT_SUPPORTED', tool_name: TOOL, operation: 'group_subprocesses', error: 'Este entorno no puede guardar lienzos de Formalia.' };
+  }
+  const groups = normalizeSubprocessGroups(args);
+  if (!groups.length) {
+    return { ok: false, code: 'INVALID_ARGS', tool_name: TOOL, operation: 'group_subprocesses', error: 'Indica el lienzo principal (parent_session_id) y los subprocesos (child_session_ids).' };
+  }
+  if (groups.reduce((n, g) => n + g.childIds.length, 0) > MAX_LINKS_PER_CALL) {
+    return { ok: false, code: 'TOO_MANY_LINKS', tool_name: TOOL, operation: 'group_subprocesses', error: `Máximo ${MAX_LINKS_PER_CALL} vínculos por pedido; divide la reorganización en partes.` };
+  }
+
+  const pool = scoped.map((s) => ({ ...s }));
+  const byId = () => toSessionMap(pool);
+  const linked = [];
+  const skipped = [];
+  const touchedParents = new Set();
+  const touchedChildren = new Map();
+
+  for (const group of groups) {
+    const parent = findCanvas(pool, { session_id: group.parentId, query: group.parentId ? null : group.parentQuery });
+    if (!parent) {
+      group.childIds.forEach((id) => skipped.push({ parent: group.parentId || group.parentQuery, child: id, reason: 'Lienzo principal no encontrado en el alcance actual.' }));
+      continue;
+    }
+    for (const childId of group.childIds) {
+      const sessions = [...byId().values()];
+      const current = byId().get(parent.session_id);
+      const reason = validateSubprocessLink({ parentSession: current, childSessionId: childId, sessions });
+      if (reason === 'already_linked') {
+        linked.push({ parent_session_id: parent.session_id, child_session_id: childId, already: true });
+        continue;
+      }
+      if (reason) {
+        skipped.push({
+          parent: parent.session_id,
+          child: childId,
+          reason: reason === 'missing' ? 'El lienzo no existe en el proyecto seleccionado.' : LINK_ERRORS[reason] || reason
+        });
+        continue;
+      }
+      const child = byId().get(childId);
+      const { stepId, patches } = buildLinkSubprocessPatches({ parentSession: current, childSession: child, actorId: group.actorId });
+      const nextParent = { ...current, process_graph: applyGraphPatches(current.process_graph || {}, patches) };
+      const nextChild = withParentLink(child, nextParent, stepId);
+      pool.splice(pool.findIndex((s) => s.session_id === current.session_id), 1, nextParent);
+      pool.splice(pool.findIndex((s) => s.session_id === childId), 1, nextChild);
+      touchedParents.add(parent.session_id);
+      touchedChildren.set(childId, parent.session_id);
+      linked.push({ parent_session_id: parent.session_id, child_session_id: childId });
+    }
+  }
+
+  const failedSaves = [];
+  const stored = new Map();
+  for (const id of new Set([...touchedParents, ...touchedChildren.keys()])) {
+    try {
+      const graph = await repo.saveFormaliaCanvasGraph({ sessionId: id, processGraph: byId().get(id).process_graph, actor });
+      stored.set(id, graph || null);
+    } catch (err) {
+      failedSaves.push(id);
+    }
+  }
+
+  const verified = linked.filter((l) => {
+    if (l.already) return true;
+    const parentGraph = stored.get(l.parent_session_id);
+    const childGraph = stored.get(l.child_session_id);
+    return (
+      parentGraph && getLinkedChildIds(parentGraph).includes(l.child_session_id) &&
+      childGraph?.parent_link?.parent_session_id === l.parent_session_id
+    );
+  });
+  const unverified = linked.filter((l) => !verified.includes(l));
+  unverified.forEach((l) => skipped.push({ parent: l.parent_session_id, child: l.child_session_id, reason: 'No quedó guardado: al releer el lienzo el vínculo no aparece.' }));
+
+  const titleOf = (id) => canvasTitleOf(byId().get(id));
+  const newlyLinked = verified.filter((l) => !l.already);
+  return {
+    ok: newlyLinked.length > 0 || (verified.length > 0 && skipped.length === 0),
+    tool_name: TOOL,
+    operation: 'group_subprocesses',
+    ...(newlyLinked.length === 0 && skipped.length ? { code: 'NOTHING_LINKED', error: 'No se vinculó ningún lienzo.' } : {}),
+    summary: `Vínculos guardados y verificados: ${newlyLinked.length}. Ya estaban vinculados: ${verified.length - newlyLinked.length}. Omitidos: ${skipped.length}.`,
+    data: {
+      scope,
+      project_id: scope === ALL_PROJECTS ? null : scope,
+      linked: newlyLinked.map((l) => ({ ...l, parent_title: titleOf(l.parent_session_id), child_title: titleOf(l.child_session_id) })),
+      already_linked: verified.filter((l) => l.already).map((l) => l.child_session_id),
+      skipped,
+      failed_saves: failedSaves
+    }
+  };
+}
+
 export async function handleFormaliaCanvasTool({ actor, operation, args = {}, repo, scopeProjectId = null }) {
   const requestedProjectId = args.project_id ? String(args.project_id) : null;
   if (!isAllProjectsScope(scopeProjectId) && requestedProjectId && requestedProjectId !== ALL_PROJECTS && requestedProjectId !== String(scopeProjectId)) {
@@ -137,17 +266,19 @@ export async function handleFormaliaCanvasTool({ actor, operation, args = {}, re
   }
 
   const raw = await repo.listFormaliaSessionsSummary({ mineOnly: false, userId: actor?.userId || null, userEmail: actor?.userEmail || null });
-  const scoped = scopeCanvases(Array.isArray(raw) ? raw : [], { actor, scopeProjectId, requestedProjectId });
+  const allSessions = Array.isArray(raw) ? raw : [];
+  const scoped = scopeCanvases(allSessions, { actor, scopeProjectId, requestedProjectId });
   const sessionsById = toSessionMap(scoped);
   const scope = isAllProjectsScope(scopeProjectId) ? (requestedProjectId || ALL_PROJECTS) : String(scopeProjectId);
 
   if (operation === 'list_canvases') {
-    const canvases = scoped.slice(0, MAX_LISTED).map((s) => summarizeForList(s, sessionsById));
+    const roots = excludeSubprocessCanvases(scoped, allSessions);
+    const canvases = roots.slice(0, MAX_LISTED).map((s) => summarizeForList(s, sessionsById));
     return {
       ok: true,
       tool_name: TOOL,
       operation,
-      data: { scope, total: scoped.length, canvases, truncated: scoped.length > MAX_LISTED }
+      data: { scope, total: roots.length, canvases, truncated: roots.length > MAX_LISTED }
     };
   }
 
@@ -173,6 +304,10 @@ export async function handleFormaliaCanvasTool({ actor, operation, args = {}, re
         .map((child) => analyzeCanvas(child, scoped));
     }
     return { ok: true, tool_name: TOOL, operation, data: { scope, canvas: analysis } };
+  }
+
+  if (operation === 'group_subprocesses') {
+    return groupSubprocesses({ actor, args, repo, scoped, scope });
   }
 
   return { ok: false, code: 'UNKNOWN_OPERATION', tool_name: TOOL, operation, error: `Operación "${operation}" no soportada.` };

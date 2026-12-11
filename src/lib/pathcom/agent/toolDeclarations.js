@@ -49,7 +49,7 @@ export const GEMINI_FUNCTION_DECLARATIONS = [
           type: 'STRING',
           enum: ['list_projects', 'update_project_draft', 'get_formalia_summary', 'get_my_formalia_canvases'],
           description:
-            'Usa get_formalia_summary (admin/collaborator) para inspeccionar todos los lienzos de Formalia o get_my_formalia_canvases (user/partner) para los propios.'
+            'Usa get_formalia_summary (admin/collaborator) para inspeccionar los lienzos raíz del proyecto activo o get_my_formalia_canvases (user/partner) para los propios. Los lienzos ya vinculados como subproceso no se listan como independientes.'
         },
         sort_by: {
           type: 'STRING',
@@ -292,15 +292,28 @@ export const GEMINI_FUNCTION_DECLARATIONS = [
   {
     name: 'formalia_canvas_tool',
     description:
-      'Lee y analiza los lienzos de Formalia (diagramas de procesos por rol) y sus subprocesos vinculados. list_canvases lista los lienzos con su padre y subprocesos; analyze_canvas devuelve roles, pasos, cuellos de botella, pasos desconectados, proceso padre y subprocesos. Solo lectura. Solo ve los lienzos del proyecto activo; con "Todos los Proyectos" ve todos.',
+      'Lee, analiza y agrupa los lienzos de Formalia (diagramas de procesos por rol). list_canvases lista los lienzos con su padre y subprocesos; analyze_canvas devuelve roles, pasos, cuellos de botella, pasos desconectados, proceso padre y subprocesos; group_subprocesses vincula lienzos como subprocesos de un lienzo principal (queda pendiente de «confirmo» y el resultado dice qué se guardó de verdad). Solo ve los lienzos del proyecto activo; con "Todos los Proyectos" ve todos.',
     parameters: {
       type: 'OBJECT',
       properties: {
-        operation: { type: 'STRING', enum: ['list_canvases', 'analyze_canvas'] },
+        operation: { type: 'STRING', enum: ['list_canvases', 'analyze_canvas', 'group_subprocesses'] },
         project_id: { type: 'STRING', description: 'Solo con "Todos los Proyectos" activo: filtra por un proyecto. Con un proyecto activo se ignora otro valor.' },
         session_id: { type: 'STRING', description: 'analyze_canvas: ID del lienzo (FIA-...), de list_canvases.' },
         query: { type: 'STRING', description: 'analyze_canvas: título del lienzo si no tienes el ID.' },
-        include_subprocesses: { type: 'BOOLEAN', description: 'analyze_canvas: incluye también el análisis de cada subproceso vinculado.' }
+        include_subprocesses: { type: 'BOOLEAN', description: 'analyze_canvas: incluye también el análisis de cada subproceso vinculado.' },
+        groups: {
+          type: 'ARRAY',
+          description: 'group_subprocesses: cada grupo es un lienzo principal y los lienzos que pasan a ser sus subprocesos. Usa IDs reales (FIA-...) de list_canvases.',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              parent_session_id: { type: 'STRING', description: 'ID del lienzo principal.' },
+              child_session_ids: { type: 'ARRAY', items: { type: 'STRING' }, description: 'IDs de los lienzos que serán subprocesos.' },
+              actor_id: { type: 'STRING', description: 'Opcional: carril (rol) del lienzo principal donde ubicar los subprocesos.' }
+            },
+            required: ['parent_session_id', 'child_session_ids']
+          }
+        }
       },
       required: ['operation']
     }

@@ -76,7 +76,9 @@ export default async function handler(req, res) {
     }
 
     const clientTimezone = body.client_timezone || actor.timezone || 'America/Lima';
-    const chatProjectId = normalizeChatProjectId(body.project_id);
+    const rawProjectId = String(body.project_id ?? '').trim();
+    const chatProjectId = normalizeChatProjectId(rawProjectId);
+    const contextProjectId = rawProjectId === 'all' ? 'all' : chatProjectId;
     const clientHistory = sanitizeClientHistory(body.history);
     const history = pickTurnHistory({
       clientHistory,
@@ -90,10 +92,10 @@ export default async function handler(req, res) {
       featureFlags,
       clientTimezone,
       history,
-      contextProjectId: body.project_id || null,
-      contextProject: body.project_id
+      contextProjectId,
+      contextProject: contextProjectId
         ? {
-            id: String(body.project_id),
+            id: String(contextProjectId),
             name: body.project_name ? String(body.project_name).slice(0, 120) : null,
             memberRole: body.project_role ? String(body.project_role).slice(0, 80) : null
           }

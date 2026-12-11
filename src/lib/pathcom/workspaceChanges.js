@@ -15,7 +15,8 @@ const MUTATIONS = {
   projects_ops_tool: { update_project_draft: ['projects'] },
   site_cms_tool: { create_section_draft: ['projects'], request_publish: ['projects'] },
   path_log_tool: { create_log: ['pathLogs'] },
-  memory_tool: { save_memory: ['memory'], forget_memory: ['memory'] }
+  memory_tool: { save_memory: ['memory'], forget_memory: ['memory'] },
+  formalia_canvas_tool: { group_subprocesses: ['formaliaCanvases'] }
 };
 
 export function entitiesChangedBy(execution) {
@@ -23,6 +24,7 @@ export function entitiesChangedBy(execution) {
   const entities = MUTATIONS[execution.tool_name]?.[execution.operation] || [];
   // cleanup_redundant_tables informa en data.applied las tablas que de verdad retiró; vacío = solo propuso o encoló.
   if (execution.operation === 'cleanup_redundant_tables' && Array.isArray(execution.data?.applied) && !execution.data.applied.length) return [];
+  if (execution.operation === 'group_subprocesses' && !execution.data?.linked?.length) return [];
   return entities;
 }
 

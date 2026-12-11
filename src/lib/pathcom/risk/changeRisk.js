@@ -47,6 +47,7 @@ export const CHANGE_KINDS = {
   'data.change_type': { label: 'Cambiar tipo de columna', reversible: false },
   'flow.delete': { label: 'Eliminar proceso o flujo', reversible: false },
   'flow.move': { label: 'Mover proceso o flujo a otro proyecto', reversible: true },
+  'canvas.group_subprocesses': { label: 'Agrupar lienzos de Formalia como subprocesos', reversible: true },
   'rule.change': { label: 'Modificar regla de negocio', reversible: true },
   'rule.delete': { label: 'Eliminar regla de negocio', reversible: false },
   'story.delete': { label: 'Eliminar historia de usuario', reversible: false },
@@ -489,6 +490,13 @@ function assessFlowMove(ws, change, c) {
   return { found: flow };
 }
 
+function assessCanvasGrouping(ws, change, c) {
+  const { parents = 0, links = 0 } = change.details || {};
+  c.add('bajo', 'reversibilidad', 'Cambia la jerarquía de lienzos', `${links} lienzo(s) pasan a ser subprocesos de ${parents} lienzo(s) principal(es). No se borra ningún lienzo.`, 'Se deshace desvinculando el subproceso desde el lienzo principal.');
+  if (links > 20) c.add('medio', 'trazabilidad', 'Reorganización masiva', 'Muchos lienzos cambian de ubicación a la vez en el explorador de Formalia.', 'Revisa la lista de vínculos antes de confirmar.');
+  return { found: null };
+}
+
 function assessRuleChange(ws, change, c, { remove }) {
   const rule = findRule(ws, change.target);
   if (!rule) return { found: null };
@@ -563,6 +571,7 @@ const ASSESSORS = {
   'data.change_type': (ws, ch, c) => assessColumnChange(ws, ch, c, 'type'),
   'flow.delete': assessFlowDelete,
   'flow.move': assessFlowMove,
+  'canvas.group_subprocesses': assessCanvasGrouping,
   'rule.change': (ws, ch, c) => assessRuleChange(ws, ch, c, { remove: false }),
   'rule.delete': (ws, ch, c) => assessRuleChange(ws, ch, c, { remove: true }),
   'story.delete': assessStoryDelete,
@@ -572,10 +581,10 @@ const ASSESSORS = {
 };
 
 // Borrar o mover cambia lo que el usuario ve en otro lado: se pide confirmación aunque el riesgo sea bajo.
-const ALWAYS_CONFIRM_KINDS = new Set(['flow.delete', 'flow.move']);
+const ALWAYS_CONFIRM_KINDS = new Set(['flow.delete', 'flow.move', 'canvas.group_subprocesses']);
 
 // Las altas no tienen objetivo previo; el resto necesita encontrar la entidad para medir impacto.
-const KINDS_WITHOUT_TARGET = new Set(['actor.create', 'interface.bind_field', 'content.draft', 'content.publish', 'other']);
+const KINDS_WITHOUT_TARGET = new Set(['actor.create', 'interface.bind_field', 'content.draft', 'content.publish', 'canvas.group_subprocesses', 'other']);
 
 function describeTarget(change, found) {
   const t = change.target || {};
@@ -677,6 +686,16 @@ export function changeFromToolCall(toolName, operation, args = {}) {
       projectId,
       target: { name: args.flow || args.code || args.name || null },
       details: operation === 'move_flow' ? { newValue: args.target_project_id || null, description: `Mover a ${args.target_project_id || '¿?'}` } : {}
+    };
+  }
+  if (toolName === 'formalia_canvas_tool' && operation === 'group_subprocesses') {
+    const groups = Array.isArray(args.groups) && args.groups.length ? args.groups : [args];
+    const links = groups.reduce((n, g) => n + (Array.isArray(g?.child_session_ids) ? g.child_session_ids.length : String(g?.child_session_ids || '').split(',').filter((v) => v.trim()).length), 0);
+    return {
+      kind: 'canvas.group_subprocesses',
+      projectId,
+      target: { name: groups.map((g) => g?.parent_session_id || g?.parent_query).filter(Boolean).join(', ') },
+      details: { parents: groups.length, links, description: `Vincular ${links} lienzo(s) como subprocesos de ${groups.length} lienzo(s) principal(es)` }
     };
   }
   if (toolName === 'projects_ops_tool' && operation === 'update_project_draft') {

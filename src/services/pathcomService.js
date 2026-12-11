@@ -488,6 +488,17 @@ function createLocalBrowserRepo() {
       persist();
       return item;
     },
+    async saveFormaliaCanvasGraph({ sessionId, processGraph }) {
+      if (typeof localStorage === 'undefined') return null;
+      const list = JSON.parse(localStorage.getItem('pathrimonio_formalia_archive_v1') || '[]');
+      const target = Array.isArray(list) ? list.find((s) => s?.session_id === sessionId) : null;
+      if (!target) return null;
+      target.process_graph = processGraph;
+      target.updated_at = new Date().toISOString();
+      localStorage.setItem('pathrimonio_formalia_archive_v1', JSON.stringify(list));
+      const reread = JSON.parse(localStorage.getItem('pathrimonio_formalia_archive_v1') || '[]');
+      return reread.find((s) => s?.session_id === sessionId)?.process_graph || null;
+    },
     async listFormaliaSessionsSummary({ mineOnly = false, userId = null, userEmail = null } = {}) {
       if (typeof localStorage === 'undefined') return [];
       try {

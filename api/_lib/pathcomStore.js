@@ -7,7 +7,7 @@ import { CHAT_HISTORY_LIMIT, filterChatHistory, normalizeChatProjectId } from '.
 import { flowFromRow, flowToRow, ruleFromRow, ruleToRow } from '../../src/lib/flows/flowRows.js';
 import { MEMORY_SEARCH_LIMIT, searchMemoriesInList, upsertMemoryInList } from '../../src/lib/pathcom/memory.js';
 import { filterDecisions, toDecisionRow, upsertDecisionInList } from '../../src/lib/pathcom/risk/decisionStore.js';
-import { listFormaliaSessionsArchive } from './store.js';
+import { getSession, listFormaliaSessionsArchive, saveSession } from './store.js';
 
 function getSupabaseServerClient() {
   const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
@@ -419,6 +419,13 @@ export function createMemoryPathcomRepo(seed = {}) {
         }
       }
       return item;
+    },
+    async saveFormaliaCanvasGraph({ sessionId, processGraph }) {
+      const target = formaliaSessions.find((s) => s.session_id === sessionId);
+      if (!target) return null;
+      target.process_graph = structuredClone(processGraph);
+      target.updated_at = new Date().toISOString();
+      return structuredClone(target.process_graph);
     },
     async listFormaliaSessionsSummary({ mineOnly = false, userId = null, userEmail = null } = {}) {
       const cleanEmail = userEmail ? String(userEmail).trim().toLowerCase() : null;
@@ -1077,6 +1084,21 @@ export function getServerPathcomRepo({ accessToken = null } = {}) {
         return updatedQueue || memResult;
       } catch (_) {}
       return memResult;
+    },
+
+    // Devuelve el grafo releído de la base: quien llama verifica con él que el cambio quedó guardado.
+    async saveFormaliaCanvasGraph({ sessionId, processGraph }) {
+      const record = await getSession(sessionId);
+      if (record) await saveSession({ ...record, process_graph: processGraph });
+      const now = new Date().toISOString();
+      // Los lienzos de cuenta también viven en canvases, y el listado prefiere esa copia si es más completa.
+      await sb.from('canvases').update({ process_graph_json: processGraph, updated_at: now }).eq('id', sessionId);
+      await sb.from('canvases').update({ process_graph_json: processGraph, updated_at: now }).eq('session_id', sessionId);
+
+      const reread = await getSession(sessionId);
+      if (reread?.process_graph) return reread.process_graph;
+      const { data } = await sb.from('canvases').select('process_graph_json').or(`id.eq.${quotePostgrestValue(sessionId)},session_id.eq.${quotePostgrestValue(sessionId)}`).limit(1);
+      return data?.[0]?.process_graph_json || null;
     },
 
     async listFormaliaSessionsSummary({ mineOnly = false, userId = null, userEmail = null } = {}) {

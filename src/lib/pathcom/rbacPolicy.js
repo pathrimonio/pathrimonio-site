@@ -275,6 +275,12 @@ export const PATHCOM_TOOL_REGISTRY = {
         allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
         requiresApproval: false,
         description: 'Analiza un lienzo: roles, pasos, cuellos de botella, proceso padre y subprocesos.'
+      },
+      // Solo reordena la jerarquía de lienzos propios (o de staff); siempre pasa por confirmación de riesgo.
+      group_subprocesses: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Vincula lienzos como subprocesos de un lienzo principal del proyecto seleccionado.'
       }
     }
   },

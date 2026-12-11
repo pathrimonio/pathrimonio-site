@@ -1,4 +1,5 @@
-import { handleFormaliaCanvasTool } from './formaliaCanvasTool.js';
+import { handleFormaliaCanvasTool, isAllProjectsScope, scopeCanvases } from './formaliaCanvasTool.js';
+import { excludeSubprocessCanvases } from '../formalia/subprocessLinks.js';
 import {
   DEFAULT_PATHCOM_MODULE_FLAGS,
   canExecutePathcomTool,
@@ -218,7 +219,8 @@ export async function executePathcomTool({
       operation,
       args,
       repo,
-      executeTool: (call) => executePathcomTool({ actor: safeActor, repo, featureFlags, riskSource, ...call })
+      // El alcance es el del selector al confirmar: si el usuario cambió de proyecto, la herramienta vuelve a filtrar.
+      executeTool: (call) => executePathcomTool({ actor: safeActor, repo, featureFlags, riskSource, scopeProjectId, ...call })
     });
   }
 
@@ -242,7 +244,7 @@ async function dispatchPathcomTool({ actor: safeActor, toolName, operation, args
     return handleMarketCuratorTool({ actor: safeActor, operation, args, repo });
   }
   if (toolName === 'projects_ops_tool') {
-    return handleProjectsOpsTool({ actor: safeActor, operation, args, repo });
+    return handleProjectsOpsTool({ actor: safeActor, operation, args, repo, scopeProjectId });
   }
   if (toolName === 'site_cms_tool') {
     return handleSiteCmsTool({ actor: safeActor, operation, args, repo });
@@ -585,7 +587,7 @@ async function handleMarketCuratorTool({ actor, operation, args, repo }) {
   return { ok: false, code: 'UNKNOWN_OPERATION', tool_name: 'market_curator_tool', operation, error: 'Operación no soportada.' };
 }
 
-async function handleProjectsOpsTool({ actor, operation, args, repo }) {
+async function handleProjectsOpsTool({ actor, operation, args, repo, scopeProjectId = null }) {
   if (operation === 'list_projects') {
     const allProjects = await repo.listSiteProjects();
     const visible = filterVisibleSiteProjects(allProjects, actor);
@@ -620,14 +622,37 @@ async function handleProjectsOpsTool({ actor, operation, args, repo }) {
 
   if (operation === 'get_formalia_summary' || operation === 'get_my_formalia_canvases') {
     const mineOnly = operation === 'get_my_formalia_canvases';
+    const requestedProjectId = args.project_id ? String(args.project_id).trim() : null;
+    if (
+      !isAllProjectsScope(scopeProjectId) &&
+      requestedProjectId &&
+      requestedProjectId !== 'all' &&
+      requestedProjectId !== String(scopeProjectId)
+    ) {
+      return {
+        ok: false,
+        code: 'OUT_OF_PROJECT_SCOPE',
+        tool_name: 'projects_ops_tool',
+        operation,
+        error: `Solo puedo leer lienzos del proyecto seleccionado (${scopeProjectId}). Para revisar otros proyectos, elige «Todos los Proyectos» en el selector.`
+      };
+    }
+
+    // Se leen todos los lienzos para detectar vínculos padre → subproceso aunque el padre
+    // quede fuera del proyecto o del usuario. El alcance se aplica después de leer.
     const rawSessions = await repo.listFormaliaSessionsSummary({
-      mineOnly,
+      mineOnly: false,
       userId: actor.userId || null,
       userEmail: actor.userEmail || null
     });
+    const allSessions = Array.isArray(rawSessions) ? rawSessions : [];
+    const scoped = scopeCanvases(allSessions, { actor, scopeProjectId, requestedProjectId });
+    const rootScoped = excludeSubprocessCanvases(scoped, allSessions);
+    // Una consulta explícita por session_id puede abrir un subproceso; los listados solo muestran raíces.
+    const listSource = args.session_id ? scoped : rootScoped;
 
     const cleanActorEmail = actor.userEmail ? String(actor.userEmail).trim().toLowerCase() : null;
-    let normalized = (Array.isArray(rawSessions) ? rawSessions : [])
+    let normalized = listSource
       .map((s) => normalizeFormaliaCanvasSummary(s, { includePlantUml: Boolean(args.include_plantuml || args.session_id) }))
       .filter((s) => {
         if (!mineOnly) return true;

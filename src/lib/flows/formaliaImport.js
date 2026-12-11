@@ -1,4 +1,5 @@
 import { FLOW_KINDS, nextCode, normalizeFlow } from './flowModel.js';
+import { excludeSubprocessCanvases } from '../formalia/subprocessLinks.js';
 
 const CHANNEL_LABELS = {
   whatsapp: 'WhatsApp',
@@ -126,7 +127,7 @@ const ownedBy = (session, user) => {
  * visitores sin proyecto quedan fuera aunque staff los vea en preventa.
  */
 export function importableFormaliaSessions(sessions = [], projectId, currentUser = null) {
-  return sessions.filter((s) => {
+  return excludeSubprocessCanvases(sessions, sessions).filter((s) => {
     if (!s?.session_id || (s.process_graph?.steps || []).length === 0) return false;
     if (s.project_id) return projectId === 'all' || String(s.project_id) === String(projectId);
     return ownedBy(s, currentUser);

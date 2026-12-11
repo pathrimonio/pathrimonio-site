@@ -1,24 +1,42 @@
 import { describeRiskForReply } from '../risk/riskGate.js';
 import { isAppliedChange } from '../workspaceChanges.js';
 
-// Frases con que el modelo da por hecho un cambio («He eliminado…», «ha quedado depurado»).
-const CLAIMS_APPLIED_CHANGE =
-  /\b(he|hemos)\s+(eliminado|borrado|retirado|movido|trasladado|migrado|depurado|aplicado|actualizado|creado|registrado|vinculado|enlazado|limpiado|guardado|corregido)\b|\b(ha|han)\s+(quedado|sido)\s+(\w+\s+)?(depurad|eliminad|retirad|movid|aplicad|actualizad|cread|registrad|migrad|limpi)\w*/i;
+// Frases con que el modelo da por hecho un cambio («He eliminado…», «ha sido procesada», «He consolidado…»).
+const APPLIED_VERBS =
+  'eliminad|borrad|retirad|movid|trasladad|migrad|depurad|aplicad|actualizad|cread|registrad|vinculad|enlazad|limpiad|guardad|corregid|consolidad|reorganizad|agrupad|integrad|unificad|procesad|ejecutad|completad|marcad';
+const CLAIMS_APPLIED_CHANGE = new RegExp(
+  [
+    `\\b(he|hemos)\\s+(${APPLIED_VERBS.replace(/d(?=\||$)/g, 'do')})\\b`,
+    `\\b(he|hemos)\\s+iniciado\\s+la\\s+(reorganizaci|consolidaci|agrupaci|migraci)`,
+    `\\b(ha|han)\\s+(quedado|sido)\\s+(\\w+\\s+)?(${APPLIED_VERBS})\\w*`,
+    `\\b(ahora|ya)\\s+(cuelgan|dependen|quedan|est[aá]n)\\s+(vinculad|agrupad|integrad|como subproceso)`
+  ].join('|'),
+  'i'
+);
+// El modelo a veces imita la confirmación del control de riesgo sin que ninguna herramienta la haya pedido.
+const ASKS_FOR_CONFIRMATION = /responde\s+[«"']?\s*confirmo|pendiente\s+de\s+confirmaci[oó]n|¿\s*confirmas/i;
 
 /**
  * El modelo a veces afirma haber aplicado un cambio que ninguna herramienta ejecutó (por ejemplo tras un
- * confirm_change sin nada pendiente). La respuesta se corrige con lo que realmente pasó en el turno.
+ * confirm_change sin nada pendiente). Ese texto no se muestra: se reemplaza por lo que realmente pasó en el turno.
+ * Si pide «confirmo» sin una decisión pendiente real, se avisa de que confirmar no hará nada.
  */
 export function guardUnappliedClaims(text, toolExecutions = []) {
-  if (!CLAIMS_APPLIED_CHANGE.test(text) || toolExecutions.some(isAppliedChange)) return text;
+  const applied = toolExecutions.some(isAppliedChange);
   const pending = toolExecutions.some((t) => t.pending_confirmation);
   const failures = toolExecutions.filter((t) => !t.ok && t.error).map((t) => `• ${t.tool_name} · ${t.operation}: ${t.error}`);
-  const notice = [
-    'Aviso del sistema: en este turno no se aplicó ningún cambio en el portal.',
-    pending ? 'El cambio sigue esperando tu confirmación.' : 'Vuelve a pedirlo para que se ejecute con la herramienta correspondiente.',
-    ...failures
-  ].join('\n');
-  return `${text}\n\n${notice}`;
+
+  if (CLAIMS_APPLIED_CHANGE.test(text) && !applied) {
+    return [
+      'Aviso del sistema: en este turno no se aplicó ningún cambio en el portal. Descarté la respuesta del asistente porque afirmaba un cambio que ninguna herramienta ejecutó.',
+      pending ? 'El cambio sigue esperando tu confirmación.' : 'Vuelve a pedirlo para que se ejecute con la herramienta correspondiente.',
+      ...failures
+    ].join('\n');
+  }
+  if (ASKS_FOR_CONFIRMATION.test(text) && !pending && !applied) {
+    return `${text}\n\nAviso del sistema: no hay ningún cambio registrado esperando confirmación; responder «confirmo» no aplicará nada. Pide el cambio de nuevo para que la herramienta lo prepare.`;
+  }
+  return text;
 }
 
 function buildFormaliaDetailReply(toolResult) {

@@ -58,6 +58,25 @@ export function resolveParentSession(childSessionId, sessionsById) {
   return null;
 }
 
+/**
+ * IDs que ya viven como subproceso dentro de otro lienzo. Se calcula sobre todos los
+ * lienzos disponibles para que un hijo no reaparezca como raíz aunque su padre quede
+ * fuera del alcance del proyecto activo.
+ */
+export function collectSubprocessIds(sessions = []) {
+  const ids = new Set();
+  sessions.forEach((session) => {
+    getLinkedChildIds(session).forEach((id) => ids.add(String(id)));
+  });
+  return ids;
+}
+
+/** Deja solo los lienzos raíz: los que no son subproceso de ningún otro lienzo. */
+export function excludeSubprocessCanvases(sessions = [], allSessions = sessions) {
+  const childIds = collectSubprocessIds(allSessions);
+  return sessions.filter((s) => s?.session_id && !childIds.has(String(s.session_id)));
+}
+
 function collectDescendants(rootId, sessionsById) {
   const seen = new Set();
   const stack = [rootId];

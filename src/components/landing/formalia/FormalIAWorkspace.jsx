@@ -59,6 +59,7 @@ import {
   validateSubprocessLink,
   withParentLink
 } from '../../../lib/formalia/subprocessLinks';
+import { WORKSPACE_CHANGED_EVENT } from '../../../lib/pathcom/workspaceChanges';
 import FormalIAChatPanel from './FormalIAChatPanel';
 import FormalIACanvasPanel from './FormalIACanvasPanel';
 import FormalIASaveModal from './FormalIASaveModal';
@@ -226,6 +227,15 @@ export default function FormalIAWorkspace({
     return () => window.removeEventListener('pathrimonio-formalia-claimed', onClaimed);
   }, []);
 
+  const [archiveRevision, setArchiveRevision] = useState(0);
+  useEffect(() => {
+    const onWorkspaceChanged = (event) => {
+      if (event?.detail?.entities?.includes('formaliaCanvases')) setArchiveRevision((n) => n + 1);
+    };
+    window.addEventListener(WORKSPACE_CHANGED_EVENT, onWorkspaceChanged);
+    return () => window.removeEventListener(WORKSPACE_CHANGED_EVENT, onWorkspaceChanged);
+  }, []);
+
   // Al iniciar sesión (en Portal o en /formalia), carga todos sus espacios y lienzos en la nube/local
   useEffect(() => {
     if (!isAuthenticated) {
@@ -251,12 +261,15 @@ export default function FormalIAWorkspace({
       );
       setAccountSessions(ownedOrLocal.map(normalizeSessionWorkspace));
       setAccountDirectoryReady(true);
+      // Pathcom pudo cambiar el lienzo abierto: sin tomar su versión, el próximo guardado borraría esos vínculos.
+      const fresh = archiveRevision > 0 && ownedOrLocal.find((s) => s.session_id === session.session_id);
+      if (fresh?.process_graph) setSession((prev) => ({ ...prev, process_graph: fresh.process_graph }));
     });
 
     return () => {
       cancelled = true;
     };
-  }, [isAuthenticated, currentUser?.id, currentUser?.email]);
+  }, [isAuthenticated, currentUser?.id, currentUser?.email, archiveRevision]);
 
   // Sincroniza cuota real de IA (5 anónima / 15 usuario / 45 socio / 120 colab / 999 admin)
   useEffect(() => {

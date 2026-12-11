@@ -43,10 +43,35 @@ test('con un proyecto seleccionado solo lista lienzos de ese proyecto', async ()
   const res = await run(admin, 'list_canvases', {}, 'pathway');
   assert.equal(res.ok, true, res.error);
   assert.equal(res.data.scope, 'pathway');
-  assert.deepEqual(res.data.canvases.map((c) => c.session_id).sort(), ['FIA-1', 'FIA-2']);
+  assert.deepEqual(res.data.canvases.map((c) => c.session_id), ['FIA-1']);
   const parent = res.data.canvases.find((c) => c.session_id === 'FIA-1');
   assert.deepEqual(parent.subprocesses, [{ session_id: 'FIA-2', title: 'Cobranza' }]);
-  assert.equal(res.data.canvases.find((c) => c.session_id === 'FIA-2').parent.session_id, 'FIA-1');
+});
+
+test('get_formalia_summary respeta el proyecto y no cuenta subprocesos como lienzos independientes', async () => {
+  const admin = { ...owner, roleCode: 'admin' };
+  const summary = (scopeProjectId, args = {}) =>
+    executePathcomTool({
+      actor: admin,
+      toolName: 'projects_ops_tool',
+      operation: 'get_formalia_summary',
+      args,
+      repo,
+      scopeProjectId
+    });
+
+  const scoped = await summary('pathway');
+  assert.equal(scoped.ok, true, scoped.error);
+  assert.equal(scoped.data.total_count, 1);
+  assert.equal(scoped.data.most_extensive_canvas.session_id, 'FIA-1');
+
+  const all = await summary('all');
+  assert.equal(all.data.total_count, 2);
+  assert.deepEqual(all.data.sessions.map((s) => s.session_id).sort(), ['FIA-1', 'FIA-3']);
+
+  const mismatch = await summary('pathway', { project_id: 'smatad' });
+  assert.equal(mismatch.ok, false);
+  assert.equal(mismatch.code, 'OUT_OF_PROJECT_SCOPE');
 });
 
 test('el modelo no puede salir del proyecto seleccionado', async () => {
@@ -64,17 +89,17 @@ test('el modelo no puede salir del proyecto seleccionado', async () => {
 test('con «Todos los Proyectos» lee los demás proyectos y puede filtrar', async () => {
   const admin = { ...owner, roleCode: 'admin' };
   const all = await run(admin, 'list_canvases', {}, 'all');
-  assert.equal(all.data.total, 3);
+  assert.equal(all.data.total, 2);
   const filtered = await run(admin, 'list_canvases', { project_id: 'smatad' }, 'all');
   assert.deepEqual(filtered.data.canvases.map((c) => c.session_id), ['FIA-3']);
   const noScope = await run(admin, 'list_canvases', {}, null);
-  assert.equal(noScope.data.total, 3);
+  assert.equal(noScope.data.total, 2);
 });
 
 test('quien no es staff solo ve sus lienzos, incluso con «Todos los Proyectos»', async () => {
   const user = { ...owner, roleCode: 'user' };
   const res = await run(user, 'list_canvases', {}, 'all');
-  assert.deepEqual(res.data.canvases.map((c) => c.session_id).sort(), ['FIA-1', 'FIA-2']);
+  assert.deepEqual(res.data.canvases.map((c) => c.session_id), ['FIA-1']);
   assert.equal(scopeCanvases(sessions, { actor: { roleCode: 'user', userId: 'nadie' }, scopeProjectId: 'all' }).length, 0);
 });
 
@@ -98,4 +123,79 @@ test('la herramienta está declarada para el modelo', () => {
   const decl = GEMINI_FUNCTION_DECLARATIONS.find((t) => t.name === 'formalia_canvas_tool');
   assert.ok(OPENAI_TOOLS.some((t) => t.function?.name === 'formalia_canvas_tool'));
   assert.ok(decl);
+});
+
+// --- Agrupar lienzos: el cambio solo existe si una herramienta lo guardó y se relee ---
+
+import { createMemoryPathcomRepo } from '../api/_lib/pathcomStore.js';
+import { guardUnappliedClaims } from '../src/lib/pathcom/agent/replyFormatters.js';
+import { isAppliedChange } from '../src/lib/pathcom/workspaceChanges.js';
+
+const editor = { ...owner, roleCode: 'user', userName: 'Dueño' };
+
+function groupingRepo() {
+  return createMemoryPathcomRepo({
+    formaliaSessions: [
+      canvas('FIA-10', 'Diseño y Composición', 'crearticulo', ['Arma maqueta']),
+      canvas('FIA-11', 'Diseño v2', 'crearticulo', ['Ajusta']),
+      canvas('FIA-12', 'Diseño v3', 'crearticulo', ['Revisa']),
+      canvas('FIA-20', 'Otro proyecto', 'pathway', ['Paso'])
+    ]
+  });
+}
+
+const exec = (repo, operation, args, scopeProjectId = 'crearticulo', toolName = 'formalia_canvas_tool') =>
+  executePathcomTool({ actor: editor, toolName, operation, args, repo, scopeProjectId });
+
+const graphOf = async (repo, id) => (await repo.listFormaliaSessionsSummary()).find((s) => s.session_id === id).process_graph;
+
+test('agrupar queda pendiente de «confirmo» y no toca ningún lienzo antes', async () => {
+  const repo = groupingRepo();
+  const res = await exec(repo, 'group_subprocesses', { groups: [{ parent_session_id: 'FIA-10', child_session_ids: ['FIA-11', 'FIA-12'] }] });
+  assert.equal(res.pending_confirmation, true);
+  assert.equal(isAppliedChange(res), false);
+  assert.match(res.summary, /No apliqué el cambio/);
+  assert.equal((await graphOf(repo, 'FIA-10')).steps.some((s) => s.step_type === 'SUBPROCESS'), false);
+});
+
+test('al confirmar guarda los vínculos y solo informa los que relee guardados', async () => {
+  const repo = groupingRepo();
+  await exec(repo, 'group_subprocesses', { groups: [{ parent_session_id: 'FIA-10', child_session_ids: ['FIA-11', 'FIA-12', 'FIA-20', 'FIA-99'] }] });
+  const done = await exec(repo, 'confirm_change', {}, 'crearticulo', 'change_risk_tool');
+  assert.equal(done.ok, true, done.error);
+  assert.deepEqual(done.data.linked.map((l) => l.child_session_id), ['FIA-11', 'FIA-12']);
+  assert.equal(done.data.skipped.length, 2, 'el lienzo de otro proyecto y el inexistente se omiten con motivo');
+  assert.ok(done.data.skipped.every((s) => s.reason));
+  assert.equal(isAppliedChange(done), true);
+
+  const parent = await graphOf(repo, 'FIA-10');
+  assert.deepEqual(parent.steps.filter((s) => s.step_type === 'SUBPROCESS').map((s) => s.linked_session_id), ['FIA-11', 'FIA-12']);
+  assert.equal((await graphOf(repo, 'FIA-11')).parent_link.parent_session_id, 'FIA-10');
+  assert.equal((await graphOf(repo, 'FIA-20')).parent_link, undefined);
+
+  const again = await exec(repo, 'confirm_change', {}, 'crearticulo', 'change_risk_tool');
+  assert.equal(again.code, 'NO_PENDING_DECISION');
+});
+
+test('no informa vínculos si el guardado no se puede releer', async () => {
+  const repo = groupingRepo();
+  repo.saveFormaliaCanvasGraph = async () => null;
+  await exec(repo, 'group_subprocesses', { parent_session_id: 'FIA-10', child_session_ids: 'FIA-11' });
+  const done = await exec(repo, 'confirm_change', {}, 'crearticulo', 'change_risk_tool');
+  assert.equal(done.ok, false);
+  assert.equal(done.data.linked.length, 0);
+  assert.match(done.data.skipped[0].reason, /No quedó guardado/);
+  assert.equal(isAppliedChange(done), false);
+});
+
+test('se descarta la respuesta que afirma una reorganización que no ocurrió', () => {
+  const invented = 'La reorganización de los lienzos de Crearticulo ha sido procesada. He consolidado la estructura de Formalia.';
+  const noPending = { ok: false, code: 'NO_PENDING_DECISION', tool_name: 'change_risk_tool', operation: 'confirm_change', error: 'No tienes cambios esperando confirmación.' };
+  const guarded = guardUnappliedClaims(invented, [noPending]);
+  assert.doesNotMatch(guarded, /He consolidado/);
+  assert.match(guarded, /no se aplicó ningún cambio/);
+  assert.match(guarded, /No tienes cambios esperando confirmación/);
+
+  const fakeConfirm = guardUnappliedClaims('Estado: PENDIENTE DE CONFIRMACIÓN. Responde "Confirmo" para aplicar.', []);
+  assert.match(fakeConfirm, /no hay ningún cambio registrado esperando confirmación/);
 });
