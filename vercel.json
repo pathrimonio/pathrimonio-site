@@ -7,6 +7,10 @@
   "trailingSlash": false,
   "headers": [
     {
+      "source": "/oauth/consent",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
+    },
+    {
       "source": "/(.*)",
       "headers": [
         { "key": "X-Content-Type-Options", "value": "nosniff" },
@@ -55,6 +59,7 @@
     { "source": "/api/v1/market/paths/:id/validate", "destination": "/api/v1/pathcom?action=validate&id=:id" },
     { "source": "/api/v1/market/paths", "destination": "/api/v1/pathcom?action=market_list" },
     { "source": "/api/v1/project-inbox", "destination": "/api/v1/pathcom?action=project_inbox" },
+    { "source": "/oauth/consent", "destination": "/" },
     { "source": "/buzon", "destination": "/" },
     { "source": "/buzon/:path*", "destination": "/" },
     { "source": "/sihay", "destination": "/sihay/index.html" },

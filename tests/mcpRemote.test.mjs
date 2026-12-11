@@ -12,7 +12,7 @@ import { protectedResourceMetadata, readRemoteConfig, wwwAuthenticate } from '..
 import { RemoteAuthError, bearerToken, decodeJwtPayload, resolveRemoteActor } from '../mcp/remote/remoteActor.mjs';
 import { createRemoteMcpHandler } from '../mcp/remote/httpHandler.mjs';
 import { createToolRegistry } from '../mcp/toolRegistry.mjs';
-import { describeOAuthRequest } from '../src/lib/oauth/consentRequest.js';
+import { OAUTH_CONSENT_PATH, describeOAuthRequest } from '../src/lib/oauth/consentRequest.js';
 
 register('./helpers/missingDepsLoader.mjs', import.meta.url);
 
@@ -334,4 +334,14 @@ test('Vercel sube la carpeta mcp/ que importa api/mcp.js', () => {
   for (const needed of ['mcp', 'mcp/remote', 'src', 'src/auth']) {
     assert.ok(!ignored.includes(needed), `.vercelignore no debe excluir ${needed}`);
   }
+});
+
+// Con cleanUrls, reescribir a /index.html da el 404 de Vercel: las rutas del SPA apuntan a "/" (como /buzon).
+test('Vercel sirve la página de consentimiento OAuth del SPA', () => {
+  const config = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
+  const index = config.rewrites.findIndex((r) => r.source === OAUTH_CONSENT_PATH);
+  assert.ok(index >= 0, 'falta la reescritura de /oauth/consent');
+  assert.equal(config.rewrites[index].destination, '/');
+  const catchAll = config.rewrites.findIndex((r) => r.destination === '/index.html');
+  assert.ok(catchAll === -1 || index < catchAll);
 });
