@@ -4,6 +4,12 @@
 
 export const PATHCOM_ROLE_CODES = ['guest', 'user', 'partner', 'collaborator', 'admin'];
 
+export const PATHCOM_STAFF_ROLES = ['collaborator', 'admin'];
+
+export function isPathcomStaffRole(roleCode) {
+  return PATHCOM_STAFF_ROLES.includes(roleCode);
+}
+
 export const DEFAULT_PATHCOM_MODULE_FLAGS = {
   market_enabled: true,
   pathway_bridge_enabled: true,
@@ -175,11 +181,183 @@ export const PATHCOM_TOOL_REGISTRY = {
         description:
           'Vincula una columna registrada del modelado de datos dentro de interface_data_usage para mostrarla en la vista.'
       },
+      cleanup_redundant_tables: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description:
+          'Detecta tablas redundantes y marca como obsoletas las que no tienen referencias; fuera del equipo técnico pasa por la Bandeja de Aprobaciones.'
+      },
       apply_data_model_fix: {
         allowedRoles: ['collaborator', 'admin'],
         requiresApproval: false,
         description:
           'Aplica correcciones estructurales (PK o FK inferida) sobre atributos del modelado de datos.'
+      }
+    }
+  },
+  memory_tool: {
+    name: 'memory_tool',
+    domain: 'core',
+    featureFlag: null,
+    label: 'Memoria persistente de Pathcom',
+    operations: {
+      save_memory: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Guarda o actualiza (por topic_key) una decisión, preferencia, requisito o dato del usuario.'
+      },
+      search_memory: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Busca en las memorias propias del proyecto activo y personales.'
+      },
+      list_memories: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Lista las memorias más recientes y fijadas.'
+      },
+      forget_memory: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Olvida una memoria propia.'
+      }
+    }
+  },
+  flows_tool: {
+    name: 'flows_tool',
+    domain: 'core',
+    featureFlag: null,
+    label: 'Procesos de negocio, flujos de software y reglas',
+    operations: {
+      list_flows: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Lista procesos de negocio, flujos de software y reglas del proyecto, con el catálogo de roles, pantallas y tablas.'
+      },
+      // La membresía al proyecto se valida al guardar, igual que las fichas de actores.
+      create_flow: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Crea o refina un proceso de negocio o un flujo de software con sus pasos enlazados.'
+      },
+      create_rule: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Registra o actualiza una regla de negocio del proyecto.'
+      },
+      // Siempre pasan por confirmación (riskGate); la membresía se valida en origen y destino al guardar.
+      delete_flow: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Elimina un proceso o flujo del proyecto tras la confirmación del usuario.'
+      },
+      move_flow: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Mueve un proceso o flujo a otro proyecto tras la confirmación del usuario.'
+      }
+    }
+  },
+  // Solo lectura. El alcance por proyecto lo impone el servidor con el selector del portal, no el modelo;
+  // quien no es staff además solo ve sus propios lienzos.
+  formalia_canvas_tool: {
+    name: 'formalia_canvas_tool',
+    domain: 'core',
+    featureFlag: null,
+    label: 'Análisis de lienzos y subprocesos de Formalia',
+    operations: {
+      list_canvases: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Lista los lienzos de Formalia del proyecto seleccionado con sus subprocesos vinculados.'
+      },
+      analyze_canvas: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Analiza un lienzo: roles, pasos, cuellos de botella, proceso padre y subprocesos.'
+      },
+      // Solo reordena la jerarquía de lienzos propios (o de staff); siempre pasa por confirmación de riesgo.
+      group_subprocesses: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Vincula lienzos como subprocesos de un lienzo principal del proyecto seleccionado.'
+      }
+    }
+  },
+  // Además del rol, el repositorio exige ser miembro o propietario del proyecto para escribir.
+  stories_tool: {
+    name: 'stories_tool',
+    domain: 'core',
+    featureFlag: null,
+    label: 'Historias de usuario del proyecto',
+    operations: {
+      list_stories: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Lista las historias de usuario del proyecto seleccionado.'
+      },
+      create_stories: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Registra historias de usuario con criterios de aceptación en la sección Historias del proyecto.'
+      }
+    }
+  },
+  // El código fuente es del equipo técnico; el servidor además solo lo habilita en localhost.
+  local_repo_tool: {
+    name: 'local_repo_tool',
+    domain: 'core',
+    featureFlag: null,
+    label: 'Lectura de repositorios locales',
+    operations: {
+      list_repos: {
+        allowedRoles: ['collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Lista los proyectos con repositorio local disponible en este equipo.'
+      },
+      list_tree: {
+        allowedRoles: ['collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Muestra la estructura de carpetas y archivos del repositorio local de un proyecto.'
+      },
+      read_file: {
+        allowedRoles: ['collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Lee un archivo de texto del repositorio local (sin secretos).'
+      },
+      search_code: {
+        allowedRoles: ['collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Busca texto en el código del repositorio local.'
+      }
+    }
+  },
+  change_risk_tool: {
+    name: 'change_risk_tool',
+    domain: 'core',
+    featureFlag: null,
+    label: 'Riesgos de cambios del software',
+    operations: {
+      assess_change: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Evalúa impacto y riesgos de un cambio propuesto sin aplicarlo.'
+      },
+      // El RBAC de la operación confirmada se vuelve a validar al ejecutarla.
+      confirm_change: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Aplica un cambio de riesgo alto que quedó esperando la confirmación del usuario.'
+      },
+      cancel_change: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Descarta un cambio pendiente de confirmación.'
+      },
+      list_decisions: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Lista la bitácora de decisiones y riesgos del proyecto.'
       }
     }
   }
@@ -240,7 +418,7 @@ export function canExecutePathcomTool({
     targetUserId &&
     actorUserId &&
     targetUserId !== actorUserId &&
-    !['collaborator', 'admin'].includes(safeRole)
+    !isPathcomStaffRole(safeRole)
   ) {
     return {
       allowed: false,
@@ -257,7 +435,7 @@ export function canExecutePathcomTool({
  */
 export function canReviewApprovalItem({ roleCode = 'guest', actionType = 'read', item = null }) {
   const safeRole = PATHCOM_ROLE_CODES.includes(roleCode) ? roleCode : 'guest';
-  if (!['collaborator', 'admin'].includes(safeRole)) {
+  if (!isPathcomStaffRole(safeRole)) {
     return {
       allowed: false,
       code: 'RBAC_FORBIDDEN',
@@ -283,7 +461,7 @@ export function filterVisibleSiteProjects(projects = [], actor = {}) {
   const safeRole = PATHCOM_ROLE_CODES.includes(actor?.roleCode) ? actor.roleCode : 'guest';
   const list = Array.isArray(projects) ? projects : [];
 
-  if (['collaborator', 'admin'].includes(safeRole)) {
+  if (isPathcomStaffRole(safeRole)) {
     return list;
   }
 
@@ -371,7 +549,7 @@ export function getQuickActionsForRole(roleCode = 'guest') {
     ];
   }
 
-  if (['collaborator', 'admin'].includes(safeRole)) {
+  if (isPathcomStaffRole(safeRole)) {
     return [
       {
         id: 'qa_intel_audit',

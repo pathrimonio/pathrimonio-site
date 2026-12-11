@@ -22,9 +22,17 @@ import {
   normalizeRelPath,
   scanLocalDirectory
 } from './abstractExtractor.mjs';
+import {
+  MAX_RULE_SOURCE_LENGTH,
+  buildBusinessFlowRow,
+  buildBusinessRuleRow,
+  flowReferenceIds,
+  missingReferences,
+  ruleReferenceIds
+} from './businessFlowsPayload.mjs';
 
 const SERVER_NAME = 'pathrimonio-files';
-const SERVER_VERSION = '1.3.0';
+const SERVER_VERSION = '1.5.0';
 
 const okResult = (payload) => ({
   content: [{ type: 'text', text: JSON.stringify({ ok: true, ...payload }, null, 2) }]
@@ -62,8 +70,8 @@ async function safeAppendProjectAuditLog(supabase, {
     created_at: new Date().toISOString()
   };
   try {
-    await supabase.from('system_audit_logs').insert(row);
-    return row;
+    const { error } = await supabase.from('system_audit_logs').insert(row);
+    return error ? null : row;
   } catch {
     return null;
   }
@@ -2347,6 +2355,366 @@ server.registerTool(
   }
 );
 
+async function assertProjectExists(supabase, projectId) {
+  const { data, error } = await supabase.from('projects').select('id').eq('id', projectId).maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error(`El proyecto "${projectId}" no existe; revisa list_projects.`);
+}
+
+// Los ids de business_flows/business_rules son globales: una fila de otro proyecto no se pisa.
+async function findProjectRowByIdOrCode(supabase, table, { projectId, id, code, label }) {
+  if (id) {
+    const { data, error } = await supabase.from(table).select('*').eq('id', id).maybeSingle();
+    if (error) throw error;
+    if (data && data.project_id !== projectId) {
+      throw new Error(`${label} ${id} pertenece al proyecto "${data.project_id}", no a "${projectId}".`);
+    }
+    if (data) return data;
+  }
+  if (code) {
+    const { data, error } = await supabase
+      .from(table)
+      .select('*')
+      .eq('project_id', projectId)
+      .eq('code', code)
+      .maybeSingle();
+    if (error) throw error;
+    if (data && id && data.id !== id) {
+      throw new Error(`El código ${code} ya lo usa ${data.id} en "${projectId}"; omite "id" para actualizarlo o elige otro código.`);
+    }
+    return data;
+  }
+  return null;
+}
+
+async function findMissingReferences(supabase, projectId, refs) {
+  const foundByTable = {};
+  for (const [table, ids] of Object.entries(refs)) {
+    if (!ids.length) continue;
+    const { data, error } = await supabase.from(table).select('id').eq('project_id', projectId).in('id', ids);
+    if (error) throw error;
+    foundByTable[table] = new Set((data || []).map((row) => row.id));
+  }
+  return missingReferences(refs, foundByTable);
+}
+
+const flowStepSchema = z.object({
+  id: z.string().min(1).describe('ID estable del paso (ej. ST-01); las flechas "next" lo referencian'),
+  type: z.enum(['start', 'task', 'system', 'decision', 'end']),
+  label: z.string().min(1),
+  description: z.string().max(1000).optional(),
+  actor_id: z.string().nullable().optional().describe('Actor responsable (ej. ACT-PS-10)'),
+  interface_id: z.string().nullable().optional().describe('Pantalla donde ocurre (ej. INT-PS-20)'),
+  data_model_ids: z.array(z.string()).optional().describe('IDs de data_models que el paso lee o escribe'),
+  rule_ids: z.array(z.string()).optional().describe('IDs de business_rules que aplica el paso'),
+  next: z.array(z.object({ to: z.string().min(1), label: z.string().optional() })).optional()
+});
+
+// 28. upsert_business_flow
+server.registerTool(
+  'upsert_business_flow',
+  {
+    title: 'Crear o actualizar un proceso de negocio (PN) o flujo de software (FS)',
+    description: 'Inserta o actualiza un flujo en public.business_flows: proceso de negocio (kind business, código PN-###) o flujo de software que lo implementa (kind software, código FS-###). Busca por id o por código dentro del proyecto; si no se da código, numera el siguiente. Valida el proyecto, el grafo de pasos y que actores, interfaces, tablas, reglas e historias existan en el proyecto, y registra el cambio en system_audit_logs. Los campos omitidos se conservan; "steps" solo se reemplaza si se envía.',
+    inputSchema: {
+      project_id: z.string().min(1),
+      id: z.string().optional().describe('ID del flujo; si se omite se busca por code o se genera'),
+      code: z.string().optional().describe('PN-001 para negocio, FS-001 para software'),
+      kind: z.enum(['business', 'software']).optional().describe('Por defecto business al crear'),
+      name: z.string().optional().describe('Obligatorio al crear'),
+      objective: z.string().optional(),
+      module: z.string().optional().describe('Módulo exacto del proyecto (ej. Tareas para Agentes & Cola MCP)'),
+      trigger_event: z.string().optional(),
+      expected_outcome: z.string().optional(),
+      owner_actor_id: z.string().nullable().optional(),
+      status: z.enum(['draft', 'validated', 'implemented', 'obsolete']).optional(),
+      implements_flow_id: z.string().nullable().optional().describe('Solo FS: id del PN que implementa'),
+      linked_story_ids: z.array(z.string()).optional(),
+      steps: z.array(flowStepSchema).optional().describe('Pasos del flujo; reemplaza los existentes si se envía'),
+      author: z.string().optional()
+    }
+  },
+  async (input) => {
+    try {
+      const { supabase } = await getSupabaseClient();
+      const projectId = input.project_id;
+      await assertProjectExists(supabase, projectId);
+
+      const existing = await findProjectRowByIdOrCode(supabase, 'business_flows', {
+        projectId,
+        id: input.id,
+        code: input.code,
+        label: 'El flujo'
+      });
+      let siblings = [];
+      if (!existing && !input.code) {
+        const { data, error } = await supabase.from('business_flows').select('code, kind').eq('project_id', projectId);
+        if (error) throw error;
+        siblings = data || [];
+      }
+
+      const { row, flow, issues } = buildBusinessFlowRow({ input, existing, siblings });
+
+      if (row.implements_flow_id) {
+        const { data: target, error } = await supabase
+          .from('business_flows')
+          .select('id, project_id, kind')
+          .eq('id', row.implements_flow_id)
+          .maybeSingle();
+        if (error) throw error;
+        if (!target || target.project_id !== projectId || target.kind !== 'business') {
+          throw new Error(`implements_flow_id "${row.implements_flow_id}" no es un proceso de negocio de "${projectId}".`);
+        }
+      }
+
+      const unknownReferences = await findMissingReferences(supabase, projectId, flowReferenceIds(flow));
+
+      const { data: saved, error: upErr } = await supabase
+        .from('business_flows')
+        .upsert(row, { onConflict: 'id' })
+        .select('*')
+        .single();
+      if (upErr) throw upErr;
+
+      await safeAppendProjectAuditLog(supabase, {
+        projectId,
+        actionType: 'mcp_business_flow_upsert',
+        targetId: projectId,
+        summary: `${existing ? 'Actualizó' : 'Creó'} ${saved.code} «${saved.name}» (${saved.kind === 'software' ? 'flujo de software' : 'proceso de negocio'}, ${saved.steps.length} pasos).`,
+        metadata: {
+          project_id: projectId,
+          flow_id: saved.id,
+          code: saved.code,
+          kind: saved.kind,
+          module: saved.module,
+          steps_count: saved.steps.length,
+          implements_flow_id: saved.implements_flow_id
+        }
+      });
+
+      return okResult({
+        flow: saved,
+        created: !existing,
+        issues,
+        unknown_references: unknownReferences
+      });
+    } catch (error) {
+      return errResult(error);
+    }
+  }
+);
+
+// 29. upsert_business_rule
+server.registerTool(
+  'upsert_business_rule',
+  {
+    title: 'Crear o actualizar una regla de negocio (RN)',
+    description: 'Inserta o actualiza una regla en public.business_rules (código RN-###) con su enunciado, categoría y la referencia del archivo donde vive en el código (ruta#símbolo, sin cuerpo). Busca por id o por código dentro del proyecto; si no se da código, numera la siguiente. Valida el proyecto y que historias, interfaces y tablas enlazadas existan, y registra el cambio en system_audit_logs. Los campos omitidos se conservan.',
+    inputSchema: {
+      project_id: z.string().min(1),
+      id: z.string().optional().describe('ID de la regla; si se omite se busca por code o se genera'),
+      code: z.string().optional().describe('RN-001, RN-002…'),
+      name: z.string().optional().describe('Obligatorio al crear'),
+      statement: z.string().max(2000).optional().describe('Enunciado de la regla; obligatorio al crear'),
+      category: z.enum(['validation', 'calculation', 'permission', 'constraint', 'policy', 'automation']).optional(),
+      status: z.enum(['draft', 'active', 'deprecated']).optional(),
+      source: z
+        .string()
+        .max(MAX_RULE_SOURCE_LENGTH)
+        .regex(/^[^\r\n]*$/, 'source debe ser una sola línea')
+        .optional()
+        .describe('Dónde vive en el código: ruta relativa y símbolo (ej. src/lib/agentTasks/agentTaskModel.js#validateDraft)'),
+      linked_story_ids: z.array(z.string()).optional(),
+      linked_interface_ids: z.array(z.string()).optional(),
+      linked_data_model_ids: z.array(z.string()).optional(),
+      author: z.string().optional()
+    }
+  },
+  async (input) => {
+    try {
+      const { supabase } = await getSupabaseClient();
+      const projectId = input.project_id;
+      await assertProjectExists(supabase, projectId);
+
+      const existing = await findProjectRowByIdOrCode(supabase, 'business_rules', {
+        projectId,
+        id: input.id,
+        code: input.code,
+        label: 'La regla'
+      });
+      let siblings = [];
+      if (!existing && !input.code) {
+        const { data, error } = await supabase.from('business_rules').select('code').eq('project_id', projectId);
+        if (error) throw error;
+        siblings = data || [];
+      }
+
+      const { row, rule } = buildBusinessRuleRow({ input, existing, siblings });
+      const unknownReferences = await findMissingReferences(supabase, projectId, ruleReferenceIds(rule));
+
+      const { data: saved, error: upErr } = await supabase
+        .from('business_rules')
+        .upsert(row, { onConflict: 'id' })
+        .select('*')
+        .single();
+      if (upErr) throw upErr;
+
+      await safeAppendProjectAuditLog(supabase, {
+        projectId,
+        actionType: 'mcp_business_rule_upsert',
+        targetId: projectId,
+        summary: `${existing ? 'Actualizó' : 'Creó'} ${saved.code} «${saved.name}» (${saved.category}).`,
+        metadata: { project_id: projectId, rule_id: saved.id, code: saved.code, category: saved.category, source: saved.source }
+      });
+
+      return okResult({ rule: saved, created: !existing, unknown_references: unknownReferences });
+    } catch (error) {
+      return errResult(error);
+    }
+  }
+);
+
+// 25-27. Cola de tareas para agentes: el portal despacha, el agente toma, ejecuta y cierra.
+const AGENT_TASK_PRIORITY_RANK = { urgent: 0, high: 1, normal: 2, low: 3 };
+
+const sortAgentTasks = (tasks) =>
+  [...tasks].sort(
+    (a, b) =>
+      (AGENT_TASK_PRIORITY_RANK[a.priority] ?? 2) - (AGENT_TASK_PRIORITY_RANK[b.priority] ?? 2) ||
+      String(a.created_at).localeCompare(String(b.created_at))
+  );
+
+server.registerTool(
+  'list_agent_tasks',
+  {
+    title: 'Listar tareas despachadas desde PATHrimonio',
+    description: 'Devuelve las tareas que el equipo envió desde el portal (Tareas para Agentes), ordenadas por prioridad, con el prompt completo, criterios de aceptación y riesgo evaluado. Úsala al empezar a trabajar o cuando el usuario diga "toma la siguiente tarea".',
+    inputSchema: {
+      project_id: z.string().optional().describe('Filtrar por proyecto (ej. pathrimonio-site)'),
+      status: z.enum(['queued', 'in_progress', 'done', 'failed', 'cancelled', 'all']).optional().default('queued'),
+      task_id: z.string().optional().describe('Leer una tarea concreta'),
+      agent: z.string().optional().default('claude-code').describe('Agente destino; también incluye las tareas para "any"'),
+      limit: z.number().int().min(1).max(50).optional().default(10)
+    }
+  },
+  async ({ project_id, status = 'queued', task_id, agent = 'claude-code', limit = 10 }) => {
+    try {
+      const { supabase } = await getSupabaseClient();
+      let query = supabase.from('agent_tasks').select('*').order('created_at', { ascending: true }).limit(200);
+      if (task_id) query = query.eq('id', task_id);
+      else {
+        if (project_id) query = query.eq('project_id', project_id);
+        if (status !== 'all') query = query.eq('status', status);
+        if (agent) query = query.in('target_agent', [agent, 'any']);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      const tasks = sortAgentTasks(data || []).slice(0, limit);
+      return okResult({
+        count: tasks.length,
+        tasks,
+        next_step: tasks.length
+          ? 'Toma la tarea con claim_agent_task antes de editar archivos; ciérrala con complete_agent_task.'
+          : 'No hay tareas con ese filtro.'
+      });
+    } catch (error) {
+      return errResult(error);
+    }
+  }
+);
+
+server.registerTool(
+  'claim_agent_task',
+  {
+    title: 'Tomar una tarea de la cola',
+    description: 'Marca una tarea en cola como "en curso" a nombre del agente. Falla si otro agente ya la tomó o si fue cancelada, para que dos agentes nunca trabajen la misma tarea.',
+    inputSchema: {
+      task_id: z.string().min(1),
+      agent_name: z.string().min(1).describe('Nombre del agente (ej. Claude Code (Opus 5.5))')
+    }
+  },
+  async ({ task_id, agent_name }) => {
+    try {
+      const { supabase } = await getSupabaseClient();
+      const { data: claimed, error } = await supabase
+        .from('agent_tasks')
+        .update({ status: 'in_progress', claimed_by: agent_name, claimed_at: new Date().toISOString() })
+        .eq('id', task_id)
+        .eq('status', 'queued')
+        .select('*')
+        .maybeSingle();
+      if (error) throw error;
+      if (!claimed) {
+        const { data: current } = await supabase.from('agent_tasks').select('id, status, claimed_by').eq('id', task_id).maybeSingle();
+        if (!current) throw new Error(`No existe la tarea ${task_id}.`);
+        throw new Error(`La tarea ${task_id} no está en cola (estado: ${current.status}${current.claimed_by ? `, tomada por ${current.claimed_by}` : ''}).`);
+      }
+      return okResult({ task: claimed });
+    } catch (error) {
+      return errResult(error);
+    }
+  }
+);
+
+server.registerTool(
+  'complete_agent_task',
+  {
+    title: 'Cerrar una tarea con su resultado',
+    description: 'Registra el desenlace de una tarea tomada: resumen, archivos tocados y detalles (tests, notas). Deja el cambio en la bitácora del proyecto (equivale a record_project_change) y el portal lo muestra al instante.',
+    inputSchema: {
+      task_id: z.string().min(1),
+      outcome: z.enum(['done', 'failed']).default('done'),
+      summary: z.string().min(1).describe('Qué se hizo o por qué no se pudo'),
+      files: z.array(z.string()).optional().describe('Rutas relativas tocadas'),
+      agent_name: z.string().optional(),
+      action_type: z.string().optional().default('agent_change').describe('feature, bugfix, refactor, ui_update, schema_update…'),
+      details: z.record(z.unknown()).optional().describe('Tests, commit, notas')
+    }
+  },
+  async ({ task_id, outcome = 'done', summary, files = [], agent_name, action_type = 'agent_change', details = {} }) => {
+    try {
+      const { supabase } = await getSupabaseClient();
+      const { data: task, error: readErr } = await supabase.from('agent_tasks').select('*').eq('id', task_id).maybeSingle();
+      if (readErr) throw readErr;
+      if (!task) throw new Error(`No existe la tarea ${task_id}.`);
+      if (!['queued', 'in_progress'].includes(task.status)) {
+        throw new Error(`La tarea ${task_id} ya está cerrada (estado: ${task.status}).`);
+      }
+
+      const auditRow = await safeAppendProjectAuditLog(supabase, {
+        projectId: task.project_id,
+        actorEmail: agent_name || task.claimed_by || 'agente-mcp@pathrimonio.site',
+        actionType: outcome === 'done' ? action_type : 'agent_task_failed',
+        targetId: task.project_id,
+        summary: `${task.id} · ${task.title}: ${summary}`,
+        metadata: { task_id: task.id, outcome, ...(files.length ? { files } : {}), ...(details || {}) }
+      });
+
+      const { data: closed, error } = await supabase
+        .from('agent_tasks')
+        .update({
+          status: outcome,
+          claimed_by: task.claimed_by || agent_name || null,
+          claimed_at: task.claimed_at || new Date().toISOString(),
+          completed_at: new Date().toISOString(),
+          result_summary: summary,
+          result_files: files,
+          result_details: details || {},
+          audit_log_id: auditRow?.id || null
+        })
+        .eq('id', task_id)
+        .in('status', ['queued', 'in_progress'])
+        .select('*')
+        .maybeSingle();
+      if (error) throw error;
+      if (!closed) throw new Error(`La tarea ${task_id} cambió de estado mientras se cerraba.`);
+      return okResult({ task: closed, audit_log_id: auditRow?.id || null });
+    } catch (error) {
+      return errResult(error);
+    }
+  }
+);
+
 // 24. render_puml: Convierte código .puml a gráficos SVG, PNG o EPS con Node.js
 server.registerTool(
   'render_puml',
@@ -2389,7 +2757,7 @@ server.registerTool(
       }
 
       if (project_id) {
-        const supabase = getSupabaseClient();
+        const { supabase } = await getSupabaseClient();
         await safeAppendProjectAuditLog(supabase, {
           projectId: project_id,
           actionType: 'mcp_puml_render',

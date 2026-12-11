@@ -559,3 +559,58 @@ test('Criterio 7: Bucle multi-turno Gemini envía functionResponse y preserva th
     else process.env.GEMINI_API_KEY = prevKey;
   }
 });
+
+test('Criterio 8: proveedor OpenAI-compatible ejecuta herramientas y, si falla, registra el intento y cae al router determinista', async () => {
+  const repo = createMemoryPathcomRepo({});
+  const admin = makeActor('admin');
+  const keys = ['GEMINI_API_KEY', 'GOOGLE_API_KEY', 'GOOGLE_GENERATIVE_AI_API_KEY', 'VITE_GEMINI_API_KEY', 'OPENAI_API_KEY', 'DEEPSEEK_API_KEY'];
+  const prevEnv = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  const prevFetch = globalThis.fetch;
+  const payloads = [];
+
+  try {
+    keys.forEach((k) => delete process.env[k]);
+    process.env.OPENAI_API_KEY = 'mock-openai-key-test';
+
+    globalThis.fetch = async (_url, init) => {
+      payloads.push(JSON.parse(init.body));
+      if (payloads.length === 1) {
+        return new Response(
+          JSON.stringify({
+            choices: [{ message: { content: null, tool_calls: [{ id: 'call-1', type: 'function', function: { name: 'market_curator_tool', arguments: '{"operation":"list_market"}' } }] } }],
+            usage: { prompt_tokens: 50, completion_tokens: 10, total_tokens: 60 }
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response(
+        JSON.stringify({ choices: [{ message: { content: 'Estas son las rutas del Market.' } }], usage: { total_tokens: 80 } }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    };
+
+    const ok = await runPathcomAgentTurn({ message: 'Muéstrame el Market', actor: admin, repo });
+    assert.equal(ok.engine_source, 'openai_tool_calling');
+    assert.equal(ok.tool_executions[0].tool_name, 'market_curator_tool');
+    assert.equal(payloads[1].messages.at(-1).role, 'tool');
+    assert.equal(payloads[1].messages.at(-1).tool_call_id, 'call-1');
+    assert.equal(ok.reply_text, 'Estas son las rutas del Market.');
+    assert.equal(ok.attempt_logs.length, 2);
+    assert.equal(ok.attempt_logs[0].total_tokens, 60);
+
+    globalThis.fetch = async () => {
+      throw new Error('network down');
+    };
+    const fallback = await runPathcomAgentTurn({ message: 'Si, limpia tablas redundantes', actor: admin, repo });
+    assert.equal(fallback.engine_source, 'deterministic_tool_router');
+    assert.equal(fallback.attempt_logs.length, 1);
+    assert.equal(fallback.attempt_logs[0].success, false);
+    assert.equal(fallback.attempt_logs[0].error_message, 'network down');
+  } finally {
+    globalThis.fetch = prevFetch;
+    keys.forEach((k) => {
+      if (prevEnv[k] === undefined) delete process.env[k];
+      else process.env[k] = prevEnv[k];
+    });
+  }
+});

@@ -4,6 +4,8 @@ import {
   ACTOR_CATEGORY_OPTIONS, 
   SYSTEM_AREA_OPTIONS 
 } from '../../data/initialActors';
+import ActorKindFields from './actors/ActorKindFields';
+import { actorsUsingRole, normalizeActorKindFields } from '../../lib/actors/actorKinds';
 
 const AVATAR_OPTIONS = [
   { icon: 'person', label: 'Usuario / Persona' },
@@ -32,7 +34,9 @@ export default function ActorDetailModal({
   onClose,
   onUpdateActor,
   existingStories = [],
-  onNotify
+  onNotify,
+  allActors = [],
+  softwareRoles = []
 }) {
   const [formData, setFormData] = useState(null);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -41,7 +45,7 @@ export default function ActorDetailModal({
   useEffect(() => {
     if (actor) {
       setFormData({
-        ...actor,
+        ...normalizeActorKindFields(actor),
         systemAreas: actor.systemAreas || []
       });
     }
@@ -52,7 +56,7 @@ export default function ActorDetailModal({
   const toggleArea = (area) => {
     const current = formData.systemAreas || [];
     if (current.includes(area)) {
-      if (current.length === 1) return;
+      if (current.length === 1 && formData.kind === 'software_role') return;
       setFormData({
         ...formData,
         systemAreas: current.filter(a => a !== area)
@@ -81,7 +85,7 @@ export default function ActorDetailModal({
 
   const handleSave = (e) => {
     e.preventDefault();
-    onUpdateActor(formData);
+    onUpdateActor(normalizeActorKindFields(formData));
     onClose();
   };
 
@@ -121,11 +125,32 @@ export default function ActorDetailModal({
         </div>
 
         <form onSubmit={handleSave} className="flex flex-col gap-4">
+          <ActorKindFields
+            kind={formData.kind}
+            onKindChange={(kind) => setFormData({ ...formData, kind })}
+            name={formData.name}
+            usesSystem={formData.usesSystem}
+            onUsesSystemChange={(usesSystem) => setFormData({ ...formData, usesSystem })}
+            softwareRoleIds={formData.softwareRoleIds}
+            onToggleRole={(roleId) => {
+              const current = formData.softwareRoleIds || [];
+              setFormData({
+                ...formData,
+                softwareRoleIds: current.includes(roleId) ? current.filter((id) => id !== roleId) : [...current, roleId]
+              });
+            }}
+            softwareRoles={softwareRoles.filter((role) => role.id !== formData.id)}
+            roleKey={formData.roleKey || ''}
+            onRoleKeyChange={(roleKey) => setFormData({ ...formData, roleKey })}
+            representedActors={actorsUsingRole(formData.id, allActors)}
+          />
           
           {/* Row 1: Nombre & Categoría */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="flex flex-col gap-1">
-              <label className="font-space text-xs text-white font-medium">Nombre del Rol o Actor</label>
+              <label className="font-space text-xs text-white font-medium">
+                {formData.kind === 'software_role' ? 'Nombre del rol de usuario' : 'Nombre del actor del negocio'}
+              </label>
               <input 
                 type="text" 
                 value={formData.name} 
@@ -150,6 +175,7 @@ export default function ActorDetailModal({
 
           {/* Row 2: Permisos & Estado */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {formData.kind === 'software_role' && (
             <div className="flex flex-col gap-1">
               <label className="font-space text-xs text-white font-medium">Nivel de Permisos en el Sistema</label>
               <select 
@@ -162,8 +188,9 @@ export default function ActorDetailModal({
                 ))}
               </select>
             </div>
+            )}
             <div className="flex flex-col gap-1">
-              <label className="font-space text-xs text-white font-medium">Estado del Rol</label>
+              <label className="font-space text-xs text-white font-medium">Estado</label>
               <select 
                 value={formData.status || 'Activo'}
                 onChange={(e) => setFormData({ ...formData, status: e.target.value })}
@@ -234,7 +261,9 @@ export default function ActorDetailModal({
           {/* Row 5: Áreas de Negocio con Permisos */}
           <div className="flex flex-col gap-2">
             <label className="font-space text-xs text-white flex items-center justify-between">
-              <span className="font-medium">Áreas de Negocio con Permisos</span>
+              <span className="font-medium">
+                {formData.kind === 'software_role' ? 'Módulos del sistema con permiso' : 'Áreas de negocio en las que participa'}
+              </span>
               <span className="text-primary font-mono text-[10px]">
                 {formData.systemAreas?.length || 0} autorizadas
               </span>

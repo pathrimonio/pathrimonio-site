@@ -22,6 +22,7 @@ import {
   parseForeignKeyRef,
   resolveTableRelationships
 } from '../../utils/dataModelBoardLayout';
+import { classifyDataModelOrigin } from '../../utils/dataModelOrigin';
 
 const TableBoardNode = React.memo(function TableBoardNode({ data }) {
   const {
@@ -36,6 +37,7 @@ const TableBoardNode = React.memo(function TableBoardNode({ data }) {
     isConnectedToSelection,
     isDimmed,
     showProjectTag,
+    originMeta,
     onToggleExpand,
     onEditTable,
     onCopyDDL,
@@ -93,6 +95,11 @@ const TableBoardNode = React.memo(function TableBoardNode({ data }) {
             {table.name}
           </p>
           <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+            {originMeta && (
+              <span className={`px-1.5 py-0.2 rounded border font-mono text-[9px] font-semibold ${originMeta.badgeClass}`}>
+                {originMeta.shortLabel}
+              </span>
+            )}
             {showProjectTag && table.projectId && (
               <span className="px-1.5 py-0.2 rounded bg-surface-container-high border border-outline-variant font-mono text-[9px] text-on-surface-variant">
                 {table.projectId}
@@ -418,6 +425,7 @@ function DataModelBoardInner({
             isConnectedToSelection,
             isDimmed,
             showProjectTag: distinctProjectsCount > 1,
+            originMeta: classifyDataModelOrigin(table),
             onToggleExpand: handleToggleExpand,
             onEditTable,
             onCopyDDL: handleCopyDDL,

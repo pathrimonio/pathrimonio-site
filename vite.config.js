@@ -356,10 +356,51 @@ function resolveApiV1Route(pathname) {
   return null;
 }
 
+// Mismas reescrituras que Vercel: sin ellas, en localhost Pathcom (chat, consumo, historial, memoria...)
+// caía al HTML de la SPA y el chat trabajaba solo en el navegador, sin servidor ni medición de tokens.
+let vercelApiRewrites = null;
+function loadVercelApiRewrites(rootDir) {
+  if (vercelApiRewrites) return vercelApiRewrites;
+  try {
+    const config = JSON.parse(readFileSync(resolve(rootDir, 'vercel.json'), 'utf8'));
+    vercelApiRewrites = (config.rewrites || [])
+      .filter((rule) => rule.source?.startsWith('/api/') && rule.destination?.startsWith('/api/'))
+      .map((rule) => {
+        const names = [];
+        const pattern = rule.source.replace(/:(\w+)/g, (_, name) => {
+          names.push(name);
+          return '([^/]+)';
+        });
+        return { regex: new RegExp(`^${pattern}$`), names, destination: rule.destination };
+      });
+  } catch {
+    vercelApiRewrites = [];
+  }
+  return vercelApiRewrites;
+}
+
+function resolveVercelApiRoute(pathname, rootDir) {
+  for (const rule of loadVercelApiRewrites(rootDir)) {
+    const match = pathname.match(rule.regex);
+    if (!match) continue;
+    let destination = rule.destination;
+    rule.names.forEach((name, index) => {
+      destination = destination.split(`:${name}`).join(match[index + 1]);
+    });
+    const [destPath, destQuery = ''] = destination.split('?');
+    return { file: `${destPath.slice(1)}.js`, params: Object.fromEntries(new URLSearchParams(destQuery)) };
+  }
+  if (!/^\/api\/v1\/[\w/-]+$/.test(pathname)) return null;
+  const directFile = `${pathname.slice(1)}.js`;
+  return existsSync(resolve(rootDir, directFile)) ? { file: directFile, params: {} } : null;
+}
+
 function apiV1LocalPlugin() {
   return {
     name: 'pathrimonio-vercel-api-local',
     configureServer(server) {
+      // Habilita local_repo_tool de Pathcom: solo el servidor de desarrollo puede leer los repositorios del equipo.
+      process.env.PATHCOM_LOCAL_FILES = '1';
       server.middlewares.use(async (req, res, next) => {
         const rawUrl = req.url || '/';
         const parsedUrl = new URL(rawUrl, 'http://localhost');
@@ -367,7 +408,8 @@ function apiV1LocalPlugin() {
           return next();
         }
 
-        const matched = resolveApiV1Route(parsedUrl.pathname);
+        const matched =
+          resolveApiV1Route(parsedUrl.pathname) || resolveVercelApiRoute(parsedUrl.pathname, server.config.root);
         if (!matched) {
           return next();
         }

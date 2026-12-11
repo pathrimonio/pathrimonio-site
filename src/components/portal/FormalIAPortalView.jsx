@@ -10,6 +10,7 @@ import {
   downloadCanonicalJSONFile
 } from '../../services/formaliaService';
 import { generateEngineeringHandoff } from '../../lib/formalia/compilers';
+import { excludeSubprocessCanvases } from '../../lib/formalia/subprocessLinks';
 import FormalIAWorkspace from '../landing/formalia/FormalIAWorkspace';
 import SectionInfoPopover from './SectionInfoPopover';
 
@@ -95,29 +96,43 @@ export default function FormalIAPortalView({
     loadSessions();
   }, [currentUser?.id, currentUser?.email, currentUser?.role]);
 
+  useEffect(() => {
+    setWorkspaceFilter('all');
+    setSelectedSessionId(null);
+  }, [activeProjectId]);
+
+  // El archivo de Formalia siempre respeta el proyecto activo. Las sesiones sin proyecto
+  // solo pertenecen a la vista consolidada de "Todos los Proyectos".
+  const scopedSessions = useMemo(() => {
+    const scoped = activeProjectId === 'all'
+      ? sessions
+      : sessions.filter((s) => String(s.project_id || '') === String(activeProjectId || ''));
+    return excludeSubprocessCanvases(scoped, sessions);
+  }, [sessions, activeProjectId]);
+
   const workspaceDirectory = useMemo(
     () =>
       buildWorkspaceDirectory({
-        sessions,
+        sessions: scopedSessions,
         portalProjects: projects,
         customWorkspaces: typeof window !== 'undefined' ? loadLocalWorkspaces() : []
       }),
-    [sessions, projects]
+    [scopedSessions, projects]
   );
 
   const anonymousSessionsCount = useMemo(
-    () => sessions.filter((s) => !s.user_email && !s.saved_to_account).length,
-    [sessions]
+    () => scopedSessions.filter((s) => !s.user_email && !s.saved_to_account).length,
+    [scopedSessions]
   );
 
   const accountSessionsCount = useMemo(
-    () => sessions.filter((s) => Boolean(s.user_email || s.saved_to_account)).length,
-    [sessions]
+    () => scopedSessions.filter((s) => Boolean(s.user_email || s.saved_to_account)).length,
+    [scopedSessions]
   );
 
   const filteredSessions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return sessions.filter((s) => {
+    return scopedSessions.filter((s) => {
       const isAnon = !s.user_email && !s.saved_to_account;
       if (originFilter === 'anonymous' && !isAnon) return false;
       if (originFilter === 'account' && isAnon) return false;
@@ -136,7 +151,7 @@ export default function FormalIAPortalView({
         (s.linked_quote_id || '').toLowerCase().includes(q)
       );
     });
-  }, [sessions, searchQuery, workspaceFilter, originFilter]);
+  }, [scopedSessions, searchQuery, workspaceFilter, originFilter]);
 
   const selectedSession = useMemo(() => {
     return (
@@ -206,8 +221,8 @@ export default function FormalIAPortalView({
     onNotify?.(`Archivo "${file.file_name}" guardado en Archivos & Manifiestos.`);
   };
 
-  const totalFiles = sessions.reduce((acc, s) => acc + (s.generated_files?.length || 0), 0);
-  const totalVersions = sessions.reduce((acc, s) => acc + (s.versions?.length || 0), 0);
+  const totalFiles = scopedSessions.reduce((acc, s) => acc + (s.generated_files?.length || 0), 0);
+  const totalVersions = scopedSessions.reduce((acc, s) => acc + (s.versions?.length || 0), 0);
 
   return (
     <div className="flex flex-col w-full">
@@ -264,7 +279,7 @@ export default function FormalIAPortalView({
                 <span className="material-symbols-outlined text-[16px]">inventory_2</span>
                 <span>Sesiones &amp; Handoff</span>
                 <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-black/20 text-current">
-                  {sessions.length}
+                  {scopedSessions.length}
                 </span>
               </button>
             </div>
@@ -374,8 +389,8 @@ export default function FormalIAPortalView({
               onChange={(e) => setWorkspaceFilter(e.target.value)}
               className="bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-2 text-xs font-space text-white focus:outline-none focus:border-primary cursor-pointer"
             >
-              <option value="all">Todos los espacios ({sessions.length})</option>
-              {workspaceDirectory.map((ws) => (
+              <option value="all">Todos los espacios ({scopedSessions.length})</option>
+              {workspaceDirectory.filter((ws) => ws.canvases.length > 0).map((ws) => (
                 <option key={ws.workspace_id} value={ws.workspace_id}>
                   {ws.source === 'project' ? 'Proyecto · ' : 'Espacio · '}
                   {ws.workspace_name} ({ws.canvases.length})
@@ -385,7 +400,7 @@ export default function FormalIAPortalView({
 
             <div className="flex items-center gap-1 bg-surface-container-highest p-1 rounded-xl border border-outline-variant">
               {[
-                { id: 'all', label: `Todas (${sessions.length})` },
+                { id: 'all', label: `Todas (${scopedSessions.length})` },
                 { id: 'anonymous', label: `Visitantes sin sesión (${anonymousSessionsCount})` },
                 { id: 'account', label: `Con cuenta (${accountSessionsCount})` }
               ].map((opt) => (

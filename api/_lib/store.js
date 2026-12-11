@@ -13,6 +13,12 @@ import {
   MAX_CANVASES_PER_WORKSPACE_PARTNER,
   getAiDailyLimitForRole
 } from '../../src/lib/formalia/blueprintSchema.js';
+import {
+  USER_ROLE_LIMITS,
+  dailyLimitForRole,
+  summarizeKeyLimits,
+  summarizeUsersUsage
+} from '../../src/lib/apiUsage/usageBreakdown.js';
 
 export {
   ANON_SESSION_AI_LIMIT,
@@ -653,6 +659,19 @@ async function writeTelemetryLedgerFallback(sb, ledger) {
   } catch (_) {}
 }
 
+// Columnas de la migración 20261207000100: sin ella el registro se guarda igual, solo que sin usuario.
+const USAGE_ATTRIBUTION_COLUMNS = ['user_id', 'user_email', 'user_role', 'ip_hash', 'turn_id'];
+
+function pickUsageAttribution(event) {
+  return Object.fromEntries(
+    USAGE_ATTRIBUTION_COLUMNS.filter((c) => event[c]).map((c) => [c, String(event[c]).slice(0, 160)])
+  );
+}
+
+function omitUsageAttribution(row) {
+  return Object.fromEntries(Object.entries(row).filter(([k]) => !USAGE_ATTRIBUTION_COLUMNS.includes(k)));
+}
+
 export async function recordApiUsageEvent(event) {
   if (!event) return null;
   const nowIso = event.created_at || new Date().toISOString();
@@ -679,7 +698,8 @@ export async function recordApiUsageEvent(event) {
     latency_ms: Math.max(0, Number(event.latency_ms) || 0),
     rate_limit_info: event.rate_limit_info || {},
     error_message: event.error_message ? String(event.error_message).slice(0, 280) : null,
-    created_at: nowIso
+    created_at: nowIso,
+    ...pickUsageAttribution(event)
   };
 
   memoryApiUsageLogs.unshift(row);
@@ -688,7 +708,10 @@ export async function recordApiUsageEvent(event) {
   const sb = getSupabaseServerClient();
   if (sb) {
     try {
-      const { error } = await sb.from('api_usage_logs').insert(row);
+      let { error } = await sb.from('api_usage_logs').insert(row);
+      if (error && USAGE_ATTRIBUTION_COLUMNS.some((c) => String(error.message || '').includes(c))) {
+        ({ error } = await sb.from('api_usage_logs').insert(omitUsageAttribution(row)));
+      }
       if (!error) return row;
     } catch (_) {}
 
@@ -863,9 +886,11 @@ export async function probeConnectedServerKeys() {
   return results;
 }
 
-export async function getApiUsageSummary({ days = 7 } = {}) {
+/**
+ * includeUsers solo debe activarse para staff autenticado: expone correos. me filtra el consumo de un usuario.
+ */
+export async function getApiUsageSummary({ days = 7, includeUsers = false, me = null } = {}) {
   const todayPeru = getPeruDateString();
-  const oneMinuteAgoTs = Date.now() - 60 * 1000;
   let storageBackend = 'memory';
   let logs = [...memoryApiUsageLogs];
   const quotaOverrides = new Map(memoryApiKeyQuotas);
@@ -967,29 +992,18 @@ export async function getApiUsageSummary({ days = 7 } = {}) {
     const promptTokensToday = keyTodayLogs.reduce((acc, l) => acc + (l.prompt_tokens || 0), 0);
     const outputTokensToday = keyTodayLogs.reduce((acc, l) => acc + (l.output_tokens || 0), 0);
     const totalTokensToday = keyTodayLogs.reduce((acc, l) => acc + (l.total_tokens || 0), 0);
-    const rpmCurrent = keyTodayLogs.filter(
-      (l) => new Date(l.created_at).getTime() >= oneMinuteAgoTs
-    ).length;
+    const limits = summarizeKeyLimits(keyTodayLogs);
 
-    const latestWithHeaders = keyTodayLogs.find(
-      (l) => l.rate_limit_info && Object.values(l.rate_limit_info).some(Boolean)
-    );
-    const modelBreakdownMap = new Map();
-    for (const l of keyTodayLogs) {
-      const cur = modelBreakdownMap.get(l.model) || { model: l.model, requests: 0, tokens: 0, errors: 0 };
-      cur.requests += 1;
-      cur.tokens += l.total_tokens || 0;
-      if (!l.success) cur.errors += 1;
-      modelBreakdownMap.set(l.model, cur);
-    }
+    const latestWithHeaders = keyTodayLogs.find((l) => l.rate_limit_info?.headers || l.rate_limit_info?.remaining_requests);
 
     const reqPct = Math.min(100, Math.round((reqToday / Math.max(1, keyMeta.daily_request_limit)) * 100));
     const tokenPct = Math.min(100, Math.round((totalTokensToday / Math.max(1, keyMeta.daily_token_limit)) * 100));
 
     let healthStatus = 'missing';
     if (keyMeta.connected) {
-      if (rateLimitedToday > 0 || keyMeta.probe?.status === 'rate_limited') healthStatus = 'rate_limited';
+      if (limits.blocked_now || keyMeta.probe?.status === 'rate_limited') healthStatus = 'rate_limited';
       else if (reqPct >= 90 || tokenPct >= 90) healthStatus = 'critical';
+      else if (rateLimitedToday > 0) healthStatus = 'recovered';
       else if (reqPct >= 70 || tokenPct >= 70) healthStatus = 'warning';
       else if (keyMeta.probe && !keyMeta.probe.healthy) healthStatus = 'error';
       else healthStatus = 'healthy';
@@ -1005,7 +1019,8 @@ export async function getApiUsageSummary({ days = 7 } = {}) {
         success_count: okToday,
         rate_limited_count: rateLimitedToday,
         error_count: errorToday,
-        rpm_current: rpmCurrent,
+        rpm_current: limits.rpm_current,
+        tpm_current: limits.tpm_current,
         prompt_tokens: promptTokensToday,
         output_tokens: outputTokensToday,
         total_tokens: totalTokensToday,
@@ -1017,8 +1032,10 @@ export async function getApiUsageSummary({ days = 7 } = {}) {
             : 0,
         last_used_at: keyTodayLogs[0]?.created_at || null
       },
-      upstream_rate_limits: latestWithHeaders?.rate_limit_info || keyMeta.probe?.rate_limit_headers || null,
-      models_today: Array.from(modelBreakdownMap.values())
+      upstream_rate_limits:
+        latestWithHeaders?.rate_limit_info?.headers || latestWithHeaders?.rate_limit_info || keyMeta.probe?.rate_limit_headers || null,
+      limits: { blocked_now: limits.blocked_now, last_block: limits.last_block },
+      models_today: limits.models
     };
   });
 
@@ -1070,9 +1087,34 @@ export async function getApiUsageSummary({ days = 7 } = {}) {
           : 0
     },
     keys: keySummaries,
+    user_limits: buildUserLimitsSection(todayLogs, { includeUsers, me }),
     daily_series: dailySeries,
     recent_logs: logs.slice(0, 40)
   };
+}
+
+function buildUserLimitsSection(todayLogs, { includeUsers, me }) {
+  const section = { enforced: false, policy: USER_ROLE_LIMITS };
+  if (includeUsers) section.users = summarizeUsersUsage(todayLogs);
+  if (me && (me.userId || me.userEmail)) {
+    const email = me.userEmail ? String(me.userEmail).toLowerCase() : null;
+    const mine = todayLogs.filter(
+      (l) => (me.userId && l.user_id === String(me.userId)) || (email && String(l.user_email || '').toLowerCase() === email)
+    );
+    section.me = summarizeUsersUsage(mine.map((l) => ({ ...l, user_role: me.roleCode || l.user_role })))[0] || {
+      role: me.roleCode || 'user',
+      turns: 0,
+      requests: 0,
+      total_tokens: 0,
+      prompt_tokens: 0,
+      output_tokens: 0,
+      daily_limit: dailyLimitForRole(me.roleCode || 'user'),
+      remaining_turns: dailyLimitForRole(me.roleCode || 'user'),
+      turn_pct: 0,
+      over_limit: false
+    };
+  }
+  return section;
 }
 
 // ── Cuotas de IA FormalIA v2, Claim Flow y Web Blueprints ────────────────────

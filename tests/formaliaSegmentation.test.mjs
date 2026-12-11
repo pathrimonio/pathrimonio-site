@@ -22,11 +22,11 @@ test('Extractor splits compound multi-process description into atomic tasks and 
     nextGraph.steps.every((s) => s.label.length <= 56 && Boolean(s.subprocess)),
     'Every extracted step should have a concise label and subprocess tag'
   );
-  assert.equal(res.split_recommended, true);
+  assert.equal(res.split_recommended, false);
   assert.ok(Array.isArray(res.suggested_subprocesses) && res.suggested_subprocesses.length >= 2);
 });
 
-test('Explicit split request in chat organizes existing steps without duplicating them', () => {
+test('Explicit split request keeps existing steps grouped in the same canvas without duplicating them', () => {
   let graph = createInitialProcessGraph('FIA-SEG-02');
   graph = applyGraphPatches(graph, [
     { op: 'add_role', actor: { id: 'act_cliente', name: 'Cliente', type: 'EXTERNAL_CUSTOMER', is_field_role: false } },
@@ -51,8 +51,9 @@ test('Explicit split request in chat organizes existing steps without duplicatin
   const after = applyGraphPatches(graph, res.graph_patch);
 
   assert.equal(after.steps.length, 6);
-  assert.equal(res.split_recommended, true);
+  assert.equal(res.split_recommended, false);
   assert.ok(res.suggested_subprocesses.length >= 2);
+  assert.match(res.assistant_message, /mismo lienzo/i);
 });
 
 test('segmentGraphIntoSubprocesses breaks monolithic 9-step untagged graph into concise stages and buildSplitCanvasGraphs creates valid independent canvases', async () => {

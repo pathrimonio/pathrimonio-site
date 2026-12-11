@@ -1,9 +1,17 @@
+import { handleFormaliaCanvasTool, isAllProjectsScope, scopeCanvases } from './formaliaCanvasTool.js';
+import { handleStoriesTool } from './storiesTool.js';
+import { excludeSubprocessCanvases } from '../formalia/subprocessLinks.js';
 import {
   DEFAULT_PATHCOM_MODULE_FLAGS,
   canExecutePathcomTool,
-  filterVisibleSiteProjects
+  filterVisibleSiteProjects,
+  isPathcomStaffRole
 } from './rbacPolicy.js';
 import { runPathcomWorkspaceIntelligence } from './intelligenceAnalyzer.js';
+import { handleMemoryTool } from './memoryTool.js';
+import { handleLocalRepoTool } from './localRepoTool.js';
+import { handleFlowsTool } from './flowsTool.js';
+import { handleChangeRiskTool, runWithRiskGate } from './risk/riskGate.js';
 
 export function isValidIanaTimeZone(tz) {
   if (!tz || typeof tz !== 'string') return 'America/Lima';
@@ -53,7 +61,7 @@ export function formatPathTimestamp(isoString, clientTimezone = 'America/Lima') 
  * Normaliza un lienzo o sesión de Formalia con métricas de extensión y vista previa estructural.
  * Acepta tanto registros crudos de formalia_sessions/canvases como resúmenes precalculados.
  */
-export function normalizeFormaliaCanvasSummary(session = {}, { includePlantUml = false } = {}) {
+export function normalizeFormaliaCanvasSummary(session = {}, { includePlantUml = false, includeGraph = false } = {}) {
   const s = session || {};
   const graph = s.process_graph || s.process_graph_json || {};
   const actors = Array.isArray(graph.actors) ? graph.actors : [];
@@ -159,6 +167,8 @@ export function normalizeFormaliaCanvasSummary(session = {}, { includePlantUml =
     entities,
     apis_or_capabilities: apis,
     ...(includePlantUml && latestPlantUml ? { plantuml: latestPlantUml } : {}),
+    // formalia_canvas_tool necesita el grafo para analizar pasos y subprocesos; el resto de salidas no lo exponen.
+    ...(includeGraph && (s.process_graph || s.process_graph_json) ? { process_graph: graph } : {}),
     updated_at: s.updated_at || s.created_at || null
   };
 }
@@ -178,7 +188,10 @@ export async function executePathcomTool({
   operation,
   args = {},
   repo,
-  featureFlags = DEFAULT_PATHCOM_MODULE_FLAGS
+  featureFlags = DEFAULT_PATHCOM_MODULE_FLAGS,
+  confirmedDecision = null,
+  riskSource = 'chat',
+  scopeProjectId = null
 }) {
   const safeActor = actor || { roleCode: 'guest', userId: null, userEmail: null, userName: 'Visitante' };
   const authCheck = canExecutePathcomTool({
@@ -201,6 +214,30 @@ export async function executePathcomTool({
     };
   }
 
+  if (toolName === 'change_risk_tool') {
+    return handleChangeRiskTool({
+      actor: safeActor,
+      operation,
+      args,
+      repo,
+      // El alcance es el del selector al confirmar: si el usuario cambió de proyecto, la herramienta vuelve a filtrar.
+      executeTool: (call) => executePathcomTool({ actor: safeActor, repo, featureFlags, riskSource, scopeProjectId, ...call })
+    });
+  }
+
+  return runWithRiskGate({
+    actor: safeActor,
+    toolName,
+    operation,
+    args,
+    repo,
+    confirmedDecision,
+    source: riskSource,
+    execute: () => dispatchPathcomTool({ actor: safeActor, toolName, operation, args, repo, scopeProjectId })
+  });
+}
+
+async function dispatchPathcomTool({ actor: safeActor, toolName, operation, args, repo, scopeProjectId = null }) {
   if (toolName === 'path_log_tool') {
     return handlePathLogTool({ actor: safeActor, operation, args, repo });
   }
@@ -208,7 +245,7 @@ export async function executePathcomTool({
     return handleMarketCuratorTool({ actor: safeActor, operation, args, repo });
   }
   if (toolName === 'projects_ops_tool') {
-    return handleProjectsOpsTool({ actor: safeActor, operation, args, repo });
+    return handleProjectsOpsTool({ actor: safeActor, operation, args, repo, scopeProjectId });
   }
   if (toolName === 'site_cms_tool') {
     return handleSiteCmsTool({ actor: safeActor, operation, args, repo });
@@ -218,6 +255,21 @@ export async function executePathcomTool({
   }
   if (toolName === 'sdd_intelligence_tool') {
     return handleSddIntelligenceTool({ actor: safeActor, operation, args, repo });
+  }
+  if (toolName === 'memory_tool') {
+    return handleMemoryTool({ actor: safeActor, operation, args, repo });
+  }
+  if (toolName === 'local_repo_tool') {
+    return handleLocalRepoTool({ operation, args, repo });
+  }
+  if (toolName === 'flows_tool') {
+    return handleFlowsTool({ actor: safeActor, operation, args, repo });
+  }
+  if (toolName === 'formalia_canvas_tool') {
+    return handleFormaliaCanvasTool({ actor: safeActor, operation, args, repo, scopeProjectId });
+  }
+  if (toolName === 'stories_tool') {
+    return handleStoriesTool({ actor: safeActor, operation, args, repo, scopeProjectId });
   }
 
   return {
@@ -281,7 +333,7 @@ async function handlePathLogTool({ actor, operation, args, repo }) {
 
   if (operation === 'list_timeline') {
     const targetUserId = args.user_id || actor.userId || null;
-    const isStaff = ['collaborator', 'admin'].includes(actor.roleCode);
+    const isStaff = isPathcomStaffRole(actor.roleCode);
     const isOwner = Boolean(actor.userId && targetUserId && actor.userId === targetUserId);
     const publicOnly = !isStaff && !isOwner;
 
@@ -328,7 +380,7 @@ async function handlePathLogTool({ actor, operation, args, repo }) {
 
 async function handleMarketCuratorTool({ actor, operation, args, repo }) {
   if (operation === 'list_market') {
-    const isStaff = ['collaborator', 'admin'].includes(actor.roleCode);
+    const isStaff = isPathcomStaffRole(actor.roleCode);
     const paths = await repo.listMarketPaths({
       category: args.category || null,
       includeDraftsForUserId: isStaff ? '__ALL__' : actor.userId || null
@@ -432,7 +484,7 @@ async function handleMarketCuratorTool({ actor, operation, args, repo }) {
     if (!existing) {
       return { ok: false, code: 'NOT_FOUND', tool_name: 'market_curator_tool', operation, error: 'Ruta no encontrada.' };
     }
-    const isStaff = ['collaborator', 'admin'].includes(actor.roleCode);
+    const isStaff = isPathcomStaffRole(actor.roleCode);
     if (existing.author_user_id !== actor.userId && !isStaff) {
       return {
         ok: false,
@@ -539,7 +591,7 @@ async function handleMarketCuratorTool({ actor, operation, args, repo }) {
   return { ok: false, code: 'UNKNOWN_OPERATION', tool_name: 'market_curator_tool', operation, error: 'Operación no soportada.' };
 }
 
-async function handleProjectsOpsTool({ actor, operation, args, repo }) {
+async function handleProjectsOpsTool({ actor, operation, args, repo, scopeProjectId = null }) {
   if (operation === 'list_projects') {
     const allProjects = await repo.listSiteProjects();
     const visible = filterVisibleSiteProjects(allProjects, actor);
@@ -574,14 +626,37 @@ async function handleProjectsOpsTool({ actor, operation, args, repo }) {
 
   if (operation === 'get_formalia_summary' || operation === 'get_my_formalia_canvases') {
     const mineOnly = operation === 'get_my_formalia_canvases';
+    const requestedProjectId = args.project_id ? String(args.project_id).trim() : null;
+    if (
+      !isAllProjectsScope(scopeProjectId) &&
+      requestedProjectId &&
+      requestedProjectId !== 'all' &&
+      requestedProjectId !== String(scopeProjectId)
+    ) {
+      return {
+        ok: false,
+        code: 'OUT_OF_PROJECT_SCOPE',
+        tool_name: 'projects_ops_tool',
+        operation,
+        error: `Solo puedo leer lienzos del proyecto seleccionado (${scopeProjectId}). Para revisar otros proyectos, elige «Todos los Proyectos» en el selector.`
+      };
+    }
+
+    // Se leen todos los lienzos para detectar vínculos padre → subproceso aunque el padre
+    // quede fuera del proyecto o del usuario. El alcance se aplica después de leer.
     const rawSessions = await repo.listFormaliaSessionsSummary({
-      mineOnly,
+      mineOnly: false,
       userId: actor.userId || null,
       userEmail: actor.userEmail || null
     });
+    const allSessions = Array.isArray(rawSessions) ? rawSessions : [];
+    const scoped = scopeCanvases(allSessions, { actor, scopeProjectId, requestedProjectId });
+    const rootScoped = excludeSubprocessCanvases(scoped, allSessions);
+    // Una consulta explícita por session_id puede abrir un subproceso; los listados solo muestran raíces.
+    const listSource = args.session_id ? scoped : rootScoped;
 
     const cleanActorEmail = actor.userEmail ? String(actor.userEmail).trim().toLowerCase() : null;
-    let normalized = (Array.isArray(rawSessions) ? rawSessions : [])
+    let normalized = listSource
       .map((s) => normalizeFormaliaCanvasSummary(s, { includePlantUml: Boolean(args.include_plantuml || args.session_id) }))
       .filter((s) => {
         if (!mineOnly) return true;
@@ -762,7 +837,7 @@ async function handleSiteCmsTool({ actor, operation, args, repo }) {
 }
 
 async function handlePathwayBridgeTool({ actor, operation, args, repo }) {
-  const targetUserId = args.user_id && ['collaborator', 'admin'].includes(actor.roleCode) ? args.user_id : actor.userId;
+  const targetUserId = args.user_id && isPathcomStaffRole(actor.roleCode) ? args.user_id : actor.userId;
   const milestones = await repo.fetchPathwayMilestones({
     userId: targetUserId,
     userEmail: actor.userEmail
@@ -821,6 +896,104 @@ async function handlePathwayBridgeTool({ actor, operation, args, repo }) {
   return { ok: false, code: 'UNKNOWN_OPERATION', tool_name: 'pathway_bridge_tool', operation, error: 'Operación no soportada.' };
 }
 
+function parseIdList(raw) {
+  if (Array.isArray(raw)) return raw.map((v) => String(v).trim()).filter(Boolean);
+  return String(raw || '')
+    .split(',')
+    .map((v) => v.trim())
+    .filter(Boolean);
+}
+
+// La limpieza nunca borra: marca como "Obsoleto" solo las tablas sin FKs entrantes, sin interfaces
+// que las lean y sin columnas propias; el resto queda como plan de migración para el equipo.
+async function cleanupRedundantTables({ actor, args, repo }) {
+  const operation = 'cleanup_redundant_tables';
+  const projectId = args.project_id ? String(args.project_id).trim() : 'all';
+  const wantsApply = args.apply === true || args.apply === 'true';
+  const onlyIds = new Set(parseIdList(args.data_model_ids));
+
+  const snapshot = repo.listPortalWorkspaceSnapshot
+    ? await repo.listPortalWorkspaceSnapshot({ projectId, actor })
+    : { dataModels: [], interfaces: [] };
+  const report = runPathcomWorkspaceIntelligence({ projectId, ...snapshot });
+  const findings = report.dataModelHealth.redundantTables.filter(
+    (f) => onlyIds.size === 0 || onlyIds.has(String(f.redundant.id))
+  );
+  const deprecable = findings.filter((f) => f.safeToDeprecate || f.autoMigratable);
+  const blocked = findings.filter((f) => !f.safeToDeprecate && !f.autoMigratable);
+  const fkRepoints = deprecable.flatMap((f) => (f.autoMigratable ? f.fkRepoints : []));
+  const plan = { scope: report.scopeLabel, findings, deprecable, blocked };
+
+  if (findings.length === 0) {
+    return {
+      ok: true,
+      tool_name: 'sdd_intelligence_tool',
+      operation,
+      summary: `No se detectaron tablas redundantes en ${report.scopeLabel} (${report.dataModelHealth.totalTables - report.dataModelHealth.analyticalTablesCount} tablas operativas analizadas, ${report.dataModelHealth.analyticalTablesCount} analíticas excluidas).`,
+      data: { ...plan, applied: [], queued_action: null }
+    };
+  }
+
+  if (!wantsApply || deprecable.length === 0) {
+    return {
+      ok: true,
+      tool_name: 'sdd_intelligence_tool',
+      operation,
+      summary: `Plan de limpieza (${report.scopeLabel}): ${findings.length} tabla(s) redundante(s) · ${deprecable.length} se pueden retirar${fkRepoints.length ? ` (repuntando ${fkRepoints.length} FK)` : ''} · ${blocked.length} requieren migración manual.`,
+      data: { ...plan, applied: [], queued_action: null }
+    };
+  }
+
+  const ids = deprecable.map((f) => String(f.redundant.id));
+  const isStaff = isPathcomStaffRole(actor.roleCode);
+
+  if (!isStaff) {
+    const queued = await repo.enqueueAction({
+      id: makeId('PAQ'),
+      requested_by_user_id: actor.userId,
+      requested_by_email: actor.userEmail || null,
+      requested_by_role: actor.roleCode,
+      tool_name: 'sdd_intelligence_tool',
+      action_summary: `Marcar como obsoletas ${ids.length} tabla(s) redundante(s): ${deprecable.map((f) => f.redundant.tableName).join(', ')}`,
+      payload_json: { kind: 'deprecate_data_models', project_id: projectId, data_model_ids: ids, fk_repoints: fkRepoints },
+      status: 'PENDING',
+      created_at: new Date().toISOString()
+    });
+    return {
+      ok: true,
+      tool_name: 'sdd_intelligence_tool',
+      operation,
+      summary: `Solicitud enviada a la Bandeja de Aprobaciones (${queued.id}): ${ids.length} tabla(s) se marcarán como obsoletas al aprobarse${fkRepoints.length ? ` y ${fkRepoints.length} FK se repuntarán` : ''} · ${blocked.length} requieren migración manual.`,
+      data: { ...plan, applied: [], queued_action: queued }
+    };
+  }
+
+  if (!repo.deprecateDataModels || (fkRepoints.length > 0 && !repo.applyDataModelAttributeFix)) {
+    return {
+      ok: true,
+      tool_name: 'sdd_intelligence_tool',
+      operation,
+      summary: `Plan de limpieza (${report.scopeLabel}): ${deprecable.length} tabla(s) listas para retirar. Aplícalo desde Inteligencia & Gobernanza → Modelado de Datos.`,
+      data: { ...plan, applied: [], queued_action: null, client_apply_required: true }
+    };
+  }
+
+  for (const fix of fkRepoints) {
+    await repo.applyDataModelAttributeFix(
+      { dataModelId: fix.dataModelId, attribute: fix.attribute, fixType: 'set_foreign_key', foreignKey: fix.foreignKey },
+      actor
+    );
+  }
+  const applied = await repo.deprecateDataModels({ projectId, dataModelIds: ids }, actor);
+  return {
+    ok: true,
+    tool_name: 'sdd_intelligence_tool',
+    operation,
+    summary: `Limpieza aplicada (${report.scopeLabel}): ${applied.length} tabla(s) marcadas como obsoletas${fkRepoints.length ? ` · ${fkRepoints.length} FK repuntadas` : ''} · ${blocked.length} requieren migración manual.`,
+    data: { ...plan, applied, fk_repoints: fkRepoints, queued_action: null }
+  };
+}
+
 async function handleSddIntelligenceTool({ actor, operation, args, repo }) {
   if (operation === 'analyze_workspace_intelligence') {
     const projectId = args.project_id ? String(args.project_id).trim() : 'all';
@@ -852,7 +1025,16 @@ async function handleSddIntelligenceTool({ actor, operation, args, repo }) {
       `Roles ${report.rolesGovernance.rolesHealthScore}% (${report.rolesGovernance.ghostRoles.length} sin ficha, ${report.rolesGovernance.orphanActors.length} sin asignación) · ` +
       `Eficiencia Vistas ${report.viewRedundancies.viewsEfficiencyScore}% (${report.viewRedundancies.redundantPairs.length} redundancias) · ` +
       `Datos visibles en UI ${report.dataVisibility.dataCoveragePct}% (${report.dataVisibility.unexposedCount} pendientes) · ` +
-      `Modelo de Datos ${report.dataModelHealth.schemaHealthScore}% (${report.dataModelHealth.inferredMissingForeignKeys.length} FKs por vincular).`;
+      `Modelo de Datos ${report.dataModelHealth.schemaHealthScore}% (${report.dataModelHealth.inferredMissingForeignKeys.length} FKs por vincular).` +
+      (report.flowsGovernance?.hasData
+        ? ` Procesos & Reglas ${report.flowsGovernance.flowsHealthScore}% (${report.flowsGovernance.businessWithoutSoftware.length} procesos sin flujo de software, ${report.flowsGovernance.unusedRules.length} reglas sin aplicar, ${report.flowsGovernance.storiesWithoutFlow.length} historias fuera de flujos).`
+        : ' Sin procesos de negocio ni reglas modelados.') +
+      (report.rolesGovernance.teamStaffing?.hasTeamData
+        ? ` Equipo: ${report.rolesGovernance.teamStaffing.teamSize} miembro(s), ${report.rolesGovernance.teamStaffing.staffedRolesPct}% de roles con responsable.`
+        : '') +
+      (report.viewerWorkspace
+        ? ` Tu espacio (${report.viewerWorkspace.projectRole || report.viewerWorkspace.name}): ${report.viewerWorkspace.interfaces.length} vista(s), ${report.viewerWorkspace.pendingStoriesCount} historia(s) pendiente(s), ${report.viewerWorkspace.hiddenRelevantFields.length} dato(s) relevantes sin mostrar.`
+        : '');
 
     return {
       ok: true,
@@ -894,6 +1076,7 @@ async function handleSddIntelligenceTool({ actor, operation, args, repo }) {
         id: args.id || makeId('ACT').slice(0, 14),
         projectId,
         name,
+        kind: args.kind === 'software_role' ? 'software_role' : 'business',
         category: args.category || 'Operativo',
         permissionLevel: args.permission_level || 'Operación Estándar',
         systemAreas: Array.isArray(args.system_areas) ? args.system_areas : [],
@@ -981,6 +1164,10 @@ async function handleSddIntelligenceTool({ actor, operation, args, repo }) {
       summary: `Campo "${tableName}.${attribute}" vinculado a la interfaz ${bound.interfaceTitle || interfaceId}.`,
       data: { binding: bound }
     };
+  }
+
+  if (operation === 'cleanup_redundant_tables') {
+    return cleanupRedundantTables({ actor, args, repo });
   }
 
   if (operation === 'apply_data_model_fix') {

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { FORMALIA_ENABLED } from '../../config/siteConfig';
 import { ArrowRight, CheckCircle2, ShieldCheck, Layers, Sparkles } from 'lucide-react';
 
 export default function Hero({ onOpenPortal, onNavigate, theme = 'dark' }) {
@@ -69,7 +70,7 @@ export default function Hero({ onOpenPortal, onNavigate, theme = 'dark' }) {
               <strong className="text-[var(--text-primary)] font-semibold">$0 de implementación</strong> con el Programa de Socios.
             </p>
 
-            {/* Dos botones máximo: Cotizar o FormalIA */}
+            {/* Dos botones máximo: Cotizar y, mientras esté activa, Formalia */}
             <div
               className="hero-enter flex flex-col sm:flex-row items-center lg:items-start justify-center lg:justify-start gap-3.5 w-full sm:w-auto mb-10"
               style={{ '--stagger-idx': 3 }}
@@ -85,21 +86,23 @@ export default function Hero({ onOpenPortal, onNavigate, theme = 'dark' }) {
                   className="transition-transform duration-150 group-hover:translate-x-[3px]"
                 />
               </a>
-              <a
-                href="/formalia"
-                onClick={(e) => {
-                  if (onNavigate) {
-                    e.preventDefault();
-                    onNavigate('/formalia');
-                  }
-                }}
-                className="btn-secondary-ghost group w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-6 py-3.5 !bg-[var(--bg-silver)] hover:!bg-[var(--bg-silver-hover)] !border-[var(--border-silver)] !text-[var(--text-on-silver)] text-sm font-semibold cursor-pointer"
-              >
-                <span className="w-5 h-5 rounded-full bg-[var(--hsl-dark-card)] text-[var(--accent-primary)] flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105">
-                  <Sparkles size={11} strokeWidth={2} />
-                </span>
-                <span>Mapear mi negocio gratis con Formalia</span>
-              </a>
+              {FORMALIA_ENABLED && (
+                <a
+                  href="/formalia"
+                  onClick={(e) => {
+                    if (onNavigate) {
+                      e.preventDefault();
+                      onNavigate('/formalia');
+                    }
+                  }}
+                  className="btn-secondary-ghost group w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-6 py-3.5 !bg-[var(--bg-silver)] hover:!bg-[var(--bg-silver-hover)] !border-[var(--border-silver)] !text-[var(--text-on-silver)] text-sm font-semibold cursor-pointer"
+                >
+                  <span className="w-5 h-5 rounded-full bg-[var(--hsl-dark-card)] text-[var(--accent-primary)] flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105">
+                    <Sparkles size={11} strokeWidth={2} />
+                  </span>
+                  <span>Mapear mi negocio gratis con Formalia</span>
+                </a>
+              )}
             </div>
 
             {/* 3 garantías limpias de riesgo cero */}

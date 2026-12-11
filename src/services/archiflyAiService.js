@@ -3,6 +3,7 @@
 // Principio: Zero-Code Leakage (Solo se envían firmas abstractas, contratos y metadatos).
 
 import { getProjectArchitecture } from '../data/initialArchitectures';
+import { supabase, isSupabaseConfigured } from '../lib/supabase.js';
 
 export const AI_CONFIG_STORAGE_KEY = 'pathrimonio_archifly_ai_config_v1';
 const getEnvApiKey = () => {
@@ -99,9 +100,13 @@ async function reportArchiflyApiTelemetry(event) {
   } catch (_) {}
 
   try {
+    // El servidor solo acepta eventos de usuarios con sesión y los atribuye a esa cuenta.
+    const { data } = isSupabaseConfigured && supabase ? await supabase.auth.getSession() : { data: null };
+    const token = data?.session?.access_token;
+    if (!token) return;
     await fetch('/api/v1/admin/api-usage', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({
         action: 'record_event',
         event

@@ -4,6 +4,8 @@ import {
   ACTOR_CATEGORY_OPTIONS, 
   SYSTEM_AREA_OPTIONS 
 } from '../../data/initialActors';
+import ActorKindFields from './actors/ActorKindFields';
+import { normalizeActorKindFields } from '../../lib/actors/actorKinds';
 
 const AVATAR_OPTIONS = [
   { icon: 'person', label: 'Usuario / Persona' },
@@ -31,8 +33,14 @@ export default function ActorBuilder({
   onClose,
   onSaveActor,
   onNotify,
-  activeProjectId
+  activeProjectId,
+  defaultKind = 'business',
+  softwareRoles = []
 }) {
+  const [kind, setKind] = useState(defaultKind);
+  const [usesSystem, setUsesSystem] = useState(true);
+  const [softwareRoleIds, setSoftwareRoleIds] = useState([]);
+  const [roleKey, setRoleKey] = useState('');
   const [name, setName] = useState('');
   const [category, setCategory] = useState(ACTOR_CATEGORY_OPTIONS[1] || 'Usuario Final / B2C');
   const [avatarIcon, setAvatarIcon] = useState('person');
@@ -44,6 +52,12 @@ export default function ActorBuilder({
   const [assignedWorkerName, setAssignedWorkerName] = useState('');
   const [assignedWorker, setAssignedWorker] = useState('');
   const [isPrimaryRole, setIsPrimaryRole] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) setKind(defaultKind);
+  }, [isOpen, defaultKind]);
+
+  const isRole = kind === 'software_role';
 
   // Handle ESC key to close modal
   useEffect(() => {
@@ -58,8 +72,8 @@ export default function ActorBuilder({
   // Toggle area checkbox
   const toggleArea = (area) => {
     if (selectedAreas.includes(area)) {
-      if (selectedAreas.length === 1) {
-        onNotify?.('Debes seleccionar al menos un área de negocio con permisos.');
+      if (selectedAreas.length === 1 && isRole) {
+        onNotify?.('Un rol del software necesita al menos un módulo con permisos.');
         return;
       }
       setSelectedAreas(selectedAreas.filter(a => a !== area));
@@ -83,6 +97,7 @@ export default function ActorBuilder({
   const loadPreset = (presetType) => {
     switch (presetType) {
       case 'admin':
+        setKind('software_role');
         setName('Administrador del Sistema');
         setCategory('Administración & Gerencia');
         setAvatarIcon('admin_panel_settings');
@@ -141,12 +156,16 @@ export default function ActorBuilder({
       return;
     }
 
-    if (selectedAreas.length === 0) {
-      onNotify?.('Debes asociar al menos un área de negocio donde el actor tenga permisos.');
+    if (isRole && selectedAreas.length === 0) {
+      onNotify?.('Debes asociar al menos un módulo del sistema donde el rol tenga permisos.');
       return;
     }
 
-    const newActor = {
+    const newActor = normalizeActorKindFields({
+      kind,
+      usesSystem,
+      softwareRoleIds,
+      roleKey: roleKey.trim(),
       id: `ACT-${Date.now().toString().slice(-4)}`,
       projectId: activeProjectId || 'pathway',
       name: name.trim(),
@@ -154,17 +173,21 @@ export default function ActorBuilder({
       avatarIcon,
       color,
       description: description.trim(),
-      permissionLevel,
+      permissionLevel: isRole ? permissionLevel : null,
       systemAreas: selectedAreas,
       assignedWorker: assignedWorker.trim(),
       assignedWorkerName: assignedWorkerName.trim(),
       isPrimaryRole,
       status: 'Activo',
       createdAt: new Date().toISOString().split('T')[0]
-    };
+    });
 
     onSaveActor(newActor);
-    onNotify?.(`¡Actor "${newActor.name}" registrado con éxito! Ya está disponible en el Combobox de Historias de Usuario.`);
+    onNotify?.(
+      isRole
+        ? `Rol de usuario "${newActor.name}" registrado. Vincúlalo a los actores del negocio que lo usan.`
+        : `¡Actor "${newActor.name}" registrado con éxito! Ya está disponible en el Combobox de Historias de Usuario.`
+    );
     onClose?.();
 
     // Reset form
@@ -173,6 +196,9 @@ export default function ActorBuilder({
     setAssignedWorker('');
     setAssignedWorkerName('');
     setIsPrimaryRole(false);
+    setSoftwareRoleIds([]);
+    setUsesSystem(true);
+    setRoleKey('');
   };
 
   if (!isOpen) return null;
@@ -222,6 +248,21 @@ export default function ActorBuilder({
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
           <div className="p-4 sm:p-6 overflow-y-auto flex-1 flex flex-col gap-4">
             
+            <ActorKindFields
+              kind={kind}
+              onKindChange={setKind}
+              name={name}
+              usesSystem={usesSystem}
+              onUsesSystemChange={setUsesSystem}
+              softwareRoleIds={softwareRoleIds}
+              onToggleRole={(roleId) =>
+                setSoftwareRoleIds((prev) => (prev.includes(roleId) ? prev.filter((id) => id !== roleId) : [...prev, roleId]))
+              }
+              softwareRoles={softwareRoles}
+              roleKey={roleKey}
+              onRoleKeyChange={setRoleKey}
+            />
+
             {/* Quick Presets */}
             <div className="flex flex-col gap-1.5 p-3 rounded-xl bg-surface-container-lowest border border-outline-variant/60">
               <span className="font-space text-[11px] text-on-surface-variant font-medium">Plantillas rápidas:</span>
@@ -260,14 +301,14 @@ export default function ActorBuilder({
         {/* Nombre del Rol */}
         <div className="flex flex-col gap-1">
           <label className="font-space text-xs text-white flex items-center justify-between">
-            <span className="font-medium">Nombre del Rol o Actor</span>
+            <span className="font-medium">{isRole ? 'Nombre del rol de usuario' : 'Nombre del actor del negocio'}</span>
             <span className="text-on-surface-variant font-space text-[10px] uppercase">Requerido</span>
           </label>
           <input
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Ej: Administrador General, Cajero de Tienda, Usuario Móvil..."
+            placeholder={isRole ? 'Ej: Administrador, Cajero, Supervisor de inventario...' : 'Ej: Vendedor, Cliente, Proveedor, Jefe de almacén...'}
             className="w-full h-9 bg-surface-container-lowest border border-outline-variant rounded-xl px-3 font-jakarta text-xs text-white focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
             required
           />
@@ -290,6 +331,7 @@ export default function ActorBuilder({
           </div>
 
           {/* Nivel de Permiso */}
+          {isRole && (
           <div className="flex flex-col gap-1">
             <label className="font-space text-xs text-white font-medium">Nivel de Permisos</label>
             <select
@@ -302,6 +344,7 @@ export default function ActorBuilder({
               ))}
             </select>
           </div>
+          )}
         </div>
 
         {/* Avatar Icon & Color Theme */}
@@ -366,7 +409,7 @@ export default function ActorBuilder({
         {/* Áreas de Negocio con Permisos */}
         <div className="flex flex-col gap-2">
           <label className="font-space text-xs text-white flex items-center justify-between">
-            <span className="font-medium">Áreas de Negocio con Permisos</span>
+            <span className="font-medium">{isRole ? 'Módulos del sistema con permiso' : 'Áreas de negocio en las que participa'}</span>
             <span className="text-primary font-mono text-[10px]">{selectedAreas.length} seleccionadas</span>
           </label>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-40 overflow-y-auto p-2 bg-surface-container-lowest border border-outline-variant rounded-xl">
@@ -467,7 +510,7 @@ export default function ActorBuilder({
               className="px-5 py-2 rounded-xl bg-primary hover:bg-primary/90 text-on-primary font-space text-xs font-bold uppercase tracking-wider flex items-center gap-2 shadow-lg hover:shadow-primary/20 transition-all duration-200"
             >
               <span className="material-symbols-outlined text-[18px]">check_circle</span>
-              <span>Registrar Actor de Negocio</span>
+              <span>{isRole ? 'Registrar rol de usuario' : 'Registrar actor del negocio'}</span>
             </button>
           </div>
         </form>

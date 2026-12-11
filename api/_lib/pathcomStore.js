@@ -1,8 +1,13 @@
 import { createClient } from '@supabase/supabase-js';
 import { normalizeRoleCode } from '../../src/auth/permissionsConfig.js';
-import { DEFAULT_PATHCOM_MODULE_FLAGS } from '../../src/lib/pathcom/rbacPolicy.js';
+import { DEFAULT_PATHCOM_MODULE_FLAGS, isPathcomStaffRole } from '../../src/lib/pathcom/rbacPolicy.js';
 import { normalizeFormaliaCanvasSummary } from '../../src/lib/pathcom/toolExecutor.js';
-import { listFormaliaSessionsArchive } from './store.js';
+import { applyApprovedPayloadToState, markQueueItemReviewed } from '../../src/lib/pathcom/approvalEffects.js';
+import { CHAT_HISTORY_LIMIT, filterChatHistory, normalizeChatProjectId } from '../../src/lib/pathcom/chatHistory.js';
+import { flowFromRow, flowToRow, ruleFromRow, ruleToRow } from '../../src/lib/flows/flowRows.js';
+import { MEMORY_SEARCH_LIMIT, searchMemoriesInList, upsertMemoryInList } from '../../src/lib/pathcom/memory.js';
+import { filterDecisions, toDecisionRow, upsertDecisionInList } from '../../src/lib/pathcom/risk/decisionStore.js';
+import { getSession, listFormaliaSessionsArchive, saveSession } from './store.js';
 
 function getSupabaseServerClient() {
   const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
@@ -269,6 +274,8 @@ export function createMemoryPathcomRepo(seed = {}) {
   const siteProjects = [...(seed.siteProjects || DEFAULT_SITE_PROJECTS)];
   const queue = [...(seed.queue || [])];
   const chatHistory = [...(seed.chatHistory || [])];
+  let memories = [...(seed.memories || [])];
+  let changeDecisions = [...(seed.changeDecisions || [])];
   const formaliaSessions = [...(seed.formaliaSessions || [])];
   const inboxItems = [...(seed.inboxItems || [])];
   const portalProjects = [...(seed.portalProjects || [])];
@@ -276,6 +283,8 @@ export function createMemoryPathcomRepo(seed = {}) {
   const portalStories = [...(seed.portalStories || [])];
   const portalInterfaces = [...(seed.portalInterfaces || [])];
   const portalDataModels = [...(seed.portalDataModels || [])];
+  const portalBusinessFlows = [...(seed.portalBusinessFlows || [])];
+  const portalBusinessRules = [...(seed.portalBusinessRules || [])];
 
   return {
     async createPathLog(row) {
@@ -397,42 +406,39 @@ export function createMemoryPathcomRepo(seed = {}) {
     async resolveActionQueueItem({ id, decision, reviewerEmail, reviewNote }) {
       const item = queue.find((q) => q.id === id);
       if (!item) return null;
-      item.status = decision;
-      item.reviewed_by = reviewerEmail || 'admin';
-      item.review_note = reviewNote || '';
-      item.reviewed_at = new Date().toISOString();
+      markQueueItemReviewed(item, { decision, reviewerEmail, reviewNote });
 
       if (decision === 'APPROVED') {
         const payload = item.payload_json || {};
-        if (payload.kind === 'publish_site_project' && payload.project_id) {
-          const p = siteProjects.find((sp) => sp.id === payload.project_id);
-          if (p) {
-            p.name = payload.proposed_live?.name || p.draft_name || p.name;
-            p.status = payload.proposed_live?.status || p.draft_status || p.status;
-            p.public_summary = payload.proposed_live?.public_summary || p.draft_summary || p.public_summary;
-            p.draft_name = null;
-            p.draft_status = null;
-            p.draft_summary = null;
-            p.cms_state = 'PUBLISHED';
-            p.is_published = true;
-            p.updated_at = new Date().toISOString();
+        const handled = applyApprovedPayloadToState(payload, { siteProjects, marketPaths });
+        if (!handled && payload.kind === 'deprecate_data_models' && Array.isArray(payload.data_model_ids)) {
+          for (const fix of payload.fk_repoints || []) {
+            await this.applyDataModelAttributeFix({ ...fix, fixType: 'set_foreign_key' });
           }
-        } else if (payload.kind === 'certify_market_path' && payload.market_path_id) {
-          const mp = marketPaths.find((m) => m.id === payload.market_path_id);
-          if (mp) {
-            mp.status = 'VALIDATED';
-            mp.is_patrimonio_validated = true;
-            mp.published_at = mp.published_at || new Date().toISOString();
-            mp.updated_at = new Date().toISOString();
-          }
+          await this.deprecateDataModels({ dataModelIds: payload.data_model_ids });
         }
       }
       return item;
     },
+    async listProjectStories({ projectId }) {
+      return portalStories.filter((s) => (s.project_id ?? s.projectId) === projectId).map((s) => ({ ...s, criteria: [...(s.criteria || [])] }));
+    },
+    async createProjectStories({ projectId, stories, author }) {
+      const ids = nextStoryIds(portalStories.map((s) => s.id), stories.length);
+      storyRowsFromDrafts({ ids, projectId, stories, author }).forEach((row, i) => portalStories.push({ ...row, criteria: stories[i].criteria }));
+      return { ids };
+    },
+    async saveFormaliaCanvasGraph({ sessionId, processGraph }) {
+      const target = formaliaSessions.find((s) => s.session_id === sessionId);
+      if (!target) return null;
+      target.process_graph = structuredClone(processGraph);
+      target.updated_at = new Date().toISOString();
+      return structuredClone(target.process_graph);
+    },
     async listFormaliaSessionsSummary({ mineOnly = false, userId = null, userEmail = null } = {}) {
       const cleanEmail = userEmail ? String(userEmail).trim().toLowerCase() : null;
       return formaliaSessions
-        .map((s) => normalizeFormaliaCanvasSummary(s, { includePlantUml: true }))
+        .map((s) => normalizeFormaliaCanvasSummary(s, { includePlantUml: true, includeGraph: true }))
         .filter((s) => {
           if (!mineOnly) return true;
           if (userId && s.user_id && s.user_id === userId) return true;
@@ -457,8 +463,31 @@ export function createMemoryPathcomRepo(seed = {}) {
       chatHistory.push(msg);
       return msg;
     },
-    async listChatMessages(userId) {
-      return chatHistory.filter((m) => m.user_id === userId).slice(-30);
+    async listChatMessages(userId, { projectId = null } = {}) {
+      return filterChatHistory(chatHistory, { userId, projectId });
+    },
+    async saveMemory(memory) {
+      const result = upsertMemoryInList(memories, memory);
+      memories = result.list;
+      return { memory: result.memory, updated: result.updated };
+    },
+    async listMemories({ userId, projectId = null, query = '', type = null, limit } = {}) {
+      return searchMemoriesInList(memories, { userId, projectId, query, type, limit });
+    },
+    async forgetMemory({ userId, id }) {
+      const before = memories.length;
+      memories = memories.filter((m) => !(m.id === id && m.user_id === userId));
+      return memories.length < before;
+    },
+    async saveChangeDecision(decision) {
+      changeDecisions = upsertDecisionInList(changeDecisions, decision);
+      return changeDecisions.find((d) => d.id === decision.id);
+    },
+    async getChangeDecision(id) {
+      return changeDecisions.find((d) => d.id === id) || null;
+    },
+    async listChangeDecisions(query = {}) {
+      return filterDecisions(changeDecisions, query);
     },
     async listProjectInboxItems({ projectId = null, type = null, status = null } = {}) {
       let filtered = [...inboxItems];
@@ -511,7 +540,7 @@ export function createMemoryPathcomRepo(seed = {}) {
       return true;
     },
     async listPortalWorkspaceSnapshot({ projectId = 'all', actor = null } = {}) {
-      const isStaff = ['collaborator', 'admin'].includes(actor?.roleCode);
+      const isStaff = isPathcomStaffRole(actor?.roleCode);
       const cleanEmail = actor?.userEmail ? String(actor.userEmail).trim().toLowerCase() : '';
       const allowedProjects = isStaff
         ? portalProjects
@@ -547,6 +576,8 @@ export function createMemoryPathcomRepo(seed = {}) {
         stories: portalStories.filter(inScope),
         interfaces: portalInterfaces.filter(inScope),
         dataModels: portalDataModels.filter(inScope),
+        businessFlows: portalBusinessFlows.filter(inScope),
+        businessRules: portalBusinessRules.filter(inScope),
         formaliaSessions: formaliaList,
         pathLogs: await this.listPathLogs({
           userId: isStaff ? null : actor?.userId || null,
@@ -557,6 +588,23 @@ export function createMemoryPathcomRepo(seed = {}) {
         }),
         inboxItems: inboxItems.filter(inScope)
       };
+    },
+    async upsertBusinessFlow(flow) {
+      const idx = portalBusinessFlows.findIndex((f) => f.id === flow.id);
+      if (idx >= 0) portalBusinessFlows[idx] = flow;
+      else portalBusinessFlows.push(flow);
+      return flow;
+    },
+    async deleteBusinessFlow(flow) {
+      const idx = portalBusinessFlows.findIndex((f) => f.id === flow.id);
+      if (idx >= 0) portalBusinessFlows.splice(idx, 1);
+      return { deleted: idx >= 0 };
+    },
+    async upsertBusinessRule(rule) {
+      const idx = portalBusinessRules.findIndex((r) => r.id === rule.id);
+      if (idx >= 0) portalBusinessRules[idx] = rule;
+      else portalBusinessRules.push(rule);
+      return rule;
     },
     async upsertActorRecord(actorPayload) {
       const idx = portalActors.findIndex((a) => a.id === actorPayload.id);
@@ -600,6 +648,17 @@ export function createMemoryPathcomRepo(seed = {}) {
       }
       return { ...binding, interfaceTitle: iface?.title || binding.interfaceId };
     },
+    async deprecateDataModels({ dataModelIds = [] } = {}) {
+      const ids = new Set(dataModelIds.map(String));
+      const touched = [];
+      for (const model of portalDataModels) {
+        if (!ids.has(String(model.id))) continue;
+        model.status = 'Obsoleto';
+        touched.push({ id: model.id, tableName: model.tableName || model.table_name });
+      }
+      return touched;
+    },
+
     async applyDataModelAttributeFix(fix) {
       const model = portalDataModels.find((m) => String(m.id) === String(fix.dataModelId));
       if (model) {
@@ -706,9 +765,107 @@ export async function loadPathcomFeatureFlags() {
  * Repositorio productivo Supabase con respaldo transparente a memoria
  * en caso las tablas aún no existan en un entorno de desarrollo.
  */
-export function getServerPathcomRepo() {
+function getSupabaseUserClient(accessToken) {
+  const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
+  const key = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY;
+  if (!url || !key || !accessToken) return null;
+  return createClient(url, key, {
+    auth: { persistSession: false },
+    global: { headers: { Authorization: `Bearer ${accessToken}` } }
+  });
+}
+
+// 42703 al filtrar y PGRST204 al insertar: la migración que agrega la columna aún no se aplicó.
+// Fuera del equipo técnico solo se edita el modelo de proyectos propios o donde se es miembro.
+
+const STORY_ID_PATTERN = /^US-(\d+)$/;
+// Los IDs de historias son US-<n> globales en la tabla: el siguiente parte del mayor número existente.
+export function nextStoryIds(existingIds = [], count = 1) {
+  const max = existingIds.reduce((m, id) => {
+    const n = Number(String(id).match(STORY_ID_PATTERN)?.[1]);
+    return Number.isFinite(n) && n > m ? n : m;
+  }, 0);
+  return Array.from({ length: count }, (_, i) => `US-${max + 1 + i}`);
+}
+
+const storyFromRow = (row) => ({
+  id: row.id,
+  project_id: row.project_id,
+  module: row.module,
+  priority: row.priority,
+  status: row.status,
+  role: row.role,
+  action: row.action,
+  benefit: row.benefit,
+  criteria: (row.story_criteria || []).sort((a, b) => (a.position ?? 0) - (b.position ?? 0)).map((c) => c.text)
+});
+
+const storyRowsFromDrafts = ({ ids, projectId, stories, author }) =>
+  stories.map((s, i) => ({
+    id: ids[i],
+    project_id: projectId,
+    module: s.module,
+    priority: s.priority,
+    status: 'Pendiente',
+    role: s.role,
+    action: s.action,
+    benefit: s.benefit || null,
+    attachments_count: 0,
+    author,
+    created_at_label: 'Hoy'
+  }));
+
+const criteriaRowsFromDrafts = ({ ids, stories }) =>
+  stories.flatMap((s, i) => s.criteria.map((text, position) => ({ story_id: ids[i], id: String(position + 1), text, checked: false, position })));
+
+async function canEditProjectModel(sb, actor, projectId) {
+  if (isPathcomStaffRole(actor?.roleCode) || !actor?.userId) return true;
+  try {
+    const [{ data: member }, { data: proj }] = await Promise.all([
+      sb.from('project_members').select('project_id').eq('project_id', projectId).eq('user_id', actor.userId).maybeSingle(),
+      sb.from('projects').select('id, client').eq('id', projectId).maybeSingle()
+    ]);
+    const email = String(actor?.userEmail || '').toLowerCase();
+    return Boolean(member) || (email && String(proj?.client || '').toLowerCase() === email);
+  } catch {
+    return true;
+  }
+}
+
+async function upsertProjectModelRow(sb, { table, row, actor, fallback, label }) {
+  if (!(await canEditProjectModel(sb, actor, row.project_id))) {
+    return { rbac_denied: true, error: `Solo puedes editar ${label} en proyectos donde eres miembro o propietario.` };
+  }
+  const saved = await fallback();
+  const { error } = await sb.from(table).upsert(row, { onConflict: 'id' });
+  if (error) throw new Error(`No se pudo guardar en ${table}: ${error.message}`);
+  return saved;
+}
+
+function isMissingColumnError(error, column) {
+  if (!error) return false;
+  return (error.code === '42703' || error.code === 'PGRST204') && String(error.message || '').includes(column);
+}
+
+const quotePostgrestValue = (value) => `"${String(value).replace(/["\\]/g, (c) => `\\${c}`)}"`;
+
+function buildMemoryTsQuery(query) {
+  const terms = String(query || '')
+    .toLowerCase()
+    .split(/[^a-z0-9áéíóúüñ]+/)
+    .filter((t) => t.length > 2)
+    .slice(0, 8);
+  return terms.join(' | ');
+}
+
+const MEMORY_COLUMNS =
+  'id, user_id, project_id, scope, type, title, content, topic_key, pinned, revision_count, source, created_at, updated_at, deleted_at';
+
+export function getServerPathcomRepo({ accessToken = null } = {}) {
   const sb = getSupabaseServerClient();
   if (!sb) return fallbackMemoryRepo;
+  // Sin service role la RLS de historial y memoria solo deja pasar al dueño autenticado con su propio JWT.
+  const ownerSb = process.env.SUPABASE_SERVICE_ROLE_KEY ? sb : getSupabaseUserClient(accessToken) || sb;
 
   return {
     async createPathLog(row) {
@@ -966,11 +1123,54 @@ export function getServerPathcomRepo() {
                 updated_at: new Date().toISOString()
               })
               .eq('id', payload.market_path_id);
+          } else if (payload.kind === 'deprecate_data_models' && Array.isArray(payload.data_model_ids)) {
+            for (const fix of payload.fk_repoints || []) {
+              await this.applyDataModelAttributeFix({ ...fix, fixType: 'set_foreign_key' });
+            }
+            await this.deprecateDataModels({ projectId: payload.project_id, dataModelIds: payload.data_model_ids });
           }
         }
         return updatedQueue || memResult;
       } catch (_) {}
       return memResult;
+    },
+
+    async listProjectStories({ projectId }) {
+      const { data, error } = await sb.from('stories').select('*, story_criteria(*)').eq('project_id', projectId).order('id');
+      if (error) throw new Error(`No se pudieron leer las historias: ${error.message}`);
+      return (data || []).map(storyFromRow);
+    },
+
+    async createProjectStories({ projectId, stories, author }, actor) {
+      if (!(await canEditProjectModel(ownerSb, actor, projectId))) {
+        return { rbac_denied: true, error: 'Solo puedes registrar historias en proyectos donde eres miembro o propietario.' };
+      }
+      const { data: idRows, error: idError } = await sb.from('stories').select('id').like('id', 'US-%');
+      if (idError) throw new Error(`No se pudo calcular el ID de las historias: ${idError.message}`);
+      const ids = nextStoryIds((idRows || []).map((r) => r.id), stories.length);
+      const { error } = await ownerSb.from('stories').insert(storyRowsFromDrafts({ ids, projectId, stories, author }));
+      if (error) throw new Error(`No se pudieron guardar las historias: ${error.message}`);
+      const criteria = criteriaRowsFromDrafts({ ids, stories });
+      if (criteria.length) {
+        const { error: critError } = await ownerSb.from('story_criteria').insert(criteria);
+        if (critError) throw new Error(`Historias guardadas sin criterios de aceptación: ${critError.message}`);
+      }
+      return { ids };
+    },
+
+    // Devuelve el grafo releído de la base: quien llama verifica con él que el cambio quedó guardado.
+    async saveFormaliaCanvasGraph({ sessionId, processGraph }) {
+      const record = await getSession(sessionId);
+      if (record) await saveSession({ ...record, process_graph: processGraph });
+      const now = new Date().toISOString();
+      // Los lienzos de cuenta también viven en canvases, y el listado prefiere esa copia si es más completa.
+      await sb.from('canvases').update({ process_graph_json: processGraph, updated_at: now }).eq('id', sessionId);
+      await sb.from('canvases').update({ process_graph_json: processGraph, updated_at: now }).eq('session_id', sessionId);
+
+      const reread = await getSession(sessionId);
+      if (reread?.process_graph) return reread.process_graph;
+      const { data } = await sb.from('canvases').select('process_graph_json').or(`id.eq.${quotePostgrestValue(sessionId)},session_id.eq.${quotePostgrestValue(sessionId)}`).limit(1);
+      return data?.[0]?.process_graph_json || null;
     },
 
     async listFormaliaSessionsSummary({ mineOnly = false, userId = null, userEmail = null } = {}) {
@@ -984,7 +1184,7 @@ export function getServerPathcomRepo() {
       const mergedById = new Map();
       (sessions || []).forEach((s) => {
         if (!s?.session_id) return;
-        mergedById.set(s.session_id, normalizeFormaliaCanvasSummary(s, { includePlantUml: true }));
+        mergedById.set(s.session_id, normalizeFormaliaCanvasSummary(s, { includePlantUml: true, includeGraph: true }));
       });
 
       try {
@@ -1019,7 +1219,7 @@ export function getServerPathcomRepo() {
               process_graph_json: c.process_graph_json || {},
               updated_at: c.updated_at
             },
-            { includePlantUml: true }
+            { includePlantUml: true, includeGraph: true }
           );
 
           if (mineOnly) {
@@ -1063,26 +1263,148 @@ export function getServerPathcomRepo() {
 
     async saveChatMessage(msg) {
       await fallbackMemoryRepo.saveChatMessage(msg);
+      if (!msg.user_id) return msg;
       try {
-        if (msg.user_id) {
-          await sb.from('pathcom_chat_messages').insert(msg);
+        let { error } = await ownerSb.from('pathcom_chat_messages').insert(msg);
+        if (isMissingColumnError(error, 'project_id')) {
+          const { project_id: _scope, ...legacyRow } = msg;
+          ({ error } = await ownerSb.from('pathcom_chat_messages').insert(legacyRow));
         }
-      } catch (_) {}
-      return msg;
+        if (error) {
+          console.warn('[pathcom] historial no persistido:', error.code, error.message);
+          return { ...msg, persisted: false };
+        }
+        return { ...msg, persisted: true };
+      } catch (err) {
+        console.warn('[pathcom] historial no persistido:', err?.message);
+        return { ...msg, persisted: false };
+      }
     },
 
-    async listChatMessages(userId) {
+    async listChatMessages(userId, { projectId = null } = {}) {
       if (!userId) return [];
+      const scopeId = normalizeChatProjectId(projectId);
+      const runQuery = (scoped) => {
+        let query = ownerSb.from('pathcom_chat_messages').select('*').eq('user_id', userId);
+        if (scoped) query = scopeId ? query.eq('project_id', scopeId) : query.is('project_id', null);
+        return query.order('created_at', { ascending: false }).limit(CHAT_HISTORY_LIMIT);
+      };
       try {
-        const { data, error } = await sb
-          .from('pathcom_chat_messages')
-          .select('*')
+        let { data, error } = await runQuery(true);
+        if (isMissingColumnError(error, 'project_id')) ({ data, error } = await runQuery(false));
+        if (error) console.warn('[pathcom] historial no leído:', error.code, error.message);
+        else if (Array.isArray(data) && data.length > 0) return data.reverse();
+      } catch (err) {
+        console.warn('[pathcom] historial no leído:', err?.message);
+      }
+      return fallbackMemoryRepo.listChatMessages(userId, { projectId: scopeId });
+    },
+
+    async saveMemory(memory) {
+      try {
+        if (memory.topic_key) {
+          let finder = ownerSb
+            .from('pathcom_memories')
+            .select(MEMORY_COLUMNS)
+            .eq('user_id', memory.user_id)
+            .eq('topic_key', memory.topic_key)
+            .is('deleted_at', null);
+          finder = memory.project_id ? finder.eq('project_id', memory.project_id) : finder.is('project_id', null);
+          const { data: existing, error: findError } = await finder.maybeSingle();
+          if (!findError && existing) {
+            const patch = {
+              type: memory.type,
+              title: memory.title,
+              content: memory.content,
+              scope: memory.scope,
+              pinned: memory.pinned || existing.pinned,
+              revision_count: (existing.revision_count || 1) + 1
+            };
+            const { data, error } = await ownerSb
+              .from('pathcom_memories')
+              .update(patch)
+              .eq('id', existing.id)
+              .select(MEMORY_COLUMNS)
+              .single();
+            if (!error && data) return { memory: data, updated: true };
+          }
+        }
+        const { data, error } = await ownerSb.from('pathcom_memories').insert(memory).select(MEMORY_COLUMNS).single();
+        if (!error && data) return { memory: data, updated: false };
+        console.warn('[pathcom] memoria no persistida:', error?.code, error?.message);
+      } catch (err) {
+        console.warn('[pathcom] memoria no persistida:', err?.message);
+      }
+      return fallbackMemoryRepo.saveMemory(memory);
+    },
+
+    async listMemories({ userId, projectId = null, query = '', type = null, limit = MEMORY_SEARCH_LIMIT } = {}) {
+      if (!userId) return [];
+      const scopeId = normalizeChatProjectId(projectId);
+      try {
+        let request = ownerSb.from('pathcom_memories').select(MEMORY_COLUMNS).eq('user_id', userId).is('deleted_at', null);
+        request = scopeId
+          ? request.or(`scope.eq.personal,project_id.eq.${quotePostgrestValue(scopeId)}`)
+          : request.or('scope.eq.personal,project_id.is.null');
+        if (type) request = request.eq('type', type);
+        const tsQuery = buildMemoryTsQuery(query);
+        if (tsQuery) request = request.textSearch('search', tsQuery, { config: 'spanish' });
+        const { data, error } = await request
+          .order('pinned', { ascending: false })
+          .order('updated_at', { ascending: false })
+          .limit(limit);
+        if (!error && Array.isArray(data)) return data;
+        console.warn('[pathcom] memoria no leída:', error?.code, error?.message);
+      } catch (err) {
+        console.warn('[pathcom] memoria no leída:', err?.message);
+      }
+      return fallbackMemoryRepo.listMemories({ userId, projectId: scopeId, query, type, limit });
+    },
+
+    async forgetMemory({ userId, id }) {
+      const removedLocally = await fallbackMemoryRepo.forgetMemory({ userId, id });
+      try {
+        const { data, error } = await ownerSb
+          .from('pathcom_memories')
+          .update({ deleted_at: new Date().toISOString() })
+          .eq('id', id)
           .eq('user_id', userId)
-          .order('created_at', { ascending: true })
-          .limit(40);
-        if (!error && Array.isArray(data) && data.length > 0) return data;
+          .select('id');
+        if (!error) return Array.isArray(data) && data.length > 0;
       } catch (_) {}
-      return fallbackMemoryRepo.listChatMessages(userId);
+      return removedLocally;
+    },
+
+    async saveChangeDecision(decision) {
+      const local = await fallbackMemoryRepo.saveChangeDecision(decision);
+      try {
+        const { error } = await ownerSb.from('pathcom_change_decisions').upsert(toDecisionRow(local), { onConflict: 'id' });
+        if (error) console.warn('[pathcom] decisión no persistida:', error.code, error.message);
+      } catch (err) {
+        console.warn('[pathcom] decisión no persistida:', err?.message);
+      }
+      return local;
+    },
+
+    async getChangeDecision(id) {
+      try {
+        const { data, error } = await ownerSb.from('pathcom_change_decisions').select('*').eq('id', id).maybeSingle();
+        if (!error && data) return data;
+      } catch (_) {}
+      return fallbackMemoryRepo.getChangeDecision(id);
+    },
+
+    async listChangeDecisions({ userId = null, projectId = null, status = null, limit = 50, includeAllUsers = false } = {}) {
+      try {
+        let query = ownerSb.from('pathcom_change_decisions').select('*').order('created_at', { ascending: false }).limit(Math.min(limit, 200));
+        if (userId && !includeAllUsers) query = query.eq('user_id', userId);
+        if (projectId && projectId !== 'all') query = query.eq('project_id', projectId);
+        if (status) query = query.eq('status', status);
+        const { data, error } = await query;
+        if (!error && Array.isArray(data)) return data;
+        if (error) console.warn('[pathcom] bitácora de decisiones no leída:', error.code, error.message);
+      } catch (_) {}
+      return fallbackMemoryRepo.listChangeDecisions({ userId, projectId, status, limit, includeAllUsers });
     },
 
     async listProjectInboxItems({ projectId = null, type = null, status = null } = {}) {
@@ -1161,7 +1483,7 @@ export function getServerPathcomRepo() {
     },
 
     async listPortalWorkspaceSnapshot({ projectId = 'all', actor = null } = {}) {
-      const isStaff = ['collaborator', 'admin'].includes(actor?.roleCode);
+      const isStaff = isPathcomStaffRole(actor?.roleCode);
       const cleanEmail = actor?.userEmail ? String(actor.userEmail).trim().toLowerCase() : '';
 
       try {
@@ -1274,6 +1596,47 @@ export function getServerPathcomRepo() {
             }))
         }));
 
+        let teamMembers = [];
+        if (targetProjectIds.length > 0) {
+          try {
+            const { data: memberRows } = await sb
+              .from('project_members')
+              .select('project_id, user_id, role')
+              .in('project_id', targetProjectIds);
+            const userIds = Array.from(new Set((memberRows || []).map((m) => m.user_id)));
+            const { data: userRows } = userIds.length
+              ? await sb.from('portal_users').select('id, email, name').in('id', userIds)
+              : { data: [] };
+            const usersById = new Map((userRows || []).map((u) => [u.id, u]));
+            teamMembers = (memberRows || [])
+              .filter((m) => usersById.has(m.user_id))
+              .map((m) => ({
+                id: m.user_id,
+                email: usersById.get(m.user_id).email,
+                name: usersById.get(m.user_id).name,
+                projectRole: m.role || '',
+                projectId: m.project_id
+              }));
+          } catch (_) {}
+        }
+        const viewerMembership = (membersRes.data || []).find(
+          (m) => projectId && projectId !== 'all' && String(m.project_id) === String(projectId)
+        );
+        const viewer = actor?.userEmail
+          ? {
+              email: actor.userEmail,
+              name: actor.userName || actor.userEmail,
+              globalRole: actor.roleCode,
+              projectRole: viewerMembership?.role || null
+            }
+          : null;
+
+        // Sin la migración business_flows Supabase responde con error: el análisis sigue sin flujos.
+        const [flowsRes, rulesRes] = await Promise.all([
+          applyProjectFilter(sb.from('business_flows').select('*')),
+          applyProjectFilter(sb.from('business_rules').select('*'))
+        ]);
+
         const [formaliaSessions, pathLogs, marketPaths, inboxItems] = await Promise.all([
           this.listFormaliaSessionsSummary({
             mineOnly: !isStaff,
@@ -1300,7 +1663,11 @@ export function getServerPathcomRepo() {
             systemAreas: a.system_areas || [],
             assignedWorker: a.assigned_worker,
             assignedWorkerName: a.assigned_worker_name,
-            status: a.status
+            status: a.status,
+            kind: a.kind === 'software_role' ? 'software_role' : 'business',
+            usesSystem: a.uses_system !== false,
+            softwareRoleIds: a.software_role_ids || [],
+            roleKey: a.role_key || null
           })),
           stories: (storiesRes.data || []).map((s) => ({
             id: s.id,
@@ -1314,17 +1681,53 @@ export function getServerPathcomRepo() {
           })),
           interfaces: mappedInterfaces,
           dataModels: mappedModels,
+          businessFlows: (flowsRes.data || []).map(flowFromRow),
+          businessRules: (rulesRes.data || []).map(ruleFromRow),
           formaliaSessions,
           pathLogs,
           marketPaths,
-          inboxItems
+          inboxItems,
+          teamMembers,
+          viewer
         };
       } catch (_) {}
       return fallbackMemoryRepo.listPortalWorkspaceSnapshot({ projectId, actor });
     },
 
+    async upsertBusinessFlow(flow, actor) {
+      return upsertProjectModelRow(ownerSb, {
+        table: 'business_flows',
+        row: flowToRow(flow),
+        actor,
+        label: 'procesos y flujos',
+        fallback: () => fallbackMemoryRepo.upsertBusinessFlow(flow)
+      });
+    },
+
+    async deleteBusinessFlow(flow, actor) {
+      if (!(await canEditProjectModel(ownerSb, actor, flow.projectId))) {
+        return { rbac_denied: true, error: 'Solo puedes eliminar procesos y flujos en proyectos donde eres miembro o propietario.' };
+      }
+      await fallbackMemoryRepo.deleteBusinessFlow(flow);
+      // Con RLS, un borrado sin permiso no da error: afecta 0 filas. Sin esta comprobación se informaría un éxito falso.
+      const { data, error } = await ownerSb.from('business_flows').delete().eq('id', flow.id).select('id');
+      if (error) throw new Error(`No se pudo eliminar de business_flows: ${error.message}`);
+      if (!data?.length) throw new Error('La base de datos no eliminó el proceso (sin permiso o ya no existía). No se aplicó ningún cambio.');
+      return { deleted: true };
+    },
+
+    async upsertBusinessRule(rule, actor) {
+      return upsertProjectModelRow(ownerSb, {
+        table: 'business_rules',
+        row: ruleToRow(rule),
+        actor,
+        label: 'reglas de negocio',
+        fallback: () => fallbackMemoryRepo.upsertBusinessRule(rule)
+      });
+    },
+
     async upsertActorRecord(actorPayload, actor) {
-      const isStaff = ['collaborator', 'admin'].includes(actor?.roleCode);
+      const isStaff = isPathcomStaffRole(actor?.roleCode);
       if (!isStaff && actor?.userId) {
         try {
           const { data: member } = await sb
@@ -1359,7 +1762,12 @@ export function getServerPathcomRepo() {
           system_areas: Array.isArray(actorPayload.systemAreas) ? actorPayload.systemAreas : [],
           status: actorPayload.status || 'Activo'
         };
-        const { data, error } = await sb.from('actors').upsert(row, { onConflict: 'id' }).select('*').single();
+        const kindRow = actorPayload.kind === 'software_role' ? { ...row, kind: 'software_role' } : row;
+        let { data, error } = await sb.from('actors').upsert(kindRow, { onConflict: 'id' }).select('*').single();
+        // Sin la migración actor_kinds la columna no existe: se guarda igual, como actor del negocio.
+        if (error && kindRow !== row && isMissingColumnError(error, 'kind')) {
+          ({ data, error } = await sb.from('actors').upsert(row, { onConflict: 'id' }).select('*').single());
+        }
         if (!error && data) {
           return {
             ...memSaved,
@@ -1382,7 +1790,7 @@ export function getServerPathcomRepo() {
           .maybeSingle();
 
         if (iface) {
-          const isStaff = ['collaborator', 'admin'].includes(actor?.roleCode);
+          const isStaff = isPathcomStaffRole(actor?.roleCode);
           if (!isStaff && actor?.userId) {
             const { data: member } = await sb
               .from('project_members')
@@ -1421,6 +1829,18 @@ export function getServerPathcomRepo() {
         }
       } catch (_) {}
       return memBound;
+    },
+
+    async deprecateDataModels({ projectId = 'all', dataModelIds = [] } = {}) {
+      await fallbackMemoryRepo.deprecateDataModels({ dataModelIds });
+      if (!dataModelIds.length) return [];
+      try {
+        let query = sb.from('data_models').update({ status: 'Obsoleto' }).in('id', dataModelIds);
+        if (projectId && projectId !== 'all') query = query.eq('project_id', projectId);
+        const { data, error } = await query.select('id, table_name');
+        if (!error) return (data || []).map((m) => ({ id: m.id, tableName: m.table_name }));
+      } catch (_) {}
+      return [];
     },
 
     async applyDataModelAttributeFix(fix) {

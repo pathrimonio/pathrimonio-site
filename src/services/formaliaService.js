@@ -19,6 +19,7 @@ import {
   generateBlueprintLayout
 } from '../lib/formalia/blueprintGenerator.js';
 import { extractProcessTurn } from '../lib/formalia/extractorEngine.js';
+import { formatRelatedProcessContext } from '../lib/formalia/subprocessLinks.js';
 import {
   generateEngineeringHandoff,
   graphToPlantUML,
@@ -111,6 +112,20 @@ export function saveLocalFormaliaSession(session) {
     localStorage.setItem(FORMALIA_STORAGE_KEY, JSON.stringify(session));
     upsertSessionInLocalArchive(session);
   } catch (_) {}
+}
+
+/**
+ * Guarda una copia local sin cambiar qué lienzo está abierto: solo reemplaza la sesión activa
+ * si es la misma (o si aún no hay ninguna). Persistir otro lienzo no debe abrirlo al recargar.
+ */
+export function storeLocalCanvasCopy(session) {
+  if (!session?.session_id) return;
+  const active = loadLocalFormaliaSession();
+  if (!active || active.session_id === session.session_id) {
+    saveLocalFormaliaSession(session);
+  } else {
+    upsertSessionInLocalArchive(session);
+  }
 }
 
 export function loadLocalWorkspaces() {
@@ -270,9 +285,24 @@ export function clearLocalFormaliaSession() {
   } catch (_) {}
 }
 
+async function getSessionAccessToken() {
+  if (!isSupabaseConfigured || !supabase) return null;
+  try {
+    const { data } = await supabase.auth.getSession();
+    return data?.session?.access_token || null;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function withSessionAuth(options = {}) {
+  const token = await getSessionAccessToken();
+  return token ? { ...options, headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` } } : options;
+}
+
 async function tryApiJson(url, options) {
   try {
-    const res = await fetch(url, options);
+    const res = await fetch(url, await withSessionAuth(options));
     const contentType = res.headers.get('content-type') || '';
     if (!contentType.includes('application/json')) return null;
     const data = await res.json();
@@ -432,7 +462,8 @@ export async function sendFormaliaMessage({
   existingVersions = [],
   existingFiles = [],
   accountLink = null,
-  maxTurnsAllowed = null
+  maxTurnsAllowed = null,
+  relatedContext = null
 }) {
   const effectiveMax = maxTurnsAllowed || (accountLink?.user_email || accountLink?.user_id ? AUTH_USER_DAILY_AI_LIMIT : ANON_SESSION_AI_LIMIT);
   if (turnsCount >= effectiveMax && !accountLink?.user_email && !accountLink?.user_id) {
@@ -459,6 +490,7 @@ export async function sendFormaliaMessage({
       message,
       process_graph: currentGraph,
       history: compactHistory,
+      ...(relatedContext ? { related_context: relatedContext } : {}),
       ...(accountLink ? { account_link: accountLink } : {})
     })
   });
@@ -509,7 +541,8 @@ export async function sendFormaliaMessage({
     userMessage: message,
     currentGraph,
     turnCount: nextTurn,
-    conversationHistory: compactHistory
+    conversationHistory: compactHistory,
+    relatedContext: formatRelatedProcessContext(relatedContext)
   });
 
   const updatedGraph = applyGraphPatches(currentGraph, extraction.graph_patch);
@@ -1005,10 +1038,12 @@ async function persistSessionToCloud(session, { account = {}, savedToAccount = t
     updated_at: new Date().toISOString()
   };
 
-  saveLocalFormaliaSession(stampedSession);
+  storeLocalCanvasCopy(stampedSession);
 
-  // 1. Sincronizar primero por endpoint serverless (service_role, fallback de columnas transparente en backend sin errores 400 en consola)
-  const apiSync = await tryApiJson('/api/v1/formalia/archive', {
+  // 1. Sincronizar primero por endpoint serverless (service_role, fallback de columnas transparente en backend sin errores 400 en consola).
+  // /archive exige sesión iniciada: sin token respondería 401 en cada edición de un visitante.
+  const hasAuthToken = Boolean(await getSessionAccessToken());
+  const apiSync = hasAuthToken && await tryApiJson('/api/v1/formalia/archive', {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -1193,7 +1228,7 @@ export async function renameOrMoveFormaliaCanvas({
     updated_at: new Date().toISOString()
   });
 
-  saveLocalFormaliaSession(updated);
+  storeLocalCanvasCopy(updated);
 
   if (currentUser || updated.saved_to_account) {
     await saveFormaliaSessionToAccount(updated, {
@@ -1232,6 +1267,16 @@ export async function deleteFormaliaCanvas(sessionId) {
   }
 
   return true;
+}
+
+/**
+ * Guarda un lienzo que no es el abierto (p. ej. el hijo al vincular un subproceso)
+ * sin pisar la sesión activa en localStorage.
+ */
+export async function persistBackgroundCanvas(session) {
+  if (!session?.session_id) return null;
+  upsertSessionInLocalArchive(session);
+  return session.saved_to_account ? syncLinkedFormaliaSession(session) : persistFormaliaSessionDraft(session);
 }
 
 /**
@@ -1366,6 +1411,69 @@ const PRIVILEGED_REVIEWER_ROLES = new Set([
   'Auditora de Impacto'
 ]);
 
+function isConsolidatedFormaliaCanvas(session) {
+  return Boolean(session?.process_graph?.workspace_meta?.consolidated_at);
+}
+
+function hasLegacySplitMarker(session) {
+  const messages = Array.isArray(session?.messages) ? session.messages : [];
+  if (messages.some((message) => /proceso conciso/i.test(String(message?.content || '')))) {
+    return true;
+  }
+  const versions = Array.isArray(session?.versions) ? session.versions : [];
+  return versions.some((version) =>
+    /seccionado en proceso conciso/i.test(
+      String(version?.name || version?.label || version?.title || '')
+    )
+  );
+}
+
+function pruneLegacySplitLocalSessions({
+  mergedMap,
+  remoteSessions,
+  localArchive,
+  activeSessionId
+}) {
+  const remote = Array.isArray(remoteSessions) ? remoteSessions : [];
+  const consolidatedWorkspaces = new Set(
+    remote
+      .filter(isConsolidatedFormaliaCanvas)
+      .map((session) => session?.workspace_id)
+      .filter(Boolean)
+  );
+  if (consolidatedWorkspaces.size === 0) return [];
+
+  const remoteIds = new Set(remote.map((session) => session?.session_id).filter(Boolean));
+  const prunedIds = [];
+  for (const [id, session] of mergedMap.entries()) {
+    if (remoteIds.has(id)) continue;
+    if (!session?.saved_to_account) continue;
+    if (!consolidatedWorkspaces.has(session.workspace_id)) continue;
+    if (!hasLegacySplitMarker(session)) continue;
+    mergedMap.delete(id);
+    prunedIds.push(id);
+  }
+
+  if (prunedIds.length > 0) {
+    const removed = new Set(prunedIds);
+    try {
+      localStorage.setItem(
+        FORMALIA_ARCHIVE_KEY,
+        JSON.stringify(
+          (Array.isArray(localArchive) ? localArchive : []).filter(
+            (session) => !removed.has(session?.session_id)
+          )
+        )
+      );
+      if (activeSessionId && removed.has(activeSessionId)) {
+        localStorage.removeItem(FORMALIA_STORAGE_KEY);
+      }
+    } catch (_) {}
+  }
+
+  return prunedIds;
+}
+
 export async function fetchFormaliaArchive({ userId = null, userEmail = null, role = null, workspaceId = null } = {}) {
   const localArchive = loadLocalFormaliaArchive();
   const active = loadLocalFormaliaSession();
@@ -1400,9 +1508,12 @@ export async function fetchFormaliaArchive({ userId = null, userEmail = null, ro
   if (mineOnly) params.set('mine_only', '1');
   const qs = params.toString() ? `?${params.toString()}` : '';
 
+  let remoteSessions = [];
+
   // 1. Intentar API serverless
   const apiRes = await tryApiJson(`/api/v1/formalia/archive${qs}`, { method: 'GET' });
   if (apiRes && !apiRes._apiError && Array.isArray(apiRes.sessions)) {
+    remoteSessions = apiRes.sessions;
     apiRes.sessions.forEach((remote) => {
       const local = mergedMap.get(remote.session_id);
       mergedMap.set(remote.session_id, {
@@ -1440,6 +1551,7 @@ export async function fetchFormaliaArchive({ userId = null, userEmail = null, ro
         .limit(180);
 
       if (sessions) {
+        remoteSessions = sessions;
         const bySession = new Map();
         (artifacts || []).forEach((a) => {
           if (!bySession.has(a.session_id)) bySession.set(a.session_id, []);
@@ -1458,6 +1570,13 @@ export async function fetchFormaliaArchive({ userId = null, userEmail = null, ro
       }
     } catch (_) {}
   }
+
+  pruneLegacySplitLocalSessions({
+    mergedMap,
+    remoteSessions,
+    localArchive,
+    activeSessionId: active?.session_id
+  });
 
   return Array.from(mergedMap.values())
     .filter((s) => !String(s.session_id || '').startsWith('SYS-'))
@@ -1490,7 +1609,8 @@ function mergeArtifacts(a = [], b = []) {
 }
 
 /**
- * Secciona una sesión monolítica en múltiples lienzos concisos dentro del mismo espacio de trabajo (0 turnos IA).
+ * Utilidad legada: secciona una sesión en múltiples lienzos dentro del mismo espacio de trabajo.
+ * El flujo conversacional ya no la usa; los flujos relacionados se mantienen agrupados en un lienzo.
  */
 export async function splitSessionIntoConciseCanvases({
   session,

@@ -72,10 +72,10 @@ test('filterInboxItems y computeInboxStats filtran y calculan métricas por proy
   assert.equal(searchRes[0].id, 'BZN-3');
 });
 
-test('RBAC habilita la pestaña inbox para todos los roles del portal', () => {
+test('RBAC habilita Actividad (que incluye el buzón) para todos los roles del portal', () => {
   for (const roleName of Object.keys(DEFAULT_ROLE_DEFINITIONS)) {
     assert.equal(
-      isTabAllowedForRole(roleName, 'inbox', DEFAULT_ROLE_DEFINITIONS),
+      isTabAllowedForRole(roleName, 'activity', DEFAULT_ROLE_DEFINITIONS),
       true,
       `El rol ${roleName} debe tener acceso al buzón`
     );

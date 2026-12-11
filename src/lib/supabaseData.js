@@ -1,4 +1,5 @@
 import { requireSupabase } from './supabase.js';
+import { flowFromRow, flowToRow, ruleFromRow, ruleToRow } from './flows/flowRows.js';
 
 // ── Helpers ───────────────────────────────────────────────────
 const check = ({ data, error }) => {
@@ -207,7 +208,11 @@ const mapActor = (row) => ({
   assignedWorkerName: row.assigned_worker_name,
   status: row.status,
   createdAt: row.created_at_label || row.created_at,
-  isPrimaryRole: row.is_primary_role
+  isPrimaryRole: row.is_primary_role,
+  kind: row.kind === 'software_role' ? 'software_role' : 'business',
+  usesSystem: row.uses_system !== false,
+  softwareRoleIds: row.software_role_ids || [],
+  roleKey: row.role_key || null
 });
 
 const mapFile = (row) => ({
@@ -522,9 +527,11 @@ export async function deleteDataModel(id) {
 }
 
 // ── Actors ────────────────────────────────────────────────────
+const ACTOR_KIND_COLUMNS = ['kind', 'uses_system', 'software_role_ids', 'role_key'];
+
 export async function saveActor(actor) {
   const db = requireSupabase();
-  check(await db.from('actors').upsert({
+  const row = {
     id: actor.id,
     project_id: actor.projectId,
     name: actor.name,
@@ -539,8 +546,22 @@ export async function saveActor(actor) {
     status: orNull(actor.status),
     is_primary_role: Boolean(actor.isPrimaryRole),
     created_at: dateOnly(actor.createdAt),
-    created_at_label: orNull(actor.createdAt)
-  }, { onConflict: 'id' }));
+    created_at_label: orNull(actor.createdAt),
+    kind: actor.kind === 'software_role' ? 'software_role' : 'business',
+    uses_system: actor.usesSystem !== false,
+    software_role_ids: actor.softwareRoleIds || [],
+    role_key: orNull(actor.roleKey)
+  };
+  const { error } = await db.from('actors').upsert(row, { onConflict: 'id' });
+  // Sin la migración 20261204000300 PostgREST rechaza las columnas nuevas (PGRST204): se guarda lo demás
+  // para no bloquear la edición de actores, y se avisa porque el tipo y el mapeo no persistirán.
+  if (error?.code === 'PGRST204' && ACTOR_KIND_COLUMNS.some((c) => String(error.message).includes(c))) {
+    console.warn('[actors] falta la migración actor_kinds: tipo y mapeo de roles no se guardaron.');
+    const legacyRow = Object.fromEntries(Object.entries(row).filter(([k]) => !ACTOR_KIND_COLUMNS.includes(k)));
+    check(await db.from('actors').upsert(legacyRow, { onConflict: 'id' }));
+    return;
+  }
+  if (error) throw error;
 }
 
 export async function deleteActor(id) {
@@ -825,4 +846,38 @@ export async function upsertProjectArchitectureArtifact(artifact) {
     .single();
   if (error) throw error;
   return mapArchitectureArtifact(data);
+}
+
+// ── Procesos de negocio, flujos de software y reglas ──────────
+export async function fetchProjectFlowsAndRules(projectId) {
+  const db = requireSupabase();
+  const scope = (query) => (projectId && projectId !== 'all' ? query.eq('project_id', projectId) : query);
+  const [flows, rules] = await Promise.all([
+    scope(db.from('business_flows').select('*')).order('code'),
+    scope(db.from('business_rules').select('*')).order('code')
+  ]);
+  return {
+    flows: check(flows).map(flowFromRow),
+    rules: check(rules).map(ruleFromRow)
+  };
+}
+
+export async function saveBusinessFlow(flow) {
+  const db = requireSupabase();
+  check(await db.from('business_flows').upsert(flowToRow(flow), { onConflict: 'id' }));
+}
+
+export async function deleteBusinessFlow(id) {
+  const db = requireSupabase();
+  check(await db.from('business_flows').delete().eq('id', id));
+}
+
+export async function saveBusinessRule(rule) {
+  const db = requireSupabase();
+  check(await db.from('business_rules').upsert(ruleToRow(rule), { onConflict: 'id' }));
+}
+
+export async function deleteBusinessRule(id) {
+  const db = requireSupabase();
+  check(await db.from('business_rules').delete().eq('id', id));
 }

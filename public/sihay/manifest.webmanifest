@@ -1,0 +1,15 @@
+{
+  "name": "SiHay - Negocios y eventos",
+  "short_name": "SiHay",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAFAF7",
+  "theme_color": "#FFB800",
+  "icons": [
+    {
+      "src": "./brand/SiHay_isologo_fondo_negro.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

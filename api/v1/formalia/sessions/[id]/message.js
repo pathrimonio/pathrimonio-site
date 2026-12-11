@@ -1,6 +1,7 @@
 import { applyGraphPatches, createInitialProcessGraph } from '../../../../../src/lib/formalia/schema.js';
 import { extractProcessTurn } from '../../../../../src/lib/formalia/extractorEngine.js';
 import { graphToPlantUML } from '../../../../../src/lib/formalia/compilers.js';
+import { formatRelatedProcessContext } from '../../../../../src/lib/formalia/subprocessLinks.js';
 import {
   getSession,
   saveSession,
@@ -88,7 +89,8 @@ export default async function handler(req, res) {
     userMessage,
     currentGraph: baseGraph,
     turnCount: nextTurn,
-    conversationHistory
+    conversationHistory,
+    relatedContext: formatRelatedProcessContext(body.related_context)
   });
 
   let updatedGraph = applyGraphPatches(baseGraph, extraction.graph_patch);

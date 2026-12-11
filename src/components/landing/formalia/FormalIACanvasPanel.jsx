@@ -208,9 +208,57 @@ function ProcessStepNode({ data }) {
   );
 }
 
+function SubprocessStepNode({ data }) {
+  return (
+    <div className="w-[230px] rounded-[10px] border-2 border-dashed border-[#FFC93C] p-3 shadow-xs bg-[var(--bg-surface)]">
+      <Handle type="target" position={Position.Left} className="!w-2 !h-2 !bg-[#FFC93C] !border-0" />
+      <div className="flex items-center justify-between gap-1.5 mb-1.5">
+        <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#FFC93C] text-[#2B2D31]">
+          <Layers size={10} />
+          #{data.orderIndex} · SUBPROCESO
+        </span>
+        {data.onUnlinkSubprocess && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              data.onUnlinkSubprocess(data.linked_session_id);
+            }}
+            className="p-1 rounded hover:bg-red-500/15 text-[var(--text-muted)] hover:text-red-400 cursor-pointer"
+            title="Desvincular subproceso (el lienzo hijo no se borra)"
+            aria-label="Desvincular subproceso"
+          >
+            <Trash2 size={10} />
+          </button>
+        )}
+      </div>
+      <p className="text-xs font-semibold text-[var(--text-primary)] leading-snug mb-2">{data.label}</p>
+      {data.linkedMissing ? (
+        <span className="text-[10px] font-mono text-red-400">Lienzo vinculado no disponible</span>
+      ) : (
+        data.onOpenLinkedCanvas && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              data.onOpenLinkedCanvas(data.linked_session_id);
+            }}
+            className="nodrag inline-flex items-center gap-1 px-2 py-1 rounded-[6px] border border-[#FFC93C]/60 text-[10px] font-semibold text-[var(--accent-text)] hover:bg-[#FFC93C]/10 cursor-pointer"
+          >
+            <span>Abrir subproceso</span>
+            <ArrowRight size={10} />
+          </button>
+        )
+      )}
+      <Handle type="source" position={Position.Right} className="!w-2 !h-2 !bg-[var(--text-primary)] !border-0" />
+    </div>
+  );
+}
+
 const NODE_TYPES = {
   swimlaneBand: SwimlaneBandNode,
-  processStep: ProcessStepNode
+  processStep: ProcessStepNode,
+  subprocessStep: SubprocessStepNode
 };
 
 // ── Componente Principal del Lienzo Multi-Vista ───────────────────────────────
@@ -230,8 +278,12 @@ export default function FormalIACanvasPanel({
   onRecordArtifact,
   onRestoreVersion,
   onManualPatch,
-  onSplitCanvases,
-  onSelectCanvas
+  onSelectCanvas,
+  relatedProcesses = null,
+  linkableCanvases = [],
+  onLinkSubprocess,
+  onUnlinkSubprocess,
+  onOpenLinkedCanvas
 }) {
   const [activeView, setActiveView] = useState('swimlanes'); // 'swimlanes' | 'macro' | 'bottlenecks' | 'stories'
   const [activeSubprocessFilter, setActiveSubprocessFilter] = useState('all');
@@ -248,6 +300,8 @@ export default function FormalIACanvasPanel({
   const [manualStepActorId, setManualStepActorId] = useState('');
   const [manualStepChannel, setManualStepChannel] = useState('web_portal');
   const [manualStepBottleneck, setManualStepBottleneck] = useState(false);
+  const [linkChildId, setLinkChildId] = useState('');
+  const [linkActorId, setLinkActorId] = useState('');
   const canvasCaptureRef = useRef(null);
 
   const handoff = useMemo(() => generateEngineeringHandoff(graph), [graph]);
@@ -424,9 +478,28 @@ export default function FormalIACanvasPanel({
     };
 
     // 2. Nodos de pasos dentro de su carril correspondiente
+    const missingChildIds = new Set(
+      (relatedProcesses?.children || []).filter((c) => c.missing).map((c) => c.session_id)
+    );
     visibleSteps.forEach((step, idx) => {
       const laneTop = laneTopMap.get(step.actor_id) ?? 16;
       const { col, stackIdx } = stepCoords.get(step.id) || { col: idx, stackIdx: 0 };
+      if (step.step_type === 'SUBPROCESS' && step.linked_session_id) {
+        nodes.push({
+          id: step.id,
+          type: 'subprocessStep',
+          position: { x: leftColumnWidth + 24 + col * stepColWidth, y: laneTop + 14 + stackIdx * 124 },
+          zIndex: 10,
+          data: {
+            ...step,
+            orderIndex: idx + 1,
+            linkedMissing: missingChildIds.has(step.linked_session_id),
+            onOpenLinkedCanvas,
+            onUnlinkSubprocess
+          }
+        });
+        return;
+      }
       nodes.push({
         id: step.id,
         type: 'processStep',
@@ -465,7 +538,26 @@ export default function FormalIACanvasPanel({
     }));
 
     return { flowNodes: nodes, flowEdges: edges };
-  }, [visibleActors, visibleSteps, visibleTransitions, detectedSegments, activeSubprocessFilter]);
+  }, [visibleActors, visibleSteps, visibleTransitions, detectedSegments, activeSubprocessFilter, relatedProcesses, onOpenLinkedCanvas, onUnlinkSubprocess]);
+
+  const selectableLinkTargets = linkableCanvases.filter((c) => !c.blocked_reason);
+
+  const openLinkForm = () => {
+    if (manualMode === 'subprocess') {
+      setManualMode(null);
+      return;
+    }
+    setLinkChildId(selectableLinkTargets[0]?.session_id || '');
+    setLinkActorId(actors[0]?.id || '');
+    setManualMode('subprocess');
+  };
+
+  const handleLinkSubmit = async (e) => {
+    e.preventDefault();
+    if (!linkChildId || !onLinkSubprocess) return;
+    const ok = await onLinkSubprocess({ childSessionId: linkChildId, actorId: linkActorId });
+    if (ok) setManualMode(null);
+  };
 
   const bottlenecks = useMemo(() => steps.filter((s) => s.is_manual_bottleneck), [steps]);
   const internalRolesCount = useMemo(
@@ -655,6 +747,17 @@ export default function FormalIACanvasPanel({
                 <Plus size={12} className="text-[#FFC93C]" />
                 <span>Paso manual</span>
               </button>
+              {onLinkSubprocess && (
+                <button
+                  type="button"
+                  onClick={openLinkForm}
+                  title="Integrar otro lienzo del espacio como subproceso de este (0 turnos de IA)"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-page)] hover:border-[#FFC93C] text-[11px] font-sans font-medium text-[var(--text-primary)] cursor-pointer"
+                >
+                  <Layers size={12} className="text-[#FFC93C]" />
+                  <span>Subproceso</span>
+                </button>
+              )}
             </>
           )}
           <span className="px-2 py-0.5 rounded bg-[var(--bg-page)] border border-[var(--border-subtle)]">
@@ -662,6 +765,103 @@ export default function FormalIACanvasPanel({
           </span>
         </div>
       </div>
+
+      {(relatedProcesses?.parent || (relatedProcesses?.children || []).length > 0) && (
+        <nav
+          aria-label="Procesos relacionados"
+          className="px-4 py-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] flex flex-wrap items-center gap-2 text-[11px]"
+        >
+          {relatedProcesses.parent && (
+            <button
+              type="button"
+              onClick={() => onOpenLinkedCanvas?.(relatedProcesses.parent.session_id)}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-[6px] border border-[var(--border-strong)] hover:border-[#FFC93C] text-[var(--text-primary)] cursor-pointer"
+              title="Volver al lienzo que contiene este subproceso"
+            >
+              <ArrowRight size={11} className="rotate-180 text-[#FFC93C]" />
+              <span>Subproceso de <strong>{relatedProcesses.parent.title}</strong></span>
+            </button>
+          )}
+          {(relatedProcesses.children || []).length > 0 && (
+            <>
+              <span className="font-mono text-[var(--text-secondary)]">Subprocesos:</span>
+              {relatedProcesses.children.map((child) => (
+                <button
+                  key={child.session_id}
+                  type="button"
+                  disabled={child.missing}
+                  onClick={() => onOpenLinkedCanvas?.(child.session_id)}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-[6px] border border-[#FFC93C]/50 text-[var(--accent-text)] hover:bg-[#FFC93C]/10 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <Layers size={11} />
+                  <span>{child.title}</span>
+                </button>
+              ))}
+            </>
+          )}
+        </nav>
+      )}
+
+      {manualMode === 'subprocess' && onLinkSubprocess && (
+        <form
+          onSubmit={handleLinkSubmit}
+          className="px-4 py-2.5 border-b border-[#FFC93C]/40 bg-[#FFC93C]/5 flex flex-wrap items-center gap-2"
+        >
+          <span className="text-[11px] font-mono text-[#FFC93C] font-semibold">Integrar lienzo como subproceso:</span>
+          {linkableCanvases.length === 0 ? (
+            <span className="text-xs text-[var(--text-secondary)]">
+              No hay otros lienzos en este espacio. Crea uno o secciona el flujo para vincularlo.
+            </span>
+          ) : (
+            <>
+              <select
+                aria-label="Lienzo a vincular"
+                value={linkChildId}
+                onChange={(e) => setLinkChildId(e.target.value)}
+                className="h-8 px-2 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)] max-w-[220px]"
+              >
+                <option value="" disabled>Elige un lienzo…</option>
+                {linkableCanvases.map((c) => (
+                  <option key={c.session_id} value={c.session_id} disabled={Boolean(c.blocked_reason)}>
+                    {c.title}
+                    {c.blocked_reason === 'cycle' ? ' — crearía un ciclo' : c.blocked_reason === 'has_parent' ? ' — ya tiene padre' : ''}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Carril del subproceso"
+                value={linkActorId}
+                onChange={(e) => setLinkActorId(e.target.value)}
+                disabled={actors.length === 0}
+                className="h-8 px-2 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)] max-w-[160px]"
+              >
+                {actors.length === 0 ? (
+                  <option value="">Agrega un rol primero</option>
+                ) : (
+                  actors.map((a) => (
+                    <option key={a.id} value={a.id}>Carril: {a.name}</option>
+                  ))
+                )}
+              </select>
+              <button
+                type="submit"
+                disabled={!linkChildId || actors.length === 0}
+                className="h-8 px-3 rounded-[6px] bg-[#FFC93C] text-[#2B2D31] text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                Vincular
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={() => setManualMode(null)}
+            aria-label="Cerrar"
+            className="p-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+          >
+            <X size={14} />
+          </button>
+        </form>
+      )}
 
       {/* Barra Inline de Edición Manual Libre (0 turnos IA) */}
       {manualMode === 'role' && onManualPatch && (
@@ -773,7 +973,7 @@ export default function FormalIACanvasPanel({
         </form>
       )}
 
-      {/* ── Barra de Segmentación y Seccionamiento en Procesos Concisos (0 turnos IA) ── */}
+      {/* ── Barra de filtros de subprocesos agrupados dentro del mismo lienzo ── */}
       {(detectedSegments.length >= 2 || (activeView === 'swimlanes' && steps.length >= 6)) && (
         <div
           data-export-ignore="true"
@@ -812,18 +1012,6 @@ export default function FormalIACanvasPanel({
               );
             })}
           </div>
-
-          {onSplitCanvases && detectedSegments.length >= 2 && (
-            <button
-              type="button"
-              onClick={() => onSplitCanvases(detectedSegments)}
-              title="Separa cada proceso conciso en su propio lienzo independiente dentro de este espacio (0 turnos IA)"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] bg-[#FFC93C] hover:bg-[#FFD561] text-[#2B2D31] text-[11px] font-bold shadow-xs transition-colors cursor-pointer shrink-0"
-            >
-              <Layers size={12} />
-              <span>Seccionar en {detectedSegments.length} lienzos</span>
-            </button>
-          )}
         </div>
       )}
 
@@ -936,7 +1124,7 @@ export default function FormalIACanvasPanel({
               </div>
             </div>
 
-            {/* Nivel 2: Operativos (Core) — Agrupados en Procesos Concisos */}
+            {/* Nivel 2: Operativos (Core) — Agrupados en Subprocesos del mismo lienzo */}
             <div className="p-4 rounded-[10px] border-2 border-[#FFC93C] bg-[var(--accent-soft)] space-y-3">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-[var(--accent-text)] font-semibold">
@@ -944,25 +1132,15 @@ export default function FormalIACanvasPanel({
                 </span>
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] font-mono text-[var(--text-secondary)]">
-                    {detectedSegments.length} {detectedSegments.length === 1 ? 'proceso' : 'procesos concisos'} · {steps.length} pasos
+                    {detectedSegments.length} {detectedSegments.length === 1 ? 'subproceso' : 'subprocesos'} · {steps.length} pasos
                   </span>
-                  {onSplitCanvases && detectedSegments.length >= 2 && (
-                    <button
-                      type="button"
-                      onClick={() => onSplitCanvases(detectedSegments)}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] bg-[#FFC93C] hover:bg-[#FFD561] text-[#2B2D31] text-[10px] font-bold cursor-pointer"
-                    >
-                      <Layers size={11} />
-                      <span>Separar en lienzos</span>
-                    </button>
-                  )}
                 </div>
               </div>
 
               {workspaceCanvases.length >= 2 && (
                 <div className="p-2.5 rounded-[8px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-2">
                   <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
-                    Lienzos Concisos del Espacio ({workspaceCanvases.length})
+                    Lienzos del espacio ({workspaceCanvases.length})
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                     {workspaceCanvases.map((c) => {
@@ -996,7 +1174,7 @@ export default function FormalIACanvasPanel({
 
               {steps.length === 0 ? (
                 <p className="text-xs text-[var(--text-secondary)]">
-                  Describe el flujo operativo en el chat para ver la cadena de valor seccionada en procesos concisos.
+                  Describe el flujo operativo en el chat para ver la cadena de valor agrupada en subprocesos dentro de este lienzo.
                 </p>
               ) : detectedSegments.length >= 2 ? (
                 <div className="space-y-3">

@@ -109,6 +109,9 @@ export function graphToPlantUML(graph) {
       lines.push(`else (Observado)`);
       lines.push(`  :Notificar ajuste;`);
       lines.push(`endif`);
+    } else if (step.step_type === 'SUBPROCESS') {
+      lines.push(`:Subproceso: ${sanitizeLabel(step.label)};`);
+      lines.push(`note right: Detallado en su propio lienzo vinculado`);
     } else {
       lines.push(`:${sanitizeLabel(step.label)};`);
     }
@@ -408,7 +411,8 @@ export function generateEngineeringHandoff(graph) {
     : ['Cliente', 'RegistroOperativo', 'Comprobante'];
 
   // 3. Historias de Usuario detalladas (1 por actividad mapeada)
-  const user_stories = steps.map((step, idx) => {
+  // Las historias de un subproceso vinculado se generan en su propio lienzo.
+  const user_stories = steps.filter((step) => step.step_type !== 'SUBPROCESS').map((step, idx) => {
     const actor = actorById.get(step.actor_id);
     const roleName = actor?.name || 'Operador';
     const artifactText =

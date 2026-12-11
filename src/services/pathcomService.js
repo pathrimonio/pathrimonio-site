@@ -2,7 +2,8 @@ import { supabase, isSupabaseConfigured } from '../lib/supabase.js';
 import { normalizeRoleCode } from '../auth/permissionsConfig.js';
 import {
   DEFAULT_PATHCOM_MODULE_FLAGS,
-  filterVisibleSiteProjects
+  filterVisibleSiteProjects,
+  isPathcomStaffRole
 } from '../lib/pathcom/rbacPolicy.js';
 import {
   executePathcomTool,
@@ -10,9 +11,71 @@ import {
   normalizeFormaliaCanvasSummary
 } from '../lib/pathcom/toolExecutor.js';
 import { runPathcomWorkspaceIntelligence } from '../lib/pathcom/intelligenceAnalyzer.js';
+import { applyApprovedPayloadToState, markQueueItemReviewed } from '../lib/pathcom/approvalEffects.js';
 import { runPathcomAgentTurn } from '../lib/pathcom/agentEngine.js';
+import {
+  buildChatTurnMessages,
+  filterChatHistory,
+  normalizeChatProjectId,
+  pickDisplayedHistory,
+  sanitizeClientHistory
+} from '../lib/pathcom/chatHistory.js';
+import { searchMemoriesInList, upsertMemoryInList } from '../lib/pathcom/memory.js';
+import { filterDecisions, upsertDecisionInList } from '../lib/pathcom/risk/decisionStore.js';
+import { assessChangeRisk, buildDecisionRecord, changeFromToolCall } from '../lib/pathcom/risk/changeRisk.js';
+import { sumTurnUsage } from '../lib/pathcom/usage.js';
+import { FLOWS_CHANGED_EVENT } from '../lib/pathcom/flowsTool.js';
+import { WORKSPACE_CHANGED_EVENT, describeWorkspaceChanges } from '../lib/pathcom/workspaceChanges.js';
+import { LOCAL_FLOWS_STORAGE_KEY } from '../lib/flows/flowModel.js';
+
+const OFFLINE_ENGINE_NOTICE =
+  'Modo sin servidor: respondí con reglas básicas porque la API de Pathcom no contestó. En local, detén y vuelve a ejecutar `npm run dev` para usar el modelo de IA, crear flujos y leer el código.';
+
+function readLocalFlowsCache() {
+  try {
+    const cache = JSON.parse(localStorage.getItem(LOCAL_FLOWS_STORAGE_KEY) || '{}');
+    return { flows: Array.isArray(cache.flows) ? cache.flows : [], rules: Array.isArray(cache.rules) ? cache.rules : [] };
+  } catch {
+    return { flows: [], rules: [] };
+  }
+}
+
+function upsertLocalFlowsCache(listName, item) {
+  const cache = readLocalFlowsCache();
+  const list = cache[listName];
+  cache[listName] = list.some((x) => x.id === item.id) ? list.map((x) => (x.id === item.id ? item : x)) : [item, ...list];
+  try {
+    localStorage.setItem(LOCAL_FLOWS_STORAGE_KEY, JSON.stringify(cache));
+  } catch (_) {}
+  return item;
+}
+
+const mergeById = (base = [], extra = []) => [...extra, ...base.filter((b) => !extra.some((e) => e.id === b.id))];
+
+function removeLocalFlowFromCache(flow) {
+  const cache = readLocalFlowsCache();
+  cache.flows = cache.flows.filter((f) => f.id !== flow.id);
+  try {
+    localStorage.setItem(LOCAL_FLOWS_STORAGE_KEY, JSON.stringify(cache));
+  } catch (_) {}
+  return { deleted: true };
+}
+
+// Lo que Pathcom cambia en el servidor no llega solo a las vistas abiertas: se avisa a cada vista qué recargar.
+function notifyWorkspaceChanged(turnResult, projectId) {
+  if (typeof window === 'undefined') return;
+  const changes = describeWorkspaceChanges(turnResult?.tool_executions, projectId);
+  if (!changes.changed) return;
+  window.dispatchEvent(new CustomEvent(WORKSPACE_CHANGED_EVENT, { detail: changes }));
+  if (changes.entities.includes('flows') || changes.entities.includes('rules')) {
+    changes.projectIds.forEach((id) => window.dispatchEvent(new CustomEvent(FLOWS_CHANGED_EVENT, { detail: { projectId: id } })));
+  }
+}
 
 const LOCAL_PATHCOM_STATE_KEY = 'pathcom_workspace_state_v1';
+// Tope para no agotar la cuota de localStorage (~5 MB) compartida con el resto del portal.
+const LOCAL_CHAT_MESSAGES_CAP = 400;
+const LOCAL_DECISIONS_CAP = 200;
 
 const SEED_SITE_PROJECTS = [
   {
@@ -266,7 +329,9 @@ function readLocalState() {
     validations: [],
     siteProjects: [...SEED_SITE_PROJECTS],
     queue: [],
-    messages: []
+    messages: [],
+    memories: [],
+    decisions: []
   };
   if (typeof localStorage === 'undefined') return defaults;
   try {
@@ -279,7 +344,9 @@ function readLocalState() {
       validations: Array.isArray(parsed.validations) ? parsed.validations : [],
       siteProjects: Array.isArray(parsed.siteProjects) && parsed.siteProjects.length ? parsed.siteProjects : defaults.siteProjects,
       queue: Array.isArray(parsed.queue) ? parsed.queue : [],
-      messages: Array.isArray(parsed.messages) ? parsed.messages : []
+      messages: Array.isArray(parsed.messages) ? parsed.messages : [],
+      memories: Array.isArray(parsed.memories) ? parsed.memories : [],
+      decisions: Array.isArray(parsed.decisions) ? parsed.decisions : []
     };
   } catch {
     return defaults;
@@ -411,36 +478,26 @@ function createLocalBrowserRepo() {
     async resolveActionQueueItem({ id, decision, reviewerEmail, reviewNote }) {
       const item = state.queue.find((q) => q.id === id);
       if (!item) return null;
-      item.status = decision;
-      item.reviewed_by = reviewerEmail;
-      item.review_note = reviewNote || '';
-      item.reviewed_at = new Date().toISOString();
+      markQueueItemReviewed(item, { decision, reviewerEmail, reviewNote });
       if (decision === 'APPROVED') {
-        const payload = item.payload_json || {};
-        if (payload.kind === 'publish_site_project' && payload.project_id) {
-          const p = state.siteProjects.find((sp) => sp.id === payload.project_id);
-          if (p) {
-            p.name = payload.proposed_live?.name || p.draft_name || p.name;
-            p.status = payload.proposed_live?.status || p.draft_status || p.status;
-            p.public_summary = payload.proposed_live?.public_summary || p.draft_summary || p.public_summary;
-            p.draft_name = null;
-            p.draft_status = null;
-            p.draft_summary = null;
-            p.cms_state = 'PUBLISHED';
-            p.is_published = true;
-            p.updated_at = new Date().toISOString();
-          }
-        } else if (payload.kind === 'certify_market_path' && payload.market_path_id) {
-          const mp = state.marketPaths.find((m) => m.id === payload.market_path_id);
-          if (mp) {
-            mp.status = 'VALIDATED';
-            mp.is_patrimonio_validated = true;
-            mp.updated_at = new Date().toISOString();
-          }
-        }
+        applyApprovedPayloadToState(item.payload_json || {}, {
+          siteProjects: state.siteProjects,
+          marketPaths: state.marketPaths
+        });
       }
       persist();
       return item;
+    },
+    async saveFormaliaCanvasGraph({ sessionId, processGraph }) {
+      if (typeof localStorage === 'undefined') return null;
+      const list = JSON.parse(localStorage.getItem('pathrimonio_formalia_archive_v1') || '[]');
+      const target = Array.isArray(list) ? list.find((s) => s?.session_id === sessionId) : null;
+      if (!target) return null;
+      target.process_graph = processGraph;
+      target.updated_at = new Date().toISOString();
+      localStorage.setItem('pathrimonio_formalia_archive_v1', JSON.stringify(list));
+      const reread = JSON.parse(localStorage.getItem('pathrimonio_formalia_archive_v1') || '[]');
+      return reread.find((s) => s?.session_id === sessionId)?.process_graph || null;
     },
     async listFormaliaSessionsSummary({ mineOnly = false, userId = null, userEmail = null } = {}) {
       if (typeof localStorage === 'undefined') return [];
@@ -450,7 +507,7 @@ function createLocalBrowserRepo() {
         if (!Array.isArray(list)) return [];
         const cleanEmail = userEmail ? String(userEmail).trim().toLowerCase() : null;
         return list
-          .map((s) => normalizeFormaliaCanvasSummary(s, { includePlantUml: true }))
+          .map((s) => normalizeFormaliaCanvasSummary(s, { includePlantUml: true, includeGraph: true }))
           .filter((s) => {
             if (!mineOnly) return true;
             if (userId && s.user_id && s.user_id === userId) return true;
@@ -475,12 +532,39 @@ function createLocalBrowserRepo() {
       ];
     },
     async saveChatMessage(msg) {
-      state.messages.push(msg);
+      state.messages = [...state.messages, msg].slice(-LOCAL_CHAT_MESSAGES_CAP);
       persist();
       return msg;
     },
-    async listChatMessages() {
-      return state.messages.slice(-30);
+    async listChatMessages(userId, { projectId = null } = {}) {
+      return filterChatHistory(state.messages, { userId, projectId });
+    },
+    async saveMemory(memory) {
+      const result = upsertMemoryInList(state.memories, memory);
+      state.memories = result.list;
+      persist();
+      return { memory: result.memory, updated: result.updated };
+    },
+    async listMemories({ userId, projectId = null, query = '', type = null, limit } = {}) {
+      return searchMemoriesInList(state.memories, { userId, projectId, query, type, limit });
+    },
+    async forgetMemory({ userId, id }) {
+      const target = state.memories.find((m) => m.id === id && m.user_id === userId && !m.deleted_at);
+      if (!target) return false;
+      state.memories = state.memories.filter((m) => m.id !== id);
+      persist();
+      return true;
+    },
+    async saveChangeDecision(decision) {
+      state.decisions = upsertDecisionInList(state.decisions, decision).slice(0, LOCAL_DECISIONS_CAP);
+      persist();
+      return state.decisions.find((d) => d.id === decision.id) || decision;
+    },
+    async getChangeDecision(id) {
+      return state.decisions.find((d) => d.id === id) || null;
+    },
+    async listChangeDecisions(query = {}) {
+      return filterDecisions(state.decisions, query);
     }
   };
 }
@@ -506,6 +590,10 @@ async function apiFetchJson(url, options = {}) {
     ...options,
     headers: { ...headers, ...(options.headers || {}) }
   });
+  // Sin funciones serverless (vite dev) el SPA responde 200 con index.html: tratarlo como API caída activa el modo local.
+  if (res.ok && !String(res.headers.get('content-type') || '').includes('application/json')) {
+    throw new Error('La API de Pathcom no está disponible.');
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err = new Error(data?.error || `HTTP ${res.status}`);
@@ -525,7 +613,78 @@ export async function fetchPublishedSiteProjects() {
   }
 }
 
-export async function fetchPathcomBootstrap(currentUser) {
+function chatHistoryUrl(projectId) {
+  const scopeId = normalizeChatProjectId(projectId);
+  return scopeId ? `/api/v1/pathcom/history?project_id=${encodeURIComponent(scopeId)}` : '/api/v1/pathcom/history';
+}
+
+export async function fetchPathcomChatHistory(currentUser, projectId = null) {
+  const actor = buildClientActor(currentUser);
+  const localMessages = await createLocalBrowserRepo().listChatMessages(actor.userId, { projectId });
+  try {
+    const data = await apiFetchJson(chatHistoryUrl(projectId), { method: 'GET' });
+    return pickDisplayedHistory({ serverMessages: data.messages || [], localMessages });
+  } catch {
+    return localMessages;
+  }
+}
+
+export async function fetchPathcomMemories(currentUser, projectId = null, { query = '' } = {}) {
+  const actor = buildClientActor(currentUser);
+  if (!actor.userId) return { memories: [], source: 'none' };
+  const scopeId = normalizeChatProjectId(projectId);
+  const params = new URLSearchParams();
+  if (scopeId) params.set('project_id', scopeId);
+  if (query) params.set('q', query);
+  try {
+    const data = await apiFetchJson(`/api/v1/pathcom/memory${params.size ? `?${params}` : ''}`, { method: 'GET' });
+    return { memories: data.memories || [], source: 'api' };
+  } catch {
+    const memories = await createLocalBrowserRepo().listMemories({ userId: actor.userId, projectId: scopeId, query, limit: 30 });
+    return { memories, source: 'local' };
+  }
+}
+
+export async function forgetPathcomMemory(currentUser, memoryId) {
+  const actor = buildClientActor(currentUser);
+  try {
+    await apiFetchJson(`/api/v1/pathcom/memory?id=${encodeURIComponent(memoryId)}`, { method: 'DELETE' });
+    return true;
+  } catch (err) {
+    if (err?.status === 404) return false;
+    return createLocalBrowserRepo().forgetMemory({ userId: actor.userId, id: memoryId });
+  }
+}
+
+// Sin API (desarrollo local) no hay telemetría de claves del servidor: se devuelve null y la UI lo indica.
+/** Documentos de docs/ del repositorio del sitio (solo equipo). Devuelve { docs } o { error, status }. */
+export async function fetchRepoDocs() {
+  try {
+    const res = await apiFetchJson('/api/v1/pathcom/docs', { method: 'GET' });
+    return { docs: res.docs || [], docsDirPresent: res.docs_dir_present !== false };
+  } catch (err) {
+    return { docs: [], error: err?.message || 'No se pudo leer docs/.', status: err?.status || null };
+  }
+}
+
+export async function fetchRepoDoc(path) {
+  try {
+    const res = await apiFetchJson(`/api/v1/pathcom/docs?path=${encodeURIComponent(path)}`, { method: 'GET' });
+    return { doc: res.doc || null };
+  } catch (err) {
+    return { doc: null, error: err?.message || 'No se pudo abrir el documento.', status: err?.status || null };
+  }
+}
+
+export async function fetchPathcomUsage() {
+  try {
+    return await apiFetchJson('/api/v1/pathcom/usage', { method: 'GET' });
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchPathcomBootstrap(currentUser, { projectId = null } = {}) {
   const actor = buildClientActor(currentUser);
   const localRepo = createLocalBrowserRepo();
 
@@ -533,12 +692,12 @@ export async function fetchPathcomBootstrap(currentUser) {
     const [marketRes, projRes, histRes, timelineRes] = await Promise.all([
       apiFetchJson('/api/v1/market/paths', { method: 'GET' }),
       apiFetchJson('/api/v1/pathcom/projects', { method: 'GET' }),
-      apiFetchJson('/api/v1/pathcom/history', { method: 'GET' }),
+      apiFetchJson(chatHistoryUrl(projectId), { method: 'GET' }),
       apiFetchJson(`/api/v1/paths/${encodeURIComponent(actor.userId || 'all')}/timeline`, { method: 'GET' })
     ]);
 
     let approvals = [];
-    if (['collaborator', 'admin'].includes(actor.roleCode)) {
+    if (isPathcomStaffRole(actor.roleCode)) {
       try {
         const appRes = await apiFetchJson('/api/v1/pathcom/approvals', { method: 'GET' });
         approvals = appRes.approvals || [];
@@ -550,7 +709,10 @@ export async function fetchPathcomBootstrap(currentUser) {
       marketPaths: marketRes.paths || [],
       siteProjects: projRes.projects || [],
       featureFlags: projRes.feature_flags || DEFAULT_PATHCOM_MODULE_FLAGS,
-      messages: histRes.messages || [],
+      messages: pickDisplayedHistory({
+        serverMessages: histRes.messages || [],
+        localMessages: await localRepo.listChatMessages(actor.userId, { projectId })
+      }),
       logs: timelineRes.logs || [],
       approvals,
       source: 'api'
@@ -566,11 +728,27 @@ export async function fetchPathcomBootstrap(currentUser) {
       marketPaths: await localRepo.listMarketPaths({ includeDraftsForUserId: actor.userId }),
       siteProjects: filterVisibleSiteProjects(await localRepo.listSiteProjects(), actor),
       featureFlags: DEFAULT_PATHCOM_MODULE_FLAGS,
-      messages: await localRepo.listChatMessages(actor.userId),
+      messages: await localRepo.listChatMessages(actor.userId, { projectId }),
       logs,
-      approvals: ['collaborator', 'admin'].includes(actor.roleCode) ? await localRepo.listActionQueue() : [],
+      approvals: isPathcomStaffRole(actor.roleCode) ? await localRepo.listActionQueue() : [],
       source: 'local_fallback'
     };
+  }
+}
+
+/** Solo los avances con hora de la ruta del usuario, sin el resto del arranque de Pathcom. */
+export async function fetchPathLogs(currentUser) {
+  const actor = buildClientActor(currentUser);
+  try {
+    const res = await apiFetchJson(`/api/v1/paths/${encodeURIComponent(actor.userId || 'all')}/timeline`, { method: 'GET' });
+    return { actor, logs: res.logs || [] };
+  } catch {
+    const logs = await createLocalBrowserRepo().listPathLogs({
+      userId: actor.userId || null,
+      publicOnly: !actor.authenticated,
+      order: 'desc'
+    });
+    return { actor, logs };
   }
 }
 
@@ -578,31 +756,66 @@ export async function sendPathcomChat(message, currentUser, options = {}) {
   const actor = buildClientActor(currentUser);
   const clientTimezone = detectBrowserTimezone();
   const projectId = options?.projectId || null;
+  const contextProject = projectId
+    ? { id: projectId, name: options?.projectName || null, memberRole: options?.projectRole || null }
+    : null;
+  const clientHistory = sanitizeClientHistory(options?.history);
+  const mirrorTurnLocally = async (turnResult) => {
+    if (!actor.userId) return;
+    const localRepo = createLocalBrowserRepo();
+    for (const msg of buildChatTurnMessages({ actor, projectId, message, turnResult })) {
+      await localRepo.saveChatMessage(msg);
+    }
+  };
   try {
-    return await apiFetchJson('/api/v1/pathcom/chat', {
+    const res = await apiFetchJson('/api/v1/pathcom/chat', {
       method: 'POST',
       body: JSON.stringify({
         message,
         client_timezone: clientTimezone,
-        ...(projectId ? { project_id: projectId } : {})
+        ...(clientHistory.length ? { history: clientHistory } : {}),
+        ...(projectId ? { project_id: projectId } : {}),
+        ...(contextProject?.name ? { project_name: contextProject.name } : {}),
+        ...(contextProject?.memberRole ? { project_role: contextProject.memberRole } : {})
       })
     });
+    // Copia en el navegador: si el servidor no pudo guardar el turno, el historial sigue visible al recargar.
+    await mirrorTurnLocally(res);
+    notifyWorkspaceChanged(res, projectId);
+    return res;
   } catch (err) {
     if (err?.status === 400 || err?.status === 403 || err?.status === 429) throw err;
     const localRepo = createLocalBrowserRepo();
     if (options?.workspaceData) {
-      localRepo.listPortalWorkspaceSnapshot = async () => options.workspaceData;
+      // Sin servidor, lo que Pathcom guarda vive en el caché del navegador que también lee Procesos & Flujos.
+      localRepo.listPortalWorkspaceSnapshot = async () => {
+        const cache = readLocalFlowsCache();
+        return {
+          ...options.workspaceData,
+          businessFlows: mergeById(options.workspaceData.businessFlows, cache.flows),
+          businessRules: mergeById(options.workspaceData.businessRules, cache.rules)
+        };
+      };
     }
+    localRepo.upsertBusinessFlow = async (flow) => upsertLocalFlowsCache('flows', flow);
+    localRepo.upsertBusinessRule = async (rule) => upsertLocalFlowsCache('rules', rule);
+    localRepo.deleteBusinessFlow = async (flow) => removeLocalFlowFromCache(flow);
     const res = await runPathcomAgentTurn({
       message,
       actor,
       repo: localRepo,
       featureFlags: DEFAULT_PATHCOM_MODULE_FLAGS,
       clientTimezone,
-      history: await localRepo.listChatMessages(actor.userId),
-      contextProjectId: projectId
+      history: clientHistory.length ? clientHistory : await localRepo.listChatMessages(actor.userId, { projectId }),
+      contextProjectId: projectId,
+      contextProject
     });
-    return { actor, ...res };
+    const offlineRes = res.engine_source === 'deterministic_tool_router'
+      ? { ...res, reply_text: `${res.reply_text || ''}\n\n${OFFLINE_ENGINE_NOTICE}`.trim() }
+      : res;
+    await mirrorTurnLocally(offlineRes);
+    notifyWorkspaceChanged(offlineRes, projectId);
+    return { actor, ...offlineRes, usage: sumTurnUsage(res.attempt_logs) };
   }
 }
 
@@ -743,10 +956,68 @@ export async function fetchPathcomIntelligence(currentUser, { projectId = 'all',
 }
 
 export async function applyPathcomIntelligenceAction(payload, currentUser) {
-  return apiFetchJson('/api/v1/pathcom/intelligence', {
+  const res = await apiFetchJson('/api/v1/pathcom/intelligence', {
     method: 'POST',
     body: JSON.stringify(payload || {})
   });
+  if (!res?.pending_confirmation) {
+    notifyWorkspaceChanged(
+      { tool_executions: [{ ok: true, tool_name: 'sdd_intelligence_tool', operation: payload?.operation, data: res }] },
+      payload?.project_id || null
+    );
+  }
+  return res;
+}
+
+/** Riesgo de una acción de Inteligencia (registrar rol, vincular dato, FK/PK, retirar tabla) antes de aplicarla. */
+export function assessPathcomIntelligenceAction(payload = {}, workspaceData = null) {
+  const { operation, ...args } = payload;
+  const change = changeFromToolCall('sdd_intelligence_tool', operation, args);
+  return change ? assessChangeRisk({ change, workspace: workspaceData || {} }) : null;
+}
+
+export async function fetchPathcomDecisions(currentUser, projectId = null, { status = null } = {}) {
+  const actor = buildClientActor(currentUser);
+  if (!actor.userId) return { decisions: [], source: 'none' };
+  const scopeId = normalizeChatProjectId(projectId);
+  const params = new URLSearchParams();
+  if (scopeId) params.set('project_id', scopeId);
+  if (status) params.set('status', status);
+  try {
+    const data = await apiFetchJson(`/api/v1/pathcom/decisions${params.size ? `?${params}` : ''}`, { method: 'GET' });
+    return { decisions: data.decisions || [], source: 'api' };
+  } catch {
+    const decisions = await createLocalBrowserRepo().listChangeDecisions({ userId: actor.userId, projectId: scopeId, status });
+    return { decisions, source: 'local' };
+  }
+}
+
+export async function recordPathcomDecision(currentUser, { payload = {}, status = 'executed', resultSummary = null, assessment = null }) {
+  const actor = buildClientActor(currentUser);
+  if (!actor.userId) return null;
+  const { operation, ...args } = payload;
+  try {
+    const data = await apiFetchJson('/api/v1/pathcom/decisions', {
+      method: 'POST',
+      body: JSON.stringify({ operation, args, status, result_summary: resultSummary, project_id: args.project_id || null })
+    });
+    return data.decision;
+  } catch {
+    if (!assessment) return null;
+    return createLocalBrowserRepo().saveChangeDecision(
+      buildDecisionRecord({
+        id: `DEC-${Date.now().toString(36).toUpperCase()}${Math.floor(100 + Math.random() * 900)}`,
+        actor,
+        assessment,
+        toolName: 'sdd_intelligence_tool',
+        operation,
+        args,
+        status,
+        source: 'intelligence_ui',
+        resultSummary
+      })
+    );
+  }
 }
 
 export { formatPathTimestamp, DEFAULT_PATHCOM_MODULE_FLAGS, runPathcomWorkspaceIntelligence };

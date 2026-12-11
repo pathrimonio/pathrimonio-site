@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { FORMALIA_ENABLED } from '../../config/siteConfig';
 import { ChevronDown, ArrowRight } from 'lucide-react';
 import { FAQS } from '../../data/faqData';
 
@@ -41,12 +42,14 @@ export default function FAQSection() {
                     className="transition-transform duration-150 group-hover:translate-x-[3px]"
                   />
                 </a>
-                <a
-                  href="/formalia"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[6px] bg-[var(--bg-page)] border border-[var(--border-strong)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] text-xs font-semibold transition-colors cursor-pointer"
-                >
-                  <span>Probar Formalia</span>
-                </a>
+                {FORMALIA_ENABLED && (
+                  <a
+                    href="/formalia"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[6px] bg-[var(--bg-page)] border border-[var(--border-strong)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    <span>Probar Formalia</span>
+                  </a>
+                )}
               </div>
             </div>
           </div>

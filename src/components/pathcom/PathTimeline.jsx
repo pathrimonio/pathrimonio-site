@@ -44,7 +44,6 @@ export default function PathTimeline({
                 compact ? 'p-3.5' : 'p-4 sm:p-5'
               }`}
             >
-              {/* Cabecera con fecha, hora exacta HH:mm en tabular-nums y origen */}
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-[var(--border-subtle)]">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 font-mono tabular-nums text-xs font-bold text-[var(--text-primary)] bg-[var(--bg-subtle)] px-2.5 py-0.5 rounded-[5px] border border-[var(--border-subtle)]">
@@ -82,7 +81,6 @@ export default function PathTimeline({
                 </div>
               </div>
 
-              {/* Contenido del paso */}
               <h4 className="text-sm font-semibold text-[var(--text-primary)] leading-snug mb-1">
                 {item.title}
               </h4>
@@ -92,7 +90,6 @@ export default function PathTimeline({
                 </p>
               )}
 
-              {/* Barra discreta de progreso + autor */}
               <div className="flex items-center justify-between gap-3">
                 <div className="flex-1 h-1.5 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
                   <div

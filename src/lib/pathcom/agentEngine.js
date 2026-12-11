@@ -1,7 +1,20 @@
 import { DEFAULT_PATHCOM_MODULE_FLAGS } from './rbacPolicy.js';
 import { executePathcomTool } from './toolExecutor.js';
+import { parseDeterministicIntent } from './agent/intentRouter.js';
+import { compactToolResultForLlm, finalizeReplyText, summarizeToolExecutions } from './agent/replyFormatters.js';
+import { buildSystemPrompt } from './agent/systemPrompt.js';
+import { MEMORY_CONTEXT_LIMIT, buildMemoryContextBlock } from './memory.js';
+import { GEMINI_FUNCTION_DECLARATIONS, OPENAI_TOOLS } from './agent/toolDeclarations.js';
+import { describeRateLimit, parseProviderRateLimit, readOpenAiRateHeaders } from './rateLimits.js';
 
 const MAX_TOOL_HOPS = 3;
+// Explorar código (buscar, ubicar, leer) o modelar procesos (consultar, crear reglas, crear PN y FS) encadena
+// más llamadas antes de poder responder; el resto de turnos mantiene el tope corto por el tiempo de Vercel.
+const MAX_TOOL_HOPS_EXTENDED = 6;
+const READ_ONLY_OPERATION = /^(list|get|search|read|analyze|assess)_/;
+const isMutatingExecution = (t) => !READ_ONLY_OPERATION.test(String(t?.operation || ''));
+const maxToolHops = (repo, toolExecutions = []) =>
+  repo?.localRepos || toolExecutions.some((t) => t?.tool_name === 'flows_tool') ? MAX_TOOL_HOPS_EXTENDED : MAX_TOOL_HOPS;
 
 function getServerEnv(name) {
   return (typeof process !== 'undefined' && process.env && process.env[name])
@@ -44,648 +57,105 @@ function getAiProviderChain() {
   return providers;
 }
 
-const GEMINI_FUNCTION_DECLARATIONS = [
-  {
-    name: 'path_log_tool',
-    description:
-      'Gestiona la línea de tiempo cronológica de avances del usuario (create_log, list_timeline, summarize_progress).',
-    parameters: {
-      type: 'OBJECT',
-      properties: {
-        operation: { type: 'STRING', enum: ['create_log', 'list_timeline', 'summarize_progress'] },
-        title: { type: 'STRING', description: 'Título corto del avance para create_log' },
-        content: { type: 'STRING', description: 'Descripción detallada del avance realizado' },
-        duration_minutes: { type: 'NUMBER', description: 'Duración invertida en minutos (opcional)' },
-        progress_percent: { type: 'NUMBER', description: 'Porcentaje acumulado 0-100' },
-        market_path_id: { type: 'STRING', description: 'ID opcional de ruta del Market' }
-      },
-      required: ['operation']
-    }
-  },
-  {
-    name: 'market_curator_tool',
-    description: 'Consulta o compila rutas en Pathrimonio Market y registra validaciones de pares.',
-    parameters: {
-      type: 'OBJECT',
-      properties: {
-        operation: {
-          type: 'STRING',
-          enum: ['list_market', 'get_market_path', 'compile_logs_to_path', 'submit_for_review', 'record_validation']
-        },
-        market_path_id: { type: 'STRING' },
-        title: { type: 'STRING' },
-        category: { type: 'STRING' },
-        summary: { type: 'STRING' },
-        score: { type: 'NUMBER' },
-        feedback: { type: 'STRING' },
-        submit_immediately: { type: 'BOOLEAN' },
-        request_patrimonio_validated: { type: 'BOOLEAN' }
-      },
-      required: ['operation']
-    }
-  },
-  {
-    name: 'projects_ops_tool',
-    description:
-      'Lista proyectos activos, actualiza borradores e inspecciona lienzos y expedientes de Formalia con su flujo completo de roles, pasos, conexiones y métricas.',
-    parameters: {
-      type: 'OBJECT',
-      properties: {
-        operation: {
-          type: 'STRING',
-          enum: ['list_projects', 'update_project_draft', 'get_formalia_summary', 'get_my_formalia_canvases'],
-          description:
-            'Usa get_formalia_summary (admin/collaborator) para inspeccionar todos los lienzos de Formalia o get_my_formalia_canvases (user/partner) para los propios.'
-        },
-        sort_by: {
-          type: 'STRING',
-          enum: ['size', 'steps', 'completeness', 'recent'],
-          description:
-            "Orden de los lienzos de Formalia: usa 'size' o 'steps' para hallar el más extenso o largo; 'completeness' por % completitud; 'recent' por actualización."
-        },
-        query: {
-          type: 'STRING',
-          description: 'Filtro opcional por nombre de proceso, título del lienzo, espacio de trabajo o empresa.'
-        },
-        session_id: {
-          type: 'STRING',
-          description: 'ID exacto de sesión/lienzo de Formalia cuando el usuario pide inspeccionar uno puntual.'
-        },
-        include_canvas_details: {
-          type: 'BOOLEAN',
-          description: 'Si true, incluye roles, pasos numerados, canales y conexiones del grafo.'
-        },
-        include_plantuml: {
-          type: 'BOOLEAN',
-          description: 'Si true, adjunta el código PlantUML cuando el usuario lo solicite explícitamente.'
-        },
-        limit: { type: 'NUMBER', description: 'Máximo de resultados a listar (1 a 25).' },
-        project_id: { type: 'STRING' },
-        draft_name: { type: 'STRING' },
-        draft_status: { type: 'STRING', enum: ['DISCOVERY', 'IN_PROGRESS', 'LIVE'] },
-        draft_summary: { type: 'STRING' }
-      },
-      required: ['operation']
-    }
-  },
-  {
-    name: 'site_cms_tool',
-    description: 'Prepara borradores CMS (DRAFT) o solicita aprobación para publicar cambios web en pathcom_action_queue.',
-    parameters: {
-      type: 'OBJECT',
-      properties: {
-        operation: { type: 'STRING', enum: ['create_section_draft', 'request_publish'] },
-        project_id: { type: 'STRING' },
-        draft_name: { type: 'STRING' },
-        draft_status: { type: 'STRING', enum: ['DISCOVERY', 'IN_PROGRESS', 'LIVE'] },
-        draft_summary: { type: 'STRING' }
-      },
-      required: ['operation']
-    }
-  },
-  {
-    name: 'pathway_bridge_tool',
-    description: 'Sincroniza e importa hitos registrados en la app Pathway hacia path_logs sin duplicados.',
-    parameters: {
-      type: 'OBJECT',
-      properties: {
-        operation: { type: 'STRING', enum: ['fetch_user_milestones', 'import_pathway_logs'] }
-      },
-      required: ['operation']
-    }
-  },
-  {
-    name: 'sdd_intelligence_tool',
-    description:
-      'Analiza y gestiona roles/actores, detecta redundancias entre vistas UI, identifica datos importantes ocultos sin mostrarse en interfaces, diagnostica mejoras al modelado de datos y sintetiza KPIs de Inteligencia de Negocios.',
-    parameters: {
-      type: 'OBJECT',
-      properties: {
-        operation: {
-          type: 'STRING',
-          enum: [
-            'analyze_workspace_intelligence',
-            'register_missing_actor',
-            'bind_data_to_interface',
-            'apply_data_model_fix'
-          ]
-        },
-        project_id: {
-          type: 'STRING',
-          description: "ID del proyecto específico o 'all' para visión consolidada (solo admin/collaborator)."
-        },
-        focus: {
-          type: 'STRING',
-          enum: ['all', 'roles', 'views', 'data_visibility', 'data_model', 'bi'],
-          description: 'Enfoque específico del diagnóstico.'
-        },
-        name: { type: 'STRING', description: 'Nombre del rol/actor a registrar formalmente.' },
-        category: { type: 'STRING', description: 'Categoría del rol (Operativo, Directivo, etc.).' },
-        permission_level: { type: 'STRING', description: 'Nivel de permiso del rol.' },
-        interface_id: { type: 'STRING', description: 'ID de la interfaz destino para bind_data_to_interface.' },
-        data_model_id: { type: 'STRING', description: 'ID del modelo de datos para fix o vinculación.' },
-        table_name: { type: 'STRING', description: 'Nombre técnico de la tabla SQL.' },
-        attribute: { type: 'STRING', description: 'Nombre de la columna a vincular o corregir.' },
-        foreign_key: { type: 'STRING', description: 'Referencia FK destino (ej. users(id)).' },
-        fix_type: { type: 'STRING', enum: ['set_foreign_key', 'set_primary_key'] }
-      },
-      required: ['operation']
-    }
-  }
-];
-
-function convertSchemaTypesToLowercase(schema) {
-  if (!schema || typeof schema !== 'object') return schema;
-  const out = {};
-  for (const [k, v] of Object.entries(schema)) {
-    if (k === 'type' && typeof v === 'string') {
-      out[k] = v.toLowerCase();
-    } else if (k === 'properties' && v && typeof v === 'object') {
-      out[k] = Object.fromEntries(
-        Object.entries(v).map(([propName, propVal]) => [propName, convertSchemaTypesToLowercase(propVal)])
-      );
-    } else if (Array.isArray(v)) {
-      out[k] = v.map((item) => convertSchemaTypesToLowercase(item));
-    } else {
-      out[k] = convertSchemaTypesToLowercase(v);
-    }
-  }
-  return out;
+function maskApiKey(key) {
+  return key.length <= 10 ? `${key.slice(0, 3)}••••` : `${key.slice(0, 5)}••••${key.slice(-4)}`;
 }
 
-const OPENAI_TOOLS = GEMINI_FUNCTION_DECLARATIONS.map((decl) => ({
-  type: 'function',
-  function: {
-    name: decl.name,
-    description: decl.description,
-    parameters: convertSchemaTypesToLowercase(decl.parameters)
-  }
-}));
-
-function buildSystemPrompt(actor, clientTimezone, contextProjectId = null) {
-  const isStaff = ['collaborator', 'admin'].includes(actor.roleCode);
-  return `Eres Pathcom (Pathrimonio Community & Operations Manager) dentro de pathrimonio.site.
-Contexto del usuario actual:
-- Rol RBAC efectivo verificado por el servidor: "${actor.roleCode}"
-- Nombre / cuenta: "${actor.userName || 'Integrante'}"
-- Zona horaria: "${clientTimezone}"${contextProjectId ? `\n- Proyecto activo en vista: "${contextProjectId}"` : ''}
-
-Reglas estrictas:
-1. Usa herramientas (function calling) siempre que el usuario consulte datos reales, auditoría SDD/BI, roles, redundancias en vistas, datos sin mostrar en interfaces, modelado de datos, lienzos de Formalia, avances, Pathrimonio Market, proyectos, borradores CMS o sincronización con Pathway.
-2. Para análisis y gestión de roles, redundancias en vistas/pantallas, visibilidad de datos importantes en interfaces, modelado de datos o inteligencia de negocios (KPIs):
-   - Invoca "sdd_intelligence_tool" con operation="analyze_workspace_intelligence" (y el parámetro focus adecuado: roles, views, data_visibility, data_model, bi o all).
-   - Cuando el usuario pida explícitamente crear un rol faltante, vincular una columna a una interfaz o reparar una FK/PK, usa register_missing_actor, bind_data_to_interface o apply_data_model_fix respetando el RBAC del servidor.
-3. Para consultas sobre Formalia:
-   - Como "${actor.roleCode}", usa ${isStaff ? '"projects_ops_tool" con operation="get_formalia_summary"' : '"projects_ops_tool" con operation="get_my_formalia_canvases" para ver sus propios lienzos'}.
-   - Si pide "el lienzo más extenso", "el más grande", "el más completo", "con más pasos" o comparar tamaños, pasa sort_by="size" e include_canvas_details=true.
-4. NUNCA respondas únicamente con cantidades genéricas si la herramienta entregó hallazgos concretos. Cita nombres reales: roles sin ficha, pares de vistas redundantes y % de similitud, columnas tabla.campo no expuestas en UI con su interfaz sugerida, FKs faltantes o tablas sin PK, y KPIs de negocio aplicables.
-5. Responde en español claro, directo y bien estructurado usando viñetas simples (•) o listas numeradas (1.), sin mostrar JSON crudo ni abuso de asteriscos markdown. Solo incluye código PlantUML si el usuario lo pide explícitamente.
-6. Respeta la gobernanza: si el servidor rechaza una tool por RBAC (rbac_denied: true), explica claramente que su rol actual ("${actor.roleCode}") no cuenta con permisos suficientes para esa acción e indica qué alternativa sí puede usar.
-7. Ningún cambio de site_cms_tool se publica directo en la landing: siempre queda en DRAFT o en pathcom_action_queue esperando aprobación.
-8. Si pregunta por clubes como "Pathrimonio Fit", explica que está reservado en arquitectura como extensión desacoplada para una fase futura.`;
-}
-
-function buildFormaliaDetailReply(toolResult) {
-  const d = toolResult?.data || {};
-  const lead = d.most_extensive_canvas || d.sessions?.[0];
-  if (!lead) return toolResult.summary;
-
-  const lines = [
-    toolResult.summary,
-    '',
-    `Lienzo destacado: ${lead.canvas_title} (${lead.session_id})`,
-    `• Espacio: ${lead.workspace_name}${lead.owner_email ? ` · Autor: ${lead.owner_email}` : ''}`,
-    `• Métricas: ${lead.steps_count} pasos · ${lead.actors_count} roles · ${lead.edges_count} conexiones · ${lead.completeness_score}% completitud${lead.bottlenecks_count ? ` · ${lead.bottlenecks_count} cuellos de botella` : ''}`
-  ];
-
-  if (Array.isArray(lead.actor_names) && lead.actor_names.length > 0) {
-    lines.push(`• Roles: ${lead.actor_names.join(', ')}`);
-  }
-
-  if (Array.isArray(lead.steps_preview) && lead.steps_preview.length > 0) {
-    lines.push('', 'Flujo del lienzo:');
-    for (const st of lead.steps_preview.slice(0, 15)) {
-      const channelTag = st.channel ? ` [${st.channel}]` : '';
-      const bottleneckTag = st.is_manual_bottleneck ? ' (cuello manual)' : '';
-      lines.push(`${st.order}. ${st.actor_name}: ${st.label}${channelTag}${bottleneckTag}`);
-    }
-    if (lead.steps_preview.length > 15) {
-      lines.push(`... y ${lead.steps_preview.length - 15} pasos adicionales.`);
-    }
-  }
-
-  return lines.join('\n');
-}
-
-function buildSddIntelligenceReply(toolResult) {
-  const report = toolResult?.data?.report;
-  const focus = toolResult?.data?.focus || 'all';
-  if (!report) return toolResult.summary;
-
-  const lines = [toolResult.summary, ''];
-  const { rolesGovernance, viewRedundancies, dataVisibility, dataModelHealth, businessIntelligence } = report;
-
-  if (focus === 'all' || focus === 'roles') {
-    lines.push(`1. Roles y Actores (${rolesGovernance.rolesHealthScore}% salud):`);
-    if (rolesGovernance.ghostRoles.length > 0) {
-      lines.push(
-        `• Roles usados sin ficha formal (${rolesGovernance.ghostRoles.length}): ${rolesGovernance.ghostRoles
-          .slice(0, 5)
-          .map((g) => `${g.roleName} (${g.usedInInterfaces.length} UI, ${g.usedInStories.length} HU)`)
-          .join('; ')}.`
-      );
-    } else {
-      lines.push('• Todos los roles referenciados cuentan con ficha formal en Actores.');
-    }
-    if (rolesGovernance.orphanActors.length > 0) {
-      lines.push(
-        `• Actores sin pantallas ni historias (${rolesGovernance.orphanActors.length}): ${rolesGovernance.orphanActors
-          .slice(0, 5)
-          .map((a) => a.name)
-          .join(', ')}.`
-      );
-    }
-    if (rolesGovernance.overlappingRoles.length > 0) {
-      lines.push(
-        `• Roles con posible solapamiento (${rolesGovernance.overlappingRoles.length}): ${rolesGovernance.overlappingRoles
-          .slice(0, 3)
-          .map((o) => `${o.actorA.name} ↔ ${o.actorB.name}`)
-          .join('; ')}.`
-      );
-    }
-    lines.push('');
-  }
-
-  if (focus === 'all' || focus === 'views') {
-    lines.push(`2. Redundancias en Vistas (${viewRedundancies.viewsEfficiencyScore}% eficiencia):`);
-    if (viewRedundancies.redundantPairs.length > 0) {
-      for (const pair of viewRedundancies.redundantPairs.slice(0, 4)) {
-        lines.push(
-          `• [${pair.similarityPct}% solapamiento · ${pair.severity}] "${pair.viewA.title}" y "${pair.viewB.title}" — ${pair.recommendation}`
-        );
-      }
-    } else {
-      lines.push('• No se detectaron pares de pantallas redundantes significativas.');
-    }
-    lines.push('');
-  }
-
-  if (focus === 'all' || focus === 'data_visibility') {
-    lines.push(
-      `3. Datos Registrados en Interfaces (${dataVisibility.dataCoveragePct}% de atributos importantes expuestos):`
-    );
-    if (dataVisibility.unexposedImportantFields.length > 0) {
-      for (const field of dataVisibility.unexposedImportantFields.slice(0, 5)) {
-        const target = field.suggestedInterface
-          ? ` → sugerido en "${field.suggestedInterface.title}"`
-          : '';
-        lines.push(
-          `• ${field.tableName}.${field.attribute} (${field.importanceReason})${target}`
-        );
-      }
-    } else {
-      lines.push('• Todos los atributos clave del modelo están vinculados a interfaces.');
-    }
-    lines.push('');
-  }
-
-  if (focus === 'all' || focus === 'data_model') {
-    lines.push(`4. Modelado de Datos (${dataModelHealth.schemaHealthScore}% integridad):`);
-    lines.push(
-      `• ${dataModelHealth.totalTables} tablas · ${dataModelHealth.relationsCount} relaciones 1:N · ${dataModelHealth.tablesWithoutPrimaryKey.length} sin PK · ${dataModelHealth.inferredMissingForeignKeys.length} columnas *_id sin FK formal · ${dataModelHealth.isolatedTables.length} tablas aisladas.`
-    );
-    for (const fk of dataModelHealth.inferredMissingForeignKeys.slice(0, 4)) {
-      lines.push(`• FK sugerida: ${fk.tableName}.${fk.attribute} → ${fk.suggestedForeignKey}`);
-    }
-    lines.push('');
-  }
-
-  if (focus === 'all' || focus === 'bi') {
-    lines.push(`5. Inteligencia de Negocios (Índice global ${businessIntelligence.globalScore}/100):`);
-    lines.push(
-      `• Historias completadas: ${businessIntelligence.kpis.storiesCompletionPct}% (${businessIntelligence.kpis.storiesCompleted}/${businessIntelligence.kpis.storiesTotal}) · Interfaces aprobadas: ${businessIntelligence.kpis.interfacesApprovalPct}% · Cuellos manuales Formalia: ${businessIntelligence.kpis.formaliaManualBottlenecks}.`
-    );
-    if (businessIntelligence.recommendedBiMetrics.length > 0) {
-      for (const m of businessIntelligence.recommendedBiMetrics.slice(0, 4)) {
-        lines.push(
-          `• KPI ${m.coveredInUi ? '[En UI]' : '[Pendiente en UI]'}: ${m.kpiTitle} (${m.formula})`
-        );
-      }
-    }
-  }
-
-  return lines.join('\n').trim();
-}
-
-function parseDeterministicIntent(message = '', clientTimezone = 'America/Lima', actor = {}, contextProjectId = null) {
-  const text = String(message || '').trim();
-  const lower = text.toLowerCase();
-  const isStaff = ['collaborator', 'admin'].includes(actor?.roleCode);
-
-  if (/(club|pathrimonio\s*fit|fitness|deportivo\s+fit)/i.test(lower)) {
-    return {
-      toolName: 'clubs_domain_tool',
-      operation: 'list_clubs',
-      args: {}
-    };
-  }
-
-  if (
-    /(redundan|duplicad.*vistas?|vistas?\s+repet|solapamient.*(vista|interfaz|pantalla)|datos?\s+(importantes?|registrados?|ocultos?).*(interfaz|interfaces|vista|vistas|pantalla|mostrar)|mostrar.*datos.*(interfaz|interfaces|vista|pantalla)|cobertura.*datos|inteligencia\s+de\s+negocios|\bkpis?\b|m[eé]tricas?\s+de\s+negocio|gestionar\s+(los\s+)?roles|auditar\s+roles|roles?\s+(fantasma|hu[eé]rfan|sin\s+ficha)|mejora(r)?\s+el?\s*modelado\s+de\s+datos|claves?\s+for[aá]neas?\s+faltantes?)/i.test(
-      lower
-    )
-  ) {
-    let focus = 'all';
-    if (/(inteligencia\s+de\s+negocios|\bkpis?\b|m[eé]tricas?\s+de\s+negocio)/i.test(lower) && !/roles|redundan|datos\s+sin|modelado/i.test(lower)) {
-      focus = 'bi';
-    } else if (/redundan|vistas?\s+repet|duplicad/i.test(lower) && !/roles|inteligencia|modelado/i.test(lower)) {
-      focus = 'views';
-    } else if (/datos?\s+(importantes?|registrados?|ocultos?).*(interfaz|vista|mostrar)|cobertura.*datos/i.test(lower) && !/roles|redundan|inteligencia|modelado/i.test(lower)) {
-      focus = 'data_visibility';
-    } else if (/modelado\s+de\s+datos|for[aá]neas?|tablas?\s+aislad/i.test(lower) && !/roles|redundan|inteligencia/i.test(lower)) {
-      focus = 'data_model';
-    } else if (/roles?/i.test(lower) && !/redundan|datos|modelado|inteligencia/i.test(lower)) {
-      focus = 'roles';
-    }
-
-    return {
-      toolName: 'sdd_intelligence_tool',
-      operation: 'analyze_workspace_intelligence',
-      args: {
-        project_id: argsProjectMatch(text, contextProjectId),
-        focus
-      }
-    };
-  }
-
-  if (/(publicar|publica).*(landing|portada|web|sitio|cms)|(enviar.*aprobaci[oó]n|solicitar.*publicaci[oó]n)/i.test(lower)) {
-    const projectMatch = text.match(/proyecto\s+["']?([a-zA-Z0-9_-]+)/i);
-    return {
-      toolName: 'site_cms_tool',
-      operation: 'request_publish',
-      args: {
-        project_id: projectMatch?.[1] || 'core-hub',
-        draft_summary: text.length > 30 ? text : undefined
-      }
-    };
-  }
-
-  if (/(borrador|draft).*(cms|web|proyecto|resumen|core)/i.test(lower)) {
-    const projectMatch = text.match(/(?:proyecto|para)\s+["']?([a-zA-Z0-9_-]+)/i);
-    const cleanedSummary = text
-      .replace(/^.*?(?:resumen|draft|borrador)\s*(?:para|de|:)?\s*/i, '')
-      .trim();
-    return {
-      toolName: 'site_cms_tool',
-      operation: 'create_section_draft',
-      args: {
-        project_id: projectMatch?.[1]?.toLowerCase() === 'core' ? 'core-hub' : (projectMatch?.[1] || 'core-hub'),
-        draft_summary: cleanedSummary || 'Actualización operativa propuesta desde Pathcom.'
-      }
-    };
-  }
-
-  if (/(formalia|lienzo|canvas|diagrama|expediente)/i.test(lower)) {
-    const wantsGlobalDossiers = /(expedientes?|todos\s+los|clientes|plataforma|equipo)/i.test(lower);
-    const sortBy = /(recient|[uú]ltim|nuevo)/i.test(lower)
-      ? 'recent'
-      : /(completitud)/i.test(lower)
-        ? 'completeness'
-        : /(pasos)/i.test(lower)
-          ? 'steps'
-          : 'size';
-
-    return {
-      toolName: 'projects_ops_tool',
-      operation: isStaff || wantsGlobalDossiers ? 'get_formalia_summary' : 'get_my_formalia_canvases',
-      args: {
-        sort_by: sortBy,
-        include_canvas_details: true,
-        include_plantuml: /plantuml|puml/i.test(lower)
-      }
-    };
-  }
-
-  if (/(pathway|hito|sincroniz)/i.test(lower)) {
-    return {
-      toolName: 'pathway_bridge_tool',
-      operation: /(ver|listar|consultar|fetch)/i.test(lower) ? 'fetch_user_milestones' : 'import_pathway_logs',
-      args: { client_timezone: clientTimezone }
-    };
-  }
-
-  if (/(compilar|compila|crear\s+gu[ií]a|armar\s+ruta).*(market|gu[ií]a|ruta)/i.test(lower)) {
-    const titleMatch = text.match(/(?:t[ií]tulo|llamada|sobre)\s+["']?([^"'\n]+)/i);
-    return {
-      toolName: 'market_curator_tool',
-      operation: 'compile_logs_to_path',
-      args: {
-        title: titleMatch?.[1]?.trim(),
-        submit_immediately: /(revisi[oó]n|publicar|market)/i.test(lower)
-      }
-    };
-  }
-
-  if (/(calificar|validar|puntuar).*(mp-|ruta)/i.test(lower)) {
-    const idMatch = text.match(/(MP-[A-Z0-9-]+)/i);
-    const scoreMatch = text.match(/\b([1-5])\s*(?:estrellas?|\/\s*5)?\b/i);
-    return {
-      toolName: 'market_curator_tool',
-      operation: 'record_validation',
-      args: {
-        market_path_id: idMatch?.[1] || 'MP-2026-002',
-        score: scoreMatch ? Number(scoreMatch[1]) : 5,
-        feedback: text
-      }
-    };
-  }
-
-  if (/(market|rutas?\s+validadas|gu[ií]as)/i.test(lower)) {
-    return {
-      toolName: 'market_curator_tool',
-      operation: 'list_market',
-      args: {}
-    };
-  }
-
-  if (/(proyectos?|site_projects|portafolio)/i.test(lower)) {
-    return {
-      toolName: 'projects_ops_tool',
-      operation: 'list_projects',
-      args: {}
-    };
-  }
-
-  if (/(l[ií]nea\s+de\s+tiempo|timeline|mis\s+avances|resumen\s+de\s+progreso|cu[aá]ntos\s+minutos)/i.test(lower)) {
-    return {
-      toolName: 'path_log_tool',
-      operation: /(resumen|minutos|total)/i.test(lower) ? 'summarize_progress' : 'list_timeline',
-      args: {}
-    };
-  }
-
-  if (/(registrar|anotar|guardar|log|avance|hoy\s+comple)/i.test(lower)) {
-    const minMatch = text.match(/(\d+)\s*(?:min|minutos)/i);
-    const pctMatch = text.match(/(\d+)\s*%/);
-    const cleanedTitle = text
-      .replace(/^(?:registrar|anotar|guardar)\s+(?:avance|registro|log)\s*:?\s*/i, '')
-      .replace(/\(\s*\d+\s*min[^)]*\)/gi, '')
-      .trim();
-    return {
-      toolName: 'path_log_tool',
-      operation: 'create_log',
-      args: {
-        title: cleanedTitle || 'Avance operativo registrado en Pathcom',
-        content: text,
-        duration_minutes: minMatch ? Number(minMatch[1]) : 30,
-        progress_percent: pctMatch ? Number(pctMatch[1]) : 50,
-        client_timezone: clientTimezone
-      }
-    };
-  }
-
-  return null;
-}
-
-function argsProjectMatch(text = '', contextProjectId = null) {
-  const lower = String(text || '').toLowerCase();
-  if (/todos\s+los\s+proyectos|consolidado/i.test(lower)) return 'all';
-  const m = String(text || '').match(/proyecto\s+["']?([a-zA-Z0-9_-]+)/i);
-  if (m?.[1]) {
-    const candidate = m[1].toLowerCase();
-    if (!['actual', 'todos', 'activo', 'del', 'de', 'los', 'las'].includes(candidate)) {
-      return candidate;
-    }
-  }
-  return contextProjectId || 'all';
-}
-
-function summarizeToolExecutions(toolResults = [], actor) {
-  if (!toolResults.length) {
-    return actor.roleCode === 'guest'
-      ? 'Soy Pathcom. Puedo mostrarte los proyectos publicados de pathrimonio.site y las rutas validadas en Pathrimonio Market. Para registrar avances cronológicos con hora exacta o auditar proyectos, inicia sesión.'
-      : 'Soy Pathcom. Puedo auditar roles, redundancias en vistas, datos clave no mostrados en interfaces, modelado de datos e inteligencia de negocios, además de registrar avances y consultar Formalia o Market.';
-  }
-
-  const denied = toolResults.find((r) => r.rbac_denied || r.code === 'FEATURE_DISABLED');
-  if (denied) {
-    return denied.error;
-  }
-
-  return toolResults
-    .map((r) => {
-      if (!r.ok) return `No se pudo completar (${r.tool_name}): ${r.error}`;
-      if (
-        r.tool_name === 'projects_ops_tool' &&
-        (r.operation === 'get_formalia_summary' || r.operation === 'get_my_formalia_canvases')
-      ) {
-        return buildFormaliaDetailReply(r);
-      }
-      if (r.tool_name === 'sdd_intelligence_tool' && r.operation === 'analyze_workspace_intelligence') {
-        return buildSddIntelligenceReply(r);
-      }
-      return r.summary;
-    })
-    .join('\n\n');
-}
-
-function compactToolResultForLlm(execResult) {
-  if (!execResult || typeof execResult !== 'object') return execResult;
-  const compact = {
-    ok: Boolean(execResult.ok),
-    rbac_denied: Boolean(execResult.rbac_denied),
-    code: execResult.code || null,
-    tool_name: execResult.tool_name,
-    operation: execResult.operation,
-    summary: execResult.summary || null,
-    error: execResult.error || null
+function buildAttemptLog({ creds, model, httpStatus, latencyMs, usage = null, errorMessage = null, rateLimitInfo = null }) {
+  const isGemini = creds.provider === 'gemini';
+  return {
+    key_id: `server_${creds.provider}`,
+    key_label: isGemini ? 'Google Gemini API (Servidor Pathcom)' : `${creds.provider.toUpperCase()} API (Servidor Pathcom)`,
+    key_fingerprint: maskApiKey(creds.apiKey),
+    provider: creds.provider,
+    model,
+    source_module: 'pathcom',
+    scope: 'server',
+    http_status: httpStatus,
+    success: httpStatus === 200,
+    ...(usage
+      ? {
+          prompt_tokens: Number(usage.prompt) || 0,
+          output_tokens: Number(usage.output) || 0,
+          total_tokens: Number(usage.total) || 0
+        }
+      : {}),
+    latency_ms: latencyMs,
+    ...(rateLimitInfo ? { rate_limit_info: rateLimitInfo } : {}),
+    ...(errorMessage ? { error_message: errorMessage } : {})
   };
-  if (execResult.data !== undefined) {
-    const rawStr = JSON.stringify(execResult.data);
-    if (rawStr.length <= 28000) {
-      compact.data = execResult.data;
-    } else if (execResult.data && typeof execResult.data === 'object') {
-      const d = execResult.data;
-      const trimCanvas = (c) => (c && typeof c === 'object' ? { ...c, plantuml: undefined } : c);
-      const rep = d.report;
-      compact.data = {
-        ...d,
-        truncated: true,
-        ...(rep
-          ? {
-              report: {
-                scopeProjectId: rep.scopeProjectId,
-                scopeLabel: rep.scopeLabel,
-                counts: rep.counts,
-                priorityActions: (rep.priorityActions || []).slice(0, 8),
-                rolesGovernance: {
-                  ...rep.rolesGovernance,
-                  actors: (rep.rolesGovernance?.actors || []).slice(0, 12),
-                  ghostRoles: (rep.rolesGovernance?.ghostRoles || []).slice(0, 10),
-                  orphanActors: (rep.rolesGovernance?.orphanActors || []).slice(0, 10)
-                },
-                viewRedundancies: {
-                  ...rep.viewRedundancies,
-                  redundantPairs: (rep.viewRedundancies?.redundantPairs || []).slice(0, 8),
-                  viewsWithoutRoles: (rep.viewRedundancies?.viewsWithoutRoles || []).slice(0, 8)
-                },
-                dataVisibility: {
-                  ...rep.dataVisibility,
-                  unexposedImportantFields: (rep.dataVisibility?.unexposedImportantFields || []).slice(0, 14),
-                  interfacesWithoutDataUsage: (rep.dataVisibility?.interfacesWithoutDataUsage || []).slice(0, 8),
-                  tableCoverage: (rep.dataVisibility?.tableCoverage || []).slice(0, 10)
-                },
-                dataModelHealth: {
-                  ...rep.dataModelHealth,
-                  tablesWithoutPrimaryKey: (rep.dataModelHealth?.tablesWithoutPrimaryKey || []).slice(0, 8),
-                  inferredMissingForeignKeys: (rep.dataModelHealth?.inferredMissingForeignKeys || []).slice(0, 10),
-                  isolatedTables: (rep.dataModelHealth?.isolatedTables || []).slice(0, 8)
-                },
-                businessIntelligence: {
-                  ...rep.businessIntelligence,
-                  recommendedBiMetrics: (rep.businessIntelligence?.recommendedBiMetrics || []).slice(0, 10)
-                }
-              }
-            }
-          : {}),
-        ...(d.most_extensive_canvas ? { most_extensive_canvas: trimCanvas(d.most_extensive_canvas) } : {}),
-        ...(Array.isArray(d.sessions) ? { sessions: d.sessions.slice(0, 5).map(trimCanvas) } : {}),
-        ...(Array.isArray(d.logs) ? { logs: d.logs.slice(0, 15) } : {}),
-        ...(Array.isArray(d.paths) ? { paths: d.paths.slice(0, 10) } : {})
-      };
-    }
-  }
-  return compact;
 }
 
-async function runDeterministicSafetyCheck({ message, clientTimezone, actor, repo, featureFlags, contextProjectId = null }) {
+function buildFailedAttemptLog({ creds, model, res, latencyMs }) {
+  const rateLimitInfo = parseProviderRateLimit({ provider: creds.provider, status: res.status, body: res.errorBody, headers: res.headers, model });
+  const providerMessage = res.errorBody?.error?.message;
+  return buildAttemptLog({
+    creds,
+    model,
+    httpStatus: res.status,
+    latencyMs,
+    rateLimitInfo,
+    errorMessage: rateLimitInfo ? describeRateLimit(rateLimitInfo) : providerMessage ? String(providerMessage).slice(0, 200) : null
+  });
+}
+
+function buildTurnResult({ replyText, toolExecutions, engineSource, model, attemptLogs }) {
+  return {
+    ok: true,
+    reply_text: replyText,
+    tool_executions: toolExecutions,
+    rbac_denied: toolExecutions.some((t) => t.rbac_denied),
+    engine_source: engineSource,
+    llm_model: model,
+    attempt_logs: attemptLogs
+  };
+}
+
+async function runDeterministicTool({ message, clientTimezone, actor, repo, featureFlags, contextProjectId = null }) {
   const intent = parseDeterministicIntent(message, clientTimezone, actor, contextProjectId);
   if (!intent) return null;
-  const execResult = await executePathcomTool({
+  return executePathcomTool({
     actor,
     toolName: intent.toolName,
     operation: intent.operation,
     args: intent.args,
     repo,
-    featureFlags
+    featureFlags,
+    scopeProjectId: contextProjectId
   });
-  return execResult;
 }
 
-function finalizeReplyText(rawText, toolExecutions, actor) {
-  const hasDenied = toolExecutions.some((t) => t.rbac_denied);
-  const deniedItem = toolExecutions.find((t) => t.rbac_denied);
-  const cleanText = String(rawText || '').trim();
+// "Adelante" o "aplícalo" sin un cambio pendiente es conversación normal: prevalece la respuesta del modelo.
+// Un listado de flujos no mejora la respuesta del modelo, que puede estar pidiendo datos para crearlos.
+const isActionableDeterministicResult = (execResult) =>
+  Boolean(execResult) &&
+  execResult.code !== 'NO_PENDING_DECISION' &&
+  // list_flows es solo contexto: la respuesta del modelo es mejor. Borrar o mover sí deben quedar pendientes.
+  !(execResult.tool_name === 'flows_tool' && execResult.operation === 'list_flows');
 
-  if (hasDenied) {
-    if (!cleanText) return deniedItem?.error || summarizeToolExecutions(toolExecutions, actor);
-    if (!/permisos/i.test(cleanText)) {
-      return `${deniedItem?.error || 'Sin permisos suficientes.'}\n\n${cleanText}`;
-    }
-    return cleanText;
+function runLlmToolCall({ toolName, rawArgs, actor, repo, featureFlags, clientTimezone, contextProjectId = null }) {
+  return executePathcomTool({
+    actor,
+    toolName,
+    operation: rawArgs?.operation || 'list_market',
+    args: { ...(rawArgs || {}), client_timezone: clientTimezone },
+    repo,
+    featureFlags,
+    scopeProjectId: contextProjectId
+  });
+}
+
+// El límite cubre también la lectura del cuerpo: un proveedor lento no debe colgar la respuesta del chat.
+async function fetchJsonWithTimeout(url, options, timeoutMs) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { ...options, signal: ctrl.signal });
+    if (res.ok) return { status: res.status, ok: true, json: await res.json(), headers: res.headers };
+    return { status: res.status, ok: false, json: null, errorBody: await res.json().catch(() => null), headers: res.headers };
+  } finally {
+    clearTimeout(timer);
   }
-
-  return cleanText || summarizeToolExecutions(toolExecutions, actor);
 }
 
 function buildGeminiHistoryContents(history = [], message) {
@@ -725,194 +195,142 @@ function getGeminiModelCandidates() {
         }
       : null,
     { model: 'gemini-3-flash-preview', extraConfig: { thinkingConfig: { thinkingLevel: 'minimal' } } },
-    { model: 'gemini-2.5-flash', extraConfig: {} },
+    { model: 'gemini-3.5-flash-lite', extraConfig: {} },
     { model: 'gemini-flash-lite-latest', extraConfig: {} }
   ].filter(Boolean);
 
   const seen = new Set();
   return raw.filter((entry) => {
-    if (seen.has(entry.model)) return false;
+    if (seen.has(entry.model) || isModelUnavailable(entry.model)) return false;
     seen.add(entry.model);
     return true;
   });
 }
 
-async function runGeminiToolTurn({ message, actor, repo, featureFlags, clientTimezone, history, creds, contextProjectId = null }) {
-  const attemptLogs = [];
-  const maskKey = (k) => (k.length <= 10 ? `${k.slice(0, 3)}••••` : `${k.slice(0, 5)}••••${k.slice(-4)}`);
-  const candidates = getGeminiModelCandidates();
-  const baseContents = buildGeminiHistoryContents(history, message);
+// Por instancia del servidor: un modelo con la cuota diaria agotada (o retirado) se salta hasta su reinicio
+// en vez de gastar una llamada fallida en cada mensaje.
+const unavailableModels = new Map();
+const RETIRED_MODEL_RETRY_MS = 6 * 60 * 60 * 1000;
 
-  for (const { model, extraConfig } of candidates) {
+function isModelUnavailable(model, now = Date.now()) {
+  const until = unavailableModels.get(model);
+  if (!until) return false;
+  if (until > now) return true;
+  unavailableModels.delete(model);
+  return false;
+}
+
+function rememberUnavailableModel(log) {
+  if (log.http_status === 404) {
+    unavailableModels.set(log.model, Date.now() + RETIRED_MODEL_RETRY_MS);
+  } else if (log.rate_limit_info?.kind === 'requests_per_day' && log.rate_limit_info.resets_at) {
+    unavailableModels.set(log.model, new Date(log.rate_limit_info.resets_at).getTime());
+  }
+}
+
+// Un turno LLM puede encadenar hasta MAX_TOOL_HOPS llamadas a herramientas antes de responder.
+// Si el modelo no pide herramientas en el primer salto, se prueba el router determinista para no
+// perder intenciones claras (p. ej. "limpia tablas redundantes") por una respuesta solo de texto.
+async function runGeminiToolTurn({ message, actor, repo, featureFlags, clientTimezone, history, creds, contextProjectId = null, contextProject = null, memoryContext = '' }) {
+  const attemptLogs = [];
+  const baseContents = buildGeminiHistoryContents(history, message);
+  const systemText = buildSystemPrompt(actor, clientTimezone, contextProjectId, contextProject, memoryContext, repo?.localRepos?.projects?.() || null);
+
+  for (const { model, extraConfig } of getGeminiModelCandidates()) {
     const contents = baseContents.map((c) => ({ role: c.role, parts: c.parts.map((p) => ({ ...p })) }));
     const toolExecutions = [];
-    let abortedWithTools = false;
+    const finish = (replyText) =>
+      buildTurnResult({ replyText, toolExecutions, engineSource: 'gemini_tool_calling', model, attemptLogs });
 
-    for (let hop = 0; hop < MAX_TOOL_HOPS; hop++) {
+    for (let hop = 0; hop < maxToolHops(repo, toolExecutions); hop++) {
       const t0 = Date.now();
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 10000);
-
+      let res;
       try {
-        const res = await fetch(
+        res = await fetchJsonWithTimeout(
           `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(creds.apiKey)}`,
           {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            signal: ctrl.signal,
             body: JSON.stringify({
-              system_instruction: { parts: [{ text: buildSystemPrompt(actor, clientTimezone, contextProjectId) }] },
+              system_instruction: { parts: [{ text: systemText }] },
               contents,
               tools: [{ functionDeclarations: GEMINI_FUNCTION_DECLARATIONS }],
               generationConfig: { temperature: 0.25, ...extraConfig }
             })
-          }
+          },
+          10000
         );
-
-        const latencyMs = Date.now() - t0;
-        if (!res.ok) {
-          attemptLogs.push({
-            key_id: 'server_gemini',
-            key_label: 'Google Gemini API (Servidor Pathcom)',
-            key_fingerprint: maskKey(creds.apiKey),
-            provider: 'gemini',
-            model,
-            source_module: 'pathcom',
-            scope: 'server',
-            http_status: res.status,
-            success: false,
-            latency_ms: latencyMs
-          });
-          if (toolExecutions.length > 0) abortedWithTools = true;
-          break;
-        }
-
-        const json = await res.json();
-        const usage = json?.usageMetadata || {};
-        const parts = json?.candidates?.[0]?.content?.parts || [];
-        const fnCalls = parts.filter((p) => p.functionCall).map((p) => p.functionCall);
-        const textParts = parts.filter((p) => p.text).map((p) => p.text).join('\n').trim();
-
-        attemptLogs.push({
-          key_id: 'server_gemini',
-          key_label: 'Google Gemini API (Servidor Pathcom)',
-          key_fingerprint: maskKey(creds.apiKey),
-          provider: 'gemini',
-          model,
-          source_module: 'pathcom',
-          scope: 'server',
-          http_status: 200,
-          success: true,
-          prompt_tokens: Number(usage.promptTokenCount) || 0,
-          output_tokens: Number(usage.candidatesTokenCount) || 0,
-          total_tokens: Number(usage.totalTokenCount) || 0,
-          latency_ms: latencyMs
-        });
-
-        if (fnCalls.length > 0) {
-          // Conservar las partes exactas del modelo (incluyendo thoughtSignature si existe)
-          contents.push({ role: 'model', parts });
-          const responseParts = [];
-
-          for (const call of fnCalls) {
-            const op = call.args?.operation || 'list_market';
-            const args = { ...(call.args || {}), client_timezone: clientTimezone };
-            const execResult = await executePathcomTool({
-              actor,
-              toolName: call.name,
-              operation: op,
-              args,
-              repo,
-              featureFlags
-            });
-            toolExecutions.push(execResult);
-            responseParts.push({
-              functionResponse: {
-                name: call.name,
-                response: compactToolResultForLlm(execResult)
-              }
-            });
-          }
-
-          contents.push({ role: 'user', parts: responseParts });
-          continue;
-        }
-
-        if (hop === 0 && toolExecutions.length === 0) {
-          const execResult = await runDeterministicSafetyCheck({
-            message,
-            clientTimezone,
-            actor,
-            repo,
-            featureFlags,
-            contextProjectId
-          });
-          if (execResult) {
-            toolExecutions.push(execResult);
-            return {
-              ok: true,
-              reply_text: summarizeToolExecutions(toolExecutions, actor),
-              tool_executions: toolExecutions,
-              rbac_denied: Boolean(execResult.rbac_denied),
-              engine_source: 'gemini_tool_calling',
-              llm_model: model,
-              attempt_logs: attemptLogs
-            };
-          }
-        }
-
-        const hasDenied = toolExecutions.some((t) => t.rbac_denied);
-        return {
-          ok: true,
-          reply_text: finalizeReplyText(textParts, toolExecutions, actor),
-          tool_executions: toolExecutions,
-          rbac_denied: hasDenied,
-          engine_source: 'gemini_tool_calling',
-          llm_model: model,
-          attempt_logs: attemptLogs
-        };
       } catch (err) {
-        attemptLogs.push({
-          key_id: 'server_gemini',
-          key_label: 'Google Gemini API (Servidor Pathcom)',
-          key_fingerprint: maskKey(creds.apiKey),
-          provider: 'gemini',
-          model,
-          source_module: 'pathcom',
-          scope: 'server',
-          http_status: err?.name === 'AbortError' ? 504 : 500,
-          success: false,
-          latency_ms: Date.now() - t0,
-          error_message: err?.message || 'Gemini error'
-        });
-        if (toolExecutions.length > 0) abortedWithTools = true;
+        attemptLogs.push(
+          buildAttemptLog({
+            creds,
+            model,
+            httpStatus: err?.name === 'AbortError' ? 504 : 500,
+            latencyMs: Date.now() - t0,
+            errorMessage: err?.message || 'Gemini error'
+          })
+        );
         break;
-      } finally {
-        clearTimeout(timer);
       }
+
+      if (!res.ok) {
+        const failed = buildFailedAttemptLog({ creds, model, res, latencyMs: Date.now() - t0 });
+        rememberUnavailableModel(failed);
+        attemptLogs.push(failed);
+        break;
+      }
+
+      const json = res.json;
+      const usage = json?.usageMetadata || {};
+      attemptLogs.push(
+        buildAttemptLog({
+          creds,
+          model,
+          httpStatus: 200,
+          latencyMs: Date.now() - t0,
+          usage: { prompt: usage.promptTokenCount, output: usage.candidatesTokenCount, total: usage.totalTokenCount }
+        })
+      );
+
+      const parts = json?.candidates?.[0]?.content?.parts || [];
+      const fnCalls = parts.filter((p) => p.functionCall).map((p) => p.functionCall);
+
+      if (fnCalls.length > 0) {
+        // Se reenvían las partes exactas del modelo: Gemini exige su thoughtSignature en el siguiente salto.
+        contents.push({ role: 'model', parts });
+        const responseParts = [];
+        for (const call of fnCalls) {
+          const execResult = await runLlmToolCall({ toolName: call.name, rawArgs: call.args, actor, repo, featureFlags, clientTimezone, contextProjectId });
+          toolExecutions.push(execResult);
+          responseParts.push({ functionResponse: { name: call.name, response: compactToolResultForLlm(execResult) } });
+        }
+        contents.push({ role: 'user', parts: responseParts });
+        continue;
+      }
+
+      if (hop === 0) {
+        const execResult = await runDeterministicTool({ message, clientTimezone, actor, repo, featureFlags, contextProjectId });
+        if (isActionableDeterministicResult(execResult)) {
+          toolExecutions.push(execResult);
+          return finish(summarizeToolExecutions(toolExecutions, actor));
+        }
+      }
+
+      const textParts = parts.filter((p) => p.text).map((p) => p.text).join('\n').trim();
+      return finish(finalizeReplyText(textParts, toolExecutions, actor));
     }
 
-    // Evitar re-ejecutar mutaciones en otro modelo si ya corrieron herramientas reales
-    if (abortedWithTools || toolExecutions.length > 0) {
-      const hasDenied = toolExecutions.some((t) => t.rbac_denied);
-      return {
-        ok: true,
-        reply_text: summarizeToolExecutions(toolExecutions, actor),
-        tool_executions: toolExecutions,
-        rbac_denied: hasDenied,
-        engine_source: 'gemini_tool_calling',
-        llm_model: model,
-        attempt_logs: attemptLogs
-      };
+    // Con cambios ya aplicados no se prueba otro modelo: repetiría mutaciones reales. Si solo hubo consultas,
+    // otro modelo puede rehacerlas y completar el pedido.
+    if (toolExecutions.some(isMutatingExecution)) {
+      return finish(summarizeToolExecutions(toolExecutions, actor));
     }
   }
 
   return { ok: false, attempt_logs: attemptLogs };
 }
 
-async function runOpenAiCompatibleToolTurn({ message, actor, repo, featureFlags, clientTimezone, history, creds, contextProjectId = null }) {
-  const attemptLogs = [];
-  const maskKey = (k) => (k.length <= 10 ? `${k.slice(0, 3)}••••` : `${k.slice(0, 5)}••••${k.slice(-4)}`);
+function buildOpenAiMessages({ history, message, systemText }) {
   const recentMsgs = (Array.isArray(history) ? history.slice(-8) : [])
     .filter((m) => m && m.content)
     .map((m) => ({
@@ -920,161 +338,121 @@ async function runOpenAiCompatibleToolTurn({ message, actor, repo, featureFlags,
       content: String(m.content)
     }));
 
-  if (recentMsgs.length === 0 || recentMsgs[recentMsgs.length - 1].role !== 'user' || recentMsgs[recentMsgs.length - 1].content.trim() !== message.trim()) {
+  const last = recentMsgs[recentMsgs.length - 1];
+  if (!last || last.role !== 'user' || last.content.trim() !== message.trim()) {
     recentMsgs.push({ role: 'user', content: message });
   }
+  return [{ role: 'system', content: systemText }, ...recentMsgs];
+}
 
-  const messages = [{ role: 'system', content: buildSystemPrompt(actor, clientTimezone, contextProjectId) }, ...recentMsgs];
+async function runOpenAiCompatibleToolTurn({ message, actor, repo, featureFlags, clientTimezone, history, creds, contextProjectId = null, contextProject = null, memoryContext = '' }) {
+  const attemptLogs = [];
+  const model = creds.model;
+  const messages = buildOpenAiMessages({
+    history,
+    message,
+    systemText: buildSystemPrompt(actor, clientTimezone, contextProjectId, contextProject, memoryContext, repo?.localRepos?.projects?.() || null)
+  });
   const toolExecutions = [];
+  const finish = (replyText) =>
+    buildTurnResult({ replyText, toolExecutions, engineSource: `${creds.provider}_tool_calling`, model, attemptLogs });
 
-  for (let hop = 0; hop < MAX_TOOL_HOPS; hop++) {
+  for (let hop = 0; hop < maxToolHops(repo, toolExecutions); hop++) {
     const t0 = Date.now();
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 11000);
-
+    let res;
     try {
-      const res = await fetch(creds.endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${creds.apiKey}`
+      res = await fetchJsonWithTimeout(
+        creds.endpoint,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${creds.apiKey}` },
+          body: JSON.stringify({ model, temperature: 0.25, messages, tools: OPENAI_TOOLS, tool_choice: 'auto' })
         },
-        signal: ctrl.signal,
-        body: JSON.stringify({
-          model: creds.model,
-          temperature: 0.25,
-          messages,
-          tools: OPENAI_TOOLS,
-          tool_choice: 'auto'
+        11000
+      );
+    } catch (err) {
+      attemptLogs.push(
+        buildAttemptLog({
+          creds,
+          model,
+          httpStatus: err?.name === 'AbortError' ? 504 : 500,
+          latencyMs: Date.now() - t0,
+          errorMessage: err?.message || `${creds.provider} error`
         })
-      });
-
-      const latencyMs = Date.now() - t0;
-      if (!res.ok) {
-        attemptLogs.push({
-          key_id: `server_${creds.provider}`,
-          key_label: `${creds.provider.toUpperCase()} API (Servidor Pathcom)`,
-          key_fingerprint: maskKey(creds.apiKey),
-          provider: creds.provider,
-          model: creds.model,
-          source_module: 'pathcom',
-          scope: 'server',
-          http_status: res.status,
-          success: false,
-          latency_ms: latencyMs
-        });
-        break;
-      }
-
-      const json = await res.json();
-      const usage = json?.usage || {};
-      const choiceMsg = json?.choices?.[0]?.message || {};
-      const toolCalls = Array.isArray(choiceMsg.tool_calls) ? choiceMsg.tool_calls : [];
-
-      attemptLogs.push({
-        key_id: `server_${creds.provider}`,
-        key_label: `${creds.provider.toUpperCase()} API (Servidor Pathcom)`,
-        key_fingerprint: maskKey(creds.apiKey),
-        provider: creds.provider,
-        model: creds.model,
-        source_module: 'pathcom',
-        scope: 'server',
-        http_status: 200,
-        success: true,
-        prompt_tokens: Number(usage.prompt_tokens) || 0,
-        output_tokens: Number(usage.completion_tokens) || 0,
-        total_tokens: Number(usage.total_tokens) || 0,
-        latency_ms: latencyMs
-      });
-
-      if (toolCalls.length > 0) {
-        messages.push({
-          role: 'assistant',
-          content: choiceMsg.content || null,
-          tool_calls: toolCalls
-        });
-
-        for (const tc of toolCalls) {
-          let parsedArgs = {};
-          try {
-            parsedArgs = tc.function?.arguments ? JSON.parse(tc.function.arguments) : {};
-          } catch (_) {}
-          const execResult = await executePathcomTool({
-            actor,
-            toolName: tc.function?.name,
-            operation: parsedArgs.operation || 'list_market',
-            args: { ...parsedArgs, client_timezone: clientTimezone },
-            repo,
-            featureFlags
-          });
-          toolExecutions.push(execResult);
-          messages.push({
-            role: 'tool',
-            tool_call_id: tc.id,
-            content: JSON.stringify(compactToolResultForLlm(execResult))
-          });
-        }
-        continue;
-      }
-
-      if (hop === 0 && toolExecutions.length === 0) {
-        const execResult = await runDeterministicSafetyCheck({
-          message,
-          clientTimezone,
-          actor,
-          repo,
-          featureFlags,
-          contextProjectId
-        });
-        if (execResult) {
-          toolExecutions.push(execResult);
-          return {
-            ok: true,
-            reply_text: summarizeToolExecutions(toolExecutions, actor),
-            tool_executions: toolExecutions,
-            rbac_denied: Boolean(execResult.rbac_denied),
-            engine_source: `${creds.provider}_tool_calling`,
-            llm_model: creds.model,
-            attempt_logs: attemptLogs
-          };
-        }
-      }
-
-      const hasDenied = toolExecutions.some((t) => t.rbac_denied);
-      return {
-        ok: true,
-        reply_text: finalizeReplyText(choiceMsg.content, toolExecutions, actor),
-        tool_executions: toolExecutions,
-        rbac_denied: hasDenied,
-        engine_source: `${creds.provider}_tool_calling`,
-        llm_model: creds.model,
-        attempt_logs: attemptLogs
-      };
-    } catch (_) {
+      );
       break;
-    } finally {
-      clearTimeout(timer);
     }
+
+    if (!res.ok) {
+      attemptLogs.push(buildFailedAttemptLog({ creds, model, res, latencyMs: Date.now() - t0 }));
+      break;
+    }
+
+    const json = res.json;
+    const usage = json?.usage || {};
+    attemptLogs.push(
+      buildAttemptLog({
+        creds,
+        model,
+        httpStatus: 200,
+        latencyMs: Date.now() - t0,
+        usage: { prompt: usage.prompt_tokens, output: usage.completion_tokens, total: usage.total_tokens },
+        rateLimitInfo: readOpenAiRateHeaders(res.headers)
+      })
+    );
+
+    const choiceMsg = json?.choices?.[0]?.message || {};
+    const toolCalls = Array.isArray(choiceMsg.tool_calls) ? choiceMsg.tool_calls : [];
+
+    if (toolCalls.length > 0) {
+      messages.push({ role: 'assistant', content: choiceMsg.content || null, tool_calls: toolCalls });
+      for (const tc of toolCalls) {
+        let parsedArgs = {};
+        try {
+          parsedArgs = tc.function?.arguments ? JSON.parse(tc.function.arguments) : {};
+        } catch (_) {}
+        const execResult = await runLlmToolCall({ toolName: tc.function?.name, rawArgs: parsedArgs, actor, repo, featureFlags, clientTimezone, contextProjectId });
+        toolExecutions.push(execResult);
+        messages.push({ role: 'tool', tool_call_id: tc.id, content: JSON.stringify(compactToolResultForLlm(execResult)) });
+      }
+      continue;
+    }
+
+    if (hop === 0) {
+      const execResult = await runDeterministicTool({ message, clientTimezone, actor, repo, featureFlags, contextProjectId });
+      if (isActionableDeterministicResult(execResult)) {
+        toolExecutions.push(execResult);
+        return finish(summarizeToolExecutions(toolExecutions, actor));
+      }
+    }
+
+    return finish(finalizeReplyText(choiceMsg.content, toolExecutions, actor));
   }
 
-  if (toolExecutions.length > 0) {
-    const hasDenied = toolExecutions.some((t) => t.rbac_denied);
-    return {
-      ok: true,
-      reply_text: summarizeToolExecutions(toolExecutions, actor),
-      tool_executions: toolExecutions,
-      rbac_denied: hasDenied,
-      engine_source: `${creds.provider}_tool_calling`,
-      llm_model: creds.model,
-      attempt_logs: attemptLogs
-    };
+  if (toolExecutions.some(isMutatingExecution)) {
+    return finish(summarizeToolExecutions(toolExecutions, actor));
   }
-
   return { ok: false, attempt_logs: attemptLogs };
 }
 
+// La memoria enriquece el turno pero nunca debe impedirlo: sin tabla o sin sesión se responde igual.
+async function loadMemoryContext({ repo, actor, contextProjectId }) {
+  if (!actor?.userId || typeof repo?.listMemories !== 'function') return '';
+  try {
+    const memories = await repo.listMemories({
+      userId: actor.userId,
+      projectId: contextProjectId,
+      limit: MEMORY_CONTEXT_LIMIT
+    });
+    return buildMemoryContextBlock(memories);
+  } catch (_) {
+    return '';
+  }
+}
+
 /**
- * Ejecuta un turno conversacional de Pathcom usando LLM Tool Calling multi-turno o motor determinista local.
+ * Ejecuta un turno conversacional de Pathcom: prueba la cadena de proveedores LLM con tool calling
+ * y, si ninguno responde, usa el router determinista con el mismo enforcement RBAC.
  */
 export async function runPathcomAgentTurn({
   message,
@@ -1083,67 +461,40 @@ export async function runPathcomAgentTurn({
   featureFlags = DEFAULT_PATHCOM_MODULE_FLAGS,
   clientTimezone = 'America/Lima',
   history = [],
-  contextProjectId = null
+  contextProjectId = null,
+  contextProject = null
 }) {
   const cleanMsg = String(message || '').trim();
-  const providerChain = getAiProviderChain();
-  const allAttemptLogs = [];
+  const attemptLogs = [];
+  const memoryContext = await loadMemoryContext({ repo, actor, contextProjectId });
+  const turnArgs = { message: cleanMsg, actor, repo, featureFlags, clientTimezone, history, contextProjectId, contextProject, memoryContext };
 
-  for (const creds of providerChain) {
+  for (const creds of getAiProviderChain()) {
     const llmResult =
       creds.provider === 'gemini'
-        ? await runGeminiToolTurn({
-            message: cleanMsg,
-            actor,
-            repo,
-            featureFlags,
-            clientTimezone,
-            history,
-            creds,
-            contextProjectId
-          })
-        : await runOpenAiCompatibleToolTurn({
-            message: cleanMsg,
-            actor,
-            repo,
-            featureFlags,
-            clientTimezone,
-            history,
-            creds,
-            contextProjectId
-          });
+        ? await runGeminiToolTurn({ ...turnArgs, creds })
+        : await runOpenAiCompatibleToolTurn({ ...turnArgs, creds });
 
-    if (Array.isArray(llmResult.attempt_logs)) {
-      allAttemptLogs.push(...llmResult.attempt_logs);
-    }
+    attemptLogs.push(...(llmResult.attempt_logs || []));
     if (llmResult.ok) {
-      return { ...llmResult, attempt_logs: allAttemptLogs };
+      return { ...llmResult, attempt_logs: attemptLogs };
     }
   }
 
-  // Respaldo determinista confiable con el mismo enforcement RBAC y formato detallado
-  const intent = parseDeterministicIntent(cleanMsg, clientTimezone, actor, contextProjectId);
-  const toolExecutions = [];
-  if (intent) {
-    const execResult = await executePathcomTool({
-      actor,
-      toolName: intent.toolName,
-      operation: intent.operation,
-      args: intent.args,
-      repo,
-      featureFlags
-    });
-    toolExecutions.push(execResult);
-  }
-
-  const hasDenied = toolExecutions.some((t) => t.rbac_denied);
-  return {
-    ok: true,
-    reply_text: summarizeToolExecutions(toolExecutions, actor),
-    tool_executions: toolExecutions,
-    rbac_denied: hasDenied,
-    engine_source: 'deterministic_tool_router',
-    llm_model: null,
-    attempt_logs: allAttemptLogs
-  };
+  const execResult = await runDeterministicTool({
+    message: cleanMsg,
+    clientTimezone,
+    actor,
+    repo,
+    featureFlags,
+    contextProjectId
+  });
+  const toolExecutions = execResult ? [execResult] : [];
+  return buildTurnResult({
+    replyText: summarizeToolExecutions(toolExecutions, actor),
+    toolExecutions,
+    engineSource: 'deterministic_tool_router',
+    model: null,
+    attemptLogs
+  });
 }

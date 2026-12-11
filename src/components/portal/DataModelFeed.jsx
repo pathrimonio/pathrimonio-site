@@ -12,6 +12,12 @@ import {
   computeSelectedIdsInMarquee,
   normalizeMarqueeRect
 } from '../../utils/dataModelSelection';
+import {
+  classifyDataModelOrigin,
+  countTablesByOrigin,
+  DATA_MODEL_ORIGINS,
+  groupTablesByOrigin
+} from '../../utils/dataModelOrigin';
 
 export default function DataModelFeed({
   tables = [],
@@ -26,6 +32,8 @@ export default function DataModelFeed({
   const [selectedStorage, setSelectedStorage] = useState('Todos');
   const [selectedStatus, setSelectedStatus] = useState('Todos');
   const [selectedModule, setSelectedModule] = useState('Todos');
+  const [selectedOrigin, setSelectedOrigin] = useState('Todos'); // 'Todos' | 'usuario' | 'ia' | 'formalia'
+  const [collapsedOrigins, setCollapsedOrigins] = useState({});
   const [sortBy, setSortBy] = useState('recent'); // 'recent' | 'name' | 'attributes' | 'status'
   const [viewMode, setViewMode] = useState('board'); // 'board' | 'list'
   const [selectedListIds, setSelectedListIds] = useState([]);
@@ -38,13 +46,18 @@ export default function DataModelFeed({
     setSelectedStorage('Todos');
     setSelectedStatus('Todos');
     setSelectedModule('Todos');
+    setSelectedOrigin('Todos');
     setSearchQuery?.('');
   };
 
-  const newlyImportedCount = tables.filter(t => t.isNewlyImported || t.author === 'Importador SQL').length;
+  const originCounts = useMemo(() => countTablesByOrigin(tables), [tables]);
 
   // Filtering
   const filteredTables = tables.filter(table => {
+    // Origin filter
+    const matchOrigin =
+      selectedOrigin === 'Todos' || classifyDataModelOrigin(table).key === selectedOrigin;
+
     // Storage target filter
     const matchStorage = selectedStorage === 'Todos' || table.storageTarget === selectedStorage;
 
@@ -56,7 +69,7 @@ export default function DataModelFeed({
 
     // Search query
     const q = (searchQuery || '').toLowerCase().trim();
-    if (!q) return matchStorage && matchStatus && matchModule;
+    if (!q) return matchOrigin && matchStorage && matchStatus && matchModule;
 
     const matchQ = 
       table.tableName.toLowerCase().includes(q) ||
@@ -70,7 +83,7 @@ export default function DataModelFeed({
         (a.description && a.description.toLowerCase().includes(q))
       ));
 
-    return matchStorage && matchStatus && matchModule && matchQ;
+    return matchOrigin && matchStorage && matchStatus && matchModule && matchQ;
   });
 
   // Sorting
@@ -95,6 +108,34 @@ export default function DataModelFeed({
     () => sortedTables.filter((t) => selectedListIdSet.has(String(t.id))),
     [sortedTables, selectedListIdSet]
   );
+  const originSections = useMemo(() => groupTablesByOrigin(sortedTables), [sortedTables]);
+
+  const handleToggleCollapseOrigin = (originKey) => {
+    setCollapsedOrigins((prev) => ({ ...prev, [originKey]: !prev[originKey] }));
+  };
+
+  const handleSelectSectionTables = (sectionTables) => {
+    const sectionIds = sectionTables.map((t) => String(t.id));
+    setSelectedListIds((prev) => {
+      const prevSet = new Set(prev);
+      const allSelected = sectionIds.every((id) => prevSet.has(id));
+      if (allSelected) {
+        return prev.filter((id) => !sectionIds.includes(id));
+      }
+      return Array.from(new Set([...prev, ...sectionIds]));
+    });
+  };
+
+  const handleDeleteSectionTables = (originLabel, sectionTables) => {
+    if (!onDeleteTable || sectionTables.length === 0) return;
+    const confirmed = window.confirm(
+      `¿Eliminar las ${sectionTables.length} entidades de "${originLabel}"? Esta acción no se puede deshacer.`
+    );
+    if (!confirmed) return;
+    const deletedIds = new Set(sectionTables.map((t) => String(t.id)));
+    sectionTables.forEach((t) => onDeleteTable(t.id));
+    setSelectedListIds((prev) => prev.filter((id) => !deletedIds.has(id)));
+  };
 
   useEffect(() => {
     const handleMouseMove = (ev) => {
@@ -298,13 +339,76 @@ export default function DataModelFeed({
 
       </div>
 
+      {/* ── Seccionado y Categorización por Origen ── */}
+      <div className="bg-surface-container-low border border-outline-variant rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs font-space">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] font-semibold text-on-surface-variant mr-1 flex items-center gap-1">
+            <span className="material-symbols-outlined text-[15px] text-primary">category</span>
+            <span>Origen:</span>
+          </span>
+
+          <button
+            type="button"
+            onClick={() => setSelectedOrigin('Todos')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border text-[11px] transition-colors cursor-pointer ${
+              selectedOrigin === 'Todos'
+                ? 'bg-primary text-on-primary border-primary font-bold shadow-xs'
+                : 'bg-surface-container-highest border-outline-variant text-on-surface-variant hover:text-white'
+            }`}
+          >
+            <span>Todos</span>
+            <span className="font-mono text-[10px] opacity-85">({originCounts.all})</span>
+          </button>
+
+          {['usuario', ...(originCounts.ia > 0 || selectedOrigin === 'ia' ? ['ia'] : []), 'formalia'].map((key) => {
+            const meta = DATA_MODEL_ORIGINS[key];
+            const count = originCounts[key] || 0;
+            const active = selectedOrigin === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setSelectedOrigin(key)}
+                title={meta.description}
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border text-[11px] transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-primary text-on-primary border-primary font-bold shadow-xs'
+                    : 'bg-surface-container-highest border-outline-variant text-on-surface-variant hover:text-white'
+                }`}
+              >
+                <span className={`w-1.5 h-1.5 rounded-full ${active ? 'bg-on-primary' : meta.dotClass}`}></span>
+                <span>{meta.label}</span>
+                <span className="font-mono text-[10px] opacity-85">({count})</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {onDeleteTable && originCounts.formalia > 0 && selectedOrigin === 'formalia' && (
+          <button
+            type="button"
+            onClick={() =>
+              handleDeleteSectionTables(
+                'FORMALIA Studio',
+                sortedTables.filter((t) => classifyDataModelOrigin(t).key === 'formalia')
+              )
+            }
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-300 text-[11px] font-medium cursor-pointer"
+            title="Limpiar entidades conceptuales generadas por FORMALIA Studio sin afectar tablas SQL de usuario"
+          >
+            <span className="material-symbols-outlined text-[14px]">cleaning_services</span>
+            <span>Limpiar conceptuales FORMALIA ({sortedTables.length})</span>
+          </button>
+        )}
+      </div>
+
       {/* ── Table Count, View Toggle & Filter Feedback ── */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-space px-1">
         <span className="text-on-surface-variant">
           Mostrando <strong className="text-white">{sortedTables.length}</strong> de {tables.length} entidades de datos
         </span>
         <div className="flex items-center gap-2 ml-auto">
-          {(selectedStorage !== 'Todos' || selectedStatus !== 'Todos' || selectedModule !== 'Todos' || searchQuery) && (
+          {(selectedOrigin !== 'Todos' || selectedStorage !== 'Todos' || selectedStatus !== 'Todos' || selectedModule !== 'Todos' || searchQuery) && (
             <button
               type="button"
               onClick={handleClearAllFilters}
@@ -408,7 +512,7 @@ export default function DataModelFeed({
             <div
               ref={listContainerRef}
               onMouseDown={handleListMouseDown}
-              className="relative flex flex-col gap-5 select-none"
+              className="relative flex flex-col gap-6 select-none"
             >
               {marqueeVisual && (
                 <div
@@ -421,19 +525,86 @@ export default function DataModelFeed({
                   }}
                 />
               )}
-              {sortedTables.map((table) => (
-                <DataModelCard
-                  key={table.id}
-                  table={table}
-                  isSelected={selectedListIdSet.has(String(table.id))}
-                  onToggleSelect={handleToggleListSelect}
-                  onEdit={onEditTable}
-                  onDuplicate={onDuplicateTable}
-                  onDelete={onDeleteTable}
-                  onQuickStatusChange={onQuickStatusChange}
-                  onOpenDetail={onEditTable}
-                />
-              ))}
+              {originSections.map(({ origin, tables: sectionTables }) => {
+                const isCollapsed = Boolean(collapsedOrigins[origin.key]);
+                return (
+                  <section key={origin.key} className="flex flex-col gap-4">
+                    <div
+                      className={`px-4 py-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 ${origin.sectionClass}`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleToggleCollapseOrigin(origin.key)}
+                        className="flex items-center gap-2.5 text-left cursor-pointer"
+                      >
+                        <span className="material-symbols-outlined text-[18px] text-white/90">
+                          {origin.icon}
+                        </span>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-space text-xs sm:text-sm font-bold text-white">
+                              {origin.label}
+                            </span>
+                            <span className={`px-2 py-0.5 rounded-full border text-[10px] font-mono font-semibold ${origin.badgeClass}`}>
+                              {sectionTables.length} {sectionTables.length === 1 ? 'entidad' : 'entidades'}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-on-surface-variant hidden sm:block">
+                            {origin.description}
+                          </p>
+                        </div>
+                      </button>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleSelectSectionTables(sectionTables)}
+                          className="px-2.5 py-1 rounded-lg bg-surface-container-highest hover:bg-surface-container border border-outline-variant text-[11px] text-white cursor-pointer"
+                        >
+                          Seleccionar sección
+                        </button>
+                        {onDeleteTable && origin.key === 'formalia' && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteSectionTables(origin.label, sectionTables)}
+                            className="px-2.5 py-1 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-[11px] text-red-300 cursor-pointer"
+                          >
+                            Limpiar ({sectionTables.length})
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleToggleCollapseOrigin(origin.key)}
+                          className="p-1 rounded-lg text-on-surface-variant hover:text-white cursor-pointer"
+                          title={isCollapsed ? 'Expandir sección' : 'Colapsar sección'}
+                        >
+                          <span className="material-symbols-outlined text-[18px]">
+                            {isCollapsed ? 'expand_more' : 'expand_less'}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {!isCollapsed && (
+                      <div className="flex flex-col gap-5">
+                        {sectionTables.map((table) => (
+                          <DataModelCard
+                            key={table.id}
+                            table={table}
+                            isSelected={selectedListIdSet.has(String(table.id))}
+                            onToggleSelect={handleToggleListSelect}
+                            onEdit={onEditTable}
+                            onDuplicate={onDuplicateTable}
+                            onDelete={onDeleteTable}
+                            onQuickStatusChange={onQuickStatusChange}
+                            onOpenDetail={onEditTable}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                );
+              })}
             </div>
           </div>
         )
