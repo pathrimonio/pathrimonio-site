@@ -1,12 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { fetchFormaliaArchive, normalizeSessionWorkspace } from '../../../services/formaliaService';
-import { formaliaFlowId, formaliaSessionToFlow, importableFormaliaSessions } from '../../../lib/flows/formaliaImport';
+import { findFormaliaFlowRepresentation, formaliaSessionName, formaliaSessionToFlow, importableFormaliaSessions } from '../../../lib/flows/formaliaImport';
 
 /**
  * Trae a Procesos y Flujos los lienzos que se mapearon en Formalia, para que el proyecto tenga un solo
  * lugar de procesos. Volver a importar un lienzo actualiza su proceso en vez de duplicarlo.
  */
-export default function FormaliaImportPanel({ projectId, currentUser, flows, actors, saveFlow, onImported, onNotify }) {
+export default function FormaliaImportPanel({ projectId, currentUser, flows, actors, saveFlow, onImported, onOpenFlow, onNotify }) {
   const [sessions, setSessions] = useState([]);
   const [expanded, setExpanded] = useState(false);
 
@@ -25,8 +25,12 @@ export default function FormaliaImportPanel({ projectId, currentUser, flows, act
   }, [currentUser?.id, currentUser?.email, currentUser?.role]);
 
   const candidates = useMemo(() => importableFormaliaSessions(sessions, projectId, currentUser), [sessions, projectId, currentUser]);
-  const flowIds = useMemo(() => new Set(flows.map((f) => f.id)), [flows]);
-  const pending = candidates.filter((s) => !flowIds.has(formaliaFlowId(s.session_id)));
+  const representations = useMemo(() => {
+    const map = new Map();
+    candidates.forEach((s) => map.set(s.session_id, findFormaliaFlowRepresentation(s, flows)));
+    return map;
+  }, [candidates, flows]);
+  const pending = candidates.filter((s) => !representations.get(s.session_id));
 
   if (candidates.length === 0) return null;
 
@@ -37,7 +41,7 @@ export default function FormaliaImportPanel({ projectId, currentUser, flows, act
   };
 
   const handleImport = (session) => {
-    const alreadyImported = flowIds.has(formaliaFlowId(session.session_id));
+    const alreadyImported = Boolean(representations.get(session.session_id)?.exact);
     if (alreadyImported && !window.confirm('Se reemplazarán los pasos del proceso con los del lienzo de Formalia. ¿Continuar?')) return;
     const saved = importOne(session, flows);
     if (!saved) return;
@@ -66,7 +70,7 @@ export default function FormaliaImportPanel({ projectId, currentUser, flows, act
           <span className="material-symbols-outlined text-[15px] align-middle mr-1 text-primary">auto_awesome</span>
           {pending.length > 0
             ? `${pending.length} lienzo(s) de Formalia aún no están en Procesos y Flujos.`
-            : `Los ${candidates.length} lienzo(s) de Formalia ya están importados como procesos.`}
+            : `Los ${candidates.length} lienzo(s) de Formalia ya están en Procesos y Flujos.`}
         </span>
         <div className="flex gap-2">
           {pending.length > 0 && (
@@ -87,16 +91,27 @@ export default function FormaliaImportPanel({ projectId, currentUser, flows, act
       {expanded && (
         <ul className="flex flex-col gap-1">
           {candidates.map((s) => {
-            const imported = flowIds.has(formaliaFlowId(s.session_id));
+            const match = representations.get(s.session_id);
+            const imported = Boolean(match?.exact);
+            const represented = Boolean(match);
             return (
               <li key={s.session_id} className="flex items-center justify-between gap-2 px-2 py-1.5 rounded bg-surface-container">
                 <span className="truncate text-white">
-                  {s.canvas_title || s.process_name || s.session_id}
+                  {formaliaSessionName(s) || s.session_id}
                   <span className="text-on-surface-variant"> · {(s.process_graph?.steps || []).length} pasos</span>
+                  {represented && !imported && (
+                    <span className="text-primary"> · ya en {match.flow.code || match.flow.name}</span>
+                  )}
                 </span>
-                <button type="button" onClick={() => handleImport(s)} className="shrink-0 text-primary hover:underline cursor-pointer">
-                  {imported ? 'Actualizar desde Formalia' : 'Importar'}
-                </button>
+                {represented && !imported ? (
+                  <button type="button" onClick={() => onOpenFlow?.(match.flow)} className="shrink-0 text-primary hover:underline cursor-pointer">
+                    Abrir flujo
+                  </button>
+                ) : (
+                  <button type="button" onClick={() => handleImport(s)} className="shrink-0 text-primary hover:underline cursor-pointer">
+                    {imported ? 'Actualizar desde Formalia' : 'Importar'}
+                  </button>
+                )}
               </li>
             );
           })}

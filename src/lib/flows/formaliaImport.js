@@ -25,6 +25,30 @@ export const formaliaFlowId = (sessionId) => `FLOW-FRM-${String(sessionId).repla
 
 export const isImportedFromFormalia = (flow, sessionId) => flow?.id === formaliaFlowId(sessionId);
 
+export const formaliaSessionName = (session) =>
+  String(
+    session?.canvas_title ||
+      session?.process_name ||
+      session?.process_graph?.business_context?.process_name ||
+      ''
+  ).trim();
+
+/**
+ * Un lienzo puede estar ya en Procesos y Flujos por importación directa (mismo id) o porque alguien
+ * modeló el mismo proceso/flujo de software a mano con el mismo nombre. En ese segundo caso no hay
+ * que volver a ofrecerlo como pendiente ni crear un duplicado.
+ */
+export function findFormaliaFlowRepresentation(session, flows = []) {
+  const exactId = formaliaFlowId(session?.session_id);
+  const exact = flows.find((flow) => flow?.id === exactId);
+  if (exact) return { flow: exact, exact: true };
+
+  const title = normalizeName(formaliaSessionName(session));
+  if (!title) return null;
+  const byName = flows.find((flow) => normalizeName(flow?.name) === title);
+  return byName ? { flow: byName, exact: false } : null;
+}
+
 function stepTypeFor(step, actor, outgoingCount) {
   switch (step.step_type) {
     case 'TRIGGER':
@@ -96,7 +120,7 @@ export function formaliaSessionToFlow(session, { projectId, flows = [], actors =
   const id = formaliaFlowId(session.session_id);
   const existing = flows.find((f) => f.id === id);
   const context = graph.business_context || {};
-  const name = String(session.canvas_title || session.process_name || context.process_name || 'Proceso importado de Formalia').trim();
+  const name = formaliaSessionName(session) || 'Proceso importado de Formalia';
 
   return normalizeFlow({
     id,
@@ -123,13 +147,14 @@ const ownedBy = (session, user) => {
 };
 
 /**
- * Lienzos de Formalia que se pueden traer al proyecto: los asignados a él y los propios sin proyecto. Los de
- * visitores sin proyecto quedan fuera aunque staff los vea en preventa.
+ * Lienzos de Formalia que se pueden traer al proyecto activo. Con un proyecto concreto solo entran los
+ * asignados a ese proyecto: los que no tienen proyecto se ven en «Todos los Proyectos», nunca mezclados
+ * en el proyecto de otro. En «Todos» también entran los propios sin proyecto.
  */
 export function importableFormaliaSessions(sessions = [], projectId, currentUser = null) {
   return excludeSubprocessCanvases(sessions, sessions).filter((s) => {
     if (!s?.session_id || (s.process_graph?.steps || []).length === 0) return false;
-    if (s.project_id) return projectId === 'all' || String(s.project_id) === String(projectId);
-    return ownedBy(s, currentUser);
+    if (projectId && projectId !== 'all') return String(s.project_id || '') === String(projectId);
+    return Boolean(s.project_id) || ownedBy(s, currentUser);
   });
 }

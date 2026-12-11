@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validateFlow } from '../src/lib/flows/flowModel.js';
-import { formaliaFlowId, formaliaSessionToFlow, importableFormaliaSessions } from '../src/lib/flows/formaliaImport.js';
+import { findFormaliaFlowRepresentation, formaliaFlowId, formaliaSessionToFlow, importableFormaliaSessions } from '../src/lib/flows/formaliaImport.js';
 import { parseDeterministicIntent } from '../src/lib/pathcom/agent/intentRouter.js';
 
 const session = {
@@ -60,7 +60,7 @@ test('volver a importar el mismo lienzo actualiza su proceso y conserva código 
   assert.equal(again.status, 'validated');
 });
 
-test('solo se ofrecen lienzos del proyecto o propios sin proyecto', () => {
+test('solo se ofrecen lienzos del proyecto seleccionado', () => {
   const withSteps = session.process_graph;
   const list = [
     session,
@@ -70,7 +70,24 @@ test('solo se ofrecen lienzos del proyecto o propios sin proyecto', () => {
     { session_id: 'EMPTY', project_id: 'P1', process_graph: { steps: [] } }
   ];
   const ids = importableFormaliaSessions(list, 'P1', { email: 'Ana@x.pe' }).map((s) => s.session_id);
-  assert.deepEqual(ids, ['FIA-2026-ABC', 'MINE']);
+  assert.deepEqual(ids, ['FIA-2026-ABC']);
+});
+
+test('un flujo de software con el mismo nombre ya representa al lienzo', () => {
+  const software = {
+    id: 'FLOW-SOFTWARE-1',
+    projectId: 'P1',
+    kind: 'software',
+    code: 'FS-001',
+    name: 'DESPACHO DE PEDIDOS'
+  };
+  const byName = findFormaliaFlowRepresentation(session, [software]);
+  assert.equal(byName.flow, software);
+  assert.equal(byName.exact, false);
+
+  const exact = { id: formaliaFlowId(session.session_id), name: 'Otro nombre' };
+  assert.equal(findFormaliaFlowRepresentation(session, [software, exact]).exact, true);
+  assert.equal(findFormaliaFlowRepresentation(session, [{ ...software, name: 'Otra cosa' }]), null);
 });
 
 test('Pathcom manda los diagramas de procesos a Procesos y Flujos, no a Formalia', () => {

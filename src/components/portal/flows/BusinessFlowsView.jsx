@@ -285,6 +285,7 @@ export default function BusinessFlowsView({
             actors={actors}
             saveFlow={saveFlow}
             onImported={openFlow}
+            onOpenFlow={openFlow}
             onNotify={onNotify}
           />
         )}
