@@ -16,6 +16,7 @@ import {
   AdminImpactPanel,
   AdminAuditPanel
 } from './AdminGovernancePanels';
+import Icon from '../ui/Icon';
 
 export default function AdminUsersView({
   currentUser,
@@ -110,7 +111,7 @@ export default function AdminUsersView({
       organization: newUserOrg.trim() || 'Pathrimonio Colaboradores',
       role: newUserRole,
       avatar: initials,
-      color: newUserRole === 'Admin' ? 'bg-primary' : 'bg-amber-600',
+      color: newUserRole === 'Admin' ? 'bg-primary' : 'bg-warn',
       status: 'active',
       permissions: ['read', 'write']
     };
@@ -188,15 +189,15 @@ export default function AdminUsersView({
       <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-3.5 pb-4 border-b border-outline-variant">
         <div className="min-w-0">
           <div className="flex items-center flex-wrap gap-2">
-            <span className="material-symbols-outlined text-primary text-[22px] shrink-0">admin_panel_settings</span>
-            <h1 className="font-space text-xl sm:text-2xl text-white font-bold tracking-tight whitespace-nowrap">
+            <Icon name="admin_panel_settings" className="text-primary text-[22px] shrink-0" />
+            <h1 className="text-h2 text-ink whitespace-nowrap">
               Administración de Pathrimonio
             </h1>
             <SectionInfoPopover
               title="Administración de Pathrimonio"
               description="Manejo integral de cuentas de usuario, asignación de roles, matriz de permisos y monitoreo del consumo diario y límites de las claves API conectadas."
             />
-            <span className="px-2 py-0.5 rounded font-mono text-[10px] font-bold uppercase tracking-wider bg-primary/20 text-primary border border-primary/40 whitespace-nowrap">
+            <span className="px-2 py-0.5 rounded font-mono text-xs font-bold uppercase tracking-wider bg-primary/20 text-primary border border-primary/40 whitespace-nowrap">
               Control de Accesos &amp; APIs
             </span>
           </div>
@@ -217,16 +218,16 @@ export default function AdminUsersView({
               key={tab.id}
               type="button"
               onClick={() => setActiveAdminTab(tab.id)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md font-space text-xs font-semibold transition-all cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md font-space text-xs font-semibold transition cursor-pointer ${
                 activeAdminTab === tab.id
-                  ? 'bg-primary text-on-primary shadow-xs'
-                  : 'text-on-surface-variant hover:text-white'
+                  ? 'bg-ink text-ground font-semibold'
+                  : 'text-on-surface-variant hover:text-ink'
               }`}
             >
-              <span className="material-symbols-outlined text-[15px]">{tab.icon}</span>
+              <Icon name={tab.icon} className="text-[15px]" />
               <span>{tab.label}</span>
               {tab.badge !== undefined && (
-                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-black/20 text-current">
+                <span className="px-1.5 py-0.2 rounded-full text-xs font-mono bg-current/15 text-current">
                   {tab.badge}
                 </span>
               )}
@@ -282,37 +283,34 @@ export default function AdminUsersView({
             <div className="flex flex-col sm:flex-row items-center gap-2.5 sm:gap-3 w-full lg:w-auto flex-1">
               {/* Buscador (Adaptive Width) */}
               <div className="relative flex-1 min-w-[240px] sm:min-w-[280px] w-full">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 material-symbols-outlined text-on-surface-variant text-[18px]">
-                  search
-                </span>
+                <Icon name="search" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]" />
                 <input
                   type="text"
                   value={searchUser}
                   onChange={(e) => setSearchUser(e.target.value)}
                   placeholder="Buscar por nombre, email o entidad..."
-                  className="w-full bg-surface-container-highest border border-outline-variant rounded-xl pl-10 pr-9 py-2 font-jakarta text-xs text-white focus:outline-none focus:border-primary placeholder-on-surface-variant/50 transition-colors"
+                  className="w-full bg-surface-container-highest border border-outline-variant rounded-xl pl-10 pr-9 py-2 font-jakarta text-xs text-ink focus:outline-none focus:border-primary placeholder-on-surface-variant/50 transition-colors"
                 />
                 {searchUser && (
                   <button
                     onClick={() => setSearchUser('')}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-white"
-                  >
-                    <span className="material-symbols-outlined text-[16px]">close</span>
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-ink" aria-label="Limpiar búsqueda">
+                    <Icon name="close" className="text-[16px]" />
                   </button>
                 )}
               </div>
 
               {/* Filtro por Rol */}
               <div className="w-full sm:w-auto min-w-0 sm:min-w-[180px] flex items-center gap-1.5 bg-surface-container-highest px-3 py-1.5 rounded-xl border border-outline-variant focus-within:border-primary transition-colors overflow-hidden">
-                <span className="material-symbols-outlined text-primary text-[16px] shrink-0">badge</span>
+                <Icon name="badge" className="text-primary text-[16px] shrink-0" />
                 <select
                   value={roleFilter}
                   onChange={(e) => setRoleFilter(e.target.value)}
-                  className="w-full min-w-0 max-w-full bg-transparent font-space text-xs text-white focus:outline-none cursor-pointer truncate"
+                  className="w-full min-w-0 max-w-full bg-transparent font-space text-xs text-ink focus:outline-none cursor-pointer truncate"
                 >
-                  <option value="Todos" className="bg-surface-container-highest text-white">Todos los roles ({portalUsers.length})</option>
+                  <option value="Todos" className="bg-surface-container-highest text-ink">Todos los roles ({portalUsers.length})</option>
                   {availableRoles.map(r => (
-                    <option key={r} value={r} className="bg-surface-container-highest text-white">{r}</option>
+                    <option key={r} value={r} className="bg-surface-container-highest text-ink">{r}</option>
                   ))}
                 </select>
               </div>
@@ -322,24 +320,22 @@ export default function AdminUsersView({
             <button
               type="button"
               onClick={() => setIsAddUserModalOpen(true)}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-primary text-on-primary hover:bg-[#e09419] font-space text-xs font-semibold shadow-sm transition-all whitespace-nowrap cursor-pointer active:scale-[0.98] shrink-0 sm:ml-auto"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-primary text-on-primary hover:bg-amber font-space text-xs font-semibold shadow-sm transition whitespace-nowrap cursor-pointer active:scale-[0.98] shrink-0 sm:ml-auto"
             >
-              <span className="material-symbols-outlined text-[16px]">person_add</span>
+              <Icon name="person_add" className="text-[16px]" />
               <span>Registrar / Asignar Usuario</span>
             </button>
           </div>
 
           {/* Banner de Política de Seguridad: 5 Roles RBAC */}
-          <div className="p-4 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-start gap-3">
-            <span className="material-symbols-outlined text-amber-400 text-[20px] shrink-0 mt-0.5">
-              shield_person
-            </span>
+          <div className="p-4 rounded-lg bg-warn/10 border border-warn/30 flex items-start gap-3">
+            <Icon name="shield_person" className="text-warn text-[20px] shrink-0 mt-0.5" />
             <div className="flex flex-col gap-0.5 text-xs">
-              <span className="font-space font-bold text-white">
+              <span className="font-space font-bold text-ink">
                 Política de Acceso RBAC (5 Roles de Pathrimonio)
               </span>
               <p className="font-jakarta text-on-surface-variant leading-relaxed">
-                Los registros públicos (FORMALIA y Login) nacen como <strong className="text-amber-300">Usuario Registrado</strong> (15 turnos/día, Workspaces permanentes, "Implementar en solución web" y 4 subvistas del Portal + Estado/Diff). Como <strong className="text-white">Administrador</strong> puedes promover cuentas a <span className="text-emerald-300 font-medium">Socio / Cliente</span> (45 IA/día + Billetera de Créditos) o asignar perfiles internos <span className="text-sky-300 font-medium">Colaborador</span> (Preventa, Expedientes, Archifly, Files).
+                Los registros públicos (FORMALIA y Login) nacen como <strong className="text-warn">Usuario Registrado</strong> (15 turnos/día, Workspaces permanentes, "Implementar en solución web" y 4 subvistas del Portal + Estado/Diff). Como <strong className="text-ink">Administrador</strong> puedes promover cuentas a <span className="text-ok font-medium">Socio / Cliente</span> (45 IA/día + Billetera de Créditos) o asignar perfiles internos <span className="text-info font-medium">Colaborador</span> (Preventa, Expedientes, Archifly, Files).
               </p>
             </div>
           </div>
@@ -349,7 +345,7 @@ export default function AdminUsersView({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-outline-variant/80 bg-surface-container-low text-[11px] font-space text-on-surface-variant uppercase tracking-wider">
+                  <tr className="border-b border-outline-variant/80 bg-surface-container-low text-xs font-space text-on-surface-variant uppercase tracking-wider">
                     <th className="py-3 px-4">Usuario / Colaborador</th>
                     <th className="py-3 px-4">Organización / Entidad</th>
                     <th className="py-3 px-4">Rol Asignado</th>
@@ -382,24 +378,24 @@ export default function AdminUsersView({
                           {/* Usuario Info */}
                           <td className="py-3 px-4">
                             <div className="flex items-center gap-3">
-                              <div className={`w-8 h-8 rounded-full ${user.color || roleConfig?.avatarBg || 'bg-primary'} flex items-center justify-center font-space text-xs font-bold text-white shrink-0 shadow-xs`}>
+                              <div className={`w-8 h-8 rounded-full bg-raised border border-rule flex items-center justify-center font-space text-xs font-bold text-ink shrink-0 shadow-xs`}>
                                 {user.avatar || user.name?.slice(0, 2)?.toUpperCase() || 'US'}
                               </div>
                               <div className="flex flex-col min-w-0">
                                 <div className="flex items-center gap-1.5">
-                                  <span className="font-space font-bold text-white truncate">{user.name}</span>
+                                  <span className="font-space font-bold text-ink truncate">{user.name}</span>
                                   {isSelf && (
-                                    <span className="px-1.5 py-0.2 rounded font-mono text-[9px] bg-primary/20 text-primary border border-primary/40 font-bold">
+                                    <span className="px-1.5 py-0.2 rounded font-mono text-xs bg-primary/20 text-primary border border-primary/40 font-bold">
                                       TÚ
                                     </span>
                                   )}
                                   {user.id.startsWith('collab_') && (
-                                    <span className="px-1.5 py-0.2 rounded font-mono text-[9px] bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                                    <span className="px-1.5 py-0.2 rounded font-mono text-xs bg-warn/20 text-warn border border-warn/40">
                                       LOGIN
                                     </span>
                                   )}
                                 </div>
-                                <span className="font-jakarta text-[11px] text-on-surface-variant truncate">
+                                <span className="font-jakarta text-xs text-on-surface-variant truncate">
                                   {user.email}
                                 </span>
                               </div>
@@ -418,11 +414,11 @@ export default function AdminUsersView({
                               onChange={(e) => handleRoleChange(user.id, e.target.value)}
                               disabled={isSelf}
                               className={`h-8 bg-surface-container-lowest border rounded-md px-2 font-space text-xs font-semibold focus:outline-none focus:border-primary ${
-                                roleConfig?.badgeColor || 'border-outline-variant text-white'
+                                roleConfig?.badgeColor || 'border-outline-variant text-ink'
                               }`}
                             >
                               {availableRoles.map(r => (
-                                <option key={r} value={r} className="bg-surface-container text-white">
+                                <option key={r} value={r} className="bg-surface-container text-ink">
                                   {r}
                                 </option>
                               ))}
@@ -432,10 +428,10 @@ export default function AdminUsersView({
                           {/* Módulos Permitidos */}
                           <td className="py-3 px-4">
                             <div className="flex items-center gap-1.5">
-                              <span className="font-mono text-xs font-bold text-white">
+                              <span className="font-mono text-xs font-bold text-ink">
                                 {allowedTabsCount} de {SYSTEM_MODULES.length}
                               </span>
-                              <span className="text-[11px] text-on-surface-variant">
+                              <span className="text-xs text-on-surface-variant">
                                 ({user.role === 'Colaborador' ? 'Roles, Historias, UI' : user.role === 'Admin' ? 'Acceso Total' : 'Parcial'})
                               </span>
                             </div>
@@ -443,12 +439,12 @@ export default function AdminUsersView({
 
                           {/* Estado */}
                           <td className="py-3 px-4">
-                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-space font-semibold uppercase ${
+                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-space font-semibold uppercase ${
                               isSuspended
-                                ? 'bg-red-500/10 text-red-400 border border-red-500/30'
-                                : 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+                                ? 'bg-error/10 text-error border border-error/30'
+                                : 'bg-ok/10 text-ok border border-ok/30'
                             }`}>
-                              <span className={`w-1.5 h-1.5 rounded-full ${isSuspended ? 'bg-red-400' : 'bg-emerald-400'}`}></span>
+                              <span className={`w-1.5 h-1.5 rounded-full ${isSuspended ? 'bg-error' : 'bg-ok'}`}></span>
                               <span>{isSuspended ? 'Suspendido' : 'Activo'}</span>
                             </span>
                           </td>
@@ -461,11 +457,9 @@ export default function AdminUsersView({
                                   type="button"
                                   onClick={() => handleToggleUserStatus(user.id)}
                                   title={isSuspended ? 'Reactivar usuario' : 'Suspender acceso'}
-                                  className="p-1 rounded text-on-surface-variant hover:text-white hover:bg-surface-container-high transition-colors"
+                                  className="p-1 rounded text-on-surface-variant hover:text-ink hover:bg-surface-container-high transition-colors"
                                 >
-                                  <span className="material-symbols-outlined text-[17px]">
-                                    {isSuspended ? 'lock_open' : 'block'}
-                                  </span>
+                                  <Icon name={isSuspended ? 'lock_open' : 'block'} className="text-[17px]" />
                                 </button>
                               )}
                               <button
@@ -477,7 +471,7 @@ export default function AdminUsersView({
                                 title="Ver permisos de este rol"
                                 className="p-1 rounded text-on-surface-variant hover:text-primary hover:bg-surface-container-high transition-colors"
                               >
-                                <span className="material-symbols-outlined text-[17px]">tune</span>
+                                <Icon name="tune" className="text-[17px]" />
                               </button>
                               {!isSelf && canDeletePartners && onDeletePortalUser && (
                                 <button
@@ -488,9 +482,9 @@ export default function AdminUsersView({
                                     }
                                   }}
                                   title="Eliminar cuenta / socio"
-                                  className="p-1 rounded text-on-surface-variant hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+                                  className="p-1 rounded text-on-surface-variant hover:text-error hover:bg-error/10 transition-colors"
                                 >
-                                  <span className="material-symbols-outlined text-[17px]">delete</span>
+                                  <Icon name="delete" className="text-[17px]" />
                                 </button>
                               )}
                             </div>
@@ -514,7 +508,7 @@ export default function AdminUsersView({
           {/* Selector de Rol a Configurar */}
           <div className="p-4 rounded-lg bg-surface-container border border-outline-variant flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <span className="font-space text-xs font-bold text-white uppercase block mb-1">
+              <span className="font-space text-xs font-bold text-ink uppercase block mb-1">
                 Selecciona el Rol a Auditar o Configurar
               </span>
               <p className="font-jakarta text-xs text-on-surface-variant">
@@ -526,7 +520,7 @@ export default function AdminUsersView({
               <button
                 type="button"
                 onClick={handleResetDefaults}
-                className="px-3 py-1.5 rounded-md border border-outline-variant hover:border-red-500/50 text-on-surface-variant hover:text-red-400 font-space text-xs transition-colors"
+                className="px-3 py-1.5 rounded-md border border-outline-variant hover:border-error/50 text-on-surface-variant hover:text-error font-space text-xs transition-colors"
               >
                 Restablecer Estándar
               </button>
@@ -543,23 +537,23 @@ export default function AdminUsersView({
                   key={rKey}
                   type="button"
                   onClick={() => setSelectedRoleForMatrix(rKey)}
-                  className={`p-3 rounded-lg border text-left flex flex-col justify-between transition-all ${
+                  className={`p-3 rounded-lg border text-left flex flex-col justify-between transition ${
                     isSelected
                       ? 'bg-surface-container-high border-primary shadow-sm'
                       : 'bg-surface-container border-outline-variant/80 hover:border-outline-variant'
                   }`}
                 >
                   <div className="flex items-center justify-between mb-1">
-                    <span className={`font-space text-xs font-bold truncate ${rDef?.color || 'text-white'}`}>
+                    <span className={`font-space text-xs font-bold truncate ${rDef?.color || 'text-ink'}`}>
                       {rKey}
                     </span>
                     {rKey === 'Colaborador' && (
-                      <span className="px-1 py-0.2 rounded font-mono text-[9px] bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                      <span className="px-1 py-0.2 rounded font-mono text-xs bg-warn/20 text-warn border border-warn/40">
                         Login
                       </span>
                     )}
                   </div>
-                  <span className="font-mono text-[11px] text-on-surface-variant">
+                  <span className="font-mono text-xs text-on-surface-variant">
                     {rDef?.allowedTabs?.length || 0} módulos
                   </span>
                 </button>
@@ -572,7 +566,7 @@ export default function AdminUsersView({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-outline-variant">
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="font-space text-lg text-white font-bold">
+                  <h3 className="font-space text-lg text-ink font-bold">
                     {activeRoleConfig?.name || selectedRoleForMatrix}
                   </h3>
                   <span className={`px-2 py-0.5 rounded text-xs font-mono font-semibold ${activeRoleConfig?.badgeColor}`}>
@@ -585,7 +579,7 @@ export default function AdminUsersView({
               </div>
 
               {selectedRoleForMatrix === 'Colaborador' && (
-                <div className="px-3 py-1.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-300 font-space text-xs font-medium shrink-0">
+                <div className="px-3 py-1.5 rounded bg-warn/10 border border-warn/30 text-warn font-space text-xs font-medium shrink-0">
                   Modo Acotado Estricto (Por Requerimiento)
                 </div>
               )}
@@ -594,8 +588,8 @@ export default function AdminUsersView({
             {/* Sub-Sección A: Módulos y Pantallas Permitidas */}
             <div>
               <div className="flex items-center justify-between mb-3">
-                <span className="font-space text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-primary text-[18px]">view_quilt</span>
+                <span className="font-space text-xs font-bold text-ink uppercase tracking-wider flex items-center gap-1.5">
+                  <Icon name="view_quilt" className="text-primary text-[18px]" />
                   <span>Módulos y Vistas con Acceso en el Menú</span>
                 </span>
                 <span className="font-mono text-xs text-on-surface-variant">
@@ -610,23 +604,19 @@ export default function AdminUsersView({
                     <div
                       key={mod.id}
                       onClick={() => handleToggleModuleForRole(selectedRoleForMatrix, mod.id)}
-                      className={`p-3.5 rounded-lg border cursor-pointer transition-all flex items-start justify-between gap-3 ${
+                      className={`p-3.5 rounded-lg border cursor-pointer transition flex items-start justify-between gap-3 ${
                         isAllowed
-                          ? 'bg-surface-container-high border-primary/60 text-white'
+                          ? 'bg-surface-container-high border-primary/60 text-ink'
                           : 'bg-surface-container-lowest/60 border-outline-variant/60 text-on-surface-variant hover:border-outline-variant'
                       }`}
                     >
                       <div className="flex items-start gap-2.5">
-                        <span className={`material-symbols-outlined text-[20px] shrink-0 mt-0.5 ${
-                          isAllowed ? 'text-primary' : 'text-on-surface-variant'
-                        }`}>
-                          {mod.icon}
-                        </span>
+                        <Icon name={mod.icon} className={`text-[20px] shrink-0 mt-0.5 ${ isAllowed ? 'text-primary' : 'text-on-surface-variant' }`} />
                         <div>
-                          <span className={`font-space text-xs font-bold block ${isAllowed ? 'text-white' : 'text-on-surface-variant'}`}>
+                          <span className={`font-space text-xs font-bold block ${isAllowed ? 'text-ink' : 'text-on-surface-variant'}`}>
                             {mod.label}
                           </span>
-                          <span className="font-jakarta text-[11px] text-on-surface-variant leading-tight block mt-0.5">
+                          <span className="font-jakarta text-xs text-on-surface-variant leading-tight block mt-0.5">
                             {mod.desc}
                           </span>
                         </div>
@@ -637,7 +627,7 @@ export default function AdminUsersView({
                           ? 'bg-primary border-primary text-on-primary'
                           : 'border-outline-variant bg-surface-container'
                       }`}>
-                        {isAllowed && <span className="material-symbols-outlined text-[14px]">check</span>}
+                        {isAllowed && <Icon name="check" className="text-sm" />}
                       </div>
                     </div>
                   );
@@ -647,8 +637,8 @@ export default function AdminUsersView({
 
             {/* Sub-Sección B: Acciones Operativas Permitidas */}
             <div className="pt-4 border-t border-outline-variant">
-              <span className="font-space text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5 mb-3">
-                <span className="material-symbols-outlined text-primary text-[18px]">verified</span>
+              <span className="font-space text-xs font-bold text-ink uppercase tracking-wider flex items-center gap-1.5 mb-3">
+                <Icon name="verified" className="text-primary text-[18px]" />
                 <span>Acciones Operativas Permitidas</span>
               </span>
 
@@ -659,15 +649,15 @@ export default function AdminUsersView({
                     <div
                       key={action.id}
                       onClick={() => handleToggleActionForRole(selectedRoleForMatrix, action.id)}
-                      className={`p-3.5 rounded-lg border cursor-pointer transition-all flex items-center justify-between gap-3 ${
+                      className={`p-3.5 rounded-lg border cursor-pointer transition flex items-center justify-between gap-3 ${
                         isActionAllowed
-                          ? 'bg-surface-container-high border-primary/60 text-white'
+                          ? 'bg-surface-container-high border-primary/60 text-ink'
                           : 'bg-surface-container-lowest/60 border-outline-variant/60 text-on-surface-variant hover:border-outline-variant'
                       }`}
                     >
                       <div className="flex items-center gap-2.5">
                         <span className={`w-2 h-2 rounded-full ${isActionAllowed ? 'bg-primary' : 'bg-outline-variant'}`}></span>
-                        <span className={`font-space text-xs font-medium ${isActionAllowed ? 'text-white' : 'text-on-surface-variant'}`}>
+                        <span className={`font-space text-xs font-medium ${isActionAllowed ? 'text-ink' : 'text-on-surface-variant'}`}>
                           {action.label}
                         </span>
                       </div>
@@ -677,7 +667,7 @@ export default function AdminUsersView({
                           ? 'bg-primary border-primary text-on-primary'
                           : 'border-outline-variant bg-surface-container'
                       }`}>
-                        {isActionAllowed && <span className="material-symbols-outlined text-[14px]">check</span>}
+                        {isActionAllowed && <Icon name="check" className="text-sm" />}
                       </div>
                     </div>
                   );
@@ -692,72 +682,71 @@ export default function AdminUsersView({
           MODAL: REGISTRAR / ASIGNAR USUARIO
       ══════════════════════════════════════════ */}
       {isAddUserModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-surface-container border border-outline-variant rounded-xl max-w-md w-full p-6 shadow-2xl flex flex-col gap-5">
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+          <div className="bg-surface-container border border-outline-variant rounded-xl max-w-md w-full p-6 flex flex-col gap-5">
             <div className="flex items-center justify-between pb-3 border-b border-outline-variant">
               <div className="flex items-center gap-2 text-primary">
-                <span className="material-symbols-outlined text-[20px]">person_add</span>
-                <h3 className="font-space text-sm font-bold text-white uppercase tracking-wider">
+                <Icon name="person_add" className="text-[20px]" />
+                <h3 className="font-space text-sm font-bold text-ink uppercase tracking-wider">
                   Registrar Usuario en Workspace
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setIsAddUserModalOpen(false)}
-                className="text-on-surface-variant hover:text-white"
-              >
-                <span className="material-symbols-outlined text-[18px]">close</span>
+                className="text-on-surface-variant hover:text-ink" aria-label="Cerrar">
+                <Icon name="close" className="text-[18px]" />
               </button>
             </div>
 
             <form onSubmit={handleCreateUser} className="flex flex-col gap-4">
               <div className="flex flex-col gap-1">
-                <label className="font-space text-xs text-white">Nombre Completo *</label>
+                <label className="font-space text-xs text-ink">Nombre Completo *</label>
                 <input
                   type="text"
                   required
                   value={newUserName}
                   onChange={(e) => setNewUserName(e.target.value)}
                   placeholder="Ej. Ing. Diana Robles"
-                  className="h-9 bg-surface-container-lowest border border-outline-variant rounded-lg px-3 font-jakarta text-xs text-white focus:outline-none focus:border-primary"
+                  className="h-9 bg-surface-container-lowest border border-outline-variant rounded-lg px-3 font-jakarta text-xs text-ink focus:outline-none focus:border-primary"
                 />
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="font-space text-xs text-white">Correo Electrónico *</label>
+                <label className="font-space text-xs text-ink">Correo Electrónico *</label>
                 <input
                   type="email"
                   required
                   value={newUserEmail}
                   onChange={(e) => setNewUserEmail(e.target.value)}
                   placeholder="diana@cooperativa.org"
-                  className="h-9 bg-surface-container-lowest border border-outline-variant rounded-lg px-3 font-jakarta text-xs text-white focus:outline-none focus:border-primary"
+                  className="h-9 bg-surface-container-lowest border border-outline-variant rounded-lg px-3 font-jakarta text-xs text-ink focus:outline-none focus:border-primary"
                 />
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="font-space text-xs text-white">Organización / Entidad</label>
+                <label className="font-space text-xs text-ink">Organización / Entidad</label>
                 <input
                   type="text"
                   value={newUserOrg}
                   onChange={(e) => setNewUserOrg(e.target.value)}
                   placeholder="Ej. Cooperativa Andina / PYME"
-                  className="h-9 bg-surface-container-lowest border border-outline-variant rounded-lg px-3 font-jakarta text-xs text-white focus:outline-none focus:border-primary"
+                  className="h-9 bg-surface-container-lowest border border-outline-variant rounded-lg px-3 font-jakarta text-xs text-ink focus:outline-none focus:border-primary"
                 />
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="font-space text-xs text-white">Rol Asignado *</label>
+                <label className="font-space text-xs text-ink">Rol Asignado *</label>
                 <select
                   value={newUserRole}
                   onChange={(e) => setNewUserRole(e.target.value)}
-                  className="h-9 bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 font-space text-xs text-white focus:outline-none focus:border-primary"
+                  className="h-9 bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 font-space text-xs text-ink focus:outline-none focus:border-primary"
                 >
                   {availableRoles.map(r => (
                     <option key={r} value={r}>{r}</option>
                   ))}
                 </select>
-                <span className="font-jakarta text-[10px] text-on-surface-variant mt-0.5">
+                <span className="font-jakarta text-xs text-on-surface-variant mt-0.5">
                   {newUserRole === 'Colaborador'
                     ? 'Acceso acotado a crear roles, historias de usuario e interfaces.'
                     : 'Permisos completos según la matriz configurada.'}
@@ -768,7 +757,7 @@ export default function AdminUsersView({
                 <button
                   type="button"
                   onClick={() => setIsAddUserModalOpen(false)}
-                  className="px-4 py-2 rounded-lg border border-outline-variant font-space text-xs text-on-surface-variant hover:text-white"
+                  className="px-4 py-2 rounded-lg border border-outline-variant font-space text-xs text-on-surface-variant hover:text-ink"
                 >
                   Cancelar
                 </button>

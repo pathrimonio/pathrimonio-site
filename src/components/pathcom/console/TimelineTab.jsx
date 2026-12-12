@@ -75,13 +75,13 @@ export default function TimelineTab({
         <div className="lg:col-span-5 flex flex-col gap-4">
           <form
             onSubmit={handleManualLogSubmit}
-            className="p-5 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] flex flex-col gap-3.5"
+            className="p-5 rounded-lg border border-rule bg-card flex flex-col gap-3.5"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[var(--text-primary)]">
+              <h3 className="text-sm font-bold text-ink">
                 Nuevo Registro de Ruta
               </h3>
-              <span className="text-[10px] font-mono text-emerald-500">
+              <span className="text-xs font-mono text-ok">
                 Hora sellada en servidor
               </span>
             </div>
@@ -92,7 +92,7 @@ export default function TimelineTab({
               value={logTitle}
               onChange={(e) => setLogTitle(e.target.value)}
               placeholder="Ej: Configuración de arqueo ciego en Caja"
-              className="w-full rounded-[6px] bg-[var(--bg-page)] border border-[var(--border-subtle)] px-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
+              className="w-full rounded-[4px] bg-ground border border-rule px-3 py-2 text-xs text-ink focus:outline-none focus:border-ink"
             />
 
             <textarea
@@ -100,12 +100,12 @@ export default function TimelineTab({
               value={logContent}
               onChange={(e) => setLogContent(e.target.value)}
               placeholder="Detalle de lo ejecutado, validación o aprendizaje del paso..."
-              className="w-full rounded-[6px] bg-[var(--bg-page)] border border-[var(--border-subtle)] px-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
+              className="w-full rounded-[4px] bg-ground border border-rule px-3 py-2 text-xs text-ink focus:outline-none focus:border-ink"
             />
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-mono text-[var(--text-secondary)] mb-1">
+                <label className="block text-xs font-mono text-ink-2 mb-1">
                   Duración (min)
                 </label>
                 <input
@@ -113,11 +113,11 @@ export default function TimelineTab({
                   min={0}
                   value={logDuration}
                   onChange={(e) => setLogDuration(e.target.value)}
-                  className="w-full rounded-[6px] bg-[var(--bg-page)] border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-mono tabular-nums text-[var(--text-primary)]"
+                  className="w-full rounded-[4px] bg-ground border border-rule px-3 py-1.5 text-xs font-mono tabular-nums text-ink"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-mono text-[var(--text-secondary)] mb-1">
+                <label className="block text-xs font-mono text-ink-2 mb-1">
                   Avance (%)
                 </label>
                 <input
@@ -126,7 +126,7 @@ export default function TimelineTab({
                   max={100}
                   value={logProgress}
                   onChange={(e) => setLogProgress(e.target.value)}
-                  className="w-full rounded-[6px] bg-[var(--bg-page)] border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-mono tabular-nums text-[var(--text-primary)]"
+                  className="w-full rounded-[4px] bg-ground border border-rule px-3 py-1.5 text-xs font-mono tabular-nums text-ink"
                 />
               </div>
             </div>
@@ -147,19 +147,19 @@ export default function TimelineTab({
             </button>
           </form>
 
-          <div className="p-5 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] flex flex-col gap-2.5">
-            <div className="flex items-center gap-2 text-xs font-bold text-[var(--text-primary)]">
-              <Smartphone size={14} className="text-sky-400" />
+          <div className="p-5 rounded-lg border border-rule bg-card flex flex-col gap-2.5">
+            <div className="flex items-center gap-2 text-xs font-bold text-ink">
+              <Smartphone size={14} className="text-info" />
               <span>Puente con Pathway App</span>
             </div>
-            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+            <p className="text-xs text-ink-2 leading-relaxed">
               Importa tus metas completadas desde Pathway conservando sus marcas de tiempo originales sin duplicados.
             </p>
             <button
               type="button"
               disabled={syncBusy || !canSyncPathway}
               onClick={handlePathwaySync}
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-page)] text-xs font-semibold text-[var(--text-primary)] hover:border-sky-400 cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-[4px] border border-rule-strong bg-ground text-xs font-semibold text-ink hover:border-info cursor-pointer disabled:opacity-50"
             >
               <span>
                 {canSyncPathway

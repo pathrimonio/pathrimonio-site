@@ -30,10 +30,10 @@ export default function StepChannels({
   return (
     <div className="animate-step-enter flex flex-col gap-7">
       <div>
-        <h3 className="text-xl font-bold text-[var(--text-primary)] mb-1">
+        <h3 className="text-xl font-bold text-ink mb-1">
           3. Canales y Capacidad
         </h3>
-        <p className="text-xs text-[var(--text-secondary)]">
+        <p className="text-xs text-ink-2">
           Ajusta el alcance de clientes, vistas adicionales y extensiones opcionales.
         </p>
       </div>
@@ -41,14 +41,14 @@ export default function StepChannels({
       {/* 1. Clientes finales activos: Grid compacto de 3 columnas */}
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-          <span className="text-xs font-medium text-[var(--text-primary)]">
+          <span className="text-xs font-medium text-ink">
             Volumen mensual de clientes activos
           </span>
           <span
-            className="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)]"
+            className="inline-flex items-center gap-1.5 text-xs text-ink-2"
             title="Si superas los 100 clientes en el mes, el sistema nunca se bloquea."
           >
-            <ShieldCheck size={13} className="text-[var(--accent-text)] shrink-0" />
+            <ShieldCheck size={13} className="text-amber-text shrink-0" />
             <span>Sin bloqueos si superas el tramo</span>
           </span>
         </div>
@@ -62,16 +62,16 @@ export default function StepChannels({
                 type="button"
                 onClick={() => onSelectCustomerTier(tier.id)}
                 title={tier.desc}
-                className={`p-3 rounded-[8px] border text-left transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
+                className={`p-3 rounded-[8px] border text-left transition cursor-pointer flex flex-col justify-between gap-1.5 ${
                   isSelected
-                    ? 'bg-[var(--bg-subtle)] border-[var(--accent-primary)] ring-1 ring-[var(--accent-border)]'
-                    : 'bg-[var(--bg-page)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
+                    ? 'bg-raised border-ink ring-1 ring-rule-strong'
+                    : 'bg-ground border-rule hover:border-rule-strong'
                 }`}
               >
-                <span className="text-xs font-bold text-[var(--text-primary)] leading-snug">
+                <span className="text-xs font-bold text-ink leading-snug">
                   {tier.name.replace(' activos/mes', '')}
                 </span>
-                <span className="text-[11px] font-mono font-bold text-[var(--accent-text)] tabular-nums">
+                <span className="text-xs font-mono font-bold text-amber-text tabular-nums">
                   {tier.monthlyPrice === 0 ? 'Incluido' : `+$${tier.monthlyPrice}/mes`}
                 </span>
               </button>
@@ -82,7 +82,7 @@ export default function StepChannels({
 
       {/* 2. Interfaces adicionales: Grid de 2 columnas con tarjetas toggle */}
       <div>
-        <span className="block text-xs font-medium text-[var(--text-primary)] mb-2.5">
+        <span className="block text-xs font-medium text-ink mb-2.5">
           Interfaces y canales de interacción
         </span>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
@@ -95,39 +95,39 @@ export default function StepChannels({
                 type="button"
                 disabled={isRequired}
                 onClick={() => onToggleInterface(opt.id)}
-                className={`p-3.5 rounded-[8px] border text-left transition-all flex items-start justify-between gap-3 ${
+                className={`p-3.5 rounded-[8px] border text-left transition flex items-start justify-between gap-3 ${
                   isRequired ? 'cursor-default' : 'cursor-pointer'
                 } ${
                   isChecked
-                    ? 'bg-[var(--bg-subtle)] border-[var(--accent-border)]'
-                    : 'bg-[var(--bg-page)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
+                    ? 'bg-raised border-rule-strong'
+                    : 'bg-ground border-rule hover:border-rule-strong'
                 }`}
               >
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5 mb-1">
-                    <span className="text-xs font-bold text-[var(--text-primary)]">
+                    <span className="text-xs font-bold text-ink">
                       {opt.name}
                     </span>
                     {isRequired && (
-                      <span className="text-[10px] font-mono px-1.5 py-0.5 bg-[var(--accent-soft)] text-[var(--accent-text)] border border-[var(--accent-border)] rounded">
+                      <span className="text-xs font-mono px-1.5 py-0.5 bg-raised text-amber-text border border-rule-strong rounded">
                         Incluida
                       </span>
                     )}
                   </div>
-                  <p className="text-[11px] text-[var(--text-secondary)] line-clamp-2 leading-relaxed">
+                  <p className="text-xs text-ink-2 line-clamp-2 leading-relaxed">
                     {opt.desc}
                   </p>
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0 pt-0.5">
-                  <span className="text-xs font-mono font-bold text-[var(--accent-text)] tabular-nums">
+                  <span className="text-xs font-mono font-bold text-amber-text tabular-nums">
                     {opt.monthlyPrice === 0 ? '$0' : `+$${opt.monthlyPrice}`}
                   </span>
                   <div
                     className={`w-4 h-4 rounded-[4px] border flex items-center justify-center ${
                       isChecked
-                        ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-text-on-solid)]'
-                        : 'border-[var(--border-strong)] bg-[var(--bg-page)]'
+                        ? 'bg-ink border-ink text-ground'
+                        : 'border-rule-strong bg-ground'
                     }`}
                   >
                     {isChecked && <Check size={11} strokeWidth={2.5} />}
@@ -140,26 +140,26 @@ export default function StepChannels({
       </div>
 
       {/* 3. Extensiones opcionales dentro de acordeón colapsable */}
-      <div className="t-acc rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-page)]" data-open={extensionsOpen ? 'true' : 'false'}>
+      <div className="t-acc rounded-[8px] border border-rule bg-ground" data-open={extensionsOpen ? 'true' : 'false'}>
         <button
           type="button"
           onClick={() => setExtensionsOpen((prev) => !prev)}
           aria-expanded={extensionsOpen}
           className="w-full px-4 py-3 flex items-center justify-between text-left gap-3 cursor-pointer"
         >
-          <span className="text-xs font-semibold text-[var(--text-primary)]">
+          <span className="text-xs font-semibold text-ink">
             Extensiones y conexiones externas (Opcional — {selectedDataCount}{' '}
             {selectedDataCount === 1 ? 'seleccionada' : 'seleccionadas'})
           </span>
           <ChevronDown
             size={16}
-            className="t-acc-chevron text-[var(--text-secondary)] shrink-0"
+            className="t-acc-chevron text-ink-2 shrink-0"
           />
         </button>
 
         <div className="t-acc-panel">
           <div className="t-acc-panel-inner">
-            <div className="px-4 pb-4 pt-2 border-t border-[var(--border-subtle)] flex flex-col gap-3">
+            <div className="px-4 pb-4 pt-2 border-t border-rule flex flex-col gap-3">
               <div className="flex flex-wrap gap-2">
                 {DATA_AND_APIS_OPTIONS.map((pkg) => {
                   const isChecked = (configuration.data_and_apis || []).includes(pkg.id);
@@ -169,16 +169,16 @@ export default function StepChannels({
                       type="button"
                       onClick={() => onToggleDataPackage(pkg.id)}
                       title={pkg.desc}
-                      className={`h-9 sm:h-10 px-3.5 rounded-[8px] border text-xs transition-all cursor-pointer inline-flex items-center gap-2 ${
+                      className={`h-9 sm:h-10 px-3.5 rounded-[8px] border text-xs transition cursor-pointer inline-flex items-center gap-2 ${
                         isChecked
-                          ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-text-on-solid)] font-semibold shadow-xs'
-                          : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-strong)]'
+                          ? 'bg-ink border-ink text-ground font-semibold '
+                          : 'bg-card border-rule text-ink hover:border-rule-strong'
                       }`}
                     >
                       <span>{pkg.name}</span>
                       <span
-                        className={`text-[11px] font-mono tabular-nums ${
-                          isChecked ? 'text-[var(--accent-text-on-solid)]/80 font-bold' : 'text-[var(--accent-text)]'
+                        className={`text-xs font-mono tabular-nums ${
+                          isChecked ? 'text-ink/80 font-bold' : 'text-amber-text'
                         }`}
                       >
                         {pkg.monthlyPrice === 0 ? 'A medida' : `+$${pkg.monthlyPrice}`}
@@ -189,12 +189,12 @@ export default function StepChannels({
               </div>
 
               {hasHardwareTrigger && onOpenContact && (
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)] text-[11px] text-[var(--text-secondary)]">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-rule text-xs text-ink-2">
                   <span>¿Quieres confirmar compatibilidad de balanzas o impresoras?</span>
                   <button
                     type="button"
                     onClick={onOpenContact}
-                    className="font-semibold text-[var(--accent-text)] underline underline-offset-4 cursor-pointer"
+                    className="font-semibold text-amber-text underline underline-offset-4 cursor-pointer"
                   >
                     Coordinar validación técnica
                   </button>
@@ -206,11 +206,11 @@ export default function StepChannels({
       </div>
 
       {/* Navegación */}
-      <div className="pt-4 border-t border-[var(--border-subtle)] flex items-center justify-between">
+      <div className="pt-4 border-t border-rule flex items-center justify-between">
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-[6px] border border-[var(--border-strong)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-[4px] border border-rule-strong text-xs font-medium text-ink-2 hover:text-ink hover:bg-raised transition-colors cursor-pointer"
         >
           <ArrowLeft size={14} strokeWidth={1.5} />
           <span>Atrás</span>

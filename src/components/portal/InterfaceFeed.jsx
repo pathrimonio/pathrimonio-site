@@ -6,6 +6,7 @@ import {
   INTERFACE_STATUS_OPTIONS, 
   INTERFACE_MODULE_OPTIONS 
 } from '../../data/initialInterfaces';
+import Icon from '../ui/Icon';
 
 export default function InterfaceFeed({
   interfaces = [],
@@ -174,20 +175,19 @@ export default function InterfaceFeed({
         <div className="flex flex-wrap items-center justify-between gap-3">
           {/* Search box (Adaptive Width) */}
           <div className="relative flex-1 min-w-[240px] sm:min-w-[280px] lg:min-w-[320px] w-full sm:w-auto flex items-center gap-2 bg-surface-container-lowest border border-outline-variant px-3 py-1.5 rounded-xl focus-within:border-primary transition-colors">
-            <span className="material-symbols-outlined text-primary text-[18px]">search</span>
+            <Icon name="search" className="text-primary text-[18px]" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Buscar por nombre (ej. 4. Dashboard), objetivo, reglas..."
-              className="bg-transparent text-xs font-jakarta text-white placeholder-on-surface-variant/70 focus:outline-none w-full"
+              className="bg-transparent text-xs font-jakarta text-ink placeholder-on-surface-variant/70 focus:outline-none w-full"
             />
             {searchQuery && (
               <button 
                 onClick={() => setSearchQuery('')}
-                className="text-on-surface-variant hover:text-white"
-              >
-                <span className="material-symbols-outlined text-[14px]">close</span>
+                className="text-on-surface-variant hover:text-ink" aria-label="Cerrar">
+                <Icon name="close" className="text-sm" />
               </button>
             )}
           </div>
@@ -198,32 +198,32 @@ export default function InterfaceFeed({
               <button
                 type="button"
                 onClick={onOpenRegisterModal}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary text-on-primary font-space text-xs font-bold transition-all shadow-sm hover:scale-[1.02] active:scale-[0.98] cursor-pointer shrink-0"
+                className="btn-secondary-ghost h-9 px-3.5 text-ui"
               >
-                <span className="material-symbols-outlined text-[16px]">add_circle</span>
+                <Icon name="add_circle" className="text-[18px]" />
                 <span>Registrar Interfaz</span>
               </button>
             )}
 
-            <div className="px-2.5 py-1 rounded-xl bg-surface-container border border-outline-variant flex items-center gap-1.5 text-white shrink-0">
+            <div className="px-2.5 py-1 rounded-xl bg-surface-container border border-outline-variant flex items-center gap-1.5 text-ink shrink-0">
               <span className="text-on-surface-variant">Total:</span>
               <span className="font-mono font-bold text-primary">{totalCount}</span>
             </div>
 
-            <div className="px-2.5 py-1 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-1.5 text-emerald-400 shrink-0">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+            <div className="px-2.5 py-1 rounded-xl bg-ok/10 border border-ok/30 flex items-center gap-1.5 text-ok shrink-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-ok"></span>
               <span className="hidden xs:inline">Aprobadas:</span>
               <span className="font-mono font-bold">{approvedCount}</span>
-              <span className="text-[10px] opacity-80 font-mono">({approvalRate}%)</span>
+              <span className="text-xs opacity-80 font-mono">({approvalRate}%)</span>
             </div>
 
-            <div className="px-2.5 py-1 rounded-xl bg-sky-500/10 border border-sky-500/30 flex items-center gap-1.5 text-sky-400 shrink-0">
-              <span className="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse"></span>
+            <div className="px-2.5 py-1 rounded-xl bg-info/10 border border-info/30 flex items-center gap-1.5 text-info shrink-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-info animate-pulse"></span>
               <span className="hidden xs:inline">Revisión:</span>
               <span className="font-mono font-bold">{reviewCount}</span>
             </div>
 
-            <div className="px-2.5 py-1 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center gap-1.5 text-amber-400 shrink-0">
+            <div className="px-2.5 py-1 rounded-xl bg-warn/10 border border-warn/30 flex items-center gap-1.5 text-warn shrink-0">
               <span className="hidden xs:inline">Borrador:</span>
               <span className="font-mono font-bold">{draftCount}</span>
             </div>
@@ -235,61 +235,61 @@ export default function InterfaceFeed({
           <div className="flex items-center gap-2 flex-wrap flex-1 min-w-0">
             {/* Business Role Filter */}
             <div className="flex-1 sm:flex-initial min-w-[130px] sm:min-w-[145px] flex items-center gap-1 text-xs text-on-surface-variant bg-surface-container-lowest border border-outline-variant px-2.5 py-1 rounded-xl focus-within:border-primary transition-colors overflow-hidden">
-              <span className="material-symbols-outlined text-[15px] text-primary shrink-0">badge</span>
+              <Icon name="badge" className="text-[15px] text-primary shrink-0" />
               <select
                 value={selectedRole}
                 onChange={(e) => setSelectedRole(e.target.value)}
                 className={`w-full min-w-0 max-w-full bg-transparent text-xs font-jakarta focus:outline-none cursor-pointer truncate ${
                   selectedRole !== 'Todos'
                     ? 'text-primary font-bold'
-                    : 'text-white'
+                    : 'text-ink'
                 }`}
               >
-                <option value="Todos" className="bg-surface-container-highest text-white">Todos los Roles ({allRoleOptions.length})</option>
+                <option value="Todos" className="bg-surface-container-highest text-ink">Todos los Roles ({allRoleOptions.length})</option>
                 {allRoleOptions.map(r => (
-                  <option key={r} value={r} className="bg-surface-container-highest text-white">{r}</option>
+                  <option key={r} value={r} className="bg-surface-container-highest text-ink">{r}</option>
                 ))}
               </select>
             </div>
 
             {/* Platform Filter */}
             <div className="flex-1 sm:flex-initial min-w-[110px] sm:min-w-[125px] flex items-center gap-1 text-xs text-on-surface-variant bg-surface-container-lowest border border-outline-variant px-2.5 py-1 rounded-xl focus-within:border-primary transition-colors overflow-hidden">
-              <span className="material-symbols-outlined text-[15px] text-cyan-400 shrink-0">devices</span>
+              <Icon name="devices" className="text-[15px] text-info shrink-0" />
               <select
                 value={selectedPlatform}
                 onChange={(e) => setSelectedPlatform(e.target.value)}
-                className="w-full min-w-0 max-w-full bg-transparent text-xs font-jakarta text-white focus:outline-none cursor-pointer truncate"
+                className="w-full min-w-0 max-w-full bg-transparent text-xs font-jakarta text-ink focus:outline-none cursor-pointer truncate"
               >
                 {PLATFORM_OPTIONS.map(plat => (
-                  <option key={plat} value={plat} className="bg-surface-container-highest text-white">{plat}</option>
+                  <option key={plat} value={plat} className="bg-surface-container-highest text-ink">{plat}</option>
                 ))}
               </select>
             </div>
 
             {/* Status Filter */}
             <div className="flex-1 sm:flex-initial min-w-[110px] sm:min-w-[125px] flex items-center gap-1 text-xs text-on-surface-variant bg-surface-container-lowest border border-outline-variant px-2.5 py-1 rounded-xl focus-within:border-primary transition-colors overflow-hidden">
-              <span className="material-symbols-outlined text-[15px] text-emerald-400 shrink-0">verified</span>
+              <Icon name="verified" className="text-[15px] text-ok shrink-0" />
               <select
                 value={selectedStatus}
                 onChange={(e) => setSelectedStatus(e.target.value)}
-                className="w-full min-w-0 max-w-full bg-transparent text-xs font-jakarta text-white focus:outline-none cursor-pointer truncate"
+                className="w-full min-w-0 max-w-full bg-transparent text-xs font-jakarta text-ink focus:outline-none cursor-pointer truncate"
               >
                 {INTERFACE_STATUS_OPTIONS.map(st => (
-                  <option key={st} value={st} className="bg-surface-container-highest text-white">{st}</option>
+                  <option key={st} value={st} className="bg-surface-container-highest text-ink">{st}</option>
                 ))}
               </select>
             </div>
 
             {/* Module Filter */}
             <div className="flex-1 sm:flex-initial min-w-[125px] sm:min-w-[140px] flex items-center gap-1 text-xs text-on-surface-variant bg-surface-container-lowest border border-outline-variant px-2.5 py-1 rounded-xl focus-within:border-primary transition-colors overflow-hidden">
-              <span className="material-symbols-outlined text-[15px] text-tertiary shrink-0">view_quilt</span>
+              <Icon name="view_quilt" className="text-[15px] text-tertiary shrink-0" />
               <select
                 value={selectedModule}
                 onChange={(e) => setSelectedModule(e.target.value)}
-                className="w-full min-w-0 max-w-full bg-transparent text-xs font-jakarta text-white focus:outline-none cursor-pointer truncate"
+                className="w-full min-w-0 max-w-full bg-transparent text-xs font-jakarta text-ink focus:outline-none cursor-pointer truncate"
               >
                 {['Todos', ...modules].map(mod => (
-                  <option key={mod} value={mod} className="bg-surface-container-highest text-white">{mod}</option>
+                  <option key={mod} value={mod} className="bg-surface-container-highest text-ink">{mod}</option>
                 ))}
               </select>
             </div>
@@ -298,18 +298,18 @@ export default function InterfaceFeed({
           {/* Sort & View Mode */}
           <div className="flex items-center gap-2 sm:ml-auto shrink-0 w-full sm:w-auto justify-between sm:justify-end">
             <div className="flex-1 sm:flex-initial min-w-[155px] sm:min-w-[175px] flex items-center gap-1 text-xs text-on-surface-variant font-space bg-surface-container-lowest border border-outline-variant px-2.5 py-1 rounded-xl focus-within:border-primary transition-colors overflow-hidden">
-              <span className="material-symbols-outlined text-[15px] text-on-surface-variant shrink-0">sort</span>
+              <Icon name="sort" className="text-[15px] text-on-surface-variant shrink-0" />
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
                 title="Ordenar catálogo de interfaces"
-                className="w-full min-w-0 max-w-full bg-transparent text-xs font-space text-white focus:outline-none cursor-pointer truncate"
+                className="w-full min-w-0 max-w-full bg-transparent text-xs font-space text-ink focus:outline-none cursor-pointer truncate"
               >
-                <option value="last_modified" className="bg-surface-container-highest text-white">Últimas modificadas</option>
-                <option value="number" className="bg-surface-container-highest text-white">Número</option>
-                <option value="priority" className="bg-surface-container-highest text-white">Prioridad</option>
-                <option value="status" className="bg-surface-container-highest text-white">Estado</option>
-                <option value="id" className="bg-surface-container-highest text-white">Código ID</option>
+                <option value="last_modified" className="bg-surface-container-highest text-ink">Últimas modificadas</option>
+                <option value="number" className="bg-surface-container-highest text-ink">Número</option>
+                <option value="priority" className="bg-surface-container-highest text-ink">Prioridad</option>
+                <option value="status" className="bg-surface-container-highest text-ink">Estado</option>
+                <option value="id" className="bg-surface-container-highest text-ink">Código ID</option>
               </select>
             </div>
 
@@ -317,17 +317,17 @@ export default function InterfaceFeed({
             <div className="flex items-center border border-outline-variant rounded-md overflow-hidden bg-surface-container-lowest">
               <button
                 onClick={() => setViewMode('horizontal')}
-                className={`p-1.5 transition-colors ${viewMode === 'horizontal' ? 'bg-surface-container-high text-primary' : 'text-on-surface-variant hover:text-white'}`}
+                className={`p-1.5 transition-colors ${viewMode === 'horizontal' ? 'bg-surface-container-high text-primary' : 'text-on-surface-variant hover:text-ink'}`}
                 title="Vista Horizontal (Tarjetas en hilera)"
               >
-                <span className="material-symbols-outlined text-[16px]">view_column</span>
+                <Icon name="view_column" className="text-[16px]" />
               </button>
               <button
                 onClick={() => setViewMode('stack')}
-                className={`p-1.5 transition-colors ${viewMode === 'stack' ? 'bg-surface-container-high text-primary' : 'text-on-surface-variant hover:text-white'}`}
+                className={`p-1.5 transition-colors ${viewMode === 'stack' ? 'bg-surface-container-high text-primary' : 'text-on-surface-variant hover:text-ink'}`}
                 title="Vista Apilada (Vertical)"
               >
-                <span className="material-symbols-outlined text-[16px]">view_agenda</span>
+                <Icon name="view_agenda" className="text-[16px]" />
               </button>
             </div>
           </div>
@@ -336,21 +336,21 @@ export default function InterfaceFeed({
         {/* Active Filter Pill if Role is Selected */}
         {selectedRole !== 'Todos' && (
           <div className="flex items-center gap-2 pt-1 border-t border-outline-variant/40 text-xs">
-            <span className="text-on-surface-variant text-[11px] font-space flex items-center gap-1">
-              <span className="material-symbols-outlined text-primary text-[14px]">filter_alt</span>
+            <span className="text-on-surface-variant text-xs font-space flex items-center gap-1">
+              <Icon name="filter_alt" className="text-primary text-sm" />
               <span>Filtrado por Rol de Negocio:</span>
             </span>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary/20 border border-primary/40 text-primary font-space text-xs font-semibold">
               <span>{selectedRole}</span>
               <button 
                 onClick={() => setSelectedRole('Todos')}
-                className="hover:text-white ml-0.5 text-primary"
+                className="hover:text-ink ml-0.5 text-primary"
                 title="Quitar filtro de rol"
               >
-                <span className="material-symbols-outlined text-[13px]">close</span>
+                <Icon name="close" className="text-caption" />
               </button>
             </span>
-            <span className="text-[11px] text-on-surface-variant font-mono">
+            <span className="text-xs text-on-surface-variant font-mono">
               ({filteredInterfaces.length} {filteredInterfaces.length === 1 ? 'interfaz coincidente' : 'interfaces coincidentes'})
             </span>
           </div>
@@ -365,11 +365,11 @@ export default function InterfaceFeed({
             {/* Barra de Navegación del Flujo Horizontal */}
             <div className="flex items-center justify-between px-1 text-xs font-space text-on-surface-variant">
               <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container border border-outline-variant text-white text-[11px] font-semibold shadow-sm">
-                  <span className="material-symbols-outlined text-[15px] text-primary">view_column</span>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container border border-outline-variant text-ink text-xs font-semibold shadow-sm">
+                  <Icon name="view_column" className="text-[15px] text-primary" />
                   <span>Flujo Horizontal de Interfaces</span>
                 </span>
-                <span className="text-[11px] font-mono text-on-surface-variant">
+                <span className="text-xs font-mono text-on-surface-variant">
                   • {sortedInterfaces.length} {sortedInterfaces.length === 1 ? 'pantalla' : 'pantallas'}
                 </span>
               </div>
@@ -379,12 +379,10 @@ export default function InterfaceFeed({
                 <button
                   type="button"
                   onClick={toggleAllCards}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant hover:border-primary text-white text-[11px] font-space transition-colors cursor-pointer shadow-sm"
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant hover:border-primary text-ink text-xs font-space transition-colors cursor-pointer shadow-sm"
                   title={allExpanded ? 'Colapsar especificaciones de todas las interfaces' : 'Extender especificaciones de todas las interfaces'}
                 >
-                  <span className="material-symbols-outlined text-[15px] text-primary">
-                    {allExpanded ? 'unfold_less' : 'unfold_more'}
-                  </span>
+                  <Icon name={allExpanded ? 'unfold_less' : 'unfold_more'} className="text-[15px] text-primary" />
                   <span>{allExpanded ? 'Colapsar Todas' : 'Extender Todas'}</span>
                 </button>
 
@@ -392,18 +390,18 @@ export default function InterfaceFeed({
                   <button
                     type="button"
                     onClick={() => scrollHorizontally(-480)}
-                    className="p-1 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-on-surface-variant hover:text-white transition-colors cursor-pointer shadow-sm"
+                    className="p-1 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-on-surface-variant hover:text-ink transition-colors cursor-pointer shadow-sm"
                     title="Desplazar interfaces a la izquierda"
                   >
-                    <span className="material-symbols-outlined text-[16px]">chevron_left</span>
+                    <Icon name="chevron_left" className="text-[16px]" />
                   </button>
                   <button
                     type="button"
                     onClick={() => scrollHorizontally(480)}
-                    className="p-1 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-on-surface-variant hover:text-white transition-colors cursor-pointer shadow-sm"
+                    className="p-1 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-on-surface-variant hover:text-ink transition-colors cursor-pointer shadow-sm"
                     title="Desplazar interfaces a la derecha"
                   >
-                    <span className="material-symbols-outlined text-[16px]">chevron_right</span>
+                    <Icon name="chevron_right" className="text-[16px]" />
                   </button>
                 </div>
               </div>
@@ -455,9 +453,9 @@ export default function InterfaceFeed({
         /* Empty State */
         <div className="bg-surface-container-low border border-outline-variant rounded-xl p-12 text-center flex flex-col items-center gap-3">
           <div className="w-14 h-14 rounded-2xl bg-surface-container-high border border-outline-variant flex items-center justify-center text-primary mb-1">
-            <span className="material-symbols-outlined text-[32px]">devices_other</span>
+            <Icon name="devices_other" className="text-[32px]" />
           </div>
-          <h3 className="font-space text-base font-bold text-white">
+          <h3 className="font-space text-base font-bold text-ink">
             No se encontraron interfaces con los filtros actuales
           </h3>
           <p className="font-jakarta text-xs text-on-surface-variant max-w-md">
@@ -474,9 +472,9 @@ export default function InterfaceFeed({
                   setSelectedModule('Todos');
                   setSelectedRole('Todos');
                 }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-surface-container border border-outline-variant text-white hover:text-primary font-space text-xs font-semibold transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-surface-container border border-outline-variant text-ink hover:text-primary font-space text-xs font-semibold transition-colors cursor-pointer"
               >
-                <span className="material-symbols-outlined text-[16px]">clear_all</span>
+                <Icon name="clear_all" className="text-[16px]" />
                 <span>Restablecer Filtros</span>
               </button>
             )}
@@ -485,9 +483,9 @@ export default function InterfaceFeed({
               <button
                 type="button"
                 onClick={onOpenRegisterModal}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-on-primary font-space text-xs font-bold transition-all shadow-md hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-on-primary font-space text-xs font-bold transition shadow-md hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
               >
-                <span className="material-symbols-outlined text-[17px]">add_circle</span>
+                <Icon name="add_circle" className="text-[17px]" />
                 <span>Registrar Nueva Interfaz</span>
               </button>
             )}

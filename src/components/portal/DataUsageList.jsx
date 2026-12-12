@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import Icon from '../ui/Icon';
 
 const COMMON_SQL_TYPES = [
   'VARCHAR(255)',
@@ -160,24 +161,23 @@ export default function DataUsageList({
       {onAdd && (
         <div>
           {showAddForm ? (
-            <div className="p-3.5 rounded-xl bg-surface-container border border-primary/50 flex flex-col gap-3 shadow-lg animate-fadeIn">
+            <div className="p-3.5 rounded-xl bg-surface-container border border-primary/50 flex flex-col gap-3 animate-fadeIn">
               <div className="flex items-center justify-between border-b border-outline-variant/60 pb-2">
                 <span className="text-xs font-space font-bold text-primary flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-[16px]">add_circle</span>
+                  <Icon name="add_circle" className="text-[16px]" />
                   <span>Agregar Nuevo Dato Utilizado</span>
                 </span>
                 <button
                   type="button"
                   onClick={() => setShowAddForm(false)}
-                  className="p-1 rounded text-on-surface-variant hover:text-white hover:bg-surface-container-high transition-colors"
-                >
-                  <span className="material-symbols-outlined text-[16px]">close</span>
+                  className="p-1 rounded text-on-surface-variant hover:text-ink hover:bg-surface-container-high transition-colors" aria-label="Cerrar">
+                  <Icon name="close" className="text-[16px]" />
                 </button>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
                 <div className="flex flex-col gap-1">
-                  <label className="text-[10px] font-space text-primary uppercase font-bold">
+                  <label className="text-xs font-space text-primary uppercase font-bold">
                     Campo / Atributo *
                   </label>
                   <input
@@ -191,7 +191,7 @@ export default function DataUsageList({
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label className="text-[10px] font-space text-white uppercase font-semibold">
+                  <label className="text-xs font-space text-ink uppercase font-semibold">
                     Tipo de Dato
                   </label>
                   <input
@@ -200,12 +200,12 @@ export default function DataUsageList({
                     placeholder="VARCHAR(255)"
                     value={newField.type}
                     onChange={(e) => setNewField({ ...newField, type: e.target.value })}
-                    className="h-8 px-2.5 bg-surface-container-lowest border border-outline-variant focus:border-primary rounded-lg text-xs font-mono text-white outline-none transition-colors"
+                    className="h-8 px-2.5 bg-surface-container-lowest border border-outline-variant focus:border-primary rounded-lg text-xs font-mono text-ink outline-none transition-colors"
                   />
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label className="text-[10px] font-space text-white uppercase font-semibold">
+                  <label className="text-xs font-space text-ink uppercase font-semibold">
                     Tabla *
                   </label>
                   <input
@@ -215,12 +215,12 @@ export default function DataUsageList({
                     placeholder="ej. tb_pedido"
                     value={newField.tableName}
                     onChange={(e) => setNewField({ ...newField, tableName: e.target.value })}
-                    className="h-8 px-2.5 bg-surface-container-lowest border border-outline-variant focus:border-primary rounded-lg text-xs font-mono text-white outline-none transition-colors"
+                    className="h-8 px-2.5 bg-surface-container-lowest border border-outline-variant focus:border-primary rounded-lg text-xs font-mono text-ink outline-none transition-colors"
                   />
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label className="text-[10px] font-space text-on-surface-variant uppercase font-semibold">
+                  <label className="text-xs font-space text-on-surface-variant uppercase font-semibold">
                     Esquema &amp; Clave
                   </label>
                   <div className="flex items-center gap-2">
@@ -231,7 +231,7 @@ export default function DataUsageList({
                       onChange={(e) => setNewField({ ...newField, schema: e.target.value })}
                       className="h-8 px-2.5 bg-surface-container-lowest border border-outline-variant focus:border-primary rounded-lg text-xs font-mono text-on-surface-variant outline-none flex-1 transition-colors"
                     />
-                    <label className="flex items-center gap-1 text-[11px] font-mono font-bold text-emerald-400 cursor-pointer bg-surface-container-lowest border border-outline-variant px-2 h-8 rounded-lg shrink-0">
+                    <label className="flex items-center gap-1 text-xs font-mono font-bold text-ok cursor-pointer bg-surface-container-lowest border border-outline-variant px-2 h-8 rounded-lg shrink-0">
                       <input
                         type="checkbox"
                         checked={newField.isPrimary}
@@ -245,7 +245,7 @@ export default function DataUsageList({
               </div>
 
               <div className="flex items-center justify-between pt-2 border-t border-outline-variant/60">
-                <span className="text-[11px] font-jakarta text-on-surface-variant">
+                <span className="text-xs font-jakarta text-on-surface-variant">
                   Puedes ingresar cualquier campo existente o nuevo para documentar la pantalla.
                 </span>
 
@@ -253,16 +253,16 @@ export default function DataUsageList({
                   <button
                     type="button"
                     onClick={() => setShowAddForm(false)}
-                    className="px-3 py-1.5 rounded-lg text-xs font-space text-on-surface-variant hover:text-white"
+                    className="px-3 py-1.5 rounded-lg text-xs font-space text-on-surface-variant hover:text-ink"
                   >
                     Cancelar
                   </button>
                   <button
                     type="button"
                     onClick={handleAddNewField}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary text-on-primary font-space text-xs font-bold uppercase tracking-wider transition-all shadow-sm hover:scale-[1.01]"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary text-on-primary font-space text-xs font-bold uppercase tracking-wider transition shadow-sm hover:scale-[1.01]"
                   >
-                    <span className="material-symbols-outlined text-[15px]">add</span>
+                    <Icon name="add" className="text-[15px]" />
                     <span>Agregar Dato a la Interfaz</span>
                   </button>
                 </div>
@@ -274,7 +274,7 @@ export default function DataUsageList({
               onClick={() => setShowAddForm(true)}
               className="inline-flex items-center gap-1.5 text-xs font-space text-primary hover:text-primary/80 transition-colors font-semibold p-1"
             >
-              <span className="material-symbols-outlined text-[16px]">add_circle</span>
+              <Icon name="add_circle" className="text-[16px]" />
               <span>+ Agregar Campo Manualmente (nuevo dato o tabla)</span>
             </button>
           )}
@@ -284,13 +284,13 @@ export default function DataUsageList({
       {/* Tabla de Datos Utilizados */}
       {items.length > 0 ? (
         <div className="overflow-x-auto border border-outline-variant/80 rounded-xl bg-surface-container-lowest shadow-sm">
-          <table className="w-full text-left text-[11px] border-collapse">
+          <table className="w-full text-left text-xs border-collapse">
             <thead className="bg-surface-container-high/80 text-on-surface border-b border-outline-variant/70 font-space uppercase tracking-wider">
               <tr>
                 <th className="py-2 px-3 font-bold text-primary border-r border-outline-variant/60">Campo</th>
-                <th className="py-2 px-3 font-bold text-white border-r border-outline-variant/60">Tipo</th>
-                <th className="py-2 px-3 font-bold text-white border-r border-outline-variant/60">Tabla</th>
-                <th className="py-2 px-3 font-bold text-white border-r border-outline-variant/60">Esquema</th>
+                <th className="py-2 px-3 font-bold text-ink border-r border-outline-variant/60">Tipo</th>
+                <th className="py-2 px-3 font-bold text-ink border-r border-outline-variant/60">Tabla</th>
+                <th className="py-2 px-3 font-bold text-ink border-r border-outline-variant/60">Esquema</th>
                 {hasActions && <th className="py-2 px-2 text-right w-20">Acciones</th>}
               </tr>
             </thead>
@@ -311,7 +311,7 @@ export default function DataUsageList({
                             placeholder="Nombre campo"
                             className="w-full h-7 px-2 bg-surface-container border border-primary rounded font-mono text-xs text-primary font-bold outline-none"
                           />
-                          <label className="flex items-center gap-0.5 text-[9px] font-mono text-emerald-400 font-bold bg-surface-container px-1 py-1 rounded border border-outline-variant cursor-pointer shrink-0" title="Clave Primaria">
+                          <label className="flex items-center gap-0.5 text-xs font-mono text-ok font-bold bg-surface-container px-1 py-1 rounded border border-outline-variant cursor-pointer shrink-0" title="Clave Primaria">
                             <input
                               type="checkbox"
                               checked={editDraft.isPrimary}
@@ -330,7 +330,7 @@ export default function DataUsageList({
                           value={editDraft.type}
                           onChange={(e) => setEditDraft({ ...editDraft, type: e.target.value })}
                           placeholder="VARCHAR..."
-                          className="w-full h-7 px-2 bg-surface-container border border-outline-variant focus:border-primary rounded font-mono text-xs text-white outline-none"
+                          className="w-full h-7 px-2 bg-surface-container border border-outline-variant focus:border-primary rounded font-mono text-xs text-ink outline-none"
                         />
                       </td>
 
@@ -341,7 +341,7 @@ export default function DataUsageList({
                           value={editDraft.tableName}
                           onChange={(e) => setEditDraft({ ...editDraft, tableName: e.target.value })}
                           placeholder="tb_tabla"
-                          className="w-full h-7 px-2 bg-surface-container border border-outline-variant focus:border-primary rounded font-mono text-xs text-white outline-none"
+                          className="w-full h-7 px-2 bg-surface-container border border-outline-variant focus:border-primary rounded font-mono text-xs text-ink outline-none"
                         />
                       </td>
 
@@ -360,18 +360,18 @@ export default function DataUsageList({
                           <button
                             type="button"
                             onClick={() => handleSaveEdit(ref.key)}
-                            className="p-1 rounded bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 transition-colors"
+                            className="p-1 rounded bg-ok/20 text-ok hover:bg-ok/30 transition-colors"
                             title="Guardar modificación del campo"
                           >
-                            <span className="material-symbols-outlined text-[16px]">check</span>
+                            <Icon name="check" className="text-[16px]" />
                           </button>
                           <button
                             type="button"
                             onClick={handleCancelEdit}
-                            className="p-1 rounded text-on-surface-variant hover:text-white hover:bg-surface-container transition-colors"
+                            className="p-1 rounded text-on-surface-variant hover:text-ink hover:bg-surface-container transition-colors"
                             title="Cancelar edición"
                           >
-                            <span className="material-symbols-outlined text-[16px]">close</span>
+                            <Icon name="close" className="text-[16px]" />
                           </button>
                         </div>
                       </td>
@@ -384,7 +384,7 @@ export default function DataUsageList({
                     <td className="py-1.5 px-3 font-mono text-primary whitespace-nowrap">
                       {ref.attribute}
                       {ref.isPrimary && (
-                        <span className="ml-1 text-[9px] px-1 py-0.2 rounded bg-emerald-500/20 text-emerald-400 font-bold border border-emerald-500/30" title="Clave primaria">
+                        <span className="ml-1 text-xs px-1 py-0.2 rounded bg-ok/20 text-ok font-bold border border-ok/30" title="Clave primaria">
                           PK
                         </span>
                       )}
@@ -392,7 +392,7 @@ export default function DataUsageList({
                     <td className="py-1.5 px-3 font-mono text-on-surface-variant whitespace-nowrap">
                       {ref.type || '—'}
                     </td>
-                    <td className="py-1.5 px-3 font-mono text-white truncate" title={ref.tableLabel || ref.tableName}>
+                    <td className="py-1.5 px-3 font-mono text-ink truncate" title={ref.tableLabel || ref.tableName}>
                       {ref.tableName}
                     </td>
                     <td className="py-1.5 px-3 font-mono text-on-surface-variant whitespace-nowrap">
@@ -408,17 +408,17 @@ export default function DataUsageList({
                               className="p-1 rounded text-on-surface-variant hover:text-primary hover:bg-surface-container-high transition-colors"
                               title="Modificar este dato (campo, tipo, tabla, esquema)"
                             >
-                              <span className="material-symbols-outlined text-[14px]">edit</span>
+                              <Icon name="edit" className="text-sm" />
                             </button>
                           )}
                           {onRemove && (
                             <button
                               type="button"
                               onClick={() => onRemove(ref.key)}
-                              className="p-1 rounded text-on-surface-variant hover:text-red-400 hover:bg-surface-container-high transition-colors"
+                              className="p-1 rounded text-on-surface-variant hover:text-error hover:bg-surface-container-high transition-colors"
                               title="Quitar dato de la interfaz"
                             >
-                              <span className="material-symbols-outlined text-[14px]">close</span>
+                              <Icon name="close" className="text-sm" />
                             </button>
                           )}
                         </div>
@@ -432,7 +432,7 @@ export default function DataUsageList({
         </div>
       ) : (
         !showAddForm && (
-          <span className="text-[11px] font-jakarta italic text-on-surface-variant">
+          <span className="text-xs font-jakarta italic text-on-surface-variant">
             Aún no agregaste datos a esta interfaz.
           </span>
         )

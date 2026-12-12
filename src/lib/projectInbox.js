@@ -1,21 +1,21 @@
 export const INBOX_TYPES = [
-  { id: 'report', label: 'Reporte / Bug', icon: 'bug_report', badgeClass: 'bg-rose-500/15 text-rose-300 border-rose-500/35' },
-  { id: 'suggestion', label: 'Sugerencia / Mejora', icon: 'lightbulb', badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35' }
+  { id: 'report', label: 'Reporte / Bug', icon: 'bug_report', badgeClass: 'bg-error/15 text-error border-error/35' },
+  { id: 'suggestion', label: 'Sugerencia / Mejora', icon: 'lightbulb', badgeClass: 'bg-ok/15 text-ok border-ok/35' }
 ];
 
 export const INBOX_STATUSES = [
-  { id: 'open', label: 'Recibido', badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/35' },
-  { id: 'in_review', label: 'En Revisión', badgeClass: 'bg-sky-500/15 text-sky-300 border-sky-500/35' },
-  { id: 'planned', label: 'Planificado', badgeClass: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/35' },
-  { id: 'resolved', label: 'Resuelto', badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35' },
-  { id: 'dismissed', label: 'Descartado', badgeClass: 'bg-slate-500/15 text-slate-300 border-slate-500/35' }
+  { id: 'open', label: 'Recibido', badgeClass: 'bg-warn/15 text-amber-text border-warn/35' },
+  { id: 'in_review', label: 'En Revisión', badgeClass: 'bg-info/15 text-info border-info/35' },
+  { id: 'planned', label: 'Planificado', badgeClass: 'bg-info/15 text-info border-info/35' },
+  { id: 'resolved', label: 'Resuelto', badgeClass: 'bg-ok/15 text-ok border-ok/35' },
+  { id: 'dismissed', label: 'Descartado', badgeClass: 'bg-raised/15 text-ink border-rule-strong' }
 ];
 
 export const INBOX_SEVERITIES = [
-  { id: 'low', label: 'Baja', badgeClass: 'bg-slate-500/15 text-slate-300 border-slate-500/30' },
-  { id: 'medium', label: 'Media', badgeClass: 'bg-sky-500/15 text-sky-300 border-sky-500/30' },
-  { id: 'high', label: 'Alta', badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
-  { id: 'critical', label: 'Crítica', badgeClass: 'bg-rose-500/20 text-rose-300 border-rose-500/40' }
+  { id: 'low', label: 'Baja', badgeClass: 'bg-raised/15 text-ink border-rule-strong' },
+  { id: 'medium', label: 'Media', badgeClass: 'bg-info/15 text-info border-info/30' },
+  { id: 'high', label: 'Alta', badgeClass: 'bg-warn/15 text-amber-text border-warn/30' },
+  { id: 'critical', label: 'Crítica', badgeClass: 'bg-error/20 text-error border-error/40' }
 ];
 
 export const INBOX_ENVIRONMENTS = [

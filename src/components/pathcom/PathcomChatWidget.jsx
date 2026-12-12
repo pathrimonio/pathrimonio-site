@@ -186,22 +186,22 @@ export default function PathcomChatWidget({
 
   const header = (
     <div
-      className={`relative z-20 px-3.5 border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)] flex items-center justify-between gap-2 ${
+      className={`relative z-20 px-3.5 border-b border-rule bg-raised flex items-center justify-between gap-2 ${
         docked ? 'h-14 shrink-0' : 'py-2.5'
       }`}
     >
       <div className="flex items-center gap-2 min-w-0">
-        <div className="w-7 h-7 rounded-full bg-[var(--accent-primary)] text-[var(--accent-text-on-solid)] flex items-center justify-center shrink-0">
+        <div className="w-7 h-7 rounded-full bg-amber text-amber-on flex items-center justify-center shrink-0">
           <Bot size={15} strokeWidth={2.2} />
         </div>
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
-            <span className="text-xs font-bold text-[var(--text-primary)] truncate">Pathcom</span>
-            <span className="px-1.5 py-0.2 rounded bg-[var(--accent-soft)] border border-[var(--accent-border)] font-mono text-[9px] font-semibold text-[var(--accent-text)]">
+            <span className="text-xs font-bold text-ink truncate">Pathcom</span>
+            <span className="px-1.5 py-0.2 rounded bg-raised border border-rule-strong font-mono text-xs font-semibold text-amber-text">
               {ROLE_DISPLAY[actor.roleCode] || actor.roleCode}
             </span>
           </div>
-          <span className="text-[10px] text-[var(--text-muted)] block truncate">
+          <span className="text-xs text-muted block truncate">
             {projectName ? `Historial · ${projectName}` : 'Operaciones, rutas y Market'}
           </span>
         </div>
@@ -220,7 +220,7 @@ export default function PathcomChatWidget({
             }}
             title="Abrir vista completa de Pathcom"
             aria-label="Abrir vista completa de Pathcom"
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-[6px] text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-page)] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-[4px] text-xs font-medium text-ink-2 hover:text-ink hover:bg-ground transition-colors cursor-pointer"
           >
             <Maximize2 size={12} />
             {!docked && <span className="hidden sm:inline">Expandir</span>}
@@ -231,7 +231,7 @@ export default function PathcomChatWidget({
           onClick={() => setIsOpen(false)}
           aria-label={docked ? 'Comprimir panel de Pathcom' : 'Cerrar chat con Pathcom'}
           title={docked ? 'Comprimir panel' : 'Cerrar'}
-          className="p-1.5 rounded-[6px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-page)] transition-colors cursor-pointer"
+          className="p-1.5 rounded-[4px] text-ink-2 hover:text-ink hover:bg-ground transition-colors cursor-pointer"
         >
           {docked ? <PanelRightClose size={15} /> : <X size={15} />}
         </button>
@@ -255,7 +255,7 @@ export default function PathcomChatWidget({
 
   if (docked) {
     const dockClass =
-      'fixed top-0 right-0 bottom-0 z-30 border-l border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] flex flex-col';
+      'fixed top-0 right-0 bottom-0 z-30 border-l border-rule bg-card text-ink flex flex-col';
     if (!isOpen) {
       return (
         <aside aria-label="Pathcom comprimido" className={`${dockClass} items-center gap-3 py-3`} style={{ width: PATHBOT_WIDTH.collapsed }}>
@@ -264,7 +264,7 @@ export default function PathcomChatWidget({
             onClick={() => setIsOpen(true)}
             aria-label="Expandir panel de Pathcom"
             title="Expandir Pathcom"
-            className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-[8px] flex items-center justify-center text-ink-2 hover:text-ink hover:bg-raised transition-colors cursor-pointer"
           >
             <PanelRightOpen size={16} />
           </button>
@@ -275,11 +275,11 @@ export default function PathcomChatWidget({
             aria-hidden="true"
             className="flex flex-col items-center gap-2 cursor-pointer group"
           >
-            <span className="relative w-8 h-8 rounded-full bg-[var(--accent-primary)] text-[var(--accent-text-on-solid)] flex items-center justify-center group-hover:scale-105 transition-transform">
+            <span className="relative w-8 h-8 rounded-full bg-amber text-amber-on flex items-center justify-center group-hover:scale-105 transition-transform">
               <Bot size={15} strokeWidth={2.2} />
-              <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-[var(--bg-surface)]" />
+              <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-ok ring-2 ring-card" />
             </span>
-            <span className="text-[11px] font-bold tracking-wide text-[var(--text-secondary)] group-hover:text-[var(--text-primary)] [writing-mode:vertical-rl] rotate-180">
+            <span className="text-xs font-bold tracking-wide text-ink-2 group-hover:text-ink [writing-mode:vertical-rl] rotate-180">
               Pathcom
             </span>
           </button>
@@ -300,7 +300,7 @@ export default function PathcomChatWidget({
         <section
           role="dialog"
           aria-label="Chat interactivo con Pathcom"
-          className="w-[calc(100vw-2rem)] sm:w-[390px] max-h-[78vh] rounded-[14px] border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl overflow-hidden flex flex-col animate-fadeIn"
+          className="w-[calc(100vw-2rem)] sm:w-[390px] max-h-[78vh] rounded-lg border border-rule-strong bg-card text-ink overflow-hidden flex flex-col animate-fadeIn"
         >
           {header}
           {panel}
@@ -311,13 +311,13 @@ export default function PathcomChatWidget({
           onClick={() => setIsOpen(true)}
           aria-label="Abrir chat con Pathcom"
           title="Chatear con Pathcom"
-          className="group inline-flex items-center gap-2.5 rounded-full bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-text-on-solid)] border border-black/10 shadow-xl px-3.5 py-3 sm:px-4 sm:py-2.5 transition-all duration-150 hover:scale-[1.04] active:scale-[0.96] cursor-pointer"
+          className="group inline-flex items-center gap-2.5 rounded-full bg-amber hover:bg-amber-hover text-amber-on border border-black/10 px-3.5 py-3 sm:px-4 sm:py-2.5 transition duration-150 hover:scale-[1.04] active:scale-[0.96] cursor-pointer"
         >
           <span className="relative flex items-center justify-center">
             <MessageSquare size={18} strokeWidth={2.2} />
             <span
               aria-hidden="true"
-              className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-[var(--accent-primary)]"
+              className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-ok ring-2 ring-ink"
             />
           </span>
           <span className="hidden sm:inline text-xs font-bold tracking-tight">Chat Pathcom</span>

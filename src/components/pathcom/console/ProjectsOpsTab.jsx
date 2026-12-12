@@ -47,33 +47,33 @@ export default function ProjectsOpsTab({
   return (
       <div className="flex flex-col gap-8">
         <div>
-          <h3 className="text-base font-bold text-[var(--text-primary)] mb-3">
+          <h3 className="text-base font-bold text-ink mb-3">
             Proyectos de Pathrimonio ({siteProjects.length})
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {siteProjects.map((proj) => (
               <div
                 key={proj.id}
-                className="p-5 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] flex flex-col justify-between gap-3"
+                className="p-5 rounded-lg border border-rule bg-card flex flex-col justify-between gap-3"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent-text)] border border-[var(--accent-border)]">
+                    <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-raised text-amber-text border border-rule-strong">
                       {proj.status}
                     </span>
-                    <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                    <span className="font-mono text-xs text-muted">
                       {proj.cms_state === 'DRAFT' ? 'CON BORRADOR DRAFT' : 'PUBLICADO'}
                     </span>
                   </div>
-                  <h4 className="text-sm font-bold text-[var(--text-primary)] mb-1">
+                  <h4 className="text-sm font-bold text-ink mb-1">
                     {proj.name}
                   </h4>
-                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                  <p className="text-xs text-ink-2 leading-relaxed">
                     {proj.public_summary}
                   </p>
                   {isStaff && proj.draft_summary && (
-                    <div className="mt-3 p-2.5 rounded bg-amber-500/10 border border-amber-500/30 text-[11px] text-[var(--text-primary)]">
-                      <strong className="block font-mono text-[10px] text-amber-400">
+                    <div className="mt-3 p-2.5 rounded bg-warn/10 border border-warn/30 text-xs text-ink">
+                      <strong className="block font-mono text-xs text-warn">
                         Borrador pendiente:
                       </strong>
                       <span>{proj.draft_summary}</span>
@@ -87,8 +87,8 @@ export default function ProjectsOpsTab({
 
         {isStaff && (
           <>
-            <div className="p-5 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] flex flex-col gap-3">
-              <h3 className="text-sm font-bold text-[var(--text-primary)]">
+            <div className="p-5 rounded-lg border border-rule bg-card flex flex-col gap-3">
+              <h3 className="text-sm font-bold text-ink">
                 CMS Asistido (`site_cms_tool`) — Crear borrador DRAFT o enviar a aprobación
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -97,19 +97,19 @@ export default function ProjectsOpsTab({
                   value={cmsProjectId}
                   onChange={(e) => setCmsProjectId(e.target.value)}
                   placeholder="ID proyecto (ej: core-hub)"
-                  className="rounded-[6px] bg-[var(--bg-page)] border border-[var(--border-subtle)] px-3 py-2 text-xs text-[var(--text-primary)]"
+                  className="rounded-[4px] bg-ground border border-rule px-3 py-2 text-xs text-ink"
                 />
                 <input
                   type="text"
                   value={cmsDraftName}
                   onChange={(e) => setCmsDraftName(e.target.value)}
                   placeholder="Título propuesto (opcional)"
-                  className="rounded-[6px] bg-[var(--bg-page)] border border-[var(--border-subtle)] px-3 py-2 text-xs text-[var(--text-primary)]"
+                  className="rounded-[4px] bg-ground border border-rule px-3 py-2 text-xs text-ink"
                 />
                 <select
                   value={cmsDraftStatus}
                   onChange={(e) => setCmsDraftStatus(e.target.value)}
-                  className="rounded-[6px] bg-[var(--bg-page)] border border-[var(--border-subtle)] px-3 py-2 text-xs text-[var(--text-primary)]"
+                  className="rounded-[4px] bg-ground border border-rule px-3 py-2 text-xs text-ink"
                 >
                   <option value="DISCOVERY">DISCOVERY</option>
                   <option value="IN_PROGRESS">IN_PROGRESS</option>
@@ -121,14 +121,14 @@ export default function ProjectsOpsTab({
                 value={cmsDraftSummary}
                 onChange={(e) => setCmsDraftSummary(e.target.value)}
                 placeholder="Resumen público propuesto para el proyecto..."
-                className="w-full rounded-[6px] bg-[var(--bg-page)] border border-[var(--border-subtle)] px-3 py-2 text-xs text-[var(--text-primary)]"
+                className="w-full rounded-[4px] bg-ground border border-rule px-3 py-2 text-xs text-ink"
               />
               <div className="flex flex-wrap justify-end gap-2">
                 <button
                   type="button"
                   disabled={cmsBusy}
                   onClick={() => handleCmsAction(false)}
-                  className="px-4 py-2 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-page)] text-xs font-semibold text-[var(--text-primary)] cursor-pointer"
+                  className="px-4 py-2 rounded-[4px] border border-rule-strong bg-ground text-xs font-semibold text-ink cursor-pointer"
                 >
                   Guardar solo DRAFT
                 </button>

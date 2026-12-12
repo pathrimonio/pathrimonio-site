@@ -10,16 +10,17 @@ import {
   sortAgentTaskQueue,
   summarizeAgentTasks
 } from '../../../lib/agentTasks/agentTaskModel';
+import Icon from '../../ui/Icon';
 
 const STATUS_STYLES = {
-  queued: 'bg-amber-500/10 border-amber-500/40 text-amber-300',
-  in_progress: 'bg-sky-500/10 border-sky-500/40 text-sky-300',
-  done: 'bg-emerald-500/10 border-emerald-500/40 text-emerald-300',
-  failed: 'bg-rose-500/10 border-rose-500/40 text-rose-300',
+  queued: 'bg-warn/10 border-warn/40 text-warn',
+  in_progress: 'bg-info/10 border-info/40 text-info',
+  done: 'bg-ok/10 border-ok/40 text-ok',
+  failed: 'bg-error/10 border-error/40 text-error',
   cancelled: 'bg-surface-container border-outline-variant text-on-surface-variant'
 };
 
-const PRIORITY_STYLES = { urgent: 'text-rose-300', high: 'text-amber-300', normal: 'text-on-surface-variant', low: 'text-on-surface-variant/70' };
+const PRIORITY_STYLES = { urgent: 'text-error', high: 'text-warn', normal: 'text-on-surface-variant', low: 'text-on-surface-variant/70' };
 
 const FILTERS = [
   { id: 'open', label: 'Abiertas' },
@@ -64,30 +65,30 @@ function ConnectPanel({ projectId, onNotify }) {
     ['3', 'El agente la toma (queda "En curso"), trabaja con su modo de permisos habitual y la cierra con resumen y archivos: aquí lo ves al instante.']
   ];
   return (
-    <div className="bg-surface-container border border-cyan-500/30 rounded-lg p-3.5 flex flex-col gap-2.5">
+    <div className="bg-surface-container border border-info/30 rounded-lg p-3.5 flex flex-col gap-2.5">
       <div className="flex items-center gap-2">
-        <span className="material-symbols-outlined text-[18px] text-cyan-400">terminal</span>
-        <span className="font-space text-xs font-semibold text-white">Conectar Claude Code a esta cola</span>
+        <Icon name="terminal" className="text-[18px] text-info" />
+        <span className="font-space text-xs font-semibold text-ink">Conectar Claude Code a esta cola</span>
       </div>
       <ol className="flex flex-col gap-1.5">
         {steps.map(([n, text]) => (
-          <li key={n} className="flex gap-2 text-[11px] font-inter text-on-surface-variant">
-            <span className="w-4 h-4 shrink-0 rounded-full bg-cyan-500/15 text-cyan-300 text-[10px] font-mono flex items-center justify-center">{n}</span>
+          <li key={n} className="flex gap-2 text-xs font-inter text-on-surface-variant">
+            <span className="w-4 h-4 shrink-0 rounded-full bg-info/15 text-info text-xs font-mono flex items-center justify-center">{n}</span>
             <span>{text}</span>
           </li>
         ))}
       </ol>
       <div className="flex items-center gap-2 flex-wrap">
-        <code className="text-[11px] font-mono text-cyan-200 bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5">{projectPhrase}</code>
+        <code className="text-xs font-mono text-info bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5">{projectPhrase}</code>
         <button
           type="button"
           onClick={() => copyText(projectPhrase, 'Frase', onNotify)}
-          className="px-2.5 py-1 rounded bg-surface-container-high border border-outline-variant text-[11px] font-space text-cyan-300 hover:text-white"
+          className="px-2.5 py-1 rounded bg-surface-container-high border border-outline-variant text-xs font-space text-info hover:text-ink"
         >
           Copiar frase
         </button>
       </div>
-      <p className="text-[10px] font-inter text-on-surface-variant/80">
+      <p className="text-xs font-inter text-on-surface-variant/80">
         Tu PC solo lee la cola: el sitio nunca ejecuta comandos en tu máquina. Solo Admin y Colaboradores pueden despachar tareas.
       </p>
     </div>
@@ -100,16 +101,16 @@ function TaskRow({ task, projectLabel, onCancel, onRequeue, onNotify }) {
   return (
     <li className="bg-surface-container-low border border-outline-variant rounded-lg">
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="w-full p-3 flex items-start gap-2.5 text-left">
-        <span className="material-symbols-outlined text-[16px] text-on-surface-variant mt-0.5">{open ? 'expand_more' : 'chevron_right'}</span>
+        <Icon name={open ? 'expand_more' : 'chevron_right'} className="text-[16px] text-on-surface-variant mt-0.5" />
         <div className="min-w-0 flex-1 flex flex-col gap-1">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className={`px-1.5 py-0.5 rounded border text-[10px] font-mono uppercase ${STATUS_STYLES[task.status] || ''}`}>
+            <span className={`px-1.5 py-0.5 rounded border text-xs font-mono uppercase ${STATUS_STYLES[task.status] || ''}`}>
               {AGENT_TASK_STATUSES[task.status] || task.status}
             </span>
             {task.risk_level && <RiskLevelBadge level={task.risk_level} score={task.risk_score} />}
-            <span className="font-space text-xs font-semibold text-white truncate">{task.title}</span>
+            <span className="font-space text-xs font-semibold text-ink truncate">{task.title}</span>
           </div>
-          <span className="text-[10px] font-mono text-on-surface-variant">
+          <span className="text-xs font-mono text-on-surface-variant">
             {task.id} · {projectLabel} ·{' '}
             <span className={PRIORITY_STYLES[task.priority] || ''}>{AGENT_TASK_PRIORITIES[task.priority] || task.priority}</span> ·{' '}
             {AGENT_TARGETS[task.target_agent] || task.target_agent} · {task.created_by_name || 'Equipo'} · {formatDateTime(task.created_at)}
@@ -120,14 +121,14 @@ function TaskRow({ task, projectLabel, onCancel, onRequeue, onNotify }) {
       {open && (
         <div className="px-3 pb-3 pl-9 flex flex-col gap-2.5">
           {task.result_summary && (
-            <div className={`rounded border p-2.5 ${task.status === 'failed' ? 'border-rose-500/30 bg-rose-500/5' : 'border-emerald-500/30 bg-emerald-500/5'}`}>
-              <p className="text-[11px] font-inter text-white">
+            <div className={`rounded border p-2.5 ${task.status === 'failed' ? 'border-error/30 bg-error/5' : 'border-ok/30 bg-ok/5'}`}>
+              <p className="text-xs font-inter text-ink">
                 <span className="font-semibold">Resultado ({formatDateTime(task.completed_at)}):</span> {task.result_summary}
               </p>
               {files.length > 0 && (
                 <ul className="mt-1.5 flex flex-wrap gap-1">
                   {files.map((f) => (
-                    <li key={f} className="px-1.5 py-0.5 rounded bg-surface-container-lowest border border-outline-variant text-[10px] font-mono text-on-surface-variant">
+                    <li key={f} className="px-1.5 py-0.5 rounded bg-surface-container-lowest border border-outline-variant text-xs font-mono text-on-surface-variant">
                       {f}
                     </li>
                   ))}
@@ -135,15 +136,15 @@ function TaskRow({ task, projectLabel, onCancel, onRequeue, onNotify }) {
               )}
             </div>
           )}
-          {task.risk_summary && <p className="text-[11px] font-inter text-on-surface-variant">Riesgo: {task.risk_summary}</p>}
-          <pre className="text-[11px] font-mono text-slate-300 bg-surface-container-lowest border border-outline-variant rounded p-2.5 max-h-64 overflow-auto whitespace-pre-wrap">
+          {task.risk_summary && <p className="text-xs font-inter text-on-surface-variant">Riesgo: {task.risk_summary}</p>}
+          <pre className="text-xs font-mono text-ink bg-surface-container-lowest border border-outline-variant rounded p-2.5 max-h-64 overflow-auto whitespace-pre-wrap">
             {task.prompt}
           </pre>
           <div className="flex gap-2 flex-wrap">
             <button
               type="button"
               onClick={() => copyText(task.prompt, 'Prompt', onNotify)}
-              className="px-2.5 py-1 rounded bg-surface-container-high border border-outline-variant text-[11px] font-space text-primary hover:text-white"
+              className="px-2.5 py-1 rounded bg-surface-container-high border border-outline-variant text-xs font-space text-primary hover:text-ink"
             >
               Copiar prompt
             </button>
@@ -151,7 +152,7 @@ function TaskRow({ task, projectLabel, onCancel, onRequeue, onNotify }) {
               <button
                 type="button"
                 onClick={() => onCancel(task)}
-                className="px-2.5 py-1 rounded border border-outline-variant text-[11px] font-space text-on-surface-variant hover:text-rose-300"
+                className="px-2.5 py-1 rounded border border-outline-variant text-xs font-space text-on-surface-variant hover:text-error"
               >
                 Cancelar tarea
               </button>
@@ -160,7 +161,7 @@ function TaskRow({ task, projectLabel, onCancel, onRequeue, onNotify }) {
               <button
                 type="button"
                 onClick={() => onRequeue(task)}
-                className="px-2.5 py-1 rounded border border-outline-variant text-[11px] font-space text-on-surface-variant hover:text-amber-300"
+                className="px-2.5 py-1 rounded border border-outline-variant text-xs font-space text-on-surface-variant hover:text-warn"
               >
                 Volver a encolar
               </button>
@@ -202,11 +203,11 @@ export default function AgentTasksView({ activeProject, activeProjectId, project
   const handleRequeue = guard((task) => requeue(task.id), (t) => `Tarea ${t.id} de vuelta en la cola`);
 
   const kpis = [
-    ['En cola', stats.queued, 'text-amber-300'],
-    ['En curso', stats.in_progress, 'text-sky-300'],
-    ['Completadas', stats.done, 'text-emerald-300'],
-    ['Fallidas', stats.failed, 'text-rose-300'],
-    ['Total', stats.total, 'text-white']
+    ['En cola', stats.queued, 'text-warn'],
+    ['En curso', stats.in_progress, 'text-info'],
+    ['Completadas', stats.done, 'text-ok'],
+    ['Fallidas', stats.failed, 'text-error'],
+    ['Total', stats.total, 'text-ink']
   ];
 
   return (
@@ -215,12 +216,12 @@ export default function AgentTasksView({ activeProject, activeProjectId, project
         <div className="w-full flex flex-col gap-y-4">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-x-3.5 min-w-0">
-              <div className="w-10 h-10 rounded bg-primary/10 border border-primary/30 flex items-center justify-center text-primary shrink-0">
-                <span className="material-symbols-outlined text-[22px]">smart_toy</span>
+              <div className="w-10 h-10 rounded-[4px] bg-raised border border-rule flex items-center justify-center text-ink-2 shrink-0">
+                <Icon name="smart_toy" className="text-[22px]" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-x-2 flex-wrap">
-                  <h1 className="font-space text-base sm:text-lg text-white font-semibold tracking-tight truncate">
+                  <h1 className="text-h2 text-ink truncate">
                     Tareas para Agentes · {scopeId === 'all' ? 'Todos los Proyectos' : activeProject?.shortName || activeProject?.name || scopeId}
                   </h1>
                   <SectionInfoPopover
@@ -228,7 +229,7 @@ export default function AgentTasksView({ activeProject, activeProjectId, project
                     description="Despacha instrucciones con contexto SDD (historias, interfaces, tablas, procesos y reglas) a tus agentes de desarrollo. Cada tarea lleva su riesgo evaluado; los agentes la toman desde el MCP pathrimonio-files y la cierran con su resultado."
                   />
                   {source === 'local' && (
-                    <span className="px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/40 text-amber-300 font-space text-[10px]">
+                    <span className="px-2 py-0.5 rounded bg-warn/10 border border-warn/40 text-warn font-space text-xs">
                       Modo local: sin Supabase, los agentes no ven esta cola
                     </span>
                   )}
@@ -245,16 +246,16 @@ export default function AgentTasksView({ activeProject, activeProjectId, project
                 aria-expanded={showConnect}
                 className="px-3 py-1.5 rounded bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-on-surface flex items-center gap-1.5"
               >
-                <span className="material-symbols-outlined text-[16px] text-cyan-400">terminal</span>
+                <Icon name="terminal" className="text-[16px] text-info" />
                 Conectar Claude Code
               </button>
               {canDispatch && (
                 <button
                   type="button"
                   onClick={() => setComposerOpen((v) => !v)}
-                  className="px-3.5 py-1.5 rounded bg-primary hover:bg-primary/90 text-surface-container-lowest font-space text-xs font-bold flex items-center gap-1.5 shadow-sm"
+                  className="px-3.5 py-1.5 rounded bg-primary hover:bg-primary/90 text-amber-on font-space text-xs font-bold flex items-center gap-1.5 shadow-sm"
                 >
-                  <span className="material-symbols-outlined text-[17px]">{composerOpen ? 'close' : 'add_task'}</span>
+                  <Icon name={composerOpen ? 'close' : 'add_task'} className="text-[17px]" />
                   {composerOpen ? 'Cerrar formulario' : 'Nueva tarea'}
                 </button>
               )}
@@ -264,7 +265,7 @@ export default function AgentTasksView({ activeProject, activeProjectId, project
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
             {kpis.map(([label, value, tone]) => (
               <div key={label} className="bg-surface-container-low border border-outline-variant rounded px-3 py-2">
-                <span className={`text-[10px] font-mono uppercase tracking-wider ${tone}`}>{label}</span>
+                <span className={`text-xs font-mono uppercase tracking-wider ${tone}`}>{label}</span>
                 <div className={`text-lg font-space font-bold ${tone}`}>{value}</div>
               </div>
             ))}
@@ -287,7 +288,7 @@ export default function AgentTasksView({ activeProject, activeProjectId, project
         )}
 
         {error && (
-          <div role="alert" className="rounded border border-rose-500/40 bg-rose-500/5 px-3 py-2 text-xs font-inter text-rose-200">
+          <div role="alert" className="rounded border border-error/40 bg-error/5 px-3 py-2 text-xs font-inter text-error">
             {error}
           </div>
         )}
@@ -299,8 +300,8 @@ export default function AgentTasksView({ activeProject, activeProjectId, project
               type="button"
               onClick={() => setFilter(f.id)}
               aria-pressed={filter === f.id}
-              className={`px-2.5 py-1 rounded border font-space text-[11px] ${
-                filter === f.id ? 'bg-primary/15 border-primary/50 text-primary font-semibold' : 'bg-surface-container border-outline-variant text-on-surface-variant hover:text-white'
+              className={`px-2.5 py-1 rounded border font-space text-xs ${
+                filter === f.id ? 'bg-primary/15 border-primary/50 text-primary font-semibold' : 'bg-surface-container border-outline-variant text-on-surface-variant hover:text-ink'
               }`}
             >
               {f.label}
@@ -312,7 +313,7 @@ export default function AgentTasksView({ activeProject, activeProjectId, project
           <p className="text-xs font-inter text-on-surface-variant">Cargando la cola…</p>
         ) : visible.length === 0 ? (
           <div className="rounded-lg border border-dashed border-outline-variant p-6 text-center flex flex-col items-center gap-2">
-            <span className="material-symbols-outlined text-[28px] text-on-surface-variant">inventory_2</span>
+            <Icon name="inventory_2" className="text-[28px] text-on-surface-variant" />
             <p className="text-xs font-inter text-on-surface-variant">
               {tasks.length === 0
                 ? canDispatch

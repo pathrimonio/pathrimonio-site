@@ -6,6 +6,7 @@ import {
   DATA_MODULE_OPTIONS,
   generateTableDDL 
 } from '../../data/initialDataModels';
+import Icon from '../ui/Icon';
 
 export default function DataModelDetailModal({
   table,
@@ -94,24 +95,24 @@ export default function DataModelDetailModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fadeIn">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 animate-fadeIn">
       <div 
-        className="w-full max-w-4xl max-h-[92vh] bg-surface-container-low border border-outline-variant rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+        className="w-full max-w-4xl max-h-[92vh] bg-surface-container-low border border-outline-variant rounded-2xl flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         
         {/* ── Modal Header ── */}
         <div className="flex items-center justify-between p-5 border-b border-outline-variant/60 bg-surface-container-lowest">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/30 flex items-center justify-center text-primary font-space">
-              <span className="material-symbols-outlined text-[22px]">database</span>
+            <div className="w-10 h-10 rounded-[4px]-[4px] bg-raised border border-rule flex items-center justify-center text-ink-2 font-space">
+              <Icon name="database" className="text-[22px]" />
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-mono text-xs font-bold text-primary bg-primary/10 px-2 py-0.5 rounded border border-primary/20">
                   {formData.tableName}
                 </span>
-                <h2 className="font-space text-lg font-bold text-white tracking-tight">
+                <h2 className="font-space text-lg font-bold text-ink tracking-tight">
                   {formData.name}
                 </h2>
               </div>
@@ -123,9 +124,8 @@ export default function DataModelDetailModal({
 
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-on-surface-variant hover:text-white hover:bg-surface-container transition-colors"
-          >
-            <span className="material-symbols-outlined text-[20px]">close</span>
+            className="p-1.5 rounded-lg text-on-surface-variant hover:text-ink hover:bg-surface-container transition-colors" aria-label="Cerrar">
+            <Icon name="close" className="text-[20px]" />
           </button>
         </div>
 
@@ -136,10 +136,10 @@ export default function DataModelDetailModal({
             className={`flex items-center gap-2 px-4 py-2.5 border-b-2 font-semibold transition-colors ${
               activeTab === 'attributes'
                 ? 'border-primary text-primary'
-                : 'border-transparent text-on-surface-variant hover:text-white'
+                : 'border-transparent text-on-surface-variant hover:text-ink'
             }`}
           >
-            <span className="material-symbols-outlined text-[16px]">view_column</span>
+            <Icon name="view_column" className="text-[16px]" />
             <span>Diccionario de Atributos ({formData.attributes?.length || 0})</span>
           </button>
 
@@ -148,10 +148,10 @@ export default function DataModelDetailModal({
             className={`flex items-center gap-2 px-4 py-2.5 border-b-2 font-semibold transition-colors ${
               activeTab === 'sql'
                 ? 'border-primary text-primary'
-                : 'border-transparent text-on-surface-variant hover:text-white'
+                : 'border-transparent text-on-surface-variant hover:text-ink'
             }`}
           >
-            <span className="material-symbols-outlined text-[16px]">code</span>
+            <Icon name="code" className="text-[16px]" />
             <span>Script SQL DDL</span>
           </button>
 
@@ -160,10 +160,10 @@ export default function DataModelDetailModal({
             className={`flex items-center gap-2 px-4 py-2.5 border-b-2 font-semibold transition-colors ${
               activeTab === 'security'
                 ? 'border-primary text-primary'
-                : 'border-transparent text-on-surface-variant hover:text-white'
+                : 'border-transparent text-on-surface-variant hover:text-ink'
             }`}
           >
-            <span className="material-symbols-outlined text-[16px]">security</span>
+            <Icon name="security" className="text-[16px]" />
             <span>Persistencia & Seguridad</span>
           </button>
         </div>
@@ -177,40 +177,40 @@ export default function DataModelDetailModal({
               {/* Basic metadata */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="flex flex-col gap-1">
-                  <label className="font-space text-xs font-semibold text-white uppercase tracking-wider">
+                  <label className="font-space text-xs font-semibold text-ink uppercase tracking-wider">
                     Nombre Físico (SQL)
                   </label>
                   <input
                     type="text"
                     value={formData.tableName}
                     onChange={(e) => handleFieldChange('tableName', e.target.value)}
-                    className="bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-primary"
+                    className="bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-2 text-xs font-mono text-ink focus:outline-none focus:border-primary"
                   />
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label className="font-space text-xs font-semibold text-white uppercase tracking-wider">
+                  <label className="font-space text-xs font-semibold text-ink uppercase tracking-wider">
                     Título de la Entidad
                   </label>
                   <input
                     type="text"
                     value={formData.name}
                     onChange={(e) => handleFieldChange('name', e.target.value)}
-                    className="bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-2 text-xs font-jakarta text-white focus:outline-none focus:border-primary"
+                    className="bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-2 text-xs font-jakarta text-ink focus:outline-none focus:border-primary"
                   />
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label className="font-space text-xs font-semibold text-white uppercase tracking-wider">
+                  <label className="font-space text-xs font-semibold text-ink uppercase tracking-wider">
                     Estado de Arquitectura
                   </label>
                   <select
                     value={formData.status}
                     onChange={(e) => handleFieldChange('status', e.target.value)}
-                    className="bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-2 text-xs font-space text-white focus:outline-none focus:border-primary"
+                    className="bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-2 text-xs font-space text-ink focus:outline-none focus:border-primary"
                   >
                     {TABLE_STATUS_OPTIONS.filter(s => s !== 'Todos').map(st => (
-                      <option key={st} value={st} className="bg-surface-container text-white">{st}</option>
+                      <option key={st} value={st} className="bg-surface-container text-ink">{st}</option>
                     ))}
                   </select>
                 </div>
@@ -219,8 +219,8 @@ export default function DataModelDetailModal({
               {/* Attributes Table Builder */}
               <div className="flex flex-col gap-3">
                 <div className="flex items-center justify-between">
-                  <h3 className="font-space text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-                    <span className="material-symbols-outlined text-primary text-[16px]">list</span>
+                  <h3 className="font-space text-xs font-bold text-ink uppercase tracking-wider flex items-center gap-1.5">
+                    <Icon name="list" className="text-primary text-[16px]" />
                     <span>Columnas y Tipos de Datos</span>
                   </h3>
                   <button
@@ -228,7 +228,7 @@ export default function DataModelDetailModal({
                     onClick={handleAddAttribute}
                     className="flex items-center gap-1 px-3 py-1 rounded-lg bg-primary/10 hover:bg-primary/20 border border-primary/30 text-xs font-space text-primary transition-colors"
                   >
-                    <span className="material-symbols-outlined text-[14px]">add</span>
+                    <Icon name="add" className="text-sm" />
                     <span>+ Añadir Atributo</span>
                   </button>
                 </div>
@@ -236,7 +236,7 @@ export default function DataModelDetailModal({
                 <div className="border border-outline-variant rounded-xl overflow-hidden bg-surface-container-highest/30">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="bg-surface-container border-b border-outline-variant text-[11px] font-space font-semibold uppercase text-on-surface-variant">
+                      <tr className="bg-surface-container border-b border-outline-variant text-xs font-space font-semibold uppercase text-on-surface-variant">
                         <th className="py-2.5 px-3">Nombre</th>
                         <th className="py-2.5 px-3">Tipo</th>
                         <th className="py-2.5 px-3 text-center">PK</th>
@@ -255,7 +255,7 @@ export default function DataModelDetailModal({
                               type="text"
                               value={attr.name}
                               onChange={(e) => handleAttributeChange(attr.id, 'name', e.target.value)}
-                              className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2 py-1 font-mono font-bold text-white text-xs focus:outline-none focus:border-primary"
+                              className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2 py-1 font-mono font-bold text-ink text-xs focus:outline-none focus:border-primary"
                             />
                           </td>
 
@@ -263,10 +263,10 @@ export default function DataModelDetailModal({
                             <select
                               value={attr.type}
                               onChange={(e) => handleAttributeChange(attr.id, 'type', e.target.value)}
-                              className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1 font-mono text-cyan-300 text-xs focus:outline-none focus:border-primary"
+                              className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1 font-mono text-info text-xs focus:outline-none focus:border-primary"
                             >
                               {DATA_TYPE_OPTIONS.map(t => (
-                                <option key={t} value={t} className="bg-surface-container text-white">{t}</option>
+                                <option key={t} value={t} className="bg-surface-container text-ink">{t}</option>
                               ))}
                             </select>
                           </td>
@@ -296,7 +296,7 @@ export default function DataModelDetailModal({
                               value={attr.foreignKey || ''}
                               onChange={(e) => handleAttributeChange(attr.id, 'foreignKey', e.target.value)}
                               placeholder="tb_ref(id)"
-                              className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2 py-1 font-mono text-cyan-400 text-xs focus:outline-none focus:border-primary"
+                              className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2 py-1 font-mono text-info text-xs focus:outline-none focus:border-primary"
                             />
                           </td>
 
@@ -306,7 +306,7 @@ export default function DataModelDetailModal({
                               value={attr.defaultValue || ''}
                               onChange={(e) => handleAttributeChange(attr.id, 'defaultValue', e.target.value)}
                               placeholder="default"
-                              className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2 py-1 font-mono text-white text-xs focus:outline-none focus:border-primary"
+                              className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2 py-1 font-mono text-ink text-xs focus:outline-none focus:border-primary"
                             />
                           </td>
 
@@ -324,9 +324,8 @@ export default function DataModelDetailModal({
                             <button
                               type="button"
                               onClick={() => handleRemoveAttribute(attr.id)}
-                              className="text-on-surface-variant hover:text-red-400 transition-colors"
-                            >
-                              <span className="material-symbols-outlined text-[16px]">close</span>
+                              className="text-on-surface-variant hover:text-error transition-colors" aria-label="Cerrar">
+                              <Icon name="close" className="text-[16px]" />
                             </button>
                           </td>
                         </tr>
@@ -343,17 +342,15 @@ export default function DataModelDetailModal({
             <div className="flex flex-col gap-4">
               <div className="flex items-center justify-between">
                 <p className="font-jakarta text-xs text-on-surface-variant">
-                  Código de inicialización DDL compatible con el motor <strong className="text-white">{formData.storageTarget}</strong>:
+                  Código de inicialización DDL compatible con el motor <strong className="text-ink">{formData.storageTarget}</strong>:
                 </p>
 
                 <button
                   type="button"
                   onClick={handleCopyDDL}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary-hover text-surface font-space font-semibold text-xs transition-colors shadow-sm"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary-hover text-amber-on font-space font-semibold text-xs transition-colors shadow-sm"
                 >
-                  <span className="material-symbols-outlined text-[16px]">
-                    {copiedSql ? 'check' : 'content_copy'}
-                  </span>
+                  <Icon name={copiedSql ? 'check' : 'content_copy'} className="text-[16px]" />
                   <span>{copiedSql ? '¡Copiado al Portapapeles!' : 'Copiar Script SQL'}</span>
                 </button>
               </div>
@@ -371,33 +368,33 @@ export default function DataModelDetailModal({
             <div className="flex flex-col gap-4 text-xs font-jakarta">
               <div className="bg-surface-container-highest/60 border border-outline-variant rounded-xl p-4 flex flex-col gap-3">
                 <div className="flex items-center gap-2">
-                  <span className="material-symbols-outlined text-primary text-[20px]">enhanced_encryption</span>
-                  <h4 className="font-space text-sm font-bold text-white">Políticas de Persistencia & Cifrado</h4>
+                  <Icon name="enhanced_encryption" className="text-primary text-[20px]" />
+                  <h4 className="font-space text-sm font-bold text-ink">Políticas de Persistencia & Cifrado</h4>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                   <div>
-                    <span className="font-space font-semibold text-white block mb-1">Motor Destino:</span>
+                    <span className="font-space font-semibold text-ink block mb-1">Motor Destino:</span>
                     <p className="text-on-surface-variant">{formData.storageTarget}</p>
                   </div>
                   <div>
-                    <span className="font-space font-semibold text-white block mb-1">Ubicación de Archivo / Base:</span>
+                    <span className="font-space font-semibold text-ink block mb-1">Ubicación de Archivo / Base:</span>
                     <p className="text-on-surface-variant">{formData.storageLocation}</p>
                   </div>
                   <div>
-                    <span className="font-space font-semibold text-white block mb-1">Estrategia de Sincronización:</span>
+                    <span className="font-space font-semibold text-ink block mb-1">Estrategia de Sincronización:</span>
                     <p className="text-on-surface-variant">{formData.syncStrategy}</p>
                   </div>
                   <div>
-                    <span className="font-space font-semibold text-white block mb-1">Seguridad en Reposo:</span>
-                    <p className="text-emerald-400 font-medium">Cifrado de disco AES-256 habilitado</p>
+                    <span className="font-space font-semibold text-ink block mb-1">Seguridad en Reposo:</span>
+                    <p className="text-ok font-medium">Cifrado de disco AES-256 habilitado</p>
                   </div>
                 </div>
               </div>
 
               <div className="bg-surface-container-highest/60 border border-outline-variant rounded-xl p-4 flex flex-col gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="material-symbols-outlined text-cyan-400 text-[20px]">vpn_key</span>
-                  <h4 className="font-space text-sm font-bold text-white">Row Level Security (RLS)</h4>
+                  <Icon name="vpn_key" className="text-info text-[20px]" />
+                  <h4 className="font-space text-sm font-bold text-ink">Row Level Security (RLS)</h4>
                 </div>
                 <p className="text-on-surface-variant leading-relaxed">
                   Las tablas en PostgreSQL / Supabase implementan políticas de RLS donde cada usuario autenticado sólo tiene permisos de lectura y escritura para registros donde <code className="text-primary font-mono bg-surface-container px-1 rounded">user_id = auth.uid()</code>, impidiendo accesos cruzados no autorizados.
@@ -411,7 +408,7 @@ export default function DataModelDetailModal({
         {/* ── Modal Footer ── */}
         <div className="flex items-center justify-between p-4 border-t border-outline-variant/60 bg-surface-container-lowest">
           <div className="flex items-center gap-2 text-xs text-on-surface-variant font-space">
-            <span className="material-symbols-outlined text-primary text-[16px]">info</span>
+            <Icon name="info" className="text-primary text-[16px]" />
             <span>Versión de esquema: {formData.version || 'v1.0'}</span>
           </div>
 
@@ -419,16 +416,16 @@ export default function DataModelDetailModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-white transition-colors"
+              className="px-4 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-ink transition-colors"
             >
               Cerrar
             </button>
             <button
               type="button"
               onClick={handleSave}
-              className="px-5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-surface font-space font-bold text-xs transition-colors shadow-md flex items-center gap-1.5"
+              className="px-5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-amber-on font-space font-bold text-xs transition-colors shadow-md flex items-center gap-1.5"
             >
-              <span className="material-symbols-outlined text-[16px]">save</span>
+              <Icon name="save" className="text-[16px]" />
               <span>Guardar Cambios</span>
             </button>
           </div>

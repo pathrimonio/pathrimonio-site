@@ -1,30 +1,31 @@
 import React from 'react';
+import Icon from '../../ui/Icon';
 
 export const STEP_STYLE = {
-  start: { icon: 'play_circle', className: 'border-emerald-400/60 bg-emerald-500/10 text-emerald-300', color: '#34d399' },
-  task: { icon: 'person', className: 'border-sky-400/60 bg-sky-500/10 text-sky-200', color: '#38bdf8' },
-  system: { icon: 'memory', className: 'border-violet-400/60 bg-violet-500/10 text-violet-200', color: '#a78bfa' },
-  decision: { icon: 'call_split', className: 'border-amber-400/70 bg-amber-500/10 text-amber-200', color: '#fbbf24' },
-  end: { icon: 'flag', className: 'border-rose-400/60 bg-rose-500/10 text-rose-200', color: '#fb7185' }
+  start: { icon: 'play_circle', className: 'border-ok/60 bg-ok/10 text-ok', color: 'var(--line-green)' },
+  task: { icon: 'person', className: 'border-info/60 bg-info/10 text-info', color: 'var(--line-blue)' },
+  system: { icon: 'memory', className: 'border-line-magenta/60 bg-line-magenta/10 text-line-magenta', color: 'var(--line-magenta)' },
+  decision: { icon: 'call_split', className: 'border-warn/70 bg-warn/10 text-warn', color: 'var(--warn)' },
+  end: { icon: 'flag', className: 'border-error/60 bg-error/10 text-error', color: 'var(--error)' }
 };
 
 export const ISSUE_STYLE = {
-  alta: 'border-red-500/40 bg-red-500/10 text-red-300',
-  media: 'border-amber-500/40 bg-amber-500/10 text-amber-300',
-  baja: 'border-sky-500/40 bg-sky-500/10 text-sky-300'
+  alta: 'border-error/40 bg-error/10 text-error',
+  media: 'border-warn/40 bg-warn/10 text-warn',
+  baja: 'border-info/40 bg-info/10 text-info'
 };
 
 export const FLOW_STATUS_STYLE = {
   draft: 'border-outline-variant text-on-surface-variant',
-  validated: 'border-sky-500/40 text-sky-300',
-  implemented: 'border-emerald-500/40 text-emerald-300',
-  obsolete: 'border-red-500/30 text-red-300/80 line-through'
+  validated: 'border-info/40 text-info',
+  implemented: 'border-ok/40 text-ok',
+  obsolete: 'border-error/30 text-error/80 line-through'
 };
 
 export const inputClass =
-  'w-full bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 py-1.5 text-xs text-white font-inter focus:outline-none focus:border-primary';
+  'w-full bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 py-1.5 text-xs text-ink font-inter focus:outline-none focus:border-primary';
 
-export const labelClass = 'font-space text-[10px] uppercase tracking-wider text-on-surface-variant';
+export const labelClass = 'font-space text-xs uppercase tracking-wider text-on-surface-variant';
 
 export function Field({ label, children, className = '' }) {
   return (
@@ -49,16 +50,16 @@ export function ChipMultiSelect({ options, value = [], onChange, placeholder = '
           {value.map((id) => (
             <span
               key={id}
-              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-surface-container-high border border-outline-variant text-[11px] text-white"
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-surface-container-high border border-outline-variant text-xs text-ink"
             >
               {byId.get(String(id))?.label || `${id} (no existe)`}
               <button
                 type="button"
                 onClick={() => onChange(value.filter((v) => String(v) !== String(id)))}
-                className="text-on-surface-variant hover:text-red-300 cursor-pointer"
+                className="text-on-surface-variant hover:text-error cursor-pointer"
                 aria-label="Quitar"
               >
-                <span className="material-symbols-outlined text-[13px] leading-none">close</span>
+                <Icon name="close" className="text-caption leading-none" />
               </button>
             </span>
           ))}

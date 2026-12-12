@@ -9,6 +9,7 @@ import { fetchFormaliaArchive } from '../../services/formaliaService';
 import { graphToPlantUML } from '../../lib/formalia/compilers';
 import BlueprintScreenRenderer from '../landing/formalia/BlueprintScreenRenderer';
 import SectionInfoPopover from './SectionInfoPopover';
+import Icon from '../ui/Icon';
 
 const QUOTE_STATUS_OPTIONS = [
   { id: 'nuevo_lead', label: 'Nuevo Lead' },
@@ -107,8 +108,8 @@ export default function CollaboratorPresalesView({
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-jakarta text-xl font-bold text-white flex items-center gap-2">
-            <span className="material-symbols-outlined text-primary">assignment_turned_in</span>
+          <h2 className="font-jakarta text-xl font-bold text-ink flex items-center gap-2">
+            <Icon name="assignment_turned_in" className="text-primary" />
             Preventa, Cotizaciones & Revisión Técnica
             <SectionInfoPopover
               title="Mesa Técnica Pathrimonio"
@@ -126,14 +127,14 @@ export default function CollaboratorPresalesView({
           <button
             type="button"
             onClick={() => onNavigateTab?.('architecture')}
-            className="px-3 py-1.5 rounded-xl bg-surface-container border border-outline-variant hover:border-primary text-xs font-medium text-white cursor-pointer"
+            className="px-3 py-1.5 rounded-xl bg-surface-container border border-outline-variant hover:border-primary text-xs font-medium text-ink cursor-pointer"
           >
             Architecture (Archifly)
           </button>
           <button
             type="button"
             onClick={() => onNavigateTab?.('files')}
-            className="px-3 py-1.5 rounded-xl bg-surface-container border border-outline-variant hover:border-primary text-xs font-medium text-white cursor-pointer"
+            className="px-3 py-1.5 rounded-xl bg-surface-container border border-outline-variant hover:border-primary text-xs font-medium text-ink cursor-pointer"
           >
             Files (Métodos Abstractos)
           </button>
@@ -143,20 +144,20 @@ export default function CollaboratorPresalesView({
       {/* KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-4">
-          <div className="text-[11px] font-mono text-on-surface-variant uppercase">Cotizaciones Entrantes</div>
-          <div className="text-2xl font-bold font-mono text-white mt-1">{quotes.length}</div>
+          <div className="text-xs font-mono text-on-surface-variant uppercase">Cotizaciones Entrantes</div>
+          <div className="text-2xl font-bold font-mono text-ink mt-1">{quotes.length}</div>
         </div>
         <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-4">
-          <div className="text-[11px] font-mono text-on-surface-variant uppercase">Solicitudes Web</div>
-          <div className="text-2xl font-bold font-mono text-white mt-1">{implementationRequests.length}</div>
+          <div className="text-xs font-mono text-on-surface-variant uppercase">Solicitudes Web</div>
+          <div className="text-2xl font-bold font-mono text-ink mt-1">{implementationRequests.length}</div>
         </div>
-        <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 p-4">
-          <div className="text-[11px] font-mono text-amber-300 uppercase">Diffs por Revisar</div>
-          <div className="text-2xl font-bold font-mono text-amber-300 mt-1">{totalPendingDiffs}</div>
+        <div className="rounded-2xl border border-warn/35 bg-warn/10 p-4">
+          <div className="text-xs font-mono text-warn uppercase">Diffs por Revisar</div>
+          <div className="text-2xl font-bold font-mono text-warn mt-1">{totalPendingDiffs}</div>
         </div>
         <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-4">
-          <div className="text-[11px] font-mono text-on-surface-variant uppercase">Expedientes FORMALIA</div>
-          <div className="text-2xl font-bold font-mono text-white mt-1">{dossiers.length}</div>
+          <div className="text-xs font-mono text-on-surface-variant uppercase">Expedientes FORMALIA</div>
+          <div className="text-2xl font-bold font-mono text-ink mt-1">{dossiers.length}</div>
         </div>
       </div>
 
@@ -171,10 +172,10 @@ export default function CollaboratorPresalesView({
             key={t.id}
             type="button"
             onClick={() => setSubTab(t.id)}
-            className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+            className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
               subTab === t.id
-                ? 'bg-primary text-[#18181b] shadow-sm'
-                : 'bg-surface-container-low border border-outline-variant text-on-surface-variant hover:text-white'
+                ? 'bg-primary text-amber-on shadow-sm'
+                : 'bg-surface-container-low border border-outline-variant text-on-surface-variant hover:text-ink'
             }`}
           >
             {t.label}
@@ -204,21 +205,21 @@ export default function CollaboratorPresalesView({
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="px-2 py-0.5 rounded bg-surface-container font-mono text-[10px] text-primary font-bold">
+                        <span className="px-2 py-0.5 rounded bg-surface-container font-mono text-xs text-primary font-bold">
                           {req.id}
                         </span>
-                        <h3 className="text-sm font-bold text-white">{req.title}</h3>
-                        <span className="px-2.5 py-0.5 rounded-full bg-primary/15 border border-primary/40 text-[10px] font-bold text-primary">
+                        <h3 className="text-sm font-bold text-ink">{req.title}</h3>
+                        <span className="px-2.5 py-0.5 rounded-full bg-primary/15 border border-primary/40 text-xs font-bold text-primary">
                           {statusLabel}
                         </span>
                         {pendingCount > 0 && (
-                          <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[10px] font-bold">
+                          <span className="px-2 py-0.5 rounded-full bg-warn/15 border border-warn/40 text-warn text-xs font-bold">
                             {pendingCount} cambio(s) post-envío sin aprobar
                           </span>
                         )}
                       </div>
-                      <p className="text-[11px] text-on-surface-variant mt-1">
-                        Cliente: <strong className="text-white">{req.user_name}</strong> ({req.user_email}) · Proyecto Portal: <span className="font-mono">{req.project_id}</span>
+                      <p className="text-xs text-on-surface-variant mt-1">
+                        Cliente: <strong className="text-ink">{req.user_name}</strong> ({req.user_email}) · Proyecto Portal: <span className="font-mono">{req.project_id}</span>
                       </p>
                     </div>
 
@@ -226,7 +227,7 @@ export default function CollaboratorPresalesView({
                       <select
                         value={req.status}
                         onChange={(e) => onAdvanceImplementationStatus?.(req, e.target.value)}
-                        className="bg-surface-container-highest border border-outline-variant rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-primary"
+                        className="bg-surface-container-highest border border-outline-variant rounded-xl px-2.5 py-1.5 text-xs text-ink focus:outline-none focus:border-primary"
                       >
                         {IMPLEMENTATION_STATUS_STEPS.map((st) => (
                           <option key={st.id} value={st.id}>
@@ -242,7 +243,7 @@ export default function CollaboratorPresalesView({
                             onSelectProject?.(req.project_id);
                             onNavigateTab?.('stories');
                           }}
-                          className="px-3 py-1.5 rounded-xl bg-surface-container border border-outline-variant hover:border-primary text-xs text-white cursor-pointer"
+                          className="px-3 py-1.5 rounded-xl bg-surface-container border border-outline-variant hover:border-primary text-xs text-ink cursor-pointer"
                         >
                           Abrir HUs del Proyecto
                         </button>
@@ -251,7 +252,7 @@ export default function CollaboratorPresalesView({
                       <button
                         type="button"
                         onClick={() => setExpandedDiffReqId(expandedDiffReqId === req.id ? null : req.id)}
-                        className="px-3 py-1.5 rounded-xl bg-surface-container border border-outline-variant text-xs text-on-surface-variant hover:text-white cursor-pointer"
+                        className="px-3 py-1.5 rounded-xl bg-surface-container border border-outline-variant text-xs text-on-surface-variant hover:text-ink cursor-pointer"
                       >
                         {isExpanded ? 'Ocultar detalle' : `Ver diffs (${diffs.length})`}
                       </button>
@@ -266,21 +267,21 @@ export default function CollaboratorPresalesView({
                         diffs.map((diff) => (
                           <div
                             key={diff.id}
-                            className="p-3.5 rounded-xl bg-surface-container border border-amber-500/30 flex flex-col gap-2.5"
+                            className="p-3.5 rounded-xl bg-surface-container border border-warn/30 flex flex-col gap-2.5"
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex items-center gap-2">
-                                <span className="px-2 py-0.5 rounded bg-surface-container-highest font-mono text-[10px] text-white uppercase">
+                                <span className="px-2 py-0.5 rounded bg-surface-container-highest font-mono text-xs text-ink uppercase">
                                   {diff.entity_type} · {diff.entity_id}
                                 </span>
-                                <span className="text-xs font-bold text-white">{diff.entity_label}</span>
+                                <span className="text-xs font-bold text-ink">{diff.entity_label}</span>
                                 <span
-                                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                                  className={`px-2 py-0.5 rounded-full text-xs font-bold border ${
                                     diff.review_status === 'approved'
-                                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                                      ? 'bg-ok/15 text-ok border-ok/40'
                                       : diff.review_status === 'observed'
-                                        ? 'bg-rose-500/15 text-rose-300 border-rose-500/40'
-                                        : 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+                                        ? 'bg-error/15 text-error border-error/40'
+                                        : 'bg-warn/15 text-warn border-warn/40'
                                   }`}
                                 >
                                   {diff.review_status === 'approved'
@@ -295,7 +296,7 @@ export default function CollaboratorPresalesView({
                                 <button
                                   type="button"
                                   onClick={() => onReviewModification?.(req, diff, 'approved', 'Validado por equipo técnico.')}
-                                  className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-[11px] font-semibold cursor-pointer"
+                                  className="px-2.5 py-1 rounded-lg bg-ok/20 hover:bg-ok/30 border border-ok/40 text-ok text-xs font-semibold cursor-pointer"
                                 >
                                   ✓ Aprobar cambio
                                 </button>
@@ -305,7 +306,7 @@ export default function CollaboratorPresalesView({
                                     const note = window.prompt('Motivo u observación para el cliente:', diff.reviewer_note || '');
                                     if (note !== null) onReviewModification?.(req, diff, 'observed', note);
                                   }}
-                                  className="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-[11px] font-semibold cursor-pointer"
+                                  className="px-2.5 py-1 rounded-lg bg-error/15 hover:bg-error/25 border border-error/40 text-error text-xs font-semibold cursor-pointer"
                                 >
                                   Observar
                                 </button>
@@ -314,10 +315,10 @@ export default function CollaboratorPresalesView({
 
                             <div className="space-y-1">
                               {(diff.field_diffs || []).map((fd, i) => (
-                                <div key={i} className="text-[11px] flex flex-wrap gap-2 text-on-surface-variant">
+                                <div key={i} className="text-xs flex flex-wrap gap-2 text-on-surface-variant">
                                   <span className="font-mono text-primary">{fd.label}:</span>
-                                  <span className="line-through text-rose-300/80">{String(fd.from)}</span>
-                                  <span className="text-emerald-300">→ {String(fd.to)}</span>
+                                  <span className="line-through text-error/80">{String(fd.from)}</span>
+                                  <span className="text-ok">→ {String(fd.to)}</span>
                                 </div>
                               ))}
                             </div>
@@ -352,22 +353,22 @@ export default function CollaboratorPresalesView({
                     setSelectedQuote(q);
                     setQuoteNotesDraft(q.tech_notes || '');
                   }}
-                  className={`w-full text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
+                  className={`w-full text-left p-3.5 rounded-2xl border transition cursor-pointer ${
                     selectedQuote?.quote_id === q.quote_id
                       ? 'bg-primary/10 border-primary'
                       : 'bg-surface-container-low border-outline-variant hover:border-primary/50'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] text-primary font-bold">{q.quote_id}</span>
-                    <span className="px-2 py-0.5 rounded bg-surface-container text-[10px] text-white font-mono">
+                    <span className="font-mono text-xs text-primary font-bold">{q.quote_id}</span>
+                    <span className="px-2 py-0.5 rounded bg-surface-container text-xs text-ink font-mono">
                       ${q.pricing_summary?.monthly_total ?? 0}/mes
                     </span>
                   </div>
-                  <div className="text-xs font-bold text-white mt-1 truncate">
+                  <div className="text-xs font-bold text-ink mt-1 truncate">
                     {q.business_discovery?.company_name || q.lead_contact?.name || 'Empresa sin nombre'}
                   </div>
-                  <div className="text-[11px] text-on-surface-variant flex items-center justify-between mt-1">
+                  <div className="text-xs text-on-surface-variant flex items-center justify-between mt-1">
                     <span>{q.lead_contact?.name} · {q.lead_contact?.whatsapp}</span>
                     <span className="text-primary">{q.status || 'nuevo_lead'}</span>
                   </div>
@@ -383,17 +384,17 @@ export default function CollaboratorPresalesView({
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant pb-3">
                   <div>
-                    <h3 className="text-sm font-bold text-white">
+                    <h3 className="text-sm font-bold text-ink">
                       {selectedQuote.business_discovery?.company_name || selectedQuote.lead_contact?.name}
                     </h3>
-                    <p className="text-[11px] text-on-surface-variant">
+                    <p className="text-xs text-on-surface-variant">
                       {selectedQuote.quote_id} · WhatsApp: {selectedQuote.lead_contact?.whatsapp} · Email: {selectedQuote.lead_contact?.email || selectedQuote.user_email || 'No provisto'}
                     </p>
                   </div>
                   <select
                     value={selectedQuote.status || 'nuevo_lead'}
                     onChange={(e) => handleSaveQuoteReview(e.target.value)}
-                    className="bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-primary"
+                    className="bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-1.5 text-xs text-ink focus:outline-none focus:border-primary"
                   >
                     {QUOTE_STATUS_OPTIONS.map((opt) => (
                       <option key={opt.id} value={opt.id}>
@@ -405,20 +406,20 @@ export default function CollaboratorPresalesView({
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
                   <div className="p-3 rounded-xl bg-surface-container border border-outline-variant">
-                    <div className="text-[10px] font-mono text-on-surface-variant">Total Mensual</div>
+                    <div className="text-xs font-mono text-on-surface-variant">Total Mensual</div>
                     <div className="text-base font-bold font-mono text-primary">
                       ${selectedQuote.pricing_summary?.monthly_total ?? 0} USD
                     </div>
                   </div>
                   <div className="p-3 rounded-xl bg-surface-container border border-outline-variant">
-                    <div className="text-[10px] font-mono text-on-surface-variant">Roles / Usuarios</div>
-                    <div className="text-base font-bold font-mono text-white">
+                    <div className="text-xs font-mono text-on-surface-variant">Roles / Usuarios</div>
+                    <div className="text-base font-bold font-mono text-ink">
                       {selectedQuote.configuration?.total_admin_users ?? 0} admin
                     </div>
                   </div>
                   <div className="p-3 rounded-xl bg-surface-container border border-outline-variant">
-                    <div className="text-[10px] font-mono text-on-surface-variant">Sesión FORMALIA</div>
-                    <div className="text-xs font-mono text-white truncate">
+                    <div className="text-xs font-mono text-on-surface-variant">Sesión FORMALIA</div>
+                    <div className="text-xs font-mono text-ink truncate">
                       {selectedQuote.formalia_session_id || 'Directa'}
                     </div>
                   </div>
@@ -426,34 +427,34 @@ export default function CollaboratorPresalesView({
 
                 {selectedQuote.configuration?.custom_requirements_note && (
                   <div className="p-3 rounded-xl bg-surface-container border border-outline-variant text-xs text-on-surface-variant">
-                    <strong className="text-white block mb-1">Requerimientos / Blueprint adjunto:</strong>
+                    <strong className="text-ink block mb-1">Requerimientos / Blueprint adjunto:</strong>
                     {selectedQuote.configuration.custom_requirements_note}
                   </div>
                 )}
 
                 {selectedQuote.engineering_handoff && (
                   <div className="p-3 rounded-xl bg-surface-container border border-outline-variant text-xs space-y-1">
-                    <div className="font-mono font-bold text-primary text-[11px]">Handoff Técnico Compilado</div>
-                    <pre className="text-[11px] text-on-surface-variant whitespace-pre-wrap max-h-40 overflow-y-auto font-mono">
+                    <div className="font-mono font-bold text-primary text-xs">Handoff Técnico Compilado</div>
+                    <pre className="text-xs text-on-surface-variant whitespace-pre-wrap max-h-40 overflow-y-auto font-mono">
                       {JSON.stringify(selectedQuote.engineering_handoff, null, 2)}
                     </pre>
                   </div>
                 )}
 
                 <div className="space-y-2">
-                  <label className="block text-[11px] font-mono text-on-surface-variant">Notas internas de Preventa / Análisis</label>
+                  <label className="block text-xs font-mono text-on-surface-variant">Notas internas de Preventa / Análisis</label>
                   <div className="flex gap-2">
                     <input
                       type="text"
                       value={quoteNotesDraft}
                       onChange={(e) => setQuoteNotesDraft(e.target.value)}
                       placeholder="Anotación de alcance técnico o seguimiento..."
-                      className="flex-1 bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-primary"
+                      className="flex-1 bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-2 text-xs text-ink focus:outline-none focus:border-primary"
                     />
                     <button
                       type="button"
                       onClick={() => handleSaveQuoteReview(selectedQuote.status)}
-                      className="px-4 py-2 rounded-xl bg-primary text-[#18181b] text-xs font-bold cursor-pointer"
+                      className="px-4 py-2 rounded-xl bg-primary text-amber-on text-xs font-bold cursor-pointer"
                     >
                       Guardar Nota
                     </button>
@@ -490,10 +491,10 @@ export default function CollaboratorPresalesView({
                       setSelectedDossier(matching[0]);
                     }
                   }}
-                  className={`px-2 py-1 rounded-lg text-[10px] font-space font-semibold transition-colors cursor-pointer ${
+                  className={`px-2 py-1 rounded-lg text-xs font-space font-semibold transition-colors cursor-pointer ${
                     dossierOriginFilter === opt.id
-                      ? 'bg-primary text-[#18181b]'
-                      : 'text-on-surface-variant hover:text-white'
+                      ? 'bg-primary text-amber-on'
+                      : 'text-on-surface-variant hover:text-ink'
                   }`}
                 >
                   {opt.label}
@@ -527,27 +528,27 @@ export default function CollaboratorPresalesView({
                       key={d.session_id}
                       type="button"
                       onClick={() => setSelectedDossier(d)}
-                      className={`w-full text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
+                      className={`w-full text-left p-3.5 rounded-2xl border transition cursor-pointer ${
                         selectedDossier?.session_id === d.session_id
                           ? 'bg-primary/10 border-primary'
                           : 'bg-surface-container-low border-outline-variant hover:border-primary/50'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[10px] text-primary font-bold">{d.session_id}</span>
+                        <span className="font-mono text-xs text-primary font-bold">{d.session_id}</span>
                         <div className="flex items-center gap-1.5">
                           {isAnon && (
-                            <span className="px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/35 text-[9px] font-mono font-bold">
+                            <span className="px-1.5 py-0.5 rounded bg-info/15 text-info border border-info/35 text-xs font-mono font-bold">
                               Sin sesión
                             </span>
                           )}
-                          <span className="text-[10px] font-mono text-on-surface-variant">{d.completeness_score || 0}%</span>
+                          <span className="text-xs font-mono text-on-surface-variant">{d.completeness_score || 0}%</span>
                         </div>
                       </div>
-                      <div className="text-xs font-bold text-white mt-1 truncate">
+                      <div className="text-xs font-bold text-ink mt-1 truncate">
                         {d.process_graph?.business_context?.company_name || d.workspace_name || 'Empresa'} — {d.canvas_title || d.process_name || 'Proceso'}
                       </div>
-                      <div className="text-[11px] text-on-surface-variant mt-0.5 truncate">
+                      <div className="text-xs text-on-surface-variant mt-0.5 truncate">
                         {d.user_email || 'Visitante anónimo (recopilado)'}
                         {d.project_id ? ` · ${d.project_id}` : ''} · {(d.messages || []).length} msgs · {(d.process_graph?.steps || []).length} pasos
                       </div>
@@ -564,10 +565,10 @@ export default function CollaboratorPresalesView({
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant pb-3">
                   <div>
-                    <h3 className="text-sm font-bold text-white">
+                    <h3 className="text-sm font-bold text-ink">
                       {selectedDossier.process_graph?.business_context?.company_name || selectedDossier.workspace_name || 'Expediente FORMALIA'}
                     </h3>
-                    <p className="text-[11px] text-on-surface-variant">
+                    <p className="text-xs text-on-surface-variant">
                       {selectedDossier.session_id} · Usuario: {selectedDossier.user_email || 'Visitante sin sesión (Recopilado)'}
                       {selectedDossier.project_id ? ` · Proyecto: ${selectedDossier.project_id}` : ''}
                     </p>
@@ -581,7 +582,7 @@ export default function CollaboratorPresalesView({
                           graphToPlantUML(selectedDossier.process_graph || {})
                         )
                       }
-                      className="px-3 py-1.5 rounded-xl bg-surface-container border border-outline-variant hover:border-primary text-xs font-mono text-white cursor-pointer"
+                      className="px-3 py-1.5 rounded-xl bg-surface-container border border-outline-variant hover:border-primary text-xs font-mono text-ink cursor-pointer"
                     >
                       Descargar .PUML
                     </button>
@@ -603,13 +604,13 @@ export default function CollaboratorPresalesView({
 
                 {(selectedDossier.messages || []).length > 0 && (
                   <div className="space-y-2">
-                    <div className="text-[11px] font-mono text-primary font-bold">
+                    <div className="text-xs font-mono text-primary font-bold">
                       Chat Recopilado ({selectedDossier.messages.length} mensajes)
                     </div>
                     <div className="p-3 rounded-xl bg-surface-container border border-outline-variant space-y-2 max-h-48 overflow-y-auto">
                       {selectedDossier.messages.map((m, idx) => (
                         <div key={m.id || idx} className="text-xs">
-                          <span className={`font-mono font-bold mr-1.5 ${m.role === 'user' ? 'text-amber-300' : 'text-cyan-300'}`}>
+                          <span className={`font-mono font-bold mr-1.5 ${m.role === 'user' ? 'text-warn' : 'text-info'}`}>
                             {m.role === 'user' ? 'Usuario:' : 'FORMALIA:'}
                           </span>
                           <span className="text-on-surface-variant">{m.content}</span>
@@ -620,15 +621,15 @@ export default function CollaboratorPresalesView({
                 )}
 
                 <div className="space-y-2">
-                  <div className="text-[11px] font-mono text-primary font-bold">PlantUML Generado</div>
-                  <pre className="p-3 rounded-xl bg-surface-container border border-outline-variant text-[11px] text-on-surface-variant font-mono max-h-52 overflow-y-auto whitespace-pre-wrap">
+                  <div className="text-xs font-mono text-primary font-bold">PlantUML Generado</div>
+                  <pre className="p-3 rounded-xl bg-surface-container border border-outline-variant text-xs text-on-surface-variant font-mono max-h-52 overflow-y-auto whitespace-pre-wrap">
                     {graphToPlantUML(selectedDossier.process_graph || {})}
                   </pre>
                 </div>
 
                 {implementationRequests.find((r) => r.session_id === selectedDossier.session_id)?.web_blueprint?.ui_screens?.[0] && (
                   <div className="space-y-2">
-                    <div className="text-[11px] font-mono text-primary font-bold">Maquetación UI del Blueprint Adjunto</div>
+                    <div className="text-xs font-mono text-primary font-bold">Maquetación UI del Blueprint Adjunto</div>
                     <BlueprintScreenRenderer
                       screen={implementationRequests.find((r) => r.session_id === selectedDossier.session_id).web_blueprint.ui_screens[0]}
                       themeConfig={implementationRequests.find((r) => r.session_id === selectedDossier.session_id).web_blueprint.theme_config}

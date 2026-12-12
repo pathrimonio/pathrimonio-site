@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import DataUsageExplorerModal from './DataUsageExplorerModal';
+import Icon from '../ui/Icon';
 
 function getDataModelSchema(table) {
   const raw = `${table?.storageTarget || ''} ${table?.storageLocation || ''}`.toLowerCase();
@@ -83,9 +84,7 @@ export default function DataUsagePicker({ tables = [], selected = [], onChange, 
     <div className="relative" ref={rootRef}>
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
-          <span className="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-[16px] text-on-surface-variant pointer-events-none">
-            search
-          </span>
+          <Icon name="search" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[16px] text-on-surface-variant pointer-events-none" />
           <input
             type="text"
             value={query}
@@ -93,25 +92,25 @@ export default function DataUsagePicker({ tables = [], selected = [], onChange, 
             onFocus={() => setOpen(true)}
             onKeyDown={handleKeyDown}
             placeholder="Buscar campo, tabla o esquema en Modelado de Datos..."
-            className="h-9 w-full pl-8 pr-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg text-xs font-jakarta text-white placeholder:text-on-surface-variant/60 focus:border-primary focus:outline-none"
+            className="h-9 w-full pl-8 pr-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg text-xs font-jakarta text-ink placeholder:text-on-surface-variant/60 focus:border-primary focus:outline-none"
           />
         </div>
 
         <button
           type="button"
           onClick={() => setIsExplorerOpen(true)}
-          className="h-9 px-3 rounded-lg bg-surface-container border border-amber-400/50 hover:border-amber-400 text-amber-300 hover:bg-amber-500/15 text-xs font-space font-semibold flex items-center gap-1.5 transition-all shadow-sm shrink-0 cursor-pointer"
+          className="h-9 px-3 rounded-lg bg-surface-container border border-warn/50 hover:border-warn text-warn hover:bg-warn/15 text-xs font-space font-semibold flex items-center gap-1.5 transition shadow-sm shrink-0 cursor-pointer"
           title="Explorar y seleccionar campos en el DER Físico (Detalle Completo)"
         >
-          <span className="material-symbols-outlined text-[17px] text-amber-400">schema</span>
+          <Icon name="schema" className="text-[17px] text-warn" />
           <span>Explorar</span>
         </button>
       </div>
 
       {open && query.trim() && (
-        <div className="absolute left-0 right-0 z-30 mt-1 max-h-60 overflow-y-auto rounded-xl border border-outline-variant bg-surface-container shadow-2xl">
+        <div className="absolute left-0 right-0 z-30 mt-1 max-h-60 overflow-y-auto rounded-xl border border-outline-variant bg-surface-container">
           {results.length === 0 ? (
-            <p className="px-3 py-2 text-[11px] italic text-on-surface-variant">
+            <p className="px-3 py-2 text-xs italic text-on-surface-variant">
               Sin coincidencias en el modelo de datos.
             </p>
           ) : (
@@ -128,17 +127,15 @@ export default function DataUsagePicker({ tables = [], selected = [], onChange, 
                   }`}
                 >
                   <span className="min-w-0 flex flex-col">
-                    <span className="font-mono text-xs text-white truncate">
+                    <span className="font-mono text-xs text-ink truncate">
                       {item.attribute}
                       <span className="text-on-surface-variant"> · {item.type || 'sin tipo'}</span>
                     </span>
-                    <span className="text-[10px] text-on-surface-variant truncate">
+                    <span className="text-xs text-on-surface-variant truncate">
                       {item.schema}.{item.tableName} — {item.tableLabel}
                     </span>
                   </span>
-                  <span className={`material-symbols-outlined text-[16px] shrink-0 ${already ? 'text-emerald-400' : 'text-primary'}`}>
-                    {already ? 'check_circle' : 'add_circle'}
-                  </span>
+                  <Icon name={already ? 'check_circle' : 'add_circle'} className={`text-[16px] shrink-0 ${already ? 'text-ok' : 'text-primary'}`} />
                 </button>
               );
             })

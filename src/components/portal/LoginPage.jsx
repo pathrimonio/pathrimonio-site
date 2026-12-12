@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { mapSupabaseUser, getPortalEmailRedirectUrl } from '../../auth/authConfig';
 import { supabase } from '../../lib/supabase';
 import { registerPortalUserLocally } from '../../auth/permissionsConfig';
+import Icon from '../ui/Icon';
 
 const ROLE_OPTIONS = [
   { value: 'Product Owner', label: 'Product Owner / Líder de Proyecto' },
@@ -112,7 +113,7 @@ export default function LoginPage({
         name: loginEmail.split('@')[0],
         role: 'Usuario Registrado',
         avatar: loginEmail.slice(0, 2).toUpperCase(),
-        color: 'bg-amber-600',
+        color: 'bg-warn',
         permissions: ['read', 'write', 'create_workspace', 'implement_web', 'send_quote']
       };
       onLoginSuccess(fallbackUser);
@@ -202,7 +203,7 @@ export default function LoginPage({
       initialProject: projectSlug,
       initialProjectName: trimmedProjectName,
       avatar: initials,
-      color: 'bg-amber-600',
+      color: 'bg-warn',
       permissions: ['read', 'write', 'create_workspace', 'implement_web', 'send_quote']
     };
 
@@ -291,7 +292,7 @@ export default function LoginPage({
       <svg className="absolute inset-0 w-full h-full opacity-5 pointer-events-none" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <pattern id="loginGrid" width="40" height="40" patternUnits="userSpaceOnUse">
-            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="currentColor" strokeWidth="0.5" className="text-white" />
+            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="currentColor" strokeWidth="0.5" className="text-ink" />
           </pattern>
         </defs>
         <rect width="100%" height="100%" fill="url(#loginGrid)" />
@@ -308,14 +309,14 @@ export default function LoginPage({
               window.location.hash = '';
             }
           }}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container/60 hover:bg-surface-container border border-outline-variant/60 hover:border-primary/40 text-on-surface-variant hover:text-white font-space text-xs transition-colors"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container/60 hover:bg-surface-container border border-outline-variant/60 hover:border-primary/40 text-on-surface-variant hover:text-ink font-space text-xs transition-colors"
         >
-          <span className="material-symbols-outlined text-[16px]">arrow_back</span>
+          <Icon name="arrow_back" className="text-[16px]" />
           <span>Volver al Sitio</span>
         </button>
       </div>
 
-      <div className={`relative w-full ${mode === 'register' ? 'max-w-xl' : 'max-w-sm'} flex flex-col gap-6 transition-all duration-300`}>
+      <div className={`relative w-full ${mode === 'register' ? 'max-w-xl' : 'max-w-sm'} flex flex-col gap-6 transition duration-300`}>
         
         {/* Brand Header */}
         <div className="flex flex-col items-center gap-3 text-center">
@@ -333,33 +334,33 @@ export default function LoginPage({
         </div>
 
         {/* Main Card */}
-        <div className="bg-surface-container-low border border-outline-variant rounded-2xl p-6 shadow-2xl flex flex-col gap-5">
+        <div className="bg-surface-container-low border border-outline-variant rounded-2xl p-6 flex flex-col gap-5">
           
           {/* Top Switcher Tabs */}
           <div className="grid grid-cols-2 p-1 bg-surface-container-lowest border border-outline-variant rounded-xl font-space text-xs">
             <button
               type="button"
               onClick={() => handleSwitchMode('login')}
-              className={`py-2 px-3 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+              className={`py-2 px-3 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                 mode === 'login'
-                  ? 'bg-primary text-on-primary font-bold shadow-md'
-                  : 'text-on-surface-variant hover:text-white'
+                  ? 'bg-ink text-ground font-semibold'
+                  : 'text-on-surface-variant hover:text-ink'
               }`}
             >
-              <span className="material-symbols-outlined text-[16px]">login</span>
+              <Icon name="login" className="text-[16px]" />
               <span>Iniciar Sesión</span>
             </button>
 
             <button
               type="button"
               onClick={() => handleSwitchMode('register')}
-              className={`py-2 px-3 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+              className={`py-2 px-3 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                 mode === 'register'
-                  ? 'bg-primary text-on-primary font-bold shadow-md'
-                  : 'text-on-surface-variant hover:text-white'
+                  ? 'bg-ink text-ground font-semibold'
+                  : 'text-on-surface-variant hover:text-ink'
               }`}
             >
-              <span className="material-symbols-outlined text-[16px]">person_add</span>
+              <Icon name="person_add" className="text-[16px]" />
               <span>Crear Cuenta</span>
             </button>
           </div>
@@ -370,7 +371,7 @@ export default function LoginPage({
           {mode === 'login' && (
             <div className="flex flex-col gap-4 animate-fadeIn">
               <div>
-                <h2 className="font-space text-lg font-bold text-white">Acceso al Portal</h2>
+                <h2 className="font-space text-lg font-bold text-ink">Acceso al Portal</h2>
                 <p className="font-jakarta text-xs text-on-surface-variant mt-0.5">
                   Ingresa tus credenciales para acceder a tus proyectos, roles e historias de usuario.
                 </p>
@@ -379,11 +380,9 @@ export default function LoginPage({
               <form onSubmit={handleLoginSubmit} className="flex flex-col gap-3.5">
                 {/* Email Field */}
                 <div className="flex flex-col gap-1">
-                  <label className="font-space text-xs text-white font-medium">Correo electrónico</label>
+                  <label className="font-space text-xs text-ink font-medium">Correo electrónico</label>
                   <div className="relative">
-                    <span className="absolute left-2.5 top-1/2 -translate-y-1/2 material-symbols-outlined text-on-surface-variant text-[18px] pointer-events-none">
-                      alternate_email
-                    </span>
+                    <Icon name="alternate_email" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px] pointer-events-none" />
                     <input
                       type="email"
                       required
@@ -391,18 +390,16 @@ export default function LoginPage({
                       onChange={(e) => { setLoginEmail(e.target.value); setError(''); }}
                       placeholder="nombre@organizacion.org"
                       autoComplete="email"
-                      className="w-full h-10 bg-surface-container-lowest border border-outline-variant rounded-lg pl-9 pr-3 font-jakarta text-xs text-white focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary placeholder-on-surface-variant/50 transition-colors"
+                      className="w-full h-10 bg-surface-container-lowest border border-outline-variant rounded-lg pl-9 pr-3 font-jakarta text-xs text-ink focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary placeholder-on-surface-variant/50 transition-colors"
                     />
                   </div>
                 </div>
 
                 {/* Password Field */}
                 <div className="flex flex-col gap-1">
-                  <label className="font-space text-xs text-white font-medium">Contraseña</label>
+                  <label className="font-space text-xs text-ink font-medium">Contraseña</label>
                   <div className="relative">
-                    <span className="absolute left-2.5 top-1/2 -translate-y-1/2 material-symbols-outlined text-on-surface-variant text-[18px] pointer-events-none">
-                      lock
-                    </span>
+                    <Icon name="lock" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px] pointer-events-none" />
                     <input
                       type={showLoginPassword ? 'text' : 'password'}
                       required
@@ -410,16 +407,13 @@ export default function LoginPage({
                       onChange={(e) => { setLoginPassword(e.target.value); setError(''); }}
                       placeholder="••••••••••••"
                       autoComplete="current-password"
-                      className="w-full h-10 bg-surface-container-lowest border border-outline-variant rounded-lg pl-9 pr-10 font-jakarta text-xs text-white focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary placeholder-on-surface-variant/50 transition-colors"
+                      className="w-full h-10 bg-surface-container-lowest border border-outline-variant rounded-lg pl-9 pr-10 font-jakarta text-xs text-ink focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary placeholder-on-surface-variant/50 transition-colors"
                     />
                     <button
                       type="button"
                       onClick={() => setShowLoginPassword(!showLoginPassword)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-white transition-colors"
-                    >
-                      <span className="material-symbols-outlined text-[18px]">
-                        {showLoginPassword ? 'visibility_off' : 'visibility'}
-                      </span>
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-ink transition-colors" aria-label={showLoginPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}>
+                      <Icon name={showLoginPassword ? 'visibility_off' : 'visibility'} className="text-[18px]" />
                     </button>
                   </div>
                 </div>
@@ -428,7 +422,7 @@ export default function LoginPage({
                 {error && (
                   <div className="flex flex-col gap-2 px-3 py-2.5 rounded-lg bg-error-container border border-error/30 text-error text-xs font-jakarta animate-shake">
                     <div className="flex items-center gap-2">
-                      <span className="material-symbols-outlined text-[16px] shrink-0">error</span>
+                      <Icon name="error" className="text-[16px] shrink-0" />
                       <span>{error}</span>
                     </div>
                     {needsEmailConfirm && (
@@ -436,7 +430,7 @@ export default function LoginPage({
                         type="button"
                         onClick={handleResendConfirmation}
                         disabled={resendingConfirm}
-                        className="self-start px-2.5 py-1 rounded bg-primary text-on-primary font-space text-[11px] font-semibold hover:bg-[#e09419] transition-colors cursor-pointer disabled:opacity-60"
+                        className="self-start px-2.5 py-1 rounded bg-primary text-on-primary font-space text-xs font-semibold hover:bg-amber transition-colors cursor-pointer disabled:opacity-60"
                       >
                         {resendingConfirm ? 'Reenviando enlace...' : 'Reenviar correo de confirmación'}
                       </button>
@@ -446,8 +440,8 @@ export default function LoginPage({
 
                 {/* Success Alert */}
                 {successMessage && (
-                  <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-jakarta animate-fadeIn">
-                    <span className="material-symbols-outlined text-[16px] shrink-0">check_circle</span>
+                  <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-ok/10 border border-ok/30 text-ok text-xs font-jakarta animate-fadeIn">
+                    <Icon name="check_circle" className="text-[16px] shrink-0" />
                     <span>{successMessage}</span>
                   </div>
                 )}
@@ -456,7 +450,7 @@ export default function LoginPage({
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full h-10 rounded-lg bg-primary text-on-primary font-space text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 shadow-[0_0_16px_rgba(245,166,35,0.35)] hover:shadow-[0_0_24px_rgba(245,166,35,0.55)] hover:scale-[1.01] active:scale-[0.99] transition-all disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
+                  className="w-full h-10 rounded-lg bg-primary text-on-primary font-space text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 hover:scale-[1.01] active:scale-[0.99] transition disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
                 >
                   {loading ? (
                     <>
@@ -468,7 +462,7 @@ export default function LoginPage({
                     </>
                   ) : (
                     <>
-                      <span className="material-symbols-outlined text-[18px]">login</span>
+                      <Icon name="login" className="text-[18px]" />
                       <span>Ingresar al Portal</span>
                     </>
                   )}
@@ -485,7 +479,7 @@ export default function LoginPage({
                     className="text-primary hover:underline font-bold font-space inline-flex items-center gap-0.5"
                   >
                     <span>Crea tu cuenta aquí</span>
-                    <span className="material-symbols-outlined text-[13px]">arrow_forward</span>
+                    <Icon name="arrow_forward" className="text-caption" />
                   </button>
                 </p>
               </div>
@@ -499,17 +493,17 @@ export default function LoginPage({
             <div className="flex flex-col gap-4 animate-fadeIn">
               
               {/* Header banner */}
-              <div className="p-3.5 rounded-xl bg-gradient-to-r from-primary/15 via-primary/5 to-transparent border border-primary/30 flex flex-col gap-1.5">
+              <div className="p-3.5 rounded-xl border border-primary/30 flex flex-col gap-1.5">
                 <div className="flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-lg bg-primary text-surface flex items-center justify-center font-bold">
-                    <span className="material-symbols-outlined text-[16px]">groups</span>
+                  <span className="w-6 h-6 rounded-lg bg-primary text-amber-on flex items-center justify-center font-bold">
+                    <Icon name="groups" className="text-[16px]" />
                   </span>
-                  <h2 className="font-space text-sm font-bold text-white">
+                  <h2 className="font-space text-sm font-bold text-ink">
                     Cuenta de Usuario Registrado (PYME)
                   </h2>
                 </div>
-                <p className="font-jakarta text-[11px] text-on-surface-variant leading-relaxed">
-                  Regístrate para acceder a <strong className="text-white">Workspaces y lienzos FORMALIA permanentes</strong> (15 turnos IA diarios), <strong className="text-white">Implementar en solución web</strong> y las <strong className="text-white">4 subvistas iniciales del portal</strong> con seguimiento de tu solicitud.
+                <p className="font-jakarta text-xs text-on-surface-variant leading-relaxed">
+                  Regístrate para acceder a <strong className="text-ink">Workspaces y lienzos FORMALIA permanentes</strong> (15 turnos IA diarios), <strong className="text-ink">Implementar en solución web</strong> y las <strong className="text-ink">4 subvistas iniciales del portal</strong> con seguimiento de tu solicitud.
                 </p>
               </div>
 
@@ -518,41 +512,37 @@ export default function LoginPage({
                 {/* 2-column: Nombre y Organización */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="flex flex-col gap-1">
-                    <label className="font-space text-[11px] text-white font-medium flex items-center gap-1">
+                    <label className="font-space text-xs text-ink font-medium flex items-center gap-1">
                       <span>Nombre y Apellido</span>
                       <span className="text-primary">*</span>
                     </label>
                     <div className="relative">
-                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 material-symbols-outlined text-on-surface-variant text-[17px] pointer-events-none">
-                        person
-                      </span>
+                      <Icon name="person" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-[17px] pointer-events-none" />
                       <input
                         type="text"
                         required
                         value={registerName}
                         onChange={(e) => { setRegisterName(e.target.value); setError(''); }}
                         placeholder="Ej. Ing. Carlos Mendoza"
-                        className="w-full h-9 bg-surface-container-lowest border border-outline-variant rounded-lg pl-8 pr-3 font-jakarta text-xs text-white focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary placeholder-on-surface-variant/40"
+                        className="w-full h-9 bg-surface-container-lowest border border-outline-variant rounded-lg pl-8 pr-3 font-jakarta text-xs text-ink focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary placeholder-on-surface-variant/40"
                       />
                     </div>
                   </div>
 
                   <div className="flex flex-col gap-1">
-                    <label className="font-space text-[11px] text-white font-medium flex items-center gap-1">
+                    <label className="font-space text-xs text-ink font-medium flex items-center gap-1">
                       <span>Empresa u Organización</span>
                       <span className="text-primary">*</span>
                     </label>
                     <div className="relative">
-                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 material-symbols-outlined text-on-surface-variant text-[17px] pointer-events-none">
-                        domain
-                      </span>
+                      <Icon name="domain" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-[17px] pointer-events-none" />
                       <input
                         type="text"
                         required
                         value={registerOrganization}
                         onChange={(e) => { setRegisterOrganization(e.target.value); setError(''); }}
                         placeholder="Ej. Cooperativa Andina / PYME"
-                        className="w-full h-9 bg-surface-container-lowest border border-outline-variant rounded-lg pl-8 pr-3 font-jakarta text-xs text-white focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary placeholder-on-surface-variant/40"
+                        className="w-full h-9 bg-surface-container-lowest border border-outline-variant rounded-lg pl-8 pr-3 font-jakarta text-xs text-ink focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary placeholder-on-surface-variant/40"
                       />
                     </div>
                   </div>
@@ -561,16 +551,16 @@ export default function LoginPage({
                 {/* 2-column: Rol en la Organización y Proyecto Inicial */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="flex flex-col gap-1">
-                    <label className="font-space text-[11px] text-white font-medium">
+                    <label className="font-space text-xs text-ink font-medium">
                       Rol en tu Organización
                     </label>
                     <select
                       value={registerRole}
                       onChange={(e) => setRegisterRole(e.target.value)}
-                      className="w-full h-9 bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 font-space text-xs text-white focus:outline-none focus:border-primary"
+                      className="w-full h-9 bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 font-space text-xs text-ink focus:outline-none focus:border-primary"
                     >
                       {ROLE_OPTIONS.map(opt => (
-                        <option key={opt.value} value={opt.value} className="bg-surface-container text-white">
+                        <option key={opt.value} value={opt.value} className="bg-surface-container text-ink">
                           {opt.label}
                         </option>
                       ))}
@@ -578,21 +568,19 @@ export default function LoginPage({
                   </div>
 
                   <div className="flex flex-col gap-1">
-                    <label className="font-space text-[11px] text-white font-medium flex items-center justify-between">
+                    <label className="font-space text-xs text-ink font-medium flex items-center justify-between">
                       <span>Nombre del Proyecto a Crear *</span>
-                      <span className="text-[10px] text-primary font-mono font-normal">Nuevo Software</span>
+                      <span className="text-xs text-primary font-mono font-normal">Nuevo Software</span>
                     </label>
                     <div className="relative">
-                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 material-symbols-outlined text-on-surface-variant text-[17px] pointer-events-none">
-                        rocket_launch
-                      </span>
+                      <Icon name="rocket_launch" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-[17px] pointer-events-none" />
                       <input
                         type="text"
                         required
                         value={registerProjectName}
                         onChange={(e) => { setRegisterProjectName(e.target.value); setError(''); }}
                         placeholder="Ej. App de Logística / Portal ERP"
-                        className="w-full h-9 bg-surface-container-lowest border border-outline-variant rounded-lg pl-8 pr-3 font-jakarta text-xs text-white focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary placeholder-on-surface-variant/40"
+                        className="w-full h-9 bg-surface-container-lowest border border-outline-variant rounded-lg pl-8 pr-3 font-jakarta text-xs text-ink focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary placeholder-on-surface-variant/40"
                       />
                     </div>
                   </div>
@@ -600,17 +588,17 @@ export default function LoginPage({
 
                 {/* Tipo de Software que busca desarrollar */}
                 <div className="flex flex-col gap-1">
-                  <label className="font-space text-[11px] text-white font-medium flex items-center justify-between">
+                  <label className="font-space text-xs text-ink font-medium flex items-center justify-between">
                     <span>Tipo de Software que buscas desarrollar:</span>
-                    <span className="text-[10px] text-primary font-mono font-normal">Requerimiento</span>
+                    <span className="text-xs text-primary font-mono font-normal">Requerimiento</span>
                   </label>
                   <select
                     value={registerSoftwareNeeds}
                     onChange={(e) => setRegisterSoftwareNeeds(e.target.value)}
-                    className="w-full h-9 bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 font-space text-xs text-white focus:outline-none focus:border-primary"
+                    className="w-full h-9 bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 font-space text-xs text-ink focus:outline-none focus:border-primary"
                   >
                     {SOFTWARE_NEEDS_OPTIONS.map(opt => (
-                      <option key={opt.value} value={opt.value} className="bg-surface-container text-white">
+                      <option key={opt.value} value={opt.value} className="bg-surface-container text-ink">
                         {opt.label}
                       </option>
                     ))}
@@ -619,14 +607,12 @@ export default function LoginPage({
 
                 {/* Email Field */}
                 <div className="flex flex-col gap-1">
-                  <label className="font-space text-[11px] text-white font-medium flex items-center gap-1">
+                  <label className="font-space text-xs text-ink font-medium flex items-center gap-1">
                     <span>Correo electrónico de contacto</span>
                     <span className="text-primary">*</span>
                   </label>
                   <div className="relative">
-                    <span className="absolute left-2.5 top-1/2 -translate-y-1/2 material-symbols-outlined text-on-surface-variant text-[17px] pointer-events-none">
-                      alternate_email
-                    </span>
+                    <Icon name="alternate_email" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-[17px] pointer-events-none" />
                     <input
                       type="email"
                       required
@@ -634,7 +620,7 @@ export default function LoginPage({
                       onChange={(e) => { setRegisterEmail(e.target.value); setError(''); }}
                       placeholder="tu.correo@organizacion.com"
                       autoComplete="email"
-                      className="w-full h-9 bg-surface-container-lowest border border-outline-variant rounded-lg pl-8 pr-3 font-jakarta text-xs text-white focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary placeholder-on-surface-variant/40"
+                      className="w-full h-9 bg-surface-container-lowest border border-outline-variant rounded-lg pl-8 pr-3 font-jakarta text-xs text-ink focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary placeholder-on-surface-variant/40"
                     />
                   </div>
                 </div>
@@ -642,14 +628,12 @@ export default function LoginPage({
                 {/* 2-column: Contraseña y Confirmar Contraseña */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="flex flex-col gap-1">
-                    <label className="font-space text-[11px] text-white font-medium flex items-center gap-1">
+                    <label className="font-space text-xs text-ink font-medium flex items-center gap-1">
                       <span>Contraseña</span>
                       <span className="text-primary">*</span>
                     </label>
                     <div className="relative">
-                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 material-symbols-outlined text-on-surface-variant text-[17px] pointer-events-none">
-                        lock
-                      </span>
+                      <Icon name="lock" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-[17px] pointer-events-none" />
                       <input
                         type={showRegisterPassword ? 'text' : 'password'}
                         required
@@ -658,29 +642,24 @@ export default function LoginPage({
                         onChange={(e) => { setRegisterPassword(e.target.value); setError(''); }}
                         placeholder="Mínimo 6 caracteres"
                         autoComplete="new-password"
-                        className="w-full h-9 bg-surface-container-lowest border border-outline-variant rounded-lg pl-8 pr-8 font-jakarta text-xs text-white focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary placeholder-on-surface-variant/40"
+                        className="w-full h-9 bg-surface-container-lowest border border-outline-variant rounded-lg pl-8 pr-8 font-jakarta text-xs text-ink focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary placeholder-on-surface-variant/40"
                       />
                       <button
                         type="button"
                         onClick={() => setShowRegisterPassword(!showRegisterPassword)}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-white"
-                      >
-                        <span className="material-symbols-outlined text-[16px]">
-                          {showRegisterPassword ? 'visibility_off' : 'visibility'}
-                        </span>
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-ink" aria-label={showRegisterPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}>
+                        <Icon name={showRegisterPassword ? 'visibility_off' : 'visibility'} className="text-[16px]" />
                       </button>
                     </div>
                   </div>
 
                   <div className="flex flex-col gap-1">
-                    <label className="font-space text-[11px] text-white font-medium flex items-center gap-1">
+                    <label className="font-space text-xs text-ink font-medium flex items-center gap-1">
                       <span>Confirmar Contraseña</span>
                       <span className="text-primary">*</span>
                     </label>
                     <div className="relative">
-                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 material-symbols-outlined text-on-surface-variant text-[17px] pointer-events-none">
-                        lock_reset
-                      </span>
+                      <Icon name="lock_reset" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-[17px] pointer-events-none" />
                       <input
                         type={showRegisterPassword ? 'text' : 'password'}
                         required
@@ -688,9 +667,9 @@ export default function LoginPage({
                         onChange={(e) => { setRegisterConfirmPassword(e.target.value); setError(''); }}
                         placeholder="Repite la contraseña"
                         autoComplete="new-password"
-                        className={`w-full h-9 bg-surface-container-lowest border rounded-lg pl-8 pr-3 font-jakarta text-xs text-white focus:outline-none focus:ring-1 placeholder-on-surface-variant/40 ${
+                        className={`w-full h-9 bg-surface-container-lowest border rounded-lg pl-8 pr-3 font-jakarta text-xs text-ink focus:outline-none focus:ring-1 placeholder-on-surface-variant/40 ${
                           registerConfirmPassword && registerPassword !== registerConfirmPassword
-                            ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
+                            ? 'border-error focus:border-error focus:ring-error'
                             : 'border-outline-variant focus:border-primary focus:ring-primary'
                         }`}
                       />
@@ -701,37 +680,37 @@ export default function LoginPage({
                 {/* Error Alert (Register) */}
                 {error && (
                   <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-error-container border border-error/30 text-error text-xs font-jakarta animate-shake">
-                    <span className="material-symbols-outlined text-[16px] shrink-0">error</span>
+                    <Icon name="error" className="text-[16px] shrink-0" />
                     <span>{error}</span>
                   </div>
                 )}
 
                 {/* Success Alert */}
                 {successMessage && (
-                  <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-jakarta animate-fadeIn">
-                    <span className="material-symbols-outlined text-[16px] shrink-0">check_circle</span>
+                  <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-ok/10 border border-ok/30 text-ok text-xs font-jakarta animate-fadeIn">
+                    <Icon name="check_circle" className="text-[16px] shrink-0" />
                     <span>{successMessage}</span>
                   </div>
                 )}
 
                 {/* Privileges Summary Pill & Scope Callout */}
-                <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 flex flex-col gap-2 text-xs">
+                <div className="p-3 rounded-lg bg-warn/10 border border-warn/30 flex flex-col gap-2 text-xs">
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 text-white font-space font-semibold">
-                      <span className="material-symbols-outlined text-[16px] text-amber-400">shield_person</span>
+                    <div className="flex items-center gap-1.5 text-ink font-space font-semibold">
+                      <Icon name="shield_person" className="text-[16px] text-warn" />
                       <span>Perfil de Acceso: Usuario Registrado</span>
                     </div>
-                    <span className="px-1.5 py-0.2 rounded font-mono text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold">
+                    <span className="px-1.5 py-0.2 rounded font-mono text-xs bg-warn/20 text-warn border border-warn/40 font-bold">
                       15 TURNOS/DÍA
                     </span>
                   </div>
-                  <p className="font-jakarta text-[11px] text-on-surface-variant leading-tight">
-                    Incluye hasta <strong className="text-white">5 Workspaces y 20 lienzos</strong>, edición manual ilimitada, <strong className="text-white">Implementar en solución web</strong> y seguimiento de revisión técnica. Los roles de <strong className="text-white">Socio</strong> y <strong className="text-white">Colaborador</strong> los asigna un Administrador.
+                  <p className="font-jakarta text-xs text-on-surface-variant leading-tight">
+                    Incluye hasta <strong className="text-ink">5 Workspaces y 20 lienzos</strong>, edición manual ilimitada, <strong className="text-ink">Implementar en solución web</strong> y seguimiento de revisión técnica. Los roles de <strong className="text-ink">Socio</strong> y <strong className="text-ink">Colaborador</strong> los asigna un Administrador.
                   </p>
-                  <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] pt-1">
-                    <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">✓ 5 Workspaces / 20 Lienzos</span>
-                    <span className="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">✓ Solución Web &amp; HUs</span>
-                    <span className="px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">✓ 4 Subvistas Portal</span>
+                  <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs pt-1">
+                    <span className="px-1.5 py-0.5 rounded bg-ok/20 text-ok border border-ok/30">✓ 5 Workspaces / 20 Lienzos</span>
+                    <span className="px-1.5 py-0.5 rounded bg-info/20 text-info border border-info/30">✓ Solución Web &amp; HUs</span>
+                    <span className="px-1.5 py-0.5 rounded bg-line-magenta/20 text-line-magenta border border-line-magenta/30">✓ 4 Subvistas Portal</span>
                   </div>
                 </div>
 
@@ -739,7 +718,7 @@ export default function LoginPage({
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full h-10 mt-1 rounded-lg bg-primary text-on-primary font-space text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 shadow-[0_0_16px_rgba(245,166,35,0.35)] hover:shadow-[0_0_24px_rgba(245,166,35,0.55)] hover:scale-[1.01] active:scale-[0.99] transition-all disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
+                  className="w-full h-10 mt-1 rounded-lg bg-primary text-on-primary font-space text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 hover:scale-[1.01] active:scale-[0.99] transition disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
                 >
                   {loading ? (
                     <>
@@ -751,7 +730,7 @@ export default function LoginPage({
                     </>
                   ) : (
                     <>
-                      <span className="material-symbols-outlined text-[18px]">person_add</span>
+                      <Icon name="person_add" className="text-[18px]" />
                       <span>Crear Cuenta &amp; Acceder al Proyecto</span>
                     </>
                   )}
@@ -768,7 +747,7 @@ export default function LoginPage({
                     className="text-primary hover:underline font-bold font-space inline-flex items-center gap-0.5"
                   >
                     <span>Inicia sesión aquí</span>
-                    <span className="material-symbols-outlined text-[13px]">arrow_forward</span>
+                    <Icon name="arrow_forward" className="text-caption" />
                   </button>
                 </p>
               </div>
@@ -779,9 +758,9 @@ export default function LoginPage({
         </div>
 
         {/* Footer info note */}
-        <div className="text-center font-jakarta text-[11px] text-on-surface-variant leading-relaxed">
+        <div className="text-center font-jakarta text-xs text-on-surface-variant leading-relaxed">
           <span className="flex items-center justify-center gap-1">
-            <span className="material-symbols-outlined text-primary text-[14px]">shield</span>
+            <Icon name="shield" className="text-primary text-sm" />
             Acceso seguro a requerimientos y especificaciones de software
           </span>
           <span className="block mt-1 text-outline">

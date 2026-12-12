@@ -147,6 +147,7 @@ import {
   getRoleDefinition,
   isInternalStaffRole
 } from './auth/permissionsConfig';
+import Icon from './components/ui/Icon';
 
 const STORAGE_KEY = 'pathrimonio_stories_v3';
 const INTERFACES_STORAGE_KEY = 'pathrimonio_interfaces_v3';
@@ -1444,7 +1445,7 @@ function AppContent({ initialPath = '/' }) {
       bonus_role_months: Number(reconciledUser.bonus_role_months || 0),
       source: reconciledUser.source || 'portal_signup',
       avatar: reconciledUser.avatar,
-      color: reconciledUser.color || 'bg-amber-600',
+      color: reconciledUser.color || 'bg-warn',
       permissions: reconciledUser.permissions || ['read', 'write', 'create_workspace', 'implement_web', 'send_quote']
     };
 
@@ -2749,12 +2750,13 @@ function AppContent({ initialPath = '/' }) {
             showPortalChatWidget
               ? 'bottom-24 right-4 lg:right-6 xl:bottom-6 xl:right-[calc(var(--portal-right)+1.5rem)]'
               : 'bottom-[88px] lg:bottom-6 right-4 lg:right-6'
-          } z-[95] flex items-center gap-2 px-4 py-2.5 rounded-lg bg-surface-container-high border border-primary text-white text-xs font-space shadow-2xl`}
+          } z-[95] flex items-center gap-2 pl-4 pr-1.5 py-1.5 rounded-lg bg-card border border-rule-strong text-ink text-ui shadow-overlay`}
+          role="status"
         >
-          <span className="material-symbols-outlined text-primary text-[18px]">info</span>
+          <Icon name="info" className="text-ink-2 text-[18px]" />
           <span>{toastMessage}</span>
-          <button onClick={() => setToastMessage(null)} className="ml-2 text-on-surface-variant hover:text-white">
-            <span className="material-symbols-outlined text-[14px]">close</span>
+          <button type="button" onClick={() => setToastMessage(null)} aria-label="Cerrar aviso" className="btn-ghost ml-1 h-9 w-9 p-0">
+            <Icon name="close" className="text-[16px]" />
           </button>
         </div>
       )}
@@ -2763,7 +2765,7 @@ function AppContent({ initialPath = '/' }) {
           VIEW: LANDING PAGE (Paleta 60-30-10: Gray #2B2D31 / Silver #D9DADC / Yellow #FFC93C)
       ══════════════════════════════════════════ */}
       {currentView === 'landing' && (
-        <div className="flex flex-col w-full bg-[var(--bg-page)] text-[var(--text-primary)] min-h-screen selection:bg-[var(--accent-soft)] selection:text-[var(--text-primary)] transition-colors duration-200">
+        <div className="flex flex-col w-full bg-ground text-ink min-h-screen selection:bg-raised selection:text-ink transition-colors duration-200">
           <Navbar 
             theme={theme}
             onToggleTheme={toggleTheme}
@@ -2817,7 +2819,7 @@ function AppContent({ initialPath = '/' }) {
           VIEW: FORMALIA (/formalia — SSG + SPA)
       ══════════════════════════════════════════ */}
       {currentView === 'formalia' && (
-        <div className="flex flex-col w-full bg-[var(--bg-page)] text-[var(--text-primary)] min-h-screen selection:bg-[var(--accent-soft)] selection:text-[var(--text-primary)] transition-colors duration-200">
+        <div className="flex flex-col w-full bg-ground text-ink min-h-screen selection:bg-raised selection:text-ink transition-colors duration-200">
           <Navbar
             isSubpage
             theme={theme}
@@ -2853,7 +2855,7 @@ function AppContent({ initialPath = '/' }) {
           VIEW: PATHCOM (/pathcom — SSG + SPA)
       ══════════════════════════════════════════ */}
       {currentView === 'pathcom' && (
-        <div className="flex flex-col w-full bg-[var(--bg-page)] text-[var(--text-primary)] min-h-screen selection:bg-[var(--accent-soft)] selection:text-[var(--text-primary)] transition-colors duration-200">
+        <div className="flex flex-col w-full bg-ground text-ink min-h-screen selection:bg-raised selection:text-ink transition-colors duration-200">
           <Navbar
             isSubpage
             theme={theme}
@@ -2973,20 +2975,20 @@ function AppContent({ initialPath = '/' }) {
             <main className="w-full pt-14 flex-1 min-w-0">
               {!isTabAllowedForRole(currentUser?.role, activePortalTab, roleDefinitions) ? (
                 <div className="flex flex-col items-center justify-center py-20 px-4 text-center max-w-lg mx-auto gap-4">
-                  <div className="w-14 h-14 rounded-full bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
-                    <span className="material-symbols-outlined text-[28px]">lock</span>
+                  <div className="w-14 h-14 rounded-full bg-warn/10 border border-warn/30 flex items-center justify-center text-amber-text">
+                    <Icon name="lock" className="text-[28px]" />
                   </div>
-                  <h2 className="font-space text-lg text-white font-bold">
+                  <h2 className="font-space text-lg text-ink font-bold">
                     Acceso Restringido para Perfil {currentUser?.role || 'Usuario Registrado'}
                   </h2>
                   <p className="font-jakarta text-xs text-on-surface-variant leading-relaxed">
-                    Tu rol actual (<strong className="text-white">{currentUser?.role || 'Usuario Registrado'}</strong>) no tiene permiso para acceder a esta sección. Puedes volver a tus módulos habilitados a continuación.
+                    Tu rol actual (<strong className="text-ink">{currentUser?.role || 'Usuario Registrado'}</strong>) no tiene permiso para acceder a esta sección. Puedes volver a tus módulos habilitados a continuación.
                   </p>
                   <div className="flex items-center gap-3 pt-2">
                     <button
                       type="button"
                       onClick={() => setActivePortalTab('actors')}
-                      className="px-4 py-2 rounded-lg bg-surface-container border border-outline-variant hover:border-primary text-xs font-space text-white transition-colors cursor-pointer"
+                      className="px-4 py-2 rounded-lg bg-surface-container border border-outline-variant hover:border-primary text-xs font-space text-ink transition-colors cursor-pointer"
                     >
                       Ver Actores & Roles
                     </button>

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import ProjectInboxView from '../ProjectInboxView';
+import EmptyState from '../../ui/EmptyState';
 import TimelineTab from '../../pathcom/console/TimelineTab';
 import { listProjectInboxItems, subscribeProjectInbox } from '../../../services/projectInboxService';
 import { fetchPathLogs } from '../../../services/pathcomService';
@@ -11,12 +12,13 @@ import {
   readActivityView,
   rememberActivityView
 } from '../../../lib/portal/activityFeed';
+import Icon from '../../ui/Icon';
 
 const PATHWAY_SYNC_ROLES = ['partner', 'collaborator', 'admin'];
 
 const KIND_STYLE = {
-  inbox: { icon: 'inbox', className: 'text-amber-300 bg-amber-500/10 border-amber-500/30' },
-  progress: { icon: 'schedule', className: 'text-sky-300 bg-sky-500/10 border-sky-500/30' },
+  inbox: { icon: 'inbox', className: 'text-warn bg-warn/10 border-warn/30' },
+  progress: { icon: 'schedule', className: 'text-info bg-info/10 border-info/30' },
   audit: { icon: 'smart_toy', className: 'text-primary bg-primary/10 border-primary/30' }
 };
 
@@ -32,8 +34,8 @@ function formatWhen(iso) {
 function FeedList({ entries, emptyText, onOpenKind }) {
   if (entries.length === 0) {
     return (
-      <div className="p-6 rounded border border-dashed border-outline-variant text-center text-xs text-on-surface-variant">
-        {emptyText}
+      <div role="status">
+        <EmptyState compact line="amber" title={emptyText} />
       </div>
     );
   }
@@ -49,17 +51,15 @@ function FeedList({ entries, emptyText, onOpenKind }) {
               disabled={!onOpenKind}
               className="w-full text-left p-2.5 rounded bg-surface-container-low border border-outline-variant/70 hover:border-primary/40 disabled:hover:border-outline-variant/70 flex items-start gap-2.5 transition-colors"
             >
-              <span className={`material-symbols-outlined text-[16px] w-7 h-7 shrink-0 rounded border flex items-center justify-center ${style.className}`}>
-                {style.icon}
-              </span>
+              <Icon name={style.icon} className={`text-[16px] w-7 h-7 shrink-0 rounded border flex items-center justify-center ${style.className}`} />
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                  <span className="font-mono text-[10px] uppercase tracking-wide text-on-surface-variant">{entry.tag}</span>
-                  {entry.detail && <span className="font-mono text-[10px] text-on-surface-variant/80 truncate">{entry.detail}</span>}
+                  <span className="font-mono text-xs uppercase tracking-wide text-on-surface-variant">{entry.tag}</span>
+                  {entry.detail && <span className="font-mono text-xs text-on-surface-variant/80 truncate">{entry.detail}</span>}
                 </span>
-                <span className="block text-xs text-white leading-snug mt-0.5 line-clamp-2">{entry.title}</span>
+                <span className="block text-xs text-ink leading-snug mt-0.5 line-clamp-2">{entry.title}</span>
               </span>
-              <span className="font-mono text-[10px] text-on-surface-variant shrink-0 tabular-nums">{formatWhen(entry.at)}</span>
+              <span className="font-mono text-xs text-on-surface-variant shrink-0 tabular-nums">{formatWhen(entry.at)}</span>
             </button>
           </li>
         );
@@ -165,11 +165,11 @@ export default function ActivityView({
       <section className="w-full bg-surface-container-lowest border-b border-outline-variant px-3 sm:px-4 lg:px-5 py-4 flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-x-3 min-w-0">
-            <div className="w-10 h-10 rounded bg-primary/10 border border-primary/30 flex items-center justify-center text-primary shrink-0">
-              <span className="material-symbols-outlined text-[22px]">timeline</span>
+            <div className="w-10 h-10 rounded-[4px] bg-raised border border-rule flex items-center justify-center text-ink-2 shrink-0">
+              <Icon name="timeline" className="text-[22px]" />
             </div>
             <div className="min-w-0">
-              <h1 className="font-space text-base sm:text-lg text-white font-semibold tracking-tight truncate">
+              <h1 className="text-h2 text-ink truncate">
                 Actividad · {projectName}
               </h1>
               <p className="font-inter text-xs text-on-surface-variant mt-0.5">
@@ -183,7 +183,7 @@ export default function ActivityView({
             disabled={loading}
             className="px-3 py-1.5 rounded bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-on-surface flex items-center gap-1.5 disabled:opacity-50"
           >
-            <span className={`material-symbols-outlined text-[16px] text-primary ${loading ? 'animate-spin' : ''}`}>refresh</span>
+            <Icon name="refresh" className={`text-[16px] text-primary ${loading ? 'animate-spin' : ''}`} />
             <span>{loading ? 'Cargando…' : 'Actualizar'}</span>
           </button>
         </div>
@@ -200,13 +200,13 @@ export default function ActivityView({
                 onClick={() => setView(option.id)}
                 className={`px-3 py-1.5 rounded border text-xs font-space flex items-center gap-1.5 transition-colors ${
                   active
-                    ? 'bg-primary/15 border-primary text-white'
-                    : 'bg-surface-container border-outline-variant text-on-surface-variant hover:text-white'
+                    ? 'bg-primary/15 border-primary text-ink'
+                    : 'bg-surface-container border-outline-variant text-on-surface-variant hover:text-ink'
                 }`}
               >
-                <span className={`material-symbols-outlined text-[16px] ${active ? 'text-primary' : ''}`}>{option.icon}</span>
+                <Icon name={option.icon} className={`text-[16px] ${active ? 'text-primary' : ''}`} />
                 <span>{option.label}</span>
-                <span className="font-mono text-[10px] text-on-surface-variant">{counts[option.id]}</span>
+                <span className="font-mono text-xs text-on-surface-variant">{counts[option.id]}</span>
               </button>
             );
           })}
@@ -258,10 +258,10 @@ export default function ActivityView({
                   type="button"
                   aria-pressed={auditFilter === type}
                   onClick={() => setAuditFilter(type)}
-                  className={`px-2.5 py-1 rounded border font-mono text-[11px] ${
+                  className={`px-2.5 py-1 rounded border font-mono text-xs ${
                     auditFilter === type
-                      ? 'bg-primary/15 border-primary text-white'
-                      : 'bg-surface-container border-outline-variant text-on-surface-variant hover:text-white'
+                      ? 'bg-primary/15 border-primary text-ink'
+                      : 'bg-surface-container border-outline-variant text-on-surface-variant hover:text-ink'
                   }`}
                 >
                   {type === 'all' ? 'todos' : type}

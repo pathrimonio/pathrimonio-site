@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import Icon from '../ui/Icon';
 
 const ROLE_OPTIONS = [
   { value: 'editor', label: 'Editor', hint: 'Consulta y aporta cambios' },
@@ -87,23 +88,23 @@ export default function InviteProjectMemberModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 animate-fadeIn"
       role="dialog"
       aria-modal="true"
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose?.();
       }}
     >
-      <div className="relative w-full max-w-lg bg-surface-container border border-outline-variant rounded-2xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden">
+      <div className="relative w-full max-w-lg bg-surface-container border border-outline-variant rounded-2xl flex flex-col max-h-[90vh] overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-outline-variant/60 bg-surface-container-low shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-primary/10 border border-primary/30 flex items-center justify-center text-primary">
-              <span className="material-symbols-outlined text-[20px]">group_add</span>
+            <div className="w-9 h-9 rounded-[4px]-[4px] bg-raised border border-rule flex items-center justify-center text-ink-2">
+              <Icon name="group_add" className="text-[20px]" />
             </div>
             <div>
-              <h2 className="font-space text-sm font-bold text-white">Usuarios del Proyecto</h2>
-              <p className="font-jakarta text-[11px] text-on-surface-variant">
+              <h2 className="font-space text-sm font-bold text-ink">Usuarios del Proyecto</h2>
+              <p className="font-jakarta text-xs text-on-surface-variant">
                 {project?.name || 'Proyecto'} · acceso al portal
               </p>
             </div>
@@ -111,10 +112,10 @@ export default function InviteProjectMemberModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-on-surface-variant hover:text-white hover:bg-surface-container-high transition-colors"
+            className="p-1.5 rounded-lg text-on-surface-variant hover:text-ink hover:bg-surface-container-high transition-colors"
             aria-label="Cerrar"
           >
-            <span className="material-symbols-outlined text-[20px]">close</span>
+            <Icon name="close" className="text-[20px]" />
           </button>
         </div>
 
@@ -122,14 +123,14 @@ export default function InviteProjectMemberModal({
           {/* Current members */}
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
-              <span className="font-space text-xs font-semibold text-white">
+              <span className="font-space text-xs font-semibold text-ink">
                 Con acceso al proyecto
               </span>
-              <span className="font-mono text-[11px] text-primary">{projectUsers.length}</span>
+              <span className="font-mono text-xs text-primary">{projectUsers.length}</span>
             </div>
 
             {projectUsers.length === 0 ? (
-              <p className="text-[11px] font-jakarta text-on-surface-variant p-3 rounded-lg bg-surface-container-lowest border border-outline-variant/60">
+              <p className="text-xs font-jakarta text-on-surface-variant p-3 rounded-lg bg-surface-container-lowest border border-outline-variant/60">
                 Todavía no hay usuarios con acceso a este proyecto.
               </p>
             ) : (
@@ -144,31 +145,31 @@ export default function InviteProjectMemberModal({
                       key={member.membershipId || member.id}
                       className="flex items-center gap-2.5 p-2 rounded-lg bg-surface-container-lowest border border-outline-variant/60"
                     >
-                      <div className={`w-7 h-7 rounded-full border border-outline-variant flex items-center justify-center font-space text-[10px] font-semibold text-white ${member.color || 'bg-blue-500'}`}>
+                      <div className={`w-7 h-7 rounded-full border border-outline-variant flex items-center justify-center font-space text-xs font-semibold text-ground ${member.color || 'bg-info'}`}>
                         {member.avatar || initialsOf(member.name)}
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
-                          <span className="font-space text-xs font-semibold text-white truncate">{member.name}</span>
+                          <span className="font-space text-xs font-semibold text-ink truncate">{member.name}</span>
                           {isCurrentUser && (
-                            <span className="px-1.5 py-0.5 rounded bg-primary/10 border border-primary/30 text-primary font-mono text-[9px]">
+                            <span className="px-1.5 py-0.5 rounded bg-primary/10 border border-primary/30 text-primary font-mono text-xs">
                               VOS
                             </span>
                           )}
                         </div>
-                        <span className="block font-jakarta text-[10px] text-on-surface-variant truncate">{member.email}</span>
+                        <span className="block font-jakarta text-xs text-on-surface-variant truncate">{member.email}</span>
                       </div>
-                      <span className="px-2 py-0.5 rounded bg-surface-container border border-outline-variant text-[10px] font-space text-on-surface-variant shrink-0">
+                      <span className="px-2 py-0.5 rounded bg-surface-container border border-outline-variant text-xs font-space text-on-surface-variant shrink-0">
                         {roleLabel(member.projectRole)}
                       </span>
                       <button
                         type="button"
                         onClick={() => handleRemove(member.membershipId)}
                         disabled={!canRemove || busy}
-                        className="p-1 rounded text-on-surface-variant hover:text-red-400 hover:bg-red-500/10 disabled:opacity-30 disabled:cursor-not-allowed transition-colors shrink-0"
+                        className="p-1 rounded text-on-surface-variant hover:text-error hover:bg-error/10 disabled:opacity-30 disabled:cursor-not-allowed transition-colors shrink-0"
                         title={isCurrentUser ? 'No podés quitarte a vos mismo' : isLastOwner ? 'El proyecto necesita al menos un administrador' : 'Quitar acceso'}
                       >
-                        <span className="material-symbols-outlined text-[16px]">person_remove</span>
+                        <Icon name="person_remove" className="text-[16px]" />
                       </button>
                     </div>
                   );
@@ -182,10 +183,10 @@ export default function InviteProjectMemberModal({
             onSubmit={handleAdd}
             className="flex flex-col gap-2.5 p-3 rounded-xl bg-surface-container-lowest border border-outline-variant/60"
           >
-            <span className="font-space text-xs font-semibold text-white">Agregar usuario del portal</span>
+            <span className="font-space text-xs font-semibold text-ink">Agregar usuario del portal</span>
 
             {availableUsers.length === 0 ? (
-              <p className="text-[11px] font-jakarta text-on-surface-variant">
+              <p className="text-xs font-jakarta text-on-surface-variant">
                 Todos los usuarios del portal ya tienen acceso a este proyecto.
               </p>
             ) : (
@@ -194,7 +195,7 @@ export default function InviteProjectMemberModal({
                   <select
                     value={selectedUserId}
                     onChange={(event) => setSelectedUserId(event.target.value)}
-                    className="h-9 px-2 bg-surface-container border border-outline-variant rounded-lg text-xs font-jakarta text-white focus:border-primary focus:outline-none"
+                    className="h-9 px-2 bg-surface-container border border-outline-variant rounded-lg text-xs font-jakarta text-ink focus:border-primary focus:outline-none"
                   >
                     {availableUsers.map((user) => (
                       <option key={user.id} value={user.id}>
@@ -205,7 +206,7 @@ export default function InviteProjectMemberModal({
                   <select
                     value={role}
                     onChange={(event) => setRole(event.target.value)}
-                    className="h-9 px-2 bg-surface-container border border-outline-variant rounded-lg text-xs font-jakarta text-white focus:border-primary focus:outline-none"
+                    className="h-9 px-2 bg-surface-container border border-outline-variant rounded-lg text-xs font-jakarta text-ink focus:border-primary focus:outline-none"
                   >
                     {ROLE_OPTIONS.map((option) => (
                       <option key={option.value} value={option.value}>
@@ -217,16 +218,16 @@ export default function InviteProjectMemberModal({
                 <button
                   type="submit"
                   disabled={busy || !selectedUserId}
-                  className="h-9 rounded-lg bg-primary text-on-primary hover:bg-[#e09419] font-space text-xs font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition-colors inline-flex items-center justify-center gap-1.5"
+                  className="h-9 rounded-lg bg-primary text-on-primary hover:bg-amber font-space text-xs font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition-colors inline-flex items-center justify-center gap-1.5"
                 >
-                  <span className="material-symbols-outlined text-[16px]">person_add</span>
+                  <Icon name="person_add" className="text-[16px]" />
                   <span>{busy ? 'Agregando…' : 'Agregar al proyecto'}</span>
                 </button>
               </>
             )}
           </form>
 
-          <p className="text-[10px] font-jakarta text-on-surface-variant leading-relaxed">
+          <p className="text-xs font-jakarta text-on-surface-variant leading-relaxed">
             El acceso se valida contra Supabase Auth por email. Los usuarios deben existir en el directorio del portal.
           </p>
         </div>

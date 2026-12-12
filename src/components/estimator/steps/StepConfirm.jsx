@@ -17,17 +17,17 @@ export default function StepConfirm({
   return (
     <form onSubmit={onSubmit} className="animate-step-enter flex flex-col gap-7">
       <div>
-        <h3 className="text-xl font-bold text-[var(--text-primary)] mb-1">
+        <h3 className="text-xl font-bold text-ink mb-1">
           4. Modalidad y Datos de Envío
         </h3>
-        <p className="text-xs text-[var(--text-secondary)]">
+        <p className="text-xs text-ink-2">
           Elige tu modalidad de permanencia y recibe tu propuesta detallada por WhatsApp.
         </p>
       </div>
 
       {/* Modalidad de Compromiso */}
       <div>
-        <span className="block text-xs font-medium text-[var(--text-primary)] mb-2.5">
+        <span className="block text-xs font-medium text-ink mb-2.5">
           Plan de permanencia e implementación
         </span>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -39,26 +39,26 @@ export default function StepConfirm({
                 key={mode.id}
                 type="button"
                 onClick={() => onSelectCommitment(mode.id)}
-                className={`p-4 rounded-[8px] border text-left transition-all cursor-pointer relative ${
+                className={`p-4 rounded-[8px] border text-left transition cursor-pointer relative ${
                   isSelected
-                    ? 'bg-[var(--bg-subtle)] border-2 border-[var(--accent-primary)]'
-                    : 'bg-[var(--bg-page)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
+                    ? 'bg-raised border-2 border-ink'
+                    : 'bg-ground border-rule hover:border-rule-strong'
                 }`}
               >
                 {isRecommended && (
-                  <span className="absolute -top-2.5 right-3 bg-[var(--accent-primary)] text-[var(--accent-text-on-solid)] text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full shadow-xs">
+                  <span className="absolute -top-2.5 right-3 bg-amber text-amber-on text-xs font-mono font-bold px-2.5 py-0.5 rounded-full">
                     $0 Implementación
                   </span>
                 )}
-                <span className="block text-xs font-bold text-[var(--text-primary)] mb-1">
+                <span className="block text-xs font-bold text-ink mb-1">
                   {mode.name}
                 </span>
-                <span className="text-xs font-mono font-bold text-[var(--accent-text)] block mb-1.5 tabular-nums">
+                <span className="text-xs font-mono font-bold text-amber-text block mb-1.5 tabular-nums">
                   {mode.setupPrice === 0
                     ? 'Implementación: $0 USD'
                     : `Implementación: $${mode.setupPrice} USD (pago único)`}
                 </span>
-                <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                <p className="text-xs text-ink-2 leading-relaxed">
                   {mode.desc}
                 </p>
               </button>
@@ -68,14 +68,14 @@ export default function StepConfirm({
       </div>
 
       {/* Datos de contacto */}
-      <div className="pt-4 border-t border-[var(--border-subtle)] flex flex-col gap-4">
-        <span className="text-xs font-semibold text-[var(--text-primary)]">
+      <div className="pt-4 border-t border-rule flex flex-col gap-4">
+        <span className="text-xs font-semibold text-ink">
           ¿A quién enviamos la cotización?
         </span>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label htmlFor="est-lead-name" className="block text-[11px] text-[var(--text-secondary)] mb-1">
+            <label htmlFor="est-lead-name" className="block text-xs text-ink-2 mb-1">
               Tu nombre completo *
             </label>
             <input
@@ -85,12 +85,12 @@ export default function StepConfirm({
               value={leadContact.name}
               onChange={(e) => onUpdateContact('name', e.target.value)}
               placeholder="Ej. Juan Pérez"
-              className="w-full bg-[var(--bg-page)] border border-[var(--border-strong)] focus:border-[var(--accent-primary)] focus:outline-hidden rounded-[6px] px-3.5 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+              className="w-full bg-ground border border-rule-strong focus:border-ink focus:outline-hidden rounded-[4px] px-3.5 py-2 text-xs text-ink placeholder:text-muted"
             />
           </div>
 
           <div>
-            <label htmlFor="est-lead-wa" className="block text-[11px] text-[var(--text-secondary)] mb-1">
+            <label htmlFor="est-lead-wa" className="block text-xs text-ink-2 mb-1">
               WhatsApp de contacto *
             </label>
             <input
@@ -100,13 +100,13 @@ export default function StepConfirm({
               value={leadContact.whatsapp}
               onChange={(e) => onUpdateContact('whatsapp', e.target.value)}
               placeholder="Ej. +51 987 654 321"
-              className="w-full bg-[var(--bg-page)] border border-[var(--border-strong)] focus:border-[var(--accent-primary)] focus:outline-hidden rounded-[6px] px-3.5 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+              className="w-full bg-ground border border-rule-strong focus:border-ink focus:outline-hidden rounded-[4px] px-3.5 py-2 text-xs text-ink placeholder:text-muted"
             />
           </div>
         </div>
 
         <div>
-          <label htmlFor="est-lead-email" className="block text-[11px] text-[var(--text-secondary)] mb-1">
+          <label htmlFor="est-lead-email" className="block text-xs text-ink-2 mb-1">
             Correo electrónico (opcional)
           </label>
           <input
@@ -115,20 +115,20 @@ export default function StepConfirm({
             value={leadContact.email}
             onChange={(e) => onUpdateContact('email', e.target.value)}
             placeholder="nombre@empresa.com"
-            className="w-full bg-[var(--bg-page)] border border-[var(--border-strong)] focus:border-[var(--accent-primary)] focus:outline-hidden rounded-[6px] px-3.5 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+            className="w-full bg-ground border border-rule-strong focus:border-ink focus:outline-hidden rounded-[4px] px-3.5 py-2 text-xs text-ink placeholder:text-muted"
           />
         </div>
 
         {/* Checkbox obligatorio Política de Privacidad (#quote-privacy-checkbox inmutable) */}
         <div className="pt-1">
-          <label className="flex items-start gap-2.5 text-xs text-[var(--text-primary)] cursor-pointer select-none">
+          <label className="flex items-start gap-2.5 text-xs text-ink cursor-pointer select-none">
             <input
               type="checkbox"
               id="quote-privacy-checkbox"
               checked={privacyAccepted}
               onChange={(e) => onTogglePrivacy(e.target.checked)}
               required
-              className="w-4 h-4 mt-0.5 rounded border-[var(--border-strong)] accent-[var(--accent-primary)] shrink-0 cursor-pointer"
+              className="w-4 h-4 mt-0.5 rounded border-rule-strong accent-amber shrink-0 cursor-pointer"
             />
             <span className="leading-relaxed">
               He leído y acepto la{' '}
@@ -140,7 +140,7 @@ export default function StepConfirm({
                     onNavigate('/legal/privacidad');
                   }
                 }}
-                className="text-[var(--accent-text)] font-semibold underline decoration-[var(--accent-primary)] underline-offset-2"
+                className="text-amber-text font-semibold underline decoration-amber-text underline-offset-2"
               >
                 Política de Privacidad
               </a>{' '}
@@ -154,10 +154,10 @@ export default function StepConfirm({
         <div className="p-4 rounded-[8px] border border-emerald-500/40 bg-emerald-500/15 flex items-start gap-3 text-xs">
           <CheckCircle2 size={18} className="text-emerald-400 shrink-0 mt-0.5" />
           <div>
-            <strong className="text-[var(--text-primary)] block">
+            <strong className="text-ink block">
               Cotización {successQuote.quote_id} generada y consentimiento registrado (v.{successQuote.privacy_policy_version}).
             </strong>
-            <span className="text-[var(--text-secondary)]">
+            <span className="text-ink-2">
               Si no se abrió WhatsApp automáticamente, puedes volver a pulsar el botón de envío.
             </span>
           </div>
@@ -165,11 +165,11 @@ export default function StepConfirm({
       )}
 
       {/* Navegación y Submit */}
-      <div className="pt-4 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
+      <div className="pt-4 border-t border-rule flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-[6px] border border-[var(--border-strong)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-[4px] border border-rule-strong text-xs font-medium text-ink-2 hover:text-ink hover:bg-raised transition-colors cursor-pointer"
         >
           <ArrowLeft size={14} strokeWidth={1.5} />
           <span>Atrás</span>
@@ -178,7 +178,7 @@ export default function StepConfirm({
         <button
           type="submit"
           disabled={!privacyAccepted}
-          className="btn-accent inline-flex items-center gap-2 px-6 py-3 disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold uppercase tracking-wider cursor-pointer shadow-xs"
+          className="btn-accent inline-flex items-center gap-2 px-6 py-3 disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold uppercase tracking-wider cursor-pointer"
         >
           <MessageSquare size={14} strokeWidth={2} />
           <span>Enviar Cotización por WhatsApp</span>

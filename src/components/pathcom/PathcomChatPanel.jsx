@@ -40,19 +40,19 @@ export default function PathcomChatPanel({
 
   return (
     <div
-      className={`rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] flex flex-col ${
+      className={`rounded-lg border border-rule bg-card flex flex-col ${
         compact ? 'h-full border-0 rounded-none overflow-hidden' : ''
       } ${fill ? 'flex-1 min-h-0' : ''}`}
     >
       {!compact && (
-        <div className="relative z-20 px-4 py-3 rounded-t-[12px] border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)] flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
-            <Bot size={15} className="text-[var(--accent-text)]" />
+        <div className="relative z-20 px-4 py-3 rounded-t-[12px] border-b border-rule bg-raised flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-semibold text-ink">
+            <Bot size={15} className="text-amber-text" />
             <span>Consola Conversacional Pathcom</span>
           </div>
           <div className="flex items-center gap-2">
             {headerExtra}
-            <span className="font-mono text-[10px] text-[var(--text-muted)]">
+            <span className="font-mono text-xs text-muted">
               Tool Calling + RBAC en servidor
             </span>
           </div>
@@ -72,14 +72,14 @@ export default function PathcomChatPanel({
             }`}
           >
             <div
-              className={`max-w-[90%] rounded-[10px] leading-relaxed whitespace-pre-line ${
+              className={`max-w-[90%] rounded-lg leading-relaxed whitespace-pre-line ${
                 compact ? 'px-3 py-2 text-xs' : 'sm:max-w-[82%] px-4 py-3 text-xs sm:text-sm'
               } ${
                 msg.sender === 'user'
-                  ? 'bg-[var(--accent-primary)] text-[var(--accent-text-on-solid)] font-medium'
+                  ? 'bg-amber text-amber-on font-medium'
                   : msg.rbac_denied
-                    ? 'bg-red-500/10 border border-red-500/35 text-[var(--text-primary)]'
-                    : 'bg-[var(--bg-page)] border border-[var(--border-subtle)] text-[var(--text-primary)]'
+                    ? 'bg-error/10 border border-error/35 text-ink'
+                    : 'bg-ground border border-rule text-ink'
               }`}
             >
               {msg.content}
@@ -90,10 +90,10 @@ export default function PathcomChatPanel({
                 type="button"
                 onClick={() => narration.toggle(msg.id, msg.content)}
                 aria-label={narration.speakingId === msg.id ? 'Detener la narración' : 'Escuchar esta respuesta'}
-                className={`-mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[6px] text-[10px] font-medium cursor-pointer transition-colors ${
+                className={`-mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[4px] text-xs font-medium cursor-pointer transition-colors ${
                   narration.speakingId === msg.id
-                    ? 'text-[var(--accent-text)] bg-[var(--accent-primary)]/10'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                    ? 'text-amber-text bg-amber/10'
+                    : 'text-muted hover:text-ink'
                 }`}
               >
                 {narration.speakingId === msg.id ? <Square size={10} /> : <Volume2 size={11} />}
@@ -108,17 +108,17 @@ export default function PathcomChatPanel({
                     key={`${msg.id}-tool-${idx}`}
                     className={`px-3 py-2 rounded-[8px] border text-xs flex items-start gap-2 ${
                       exec.ok && !exec.pending_confirmation
-                        ? 'bg-emerald-500/10 border-emerald-500/30 text-[var(--text-primary)]'
-                        : 'bg-amber-500/10 border-amber-500/35 text-[var(--text-primary)]'
+                        ? 'bg-ok/10 border-ok/30 text-ink'
+                        : 'bg-warn/10 border-warn/35 text-ink'
                     }`}
                   >
                     {exec.ok && !exec.pending_confirmation ? (
-                      <CheckCircle2 size={14} className="text-emerald-400 shrink-0 mt-0.5" />
+                      <CheckCircle2 size={14} className="text-ok shrink-0 mt-0.5" />
                     ) : (
-                      <AlertTriangle size={14} className="text-amber-400 shrink-0 mt-0.5" />
+                      <AlertTriangle size={14} className="text-warn shrink-0 mt-0.5" />
                     )}
                     <div className="min-w-0 flex-1 flex flex-col gap-1.5">
-                      <span className="font-mono text-[10px] uppercase font-bold text-[var(--text-secondary)] block">
+                      <span className="font-mono text-xs uppercase font-bold text-ink-2 block">
                         {exec.tool_name} · {exec.operation}
                       </span>
                       <span>{exec.ok ? exec.summary : exec.error}</span>
@@ -130,14 +130,14 @@ export default function PathcomChatPanel({
                           <button
                             type="button"
                             onClick={() => onSendChat(`confirmo ${exec.data?.decision_id || ''}`.trim())}
-                            className="px-2.5 py-1 rounded-[6px] bg-red-500/90 hover:bg-red-500 text-[11px] font-bold text-white cursor-pointer"
+                            className="px-2.5 py-1 rounded-[4px] bg-error/90 hover:bg-error text-xs font-bold text-ink cursor-pointer"
                           >
                             Confirmar cambio
                           </button>
                           <button
                             type="button"
                             onClick={() => onSendChat(`cancelar ${exec.data?.decision_id || ''}`.trim())}
-                            className="px-2.5 py-1 rounded-[6px] border border-[var(--border-subtle)] text-[11px] font-semibold text-[var(--text-secondary)] cursor-pointer"
+                            className="px-2.5 py-1 rounded-[4px] border border-rule text-xs font-semibold text-ink-2 cursor-pointer"
                           >
                             Cancelar
                           </button>
@@ -154,9 +154,9 @@ export default function PathcomChatPanel({
         <div ref={scrollEndRef} />
       </div>
 
-      <div className={`border-t border-[var(--border-subtle)] bg-[var(--bg-page)]/60 flex flex-col gap-2.5 ${compact ? 'p-3' : 'p-4 gap-3 rounded-b-[12px]'}`}>
+      <div className={`border-t border-rule bg-ground/60 flex flex-col gap-2.5 ${compact ? 'p-3' : 'p-4 gap-3 rounded-b-[12px]'}`}>
         {historyNotice && (
-          <p role="status" className="text-[10px] leading-snug text-amber-300">
+          <p role="status" className="text-xs leading-snug text-warn">
             {historyNotice}
           </p>
         )}
@@ -170,10 +170,10 @@ export default function PathcomChatPanel({
                   narration.updateSettings({ autoplay: !narration.settings.autoplay });
                 }}
                 aria-pressed={narration.settings.autoplay}
-                className={`inline-flex items-center gap-1 px-2 py-1 rounded-[6px] border text-[11px] font-medium cursor-pointer transition-colors ${
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-[4px] border text-xs font-medium cursor-pointer transition-colors ${
                   narration.settings.autoplay
-                    ? 'border-[var(--accent-primary)] text-[var(--accent-text)] bg-[var(--accent-primary)]/10'
-                    : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    ? 'border-ink text-amber-text bg-amber/10'
+                    : 'border-rule text-ink-2 hover:text-ink'
                 }`}
               >
                 {narration.settings.autoplay ? <Volume2 size={12} /> : <VolumeX size={12} />}
@@ -184,7 +184,7 @@ export default function PathcomChatPanel({
                 onClick={() => setShowVoiceSettings((v) => !v)}
                 aria-expanded={showVoiceSettings}
                 aria-label="Ajustes de voz"
-                className="inline-flex items-center px-1.5 py-1 rounded-[6px] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                className="inline-flex items-center px-1.5 py-1 rounded-[4px] border border-rule text-ink-2 hover:text-ink cursor-pointer"
               >
                 <SlidersHorizontal size={12} />
               </button>
@@ -192,20 +192,20 @@ export default function PathcomChatPanel({
                 <button
                   type="button"
                   onClick={narration.stop}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-[6px] text-[11px] font-medium text-[var(--accent-text)] cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-[4px] text-xs font-medium text-amber-text cursor-pointer"
                 >
                   <Square size={10} /> Detener
                 </button>
               )}
             </div>
             {showVoiceSettings && (
-              <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-secondary)]">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-ink-2">
                 <label className="flex items-center gap-1.5 min-w-0">
                   Voz
                   <select
                     value={narration.activeVoice?.voiceURI || ''}
                     onChange={(e) => narration.updateSettings({ voiceURI: e.target.value || null })}
-                    className="max-w-[200px] rounded-[6px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] px-1.5 py-1 text-[11px] text-[var(--text-primary)]"
+                    className="max-w-[200px] rounded-[4px] bg-card border border-rule px-1.5 py-1 text-xs text-ink"
                   >
                     {narration.voices.length === 0 && <option value="">Voz del sistema</option>}
                     {narration.voices.map((v) => (
@@ -220,7 +220,7 @@ export default function PathcomChatPanel({
                   <select
                     value={narration.settings.rate}
                     onChange={(e) => narration.updateSettings({ rate: Number(e.target.value) })}
-                    className="rounded-[6px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] px-1.5 py-1 text-[11px] text-[var(--text-primary)]"
+                    className="rounded-[4px] bg-card border border-rule px-1.5 py-1 text-xs text-ink"
                   >
                     {NARRATION_RATES.map((r) => (
                       <option key={r} value={r}>
@@ -230,7 +230,7 @@ export default function PathcomChatPanel({
                   </select>
                 </label>
                 {narration.voices.length === 0 && (
-                  <span className="text-[10px] text-amber-300">Tu navegador no tiene voces en español instaladas; se usará la voz por defecto.</span>
+                  <span className="text-xs text-warn">Tu navegador no tiene voces en español instaladas; se usará la voz por defecto.</span>
                 )}
               </div>
             )}
@@ -253,7 +253,7 @@ export default function PathcomChatPanel({
                 ? 'Ej: Registrar avance: Cierre de caja (40 min, 75%)'
                 : 'Pregunta sobre Market o proyectos publicados...'
             }
-            className={`flex-1 rounded-[8px] bg-[var(--bg-surface)] border border-[var(--border-strong)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-primary)] ${
+            className={`flex-1 rounded-[8px] bg-card border border-rule-strong text-ink focus:outline-none focus:border-ink ${
               compact ? 'px-3 py-2 text-xs' : 'px-3.5 py-2.5 text-xs sm:text-sm'
             }`}
           />

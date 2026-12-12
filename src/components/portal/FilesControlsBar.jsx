@@ -2,6 +2,7 @@ import React from 'react';
 import confetti from 'canvas-confetti';
 import { formatBytes } from '../../data/projectTree';
 import SectionInfoPopover from './SectionInfoPopover';
+import Icon from '../ui/Icon';
 
 function Metric({ icon, iconClass, label, value, title }) {
   return (
@@ -9,10 +10,10 @@ function Metric({ icon, iconClass, label, value, title }) {
       className="flex items-center gap-2 bg-surface-container-low border border-outline-variant px-3 py-1.5 rounded-xl"
       title={title}
     >
-      <span className={`material-symbols-outlined text-[18px] ${iconClass}`}>{icon}</span>
+      <Icon name={icon} className={`text-[18px] ${iconClass}`} />
       <div className="flex flex-col">
-        <span className="font-space text-[10px] text-on-surface-variant uppercase tracking-wider">{label}</span>
-        <span className="font-mono text-xs font-bold text-white">{value}</span>
+        <span className="font-space text-xs text-on-surface-variant uppercase tracking-wider">{label}</span>
+        <span className="font-mono text-xs font-bold text-ink">{value}</span>
       </div>
     </div>
   );
@@ -98,12 +99,12 @@ export default function FilesControlsBar({
         {/* Top Title & Macro Meta */}
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-x-3.5 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/30 flex items-center justify-center text-primary font-space shrink-0 shadow-sm">
-              <span className="material-symbols-outlined text-[22px]">{isTree ? 'account_tree' : 'folder_open'}</span>
+            <div className="w-10 h-10 rounded-[4px]-[4px] bg-raised border border-rule flex items-center justify-center text-ink-2 font-space shrink-0">
+              <Icon name={isTree ? 'account_tree' : 'folder_open'} className="text-[22px]" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-x-2 flex-wrap">
-                <h1 className="font-space text-base sm:text-lg text-white font-semibold tracking-tight truncate">
+                <h1 className="text-h2 text-ink truncate">
                   Archivos & Entregables del Proyecto
                 </h1>
                 <SectionInfoPopover
@@ -112,7 +113,7 @@ export default function FilesControlsBar({
                     ? 'Estructura completa de carpetas y archivos con su extensión, tamaño y registros abstractos por archivo.'
                     : 'Almacén centralizado de ejecutables (APKs), especificaciones PRD, mockups Figma, contratos y scripts SQL del software.'}
                 />
-                <span className="px-2 py-0.5 rounded bg-surface-container border border-outline-variant text-primary font-space text-[11px] font-medium tracking-wide">
+                <span className="px-2 py-0.5 rounded bg-surface-container border border-outline-variant text-primary font-space text-xs font-medium tracking-wide">
                   {isTree ? 'Árbol del Repositorio' : 'Repositorio de Documentación & Builds'}
                 </span>
               </div>
@@ -146,7 +147,7 @@ export default function FilesControlsBar({
                 />
                 <Metric
                   icon="data_object"
-                  iconClass="text-cyan-300"
+                  iconClass="text-info"
                   label="Registros"
                   value={`${treeRecordCount} Reg`}
                   title="Registros abstractos cargados en los archivos"
@@ -170,14 +171,14 @@ export default function FilesControlsBar({
                 />
                 <Metric
                   icon="verified"
-                  iconClass="text-emerald-400"
+                  iconClass="text-ok"
                   label="Oficiales / Aprobados"
                   value={`${officialCount} Docs`}
                   title="Documentos vigentes o aprobados"
                 />
                 <Metric
                   icon="deployed_code"
-                  iconClass="text-cyan-300"
+                  iconClass="text-info"
                   label="Entregables & Builds"
                   value={`${buildsCount} Releases`}
                   title="Builds, APKs y paquetes de release"
@@ -192,17 +193,17 @@ export default function FilesControlsBar({
           <div className="flex items-center gap-2 flex-wrap">
             {/* Project selector */}
             <div className="flex items-center gap-1.5 bg-surface-container-highest px-3 py-1.5 rounded-xl border border-outline-variant">
-              <span className="material-symbols-outlined text-primary text-[16px]">folder_managed</span>
-              <label className="text-on-surface-variant text-[11px] font-jakarta">Proyecto:</label>
+              <Icon name="folder_managed" className="text-primary text-[16px]" />
+              <label className="text-on-surface-variant text-xs font-jakarta">Proyecto:</label>
               <select
                 value={activeProjectId || 'all'}
                 onChange={(event) => onSelectProject?.(event.target.value)}
-                className="bg-transparent text-white font-space text-[11px] font-semibold focus:outline-none cursor-pointer max-w-[190px] truncate"
+                className="bg-transparent text-ink font-space text-xs font-semibold focus:outline-none cursor-pointer max-w-[190px] truncate"
                 title="Seleccionar proyecto"
               >
-                <option value="all" className="bg-surface-container-highest text-white">Todos los Proyectos</option>
+                <option value="all" className="bg-surface-container-highest text-ink">Todos los Proyectos</option>
                 {projects.map((project) => (
-                  <option key={project.id} value={project.id} className="bg-surface-container-highest text-white">
+                  <option key={project.id} value={project.id} className="bg-surface-container-highest text-ink">
                     {project.name}
                   </option>
                 ))}
@@ -214,23 +215,23 @@ export default function FilesControlsBar({
               <button
                 type="button"
                 onClick={() => onChangeViewMode?.('tree')}
-                className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-space text-[11px] transition-colors ${
-                  isTree ? 'bg-primary text-on-primary font-bold' : 'text-on-surface-variant hover:text-white'
+                className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-space text-xs transition-colors ${
+                  isTree ? 'bg-ink text-ground font-semibold' : 'text-on-surface-variant hover:text-ink'
                 }`}
                 title="Ver el árbol completo de carpetas y archivos"
               >
-                <span className="material-symbols-outlined text-[15px]">account_tree</span>
+                <Icon name="account_tree" className="text-[15px]" />
                 <span>Árbol del Proyecto</span>
               </button>
               <button
                 type="button"
                 onClick={() => onChangeViewMode?.('deliverables')}
-                className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-space text-[11px] transition-colors ${
-                  !isTree ? 'bg-primary text-on-primary font-bold' : 'text-on-surface-variant hover:text-white'
+                className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-space text-xs transition-colors ${
+                  !isTree ? 'bg-ink text-ground font-semibold' : 'text-on-surface-variant hover:text-ink'
                 }`}
                 title="Ver el repositorio de entregables y documentos"
               >
-                <span className="material-symbols-outlined text-[15px]">folder_open</span>
+                <Icon name="folder_open" className="text-[15px]" />
                 <span>Entregables</span>
               </button>
             </div>
@@ -242,20 +243,20 @@ export default function FilesControlsBar({
                 {onRefreshTree && (
                   <button
                     onClick={onRefreshTree}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant text-white font-space text-xs font-medium transition-colors"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant text-ink font-space text-xs font-medium transition-colors"
                     title="Actualizar el árbol desde Supabase"
                   >
-                    <span className="material-symbols-outlined text-[16px]">refresh</span>
+                    <Icon name="refresh" className="text-[16px]" />
                     <span>Actualizar</span>
                   </button>
                 )}
                 {onOpenFolderImport && (
                   <button
                     onClick={onOpenFolderImport}
-                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-primary text-on-primary hover:bg-[#e09419] font-space text-xs font-semibold shadow-[0_0_12px_rgba(245,166,35,0.25)] active:scale-[0.98] transition-all"
+                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-primary text-on-primary hover:bg-amber font-space text-xs font-semibold active:scale-[0.98] transition"
                     title="Cargar la estructura de una carpeta raíz"
                   >
-                    <span className="material-symbols-outlined text-[16px]">create_new_folder</span>
+                    <Icon name="create_new_folder" className="text-[16px]" />
                     <span>Cargar Carpeta Raíz</span>
                   </button>
                 )}
@@ -265,7 +266,7 @@ export default function FilesControlsBar({
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary/10 hover:bg-primary/20 border border-primary/30 text-primary font-space text-xs font-semibold transition-colors cursor-pointer"
                     title="Ver arquitectura del proyecto de software generada con archify (.html)"
                   >
-                    <span className="material-symbols-outlined text-[16px]">account_tree</span>
+                    <Icon name="account_tree" className="text-[16px]" />
                     <span>Arquitectura archify</span>
                   </button>
                 )}
@@ -278,27 +279,27 @@ export default function FilesControlsBar({
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary/10 hover:bg-primary/20 border border-primary/30 text-primary font-space text-xs font-semibold transition-colors cursor-pointer"
                     title="Ver arquitectura del proyecto de software generada con archify (.html)"
                   >
-                    <span className="material-symbols-outlined text-[16px]">account_tree</span>
+                    <Icon name="account_tree" className="text-[16px]" />
                     <span>Arquitectura archify</span>
                   </button>
                 )}
                 {onOpenUpload && (
                   <button
                     onClick={onOpenUpload}
-                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-primary text-on-primary hover:bg-[#e09419] font-space text-xs font-semibold shadow-[0_0_12px_rgba(245,166,35,0.25)] active:scale-[0.98] transition-all"
+                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-primary text-on-primary hover:bg-amber font-space text-xs font-semibold active:scale-[0.98] transition"
                     title="Subir o registrar nuevo archivo o entregable"
                   >
-                    <span className="material-symbols-outlined text-[16px]">cloud_upload</span>
+                    <Icon name="cloud_upload" className="text-[16px]" />
                     <span>Subir Archivo</span>
                   </button>
                 )}
 
                 <button
                   onClick={handleValidateRepository}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant text-white font-space text-xs font-medium transition-colors"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant text-ink font-space text-xs font-medium transition-colors"
                   title="Auditar y validar integridad del repositorio de archivos"
                 >
-                  <span className="material-symbols-outlined text-[16px] text-emerald-400">task_alt</span>
+                  <Icon name="task_alt" className="text-[16px] text-ok" />
                   <span>Validar Integridad</span>
                 </button>
 
@@ -307,7 +308,7 @@ export default function FilesControlsBar({
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary/10 hover:bg-primary/20 border border-primary/30 text-primary font-space text-xs font-semibold transition-colors"
                   title="Exportar manifiesto completo en formato JSON"
                 >
-                  <span className="material-symbols-outlined text-[16px]">download</span>
+                  <Icon name="download" className="text-[16px]" />
                   <span>Exportar Manifiesto (.json)</span>
                 </button>
               </>

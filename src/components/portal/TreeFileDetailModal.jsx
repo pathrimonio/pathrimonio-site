@@ -3,6 +3,7 @@ import { getFileVisualInfo } from '../../data/initialFiles';
 import { formatBytes } from '../../data/projectTree';
 import { getRecordTypeMeta, getRecordTypesForExtension } from '../../data/fileRecordTypes';
 import { supabase } from '../../lib/supabase';
+import Icon from '../ui/Icon';
 
 export default function TreeFileDetailModal({
   isOpen = false,
@@ -169,28 +170,28 @@ export default function TreeFileDetailModal({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4"
       onClick={(event) => { if (event.target === event.currentTarget) onClose?.(); }}
     >
-      <div className="w-full max-w-3xl max-h-[92vh] flex flex-col bg-surface-container border border-outline-variant rounded-2xl shadow-2xl overflow-hidden">
+      <div className="w-full max-w-3xl max-h-[92vh] flex flex-col bg-surface-container border border-outline-variant rounded-2xl overflow-hidden">
         <div className="flex items-start justify-between gap-3 p-5 border-b border-outline-variant/60 bg-surface-container-lowest">
           <div className="flex items-center gap-3 min-w-0">
             <div className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${visualInfo.colorClass}`}>
-              <span className="material-symbols-outlined text-[22px]">{visualInfo.icon}</span>
+              <Icon name={visualInfo.icon} className="text-[22px]" />
             </div>
             <div className="min-w-0">
-              <h2 className="font-space text-sm font-bold text-white truncate">{node.name}</h2>
-              <p className="font-mono text-[10px] text-on-surface-variant truncate">
+              <h2 className="font-space text-sm font-bold text-ink truncate">{node.name}</h2>
+              <p className="font-mono text-xs text-on-surface-variant truncate">
                 {node.rootName} / {node.path}
               </p>
               <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                <span className="px-1.5 py-0.5 rounded bg-surface-container-high border border-outline-variant text-[9px] font-mono text-on-surface-variant">
+                <span className="px-1.5 py-0.5 rounded bg-surface-container-high border border-outline-variant text-xs font-mono text-on-surface-variant">
                   {extensionLabel}
                 </span>
-                <span className="px-1.5 py-0.5 rounded bg-surface-container-high border border-outline-variant text-[9px] font-mono text-on-surface-variant">
+                <span className="px-1.5 py-0.5 rounded bg-surface-container-high border border-outline-variant text-xs font-mono text-on-surface-variant">
                   {formatBytes(node.sizeBytes)}
                 </span>
-                <span className="px-1.5 py-0.5 rounded bg-primary/10 border border-primary/30 text-[9px] font-mono text-primary font-bold">
+                <span className="px-1.5 py-0.5 rounded bg-primary/10 border border-primary/30 text-xs font-mono text-primary font-bold">
                   {displayedCount} registros
                 </span>
               </div>
@@ -199,19 +200,19 @@ export default function TreeFileDetailModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-on-surface-variant hover:text-white hover:bg-surface-container-high transition-colors"
+            className="p-1.5 rounded-lg text-on-surface-variant hover:text-ink hover:bg-surface-container-high transition-colors"
             title="Cerrar"
           >
-            <span className="material-symbols-outlined text-[20px]">close</span>
+            <Icon name="close" className="text-[20px]" />
           </button>
         </div>
 
         <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-4">
           <div className="flex items-start gap-2 p-3 rounded-xl bg-primary/5 border border-primary/20">
-            <span className="material-symbols-outlined text-[18px] text-primary mt-0.5">data_object</span>
+            <Icon name="data_object" className="text-[18px] text-primary mt-0.5" />
             <div>
-              <p className="font-space text-xs font-semibold text-white">Registros abstractos del archivo</p>
-              <p className="font-jakarta text-[11px] text-on-surface-variant mt-0.5">
+              <p className="font-space text-xs font-semibold text-ink">Registros abstractos del archivo</p>
+              <p className="font-jakarta text-xs text-on-surface-variant mt-0.5">
                 Agregá métodos, variables, clases, tablas o elementos propios de un archivo {extensionLabel}. Los tipos disponibles se adaptan a la extensión.
               </p>
             </div>
@@ -223,23 +224,23 @@ export default function TreeFileDetailModal({
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div className="flex flex-col gap-1">
-                <label className="font-space text-[9px] uppercase tracking-wider text-on-surface-variant">
+                <label className="font-space text-xs uppercase tracking-wider text-on-surface-variant">
                   Tipo de registro
                 </label>
                 <select
                   value={recordType}
                   onChange={(event) => setRecordType(event.target.value)}
-                  className="h-9 bg-surface-container border border-outline-variant rounded-lg px-2 text-xs font-jakarta text-white focus:outline-none focus:border-primary"
+                  className="h-9 bg-surface-container border border-outline-variant rounded-lg px-2 text-xs font-jakarta text-ink focus:outline-none focus:border-primary"
                 >
                   {recordTypes.map((item) => (
-                    <option key={item.value} value={item.value} className="bg-surface-container text-white">
+                    <option key={item.value} value={item.value} className="bg-surface-container text-ink">
                       {item.label}
                     </option>
                   ))}
                 </select>
               </div>
               <div className="flex flex-col gap-1">
-                <label className="font-space text-[9px] uppercase tracking-wider text-on-surface-variant">
+                <label className="font-space text-xs uppercase tracking-wider text-on-surface-variant">
                   Nombre
                 </label>
                 <input
@@ -248,14 +249,14 @@ export default function TreeFileDetailModal({
                   onChange={(event) => setName(event.target.value)}
                   placeholder={activeType?.namePlaceholder || 'Nombre'}
                   required
-                  className="h-9 bg-surface-container border border-outline-variant rounded-lg px-2 text-xs font-mono text-white placeholder:text-on-surface-variant/40 focus:outline-none focus:border-primary"
+                  className="h-9 bg-surface-container border border-outline-variant rounded-lg px-2 text-xs font-mono text-ink placeholder:text-on-surface-variant/40 focus:outline-none focus:border-primary"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-[1fr_100px] gap-2">
               <div className="flex flex-col gap-1">
-                <label className="font-space text-[9px] uppercase tracking-wider text-on-surface-variant">
+                <label className="font-space text-xs uppercase tracking-wider text-on-surface-variant">
                   Firma / Valor
                 </label>
                 <input
@@ -263,11 +264,11 @@ export default function TreeFileDetailModal({
                   value={signature}
                   onChange={(event) => setSignature(event.target.value)}
                   placeholder={activeType?.signaturePlaceholder || '...'}
-                  className="h-9 bg-surface-container border border-outline-variant rounded-lg px-2 text-xs font-mono text-white placeholder:text-on-surface-variant/40 focus:outline-none focus:border-primary"
+                  className="h-9 bg-surface-container border border-outline-variant rounded-lg px-2 text-xs font-mono text-ink placeholder:text-on-surface-variant/40 focus:outline-none focus:border-primary"
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <label className="font-space text-[9px] uppercase tracking-wider text-on-surface-variant">
+                <label className="font-space text-xs uppercase tracking-wider text-on-surface-variant">
                   Línea
                 </label>
                 <input
@@ -276,13 +277,13 @@ export default function TreeFileDetailModal({
                   value={lineNumber}
                   onChange={(event) => setLineNumber(event.target.value)}
                   placeholder="—"
-                  className="h-9 bg-surface-container border border-outline-variant rounded-lg px-2 text-xs font-mono text-white placeholder:text-on-surface-variant/40 focus:outline-none focus:border-primary"
+                  className="h-9 bg-surface-container border border-outline-variant rounded-lg px-2 text-xs font-mono text-ink placeholder:text-on-surface-variant/40 focus:outline-none focus:border-primary"
                 />
               </div>
             </div>
 
             <div className="flex flex-col gap-1">
-              <label className="font-space text-[9px] uppercase tracking-wider text-on-surface-variant">
+              <label className="font-space text-xs uppercase tracking-wider text-on-surface-variant">
                 Descripción <span className="normal-case tracking-normal text-on-surface-variant/60">(opcional)</span>
               </label>
               <textarea
@@ -290,36 +291,36 @@ export default function TreeFileDetailModal({
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
                 placeholder="Qué hace, para qué sirve o dónde se usa..."
-                className="bg-surface-container border border-outline-variant rounded-lg px-2 py-1.5 text-xs font-jakarta text-white placeholder:text-on-surface-variant/40 focus:outline-none focus:border-primary resize-none"
+                className="bg-surface-container border border-outline-variant rounded-lg px-2 py-1.5 text-xs font-jakarta text-ink placeholder:text-on-surface-variant/40 focus:outline-none focus:border-primary resize-none"
               />
             </div>
 
             <button
               type="submit"
               disabled={saving || !name.trim()}
-              className="flex items-center justify-center gap-1.5 h-9 rounded-lg bg-primary text-on-primary font-space text-[11px] font-bold hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="flex items-center justify-center gap-1.5 h-9 rounded-lg bg-primary text-on-primary font-space text-xs font-bold hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
-              <span className="material-symbols-outlined text-[16px]">add</span>
+              <Icon name="add" className="text-[16px]" />
               {saving ? 'Agregando...' : 'Agregar registro'}
             </button>
           </form>
 
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
-              <h3 className="font-space text-[10px] uppercase tracking-wider text-on-surface-variant">
+              <h3 className="font-space text-xs uppercase tracking-wider text-on-surface-variant">
                 Registros cargados
               </h3>
-              <span className="font-mono text-[10px] text-on-surface-variant">{records.length}</span>
+              <span className="font-mono text-xs text-on-surface-variant">{records.length}</span>
             </div>
 
             {loading ? (
               <div className="flex items-center justify-center gap-2 py-8">
-                <span className="material-symbols-outlined text-[20px] text-primary animate-spin">progress_activity</span>
+                <Icon name="progress_activity" className="text-[20px] text-primary animate-spin" />
                 <span className="font-jakarta text-xs text-on-surface-variant">Cargando registros...</span>
               </div>
             ) : records.length === 0 ? (
               <div className="p-6 text-center rounded-xl bg-surface-container-lowest border border-dashed border-outline">
-                <span className="material-symbols-outlined text-[26px] text-on-surface-variant/60">data_object</span>
+                <Icon name="data_object" className="text-[26px] text-on-surface-variant/60" />
                 <p className="font-jakarta text-xs text-on-surface-variant mt-1">
                   Sin registros abstractos todavía. Agregá el primero usando el formulario.
                 </p>
@@ -333,21 +334,19 @@ export default function TreeFileDetailModal({
                       key={record.id}
                       className="flex items-start gap-2 p-2.5 rounded-lg bg-surface-container-lowest border border-outline-variant/60"
                     >
-                      <span className="material-symbols-outlined text-[16px] text-primary mt-0.5 shrink-0">
-                        {meta.icon}
-                      </span>
+                      <Icon name={meta.icon} className="text-[16px] text-primary mt-0.5 shrink-0" />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="px-1.5 py-0.5 rounded bg-primary/10 border border-primary/30 text-primary font-space text-[9px] font-bold uppercase">
+                          <span className="px-1.5 py-0.5 rounded bg-primary/10 border border-primary/30 text-primary font-space text-xs font-bold uppercase">
                             {meta.label}
                           </span>
-                          <span className="font-mono text-xs text-white font-semibold break-all">{record.name}</span>
+                          <span className="font-mono text-xs text-ink font-semibold break-all">{record.name}</span>
                           {record.lineNumber && (
-                            <span className="font-mono text-[10px] text-on-surface-variant">L{record.lineNumber}</span>
+                            <span className="font-mono text-xs text-on-surface-variant">L{record.lineNumber}</span>
                           )}
                           {record.metadata?.syncedBy === 'mcp-agent' && (
                             <span
-                              className="px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-mono text-[9px] font-bold"
+                              className="px-1.5 py-0.5 rounded bg-ok/10 border border-ok/30 text-ok font-mono text-xs font-bold"
                               title="Sincronizado automáticamente por agente MCP"
                             >
                               MCP
@@ -355,12 +354,12 @@ export default function TreeFileDetailModal({
                           )}
                         </div>
                         {record.signature && (
-                          <pre className="font-mono text-[10px] text-cyan-300 whitespace-pre-wrap break-words mt-0.5">
+                          <pre className="font-mono text-xs text-info whitespace-pre-wrap break-words mt-0.5">
                             {record.signature}
                           </pre>
                         )}
                         {record.description && (
-                          <p className="font-jakarta text-[10px] text-on-surface-variant mt-0.5">
+                          <p className="font-jakarta text-xs text-on-surface-variant mt-0.5">
                             {record.description}
                           </p>
                         )}
@@ -369,12 +368,10 @@ export default function TreeFileDetailModal({
                         type="button"
                         onClick={() => handleDelete(record)}
                         disabled={deletingId === record.id}
-                        className="p-1 rounded-lg text-on-surface-variant hover:text-red-400 hover:bg-red-500/10 transition-colors disabled:opacity-50 shrink-0"
+                        className="p-1 rounded-lg text-on-surface-variant hover:text-error hover:bg-error/10 transition-colors disabled:opacity-50 shrink-0"
                         title="Eliminar registro"
                       >
-                        <span className={`material-symbols-outlined text-[15px] ${deletingId === record.id ? 'animate-spin' : ''}`}>
-                          {deletingId === record.id ? 'progress_activity' : 'delete'}
-                        </span>
+                        <Icon name={deletingId === record.id ? 'progress_activity' : 'delete'} className={`text-[15px] ${deletingId === record.id ? 'animate-spin' : ''}`} />
                       </button>
                     </div>
                   );
@@ -385,13 +382,13 @@ export default function TreeFileDetailModal({
         </div>
 
         <div className="flex items-center justify-between gap-3 p-4 border-t border-outline-variant/60 bg-surface-container-lowest">
-          <p className="font-jakarta text-[10px] text-on-surface-variant">
+          <p className="font-jakarta text-xs text-on-surface-variant">
             Los registros se guardan en Supabase y quedan vinculados a este archivo.
           </p>
           <button
             type="button"
             onClick={onClose}
-            className="px-3 py-2 rounded-xl bg-surface-container-high border border-outline-variant text-on-surface-variant hover:text-white font-space text-[11px] font-bold transition-colors"
+            className="px-3 py-2 rounded-xl bg-surface-container-high border border-outline-variant text-on-surface-variant hover:text-ink font-space text-xs font-bold transition-colors"
           >
             Cerrar
           </button>

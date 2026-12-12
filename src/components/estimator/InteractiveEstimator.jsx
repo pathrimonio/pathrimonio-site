@@ -184,33 +184,30 @@ export default function InteractiveEstimator({
   };
 
   return (
-    <section id="cotizador" className="w-full py-20 lg:py-28 pb-24 lg:pb-28 bg-[var(--bg-page)] border-b border-[var(--border-subtle)] transition-colors">
+    <section id="cotizador" className="w-full scroll-mt-16 py-20 lg:py-24 pb-28 lg:pb-24 bg-card border-b border-rule">
       <div className="site-container">
         <div className="max-w-3xl mb-10">
-          <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-[4px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-mono mb-3">
-            <span className="font-semibold">COTIZADOR INTERACTIVO</span>
-          </div>
-          <h2 className="text-3xl sm:text-4xl lg:text-[42px] font-bold text-[var(--text-primary)] tracking-[-0.025em] leading-[1.1] mb-4">
+          <h2 className="text-[clamp(1.875rem,3vw,2.5rem)] font-bold leading-[1.1] tracking-[-0.02em] text-ink mb-4">
             Diseña tu sistema operativo sin sorpresas.
           </h2>
-          <p className="text-base text-[var(--text-secondary)] leading-relaxed max-w-[60ch]">
-            Calcula al instante el valor exacto de tu sistema desde <strong className="text-[var(--text-primary)]">$1 USD al día por rol</strong> y activa la Tarifa Socio para ahorrar en tu mensualidad.
+          <p className="text-body text-ink-2 max-w-[60ch]">
+            Calcula al instante el valor exacto de tu sistema desde <strong className="font-semibold text-ink">$1 USD al día por rol</strong> y activa la Tarifa Socio para ahorrar en tu mensualidad.
           </p>
         </div>
 
         {FORMALIA_ENABLED && (
-          <div className={`mb-6 p-3.5 rounded-[10px] border flex flex-wrap items-center justify-between gap-3 ${isPreloadedFromFormalia ? 'bg-[var(--accent-soft)] border-[var(--accent-primary)]' : 'bg-[var(--bg-surface)] border-[var(--border-subtle)]'}`}>
-            <div className="flex items-center gap-2.5 text-xs text-[var(--text-primary)]">
-              <Sparkles size={15} className="text-[var(--accent-text)] shrink-0" />
+          <div className={`mb-6 p-4 rounded-lg border flex flex-wrap items-center justify-between gap-3 ${isPreloadedFromFormalia ? 'bg-ground border-rule-strong' : 'bg-ground border-rule'}`}>
+            <div className="flex items-center gap-2.5 text-ui text-ink">
+              <Sparkles size={16} className="text-amber-text shrink-0" aria-hidden="true" />
               <span>
                 {isPreloadedFromFormalia
                   ? <><strong>{preloadedFormaliaData?.web_blueprint_id ? `Solución Web (${preloadedFormaliaData.web_blueprint_id}) y roles precargados desde Formalia.` : 'Configuración precargada desde tu mapa en Formalia.'}</strong> Puedes ajustar cualquier rol libremente.</>
-                  : <>¿Todavía no tienes claros qué roles necesitas? Describe tu operación en <strong className="text-[var(--text-primary)]">Formalia</strong> y obtén tu diagrama gratis primero.</>}
+                  : <>¿Todavía no tienes claros qué roles necesitas? Describe tu operación en <strong>Formalia</strong> y obtén tu diagrama gratis primero.</>}
               </span>
             </div>
-            <a href="/formalia" onClick={handleFormaliaLink} className={isPreloadedFromFormalia ? 'text-xs font-medium text-[var(--accent-text)] hover:underline whitespace-nowrap' : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[var(--bg-silver)] hover:bg-[var(--bg-silver-hover)] border border-[var(--border-silver)] text-[var(--text-on-silver)] text-xs font-semibold transition-colors whitespace-nowrap'}>
+            <a href="/formalia" onClick={handleFormaliaLink} className={isPreloadedFromFormalia ? 'text-ui font-semibold text-amber-text underline whitespace-nowrap' : 'btn-secondary-ghost h-10 px-3 text-ui whitespace-nowrap'}>
               <span>{isPreloadedFromFormalia ? 'Volver a editar en Formalia →' : 'Mapear mi negocio gratis con Formalia'}</span>
-              {!isPreloadedFromFormalia && <ArrowRight size={13} />}
+              {!isPreloadedFromFormalia && <ArrowRight size={16} aria-hidden="true" />}
             </a>
           </div>
         )}
@@ -218,14 +215,14 @@ export default function InteractiveEstimator({
         <EstimatorStepper activeStep={activeStep} onStepClick={goToStep} />
 
         {validationError && (
-          <div className="mb-6 p-3.5 rounded-[8px] bg-red-500/15 border border-red-400/40 text-[var(--text-primary)] text-xs flex items-center gap-2">
-            <AlertTriangle size={15} strokeWidth={1.75} className="shrink-0 text-red-400" />
+          <div role="alert" className="mb-6 p-3.5 rounded-lg bg-error/10 border border-error/50 text-ink text-ui flex items-center gap-2">
+            <AlertTriangle size={16} strokeWidth={2} className="shrink-0 text-error" aria-hidden="true" />
             <span>{validationError}</span>
           </div>
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          <div className="lg:col-span-8 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[12px] p-5 sm:p-8">
+          <div className="lg:col-span-8 bg-ground border border-rule rounded-lg p-5 sm:p-8">
             {activeStep === 1 && <StepBusiness discovery={quoteState.business_discovery} onUpdateDiscovery={handleUpdateDiscovery} onNext={() => goToStep(2)} />}
             {activeStep === 2 && <StepRoles adminRoles={quoteState.configuration.admin_roles} totalAdminUsers={pricing.totalAdminUsers} unitSocioPrice={unitSocioPrice} onRoleCountChange={handleRoleCountChange} onBack={() => goToStep(1)} onNext={() => goToStep(3)} />}
             {activeStep === 3 && <StepChannels configuration={quoteState.configuration} defaultExpandedExtensions={Boolean(preloadedFormaliaData?.configuration?.data_and_apis?.length)} onSelectCustomerTier={(tierId) => setQuoteState((p) => ({ ...p, configuration: { ...p.configuration, end_customers_tier: tierId } }))} onToggleInterface={(id) => handleToggleConfigItem('interfaces', id)} onToggleDataPackage={(id) => handleToggleConfigItem('data_and_apis', id)} onOpenContact={onOpenContact} onBack={() => goToStep(2)} onNext={() => goToStep(4)} />}

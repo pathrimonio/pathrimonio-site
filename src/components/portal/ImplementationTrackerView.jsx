@@ -5,34 +5,35 @@ import {
 } from '../../services/platformService';
 import BlueprintScreenRenderer from '../landing/formalia/BlueprintScreenRenderer';
 import SectionInfoPopover from './SectionInfoPopover';
+import Icon from '../ui/Icon';
 
 const DIFF_KIND_BADGES = {
   created: {
     label: 'Nuevo post-envío',
-    cls: 'bg-sky-500/15 text-sky-300 border-sky-500/35'
+    cls: 'bg-info/15 text-info border-info/35'
   },
   updated: {
     label: 'Editado post-envío',
-    cls: 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+    cls: 'bg-warn/15 text-warn border-warn/40'
   },
   deleted: {
     label: 'Eliminado post-envío',
-    cls: 'bg-rose-500/15 text-rose-300 border-rose-500/40'
+    cls: 'bg-error/15 text-error border-error/40'
   }
 };
 
 const REVIEW_STATUS_BADGES = {
   pending: {
     label: 'Pendiente revisión técnica',
-    cls: 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+    cls: 'bg-warn/15 text-warn border-warn/40'
   },
   approved: {
     label: 'Aprobado por equipo técnico',
-    cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+    cls: 'bg-ok/15 text-ok border-ok/40'
   },
   observed: {
     label: 'Observado por equipo técnico',
-    cls: 'bg-rose-500/15 text-rose-300 border-rose-500/40'
+    cls: 'bg-error/15 text-error border-error/40'
   }
 };
 
@@ -98,8 +99,8 @@ export default function ImplementationTrackerView({
       <div className="space-y-5 animate-fade-in">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-jakarta text-xl font-bold text-white flex items-center gap-2">
-              <span className="material-symbols-outlined text-primary">rocket_launch</span>
+            <h2 className="font-jakarta text-xl font-bold text-ink flex items-center gap-2">
+              <Icon name="rocket_launch" className="text-primary" />
               Estado de Implementación Web & Cambios
               <SectionInfoPopover
                 title="Seguimiento de Solicitud Web"
@@ -114,21 +115,21 @@ export default function ImplementationTrackerView({
 
         <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-8 text-center space-y-4">
           <div className="w-12 h-12 rounded-2xl bg-primary/15 border border-primary/30 text-primary flex items-center justify-center mx-auto">
-            <span className="material-symbols-outlined text-[24px]">auto_awesome_motion</span>
+            <Icon name="auto_awesome_motion" className="text-[24px]" />
           </div>
           <div className="max-w-lg mx-auto space-y-1.5">
-            <h3 className="text-base font-bold text-white">Aún no has enviado un proyecto desde FORMALIA</h3>
+            <h3 className="text-base font-bold text-ink">Aún no has enviado un proyecto desde FORMALIA</h3>
             <p className="text-xs text-on-surface-variant leading-relaxed">
-              Entra a la sección <strong className="text-white">FORMALIA Studio</strong>, conversa tu proceso o abre <strong className="text-primary">"Implementar en solución web"</strong> para generar tus Historias, Tema y Maquetación y enviarlas aquí.
+              Entra a la sección <strong className="text-ink">FORMALIA Studio</strong>, conversa tu proceso o abre <strong className="text-primary">"Implementar en solución web"</strong> para generar tus Historias, Tema y Maquetación y enviarlas aquí.
             </p>
           </div>
           <div className="flex flex-wrap justify-center gap-2.5 pt-2">
             <button
               type="button"
               onClick={() => onNavigateTab?.('formalia')}
-              className="px-4 py-2 rounded-xl bg-primary text-[#18181b] font-semibold text-xs hover:brightness-110 transition-all cursor-pointer inline-flex items-center gap-1.5"
+              className="px-4 py-2 rounded-xl bg-primary text-amber-on font-semibold text-xs hover:brightness-110 transition cursor-pointer inline-flex items-center gap-1.5"
             >
-              <span className="material-symbols-outlined text-[16px]">hub</span>
+              <Icon name="hub" className="text-[16px]" />
               Ir a FORMALIA Studio
             </button>
           </div>
@@ -145,8 +146,8 @@ export default function ImplementationTrackerView({
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-jakarta text-xl font-bold text-white flex items-center gap-2">
-            <span className="material-symbols-outlined text-primary">rocket_launch</span>
+          <h2 className="font-jakarta text-xl font-bold text-ink flex items-center gap-2">
+            <Icon name="rocket_launch" className="text-primary" />
             Estado de Solicitud Web & Diffs Post-Envío
             <SectionInfoPopover
               title="Línea Base vs Modificaciones Post-Envío"
@@ -162,7 +163,7 @@ export default function ImplementationTrackerView({
           <select
             value={activeRequest?.id || ''}
             onChange={(e) => setSelectedReqId(e.target.value)}
-            className="bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-primary"
+            className="bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-2 text-xs text-ink focus:outline-none focus:border-primary"
           >
             {scopedRequests.map((req) => (
               <option key={req.id} value={req.id}>
@@ -177,10 +178,10 @@ export default function ImplementationTrackerView({
       <div className="rounded-2xl border border-primary/25 bg-primary/5 p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-0.5">
           <div className="flex items-center gap-2">
-            <span className="text-[11px] font-mono uppercase tracking-wider text-primary font-bold">
+            <span className="text-xs font-mono uppercase tracking-wider text-primary font-bold">
               {activeRequest.id} · Proyecto {activeRequest.project_id}
             </span>
-            <span className="px-2 py-0.5 rounded-full bg-surface-container border border-outline-variant text-[10px] font-mono text-white">
+            <span className="px-2 py-0.5 rounded-full bg-surface-container border border-outline-variant text-xs font-mono text-ink">
               {projects.find((p) => p.id === activeRequest.project_id)?.name || activeRequest.title}
             </span>
           </div>
@@ -200,9 +201,9 @@ export default function ImplementationTrackerView({
               key={sub.id}
               type="button"
               onClick={() => openProjectTab(sub.id)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container-low border border-outline-variant hover:border-primary text-xs font-medium text-white transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container-low border border-outline-variant hover:border-primary text-xs font-medium text-ink transition-colors cursor-pointer"
             >
-              <span className="material-symbols-outlined text-[15px] text-primary">{sub.icon}</span>
+              <Icon name={sub.icon} className="text-[15px] text-primary" />
               <span>{sub.label}</span>
             </button>
           ))}
@@ -213,8 +214,8 @@ export default function ImplementationTrackerView({
       <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-bold text-white">Nivel de Atención de la Solicitud</h3>
-            <p className="text-[11px] text-on-surface-variant">
+            <h3 className="text-sm font-bold text-ink">Nivel de Atención de la Solicitud</h3>
+            <p className="text-xs text-on-surface-variant">
               Enviada el {new Date(activeRequest.created_at || Date.now()).toLocaleDateString('es-PE', { day: '2-digit', month: 'short', year: 'numeric' })}
               {activeRequest.quote_id ? ` · Vinculada a Cotización ${activeRequest.quote_id}` : ''}
             </p>
@@ -232,19 +233,17 @@ export default function ImplementationTrackerView({
             return (
               <div
                 key={st.id}
-                className={`p-3 rounded-xl border transition-all ${
+                className={`p-3 rounded-xl border transition ${
                   current
-                    ? 'bg-primary/15 border-primary text-white shadow-sm'
+                    ? 'bg-primary/15 border-primary text-ink shadow-sm'
                     : done
-                      ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
+                      ? 'bg-ok/10 border-ok/30 text-ok'
                       : 'bg-surface-container border-outline-variant/60 text-on-surface-variant opacity-75'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1 mb-1">
-                  <span className="font-mono text-[10px] font-bold">PASO {idx + 1}</span>
-                  <span className="material-symbols-outlined text-[15px]">
-                    {current ? 'pending' : done ? 'check_circle' : 'radio_button_unchecked'}
-                  </span>
+                  <span className="font-mono text-xs font-bold">PASO {idx + 1}</span>
+                  <Icon name={current ? 'pending' : done ? 'check_circle' : 'radio_button_unchecked'} className="text-[15px]" />
                 </div>
                 <p className="text-xs font-semibold leading-snug">{st.label}</p>
               </div>
@@ -260,7 +259,7 @@ export default function ImplementationTrackerView({
                 value={reviewNote}
                 onChange={(e) => setReviewNote(e.target.value)}
                 placeholder="Nota técnica o de cotización para el cliente (opcional)..."
-                className="w-full bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-1.5 text-xs text-white placeholder:text-on-surface-variant/60 focus:outline-none focus:border-primary"
+                className="w-full bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-1.5 text-xs text-ink placeholder:text-on-surface-variant/60 focus:outline-none focus:border-primary"
               />
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -273,7 +272,7 @@ export default function ImplementationTrackerView({
                     onAdvanceStatus(activeRequest, st.id, reviewNote);
                     setReviewNote('');
                   }}
-                  className="px-2.5 py-1.5 rounded-lg border border-outline-variant bg-surface-container hover:border-primary text-[11px] text-white disabled:opacity-35 cursor-pointer"
+                  className="px-2.5 py-1.5 rounded-lg border border-outline-variant bg-surface-container hover:border-primary text-xs text-ink disabled:opacity-35 cursor-pointer"
                 >
                   Mover a: {st.label}
                 </button>
@@ -300,23 +299,23 @@ export default function ImplementationTrackerView({
             </h3>
             <div className="grid grid-cols-3 gap-2 text-center">
               <div className="p-2.5 rounded-xl bg-surface-container border border-outline-variant">
-                <div className="text-lg font-bold font-mono text-white">{(snap.actors || []).length}</div>
-                <div className="text-[10px] text-on-surface-variant">Actores base</div>
+                <div className="text-lg font-bold font-mono text-ink">{(snap.actors || []).length}</div>
+                <div className="text-xs text-on-surface-variant">Actores base</div>
               </div>
               <div className="p-2.5 rounded-xl bg-surface-container border border-outline-variant">
-                <div className="text-lg font-bold font-mono text-white">{(snap.stories || []).length}</div>
-                <div className="text-[10px] text-on-surface-variant">Historias base</div>
+                <div className="text-lg font-bold font-mono text-ink">{(snap.stories || []).length}</div>
+                <div className="text-xs text-on-surface-variant">Historias base</div>
               </div>
               <div className="p-2.5 rounded-xl bg-surface-container border border-outline-variant">
-                <div className="text-lg font-bold font-mono text-white">{(snap.interfaces || []).length}</div>
-                <div className="text-[10px] text-on-surface-variant">Interfaces base</div>
+                <div className="text-lg font-bold font-mono text-ink">{(snap.interfaces || []).length}</div>
+                <div className="text-xs text-on-surface-variant">Interfaces base</div>
               </div>
             </div>
 
             <div className="p-3 rounded-xl bg-surface-container border border-outline-variant text-xs space-y-1.5">
               <div className="flex justify-between">
                 <span className="text-on-surface-variant">Blueprint ID:</span>
-                <span className="font-mono text-white">{bp.blueprint_id || 'N/A'}</span>
+                <span className="font-mono text-ink">{bp.blueprint_id || 'N/A'}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-on-surface-variant">Tema elegido:</span>
@@ -324,7 +323,7 @@ export default function ImplementationTrackerView({
               </div>
               <div className="flex justify-between">
                 <span className="text-on-surface-variant">Pantallas UI diseñadas:</span>
-                <span className="font-mono text-white">{(bp.ui_screens || []).length}</span>
+                <span className="font-mono text-ink">{(bp.ui_screens || []).length}</span>
               </div>
             </div>
 
@@ -344,20 +343,20 @@ export default function ImplementationTrackerView({
         <div className="lg:col-span-8 rounded-2xl border border-outline-variant bg-surface-container-low p-4 sm:p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                <span className="material-symbols-outlined text-amber-400 text-[18px]">difference</span>
+              <h3 className="text-sm font-bold text-ink flex items-center gap-2">
+                <Icon name="difference" className="text-warn text-[18px]" />
                 Cambios Post-Envío Detectados ({liveDiffs.length})
               </h3>
-              <p className="text-[11px] text-on-surface-variant">
+              <p className="text-xs text-on-surface-variant">
                 Cada creación, edición o eliminación sobre tus Actores, Historias o Interfaces posteriores al envío aparece aquí marcada para revisión técnica.
               </p>
             </div>
             {pendingDiffCount > 0 ? (
-              <span className="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] font-bold">
+              <span className="px-2.5 py-1 rounded-full bg-warn/15 border border-warn/40 text-warn text-xs font-bold">
                 {pendingDiffCount} pendiente(s) de revisión técnica
               </span>
             ) : (
-              <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[11px] font-bold">
+              <span className="px-2.5 py-1 rounded-full bg-ok/15 border border-ok/35 text-ok text-xs font-bold">
                 Sin cambios pendientes
               </span>
             )}
@@ -376,21 +375,21 @@ export default function ImplementationTrackerView({
                 return (
                   <div
                     key={diff.id}
-                    className="rounded-xl border border-amber-500/30 bg-surface-container p-4 space-y-3"
+                    className="rounded-xl border border-warn/30 bg-surface-container p-4 space-y-3"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="px-2 py-0.5 rounded bg-surface-container-highest font-mono text-[10px] text-white uppercase">
+                        <span className="px-2 py-0.5 rounded bg-surface-container-highest font-mono text-xs text-ink uppercase">
                           {diff.entity_type} · {diff.entity_id}
                         </span>
-                        <span className="text-xs font-bold text-white">{diff.entity_label}</span>
+                        <span className="text-xs font-bold text-ink">{diff.entity_label}</span>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold ${kindMeta.cls}`}>
+                        <span className={`px-2 py-0.5 rounded-full border text-xs font-semibold ${kindMeta.cls}`}>
                           {kindMeta.label}
                         </span>
-                        <span className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold ${revMeta.cls}`}>
+                        <span className={`px-2 py-0.5 rounded-full border text-xs font-semibold ${revMeta.cls}`}>
                           {revMeta.label}
                         </span>
                       </div>
@@ -400,15 +399,15 @@ export default function ImplementationTrackerView({
                       {(diff.field_diffs || []).map((fd, fIdx) => (
                         <div
                           key={fIdx}
-                          className="grid grid-cols-1 md:grid-cols-12 gap-2 text-[11px] rounded-lg bg-surface-container-low p-2.5 border border-outline-variant/60"
+                          className="grid grid-cols-1 md:grid-cols-12 gap-2 text-xs rounded-lg bg-surface-container-low p-2.5 border border-outline-variant/60"
                         >
                           <div className="md:col-span-3 font-mono font-semibold text-primary">
                             {fd.label}
                           </div>
-                          <div className="md:col-span-4 text-rose-300/90 line-through break-words">
+                          <div className="md:col-span-4 text-error/90 line-through break-words">
                             {String(fd.from || '—')}
                           </div>
-                          <div className="md:col-span-5 text-emerald-300 font-medium break-words">
+                          <div className="md:col-span-5 text-ok font-medium break-words">
                             → {String(fd.to || '—')}
                           </div>
                         </div>
@@ -416,8 +415,8 @@ export default function ImplementationTrackerView({
                     </div>
 
                     {diff.reviewer_note && (
-                      <div className="text-[11px] text-on-surface-variant bg-surface-container-low px-3 py-2 rounded-lg border border-outline-variant">
-                        <strong className="text-white">Observación técnica:</strong> {diff.reviewer_note}
+                      <div className="text-xs text-on-surface-variant bg-surface-container-low px-3 py-2 rounded-lg border border-outline-variant">
+                        <strong className="text-ink">Observación técnica:</strong> {diff.reviewer_note}
                       </div>
                     )}
 
@@ -426,7 +425,7 @@ export default function ImplementationTrackerView({
                         <button
                           type="button"
                           onClick={() => onReviewDiff(activeRequest, diff, 'approved')}
-                          className="px-3 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-[11px] font-semibold cursor-pointer"
+                          className="px-3 py-1 rounded-lg bg-ok/20 hover:bg-ok/30 border border-ok/40 text-ok text-xs font-semibold cursor-pointer"
                         >
                           ✓ Aprobar cambio
                         </button>
@@ -436,7 +435,7 @@ export default function ImplementationTrackerView({
                             const note = window.prompt('Ingresa la observación técnica para este cambio:', diff.reviewer_note || '');
                             if (note !== null) onReviewDiff(activeRequest, diff, 'observed', note);
                           }}
-                          className="px-3 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-[11px] font-semibold cursor-pointer"
+                          className="px-3 py-1 rounded-lg bg-error/15 hover:bg-error/25 border border-error/40 text-error text-xs font-semibold cursor-pointer"
                         >
                           Observar / Ajustar
                         </button>
@@ -453,7 +452,7 @@ export default function ImplementationTrackerView({
       {/* Preview Blueprint si el cliente lo expande */}
       {showBlueprintPreview && (bp.ui_screens || []).length > 0 && (
         <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-5 space-y-4">
-          <h3 className="text-sm font-bold text-white">Previsualización Declarativa de Pantallas del Blueprint</h3>
+          <h3 className="text-sm font-bold text-ink">Previsualización Declarativa de Pantallas del Blueprint</h3>
           <div className="space-y-4">
             {bp.ui_screens.map((scr) => (
               <BlueprintScreenRenderer

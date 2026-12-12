@@ -13,6 +13,7 @@ import { generateEngineeringHandoff } from '../../lib/formalia/compilers';
 import { excludeSubprocessCanvases } from '../../lib/formalia/subprocessLinks';
 import FormalIAWorkspace from '../landing/formalia/FormalIAWorkspace';
 import SectionInfoPopover from './SectionInfoPopover';
+import Icon from '../ui/Icon';
 
 function formatBytes(bytes = 0) {
   if (!bytes) return '—';
@@ -230,19 +231,19 @@ export default function FormalIAPortalView({
       <section className="w-full bg-surface-container-lowest border-b border-outline-variant px-3 sm:px-4 lg:px-5 py-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-x-3.5 min-w-0">
-            <div className="w-10 h-10 rounded bg-primary/10 border border-primary/30 flex items-center justify-center text-primary shrink-0">
-              <span className="material-symbols-outlined text-[22px]">auto_awesome</span>
+            <div className="w-10 h-10 rounded-[4px] bg-raised border border-rule flex items-center justify-center text-ink-2 shrink-0">
+              <Icon name="auto_awesome" className="text-[22px]" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-x-2 flex-wrap">
-                <h1 className="font-space text-base sm:text-lg text-white font-semibold tracking-tight truncate">
+                <h1 className="text-h2 text-ink truncate">
                   FORMALIA — Flujos a Desarrollo SDD
                 </h1>
                 <SectionInfoPopover
                   title="FORMALIA en Portal de Colaboradores"
                   description="Conversa con FORMALIA para diagramar un proceso operativo en carriles, revisa en tiempo real sus Historias de Usuario e Interfaces sugeridas y materializa todo con un clic dentro del proyecto activo."
                 />
-                <span className="px-2 py-0.5 rounded bg-surface-container border border-outline-variant text-primary font-space text-[11px] font-medium">
+                <span className="px-2 py-0.5 rounded bg-surface-container border border-outline-variant text-primary font-space text-xs font-medium">
                   Comunidad &amp; Síntesis SDD
                 </span>
               </div>
@@ -255,13 +256,13 @@ export default function FormalIAPortalView({
               <button
                 type="button"
                 onClick={() => setPortalMode('studio')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-space text-xs font-semibold transition-all cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-space text-xs font-semibold transition cursor-pointer ${
                   portalMode === 'studio'
-                    ? 'bg-primary text-on-primary shadow-xs'
-                    : 'text-on-surface-variant hover:text-white'
+                    ? 'bg-ink text-ground font-semibold'
+                    : 'text-on-surface-variant hover:text-ink'
                 }`}
               >
-                <span className="material-symbols-outlined text-[16px]">auto_awesome</span>
+                <Icon name="auto_awesome" className="text-[16px]" />
                 <span>Estudio en Vivo</span>
               </button>
               <button
@@ -270,23 +271,23 @@ export default function FormalIAPortalView({
                   setPortalMode('archive');
                   loadSessions();
                 }}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-space text-xs font-semibold transition-all cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-space text-xs font-semibold transition cursor-pointer ${
                   portalMode === 'archive'
-                    ? 'bg-primary text-on-primary shadow-xs'
-                    : 'text-on-surface-variant hover:text-white'
+                    ? 'bg-ink text-ground font-semibold'
+                    : 'text-on-surface-variant hover:text-ink'
                 }`}
               >
-                <span className="material-symbols-outlined text-[16px]">inventory_2</span>
+                <Icon name="inventory_2" className="text-[16px]" />
                 <span>Sesiones &amp; Handoff</span>
-                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-black/20 text-current">
+                <span className="px-1.5 py-0.2 rounded-full text-xs font-mono bg-current/15 text-current">
                   {scopedSessions.length}
                 </span>
               </button>
             </div>
 
             <div className="hidden xl:flex items-center gap-2 bg-surface-container-low border border-outline-variant px-3 py-1.5 rounded-xl">
-              <span className="material-symbols-outlined text-[16px] text-emerald-400">history</span>
-              <span className="font-mono text-xs text-white">{totalVersions} ver · {totalFiles} arch</span>
+              <Icon name="history" className="text-[16px] text-ok" />
+              <span className="font-mono text-xs text-ink">{totalVersions} ver · {totalFiles} arch</span>
             </div>
           </div>
         </div>
@@ -294,11 +295,11 @@ export default function FormalIAPortalView({
 
       {/* Banner post-materialización hacia vistas del Portal */}
       {lastPromotion && (
-        <div className="mx-3 sm:mx-4 lg:mx-5 mt-4 p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/35 flex flex-wrap items-center justify-between gap-3">
+        <div className="mx-3 sm:mx-4 lg:mx-5 mt-4 p-4 rounded-2xl bg-ok/10 border border-ok/35 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-start gap-2.5">
-            <span className="material-symbols-outlined text-emerald-400 text-[22px] mt-0.5">rocket_launch</span>
+            <Icon name="rocket_launch" className="text-ok text-[22px] mt-0.5" />
             <div>
-              <h3 className="font-space text-sm font-bold text-white">
+              <h3 className="font-space text-sm font-bold text-ink">
                 Flujo "{lastPromotion.processName}" materializado en {lastPromotion.projectName}
               </h3>
               <p className="font-jakarta text-xs text-on-surface-variant mt-0.5">
@@ -312,28 +313,28 @@ export default function FormalIAPortalView({
               <button
                 type="button"
                 onClick={() => onNavigatePortalTab('actors')}
-                className="px-3 py-1.5 rounded-lg bg-surface-container border border-outline-variant hover:border-primary text-xs font-space font-semibold text-white cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-surface-container border border-outline-variant hover:border-primary text-xs font-space font-semibold text-ink cursor-pointer"
               >
                 Ver Roles ({lastPromotion.actorsCount})
               </button>
               <button
                 type="button"
                 onClick={() => onNavigatePortalTab('stories')}
-                className="px-3 py-1.5 rounded-lg bg-primary text-on-primary hover:bg-[#e09419] text-xs font-space font-semibold cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-primary text-on-primary hover:bg-amber text-xs font-space font-semibold cursor-pointer"
               >
                 Ver Historias ({lastPromotion.storiesCount})
               </button>
               <button
                 type="button"
                 onClick={() => onNavigatePortalTab('interfaces')}
-                className="px-3 py-1.5 rounded-lg bg-surface-container border border-outline-variant hover:border-primary text-xs font-space font-semibold text-white cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-surface-container border border-outline-variant hover:border-primary text-xs font-space font-semibold text-ink cursor-pointer"
               >
                 Ver Interfaces ({lastPromotion.interfacesCount})
               </button>
               <button
                 type="button"
                 onClick={() => onNavigatePortalTab('dataModel')}
-                className="px-3 py-1.5 rounded-lg bg-surface-container border border-outline-variant hover:border-primary text-xs font-space font-semibold text-white cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-surface-container border border-outline-variant hover:border-primary text-xs font-space font-semibold text-ink cursor-pointer"
               >
                 Ver Tablas ({lastPromotion.tablesCount})
               </button>
@@ -371,15 +372,13 @@ export default function FormalIAPortalView({
           {/* Barra de Búsqueda + Filtro por Espacio Adaptativa */}
           <div className="bg-surface-container-low border border-outline-variant rounded-2xl p-3.5 sm:p-4 flex flex-wrap items-center gap-2.5 sm:gap-3 shadow-sm">
             <div className="relative flex-1 min-w-[220px] sm:min-w-[260px] w-full">
-              <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]">
-                search
-              </span>
+              <Icon name="search" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Buscar por lienzo, espacio, ID (FIA-...), empresa o proceso..."
-                className="w-full bg-surface-container-highest border border-outline-variant rounded-xl pl-10 pr-9 py-2 text-xs font-jakarta text-white placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary transition-colors"
+                className="w-full bg-surface-container-highest border border-outline-variant rounded-xl pl-10 pr-9 py-2 text-xs font-jakarta text-ink placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary transition-colors"
               />
             </div>
 
@@ -387,7 +386,7 @@ export default function FormalIAPortalView({
               aria-label="Filtrar archivo por espacio de trabajo"
               value={workspaceFilter}
               onChange={(e) => setWorkspaceFilter(e.target.value)}
-              className="bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-2 text-xs font-space text-white focus:outline-none focus:border-primary cursor-pointer"
+              className="bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-2 text-xs font-space text-ink focus:outline-none focus:border-primary cursor-pointer"
             >
               <option value="all">Todos los espacios ({scopedSessions.length})</option>
               {workspaceDirectory.filter((ws) => ws.canvases.length > 0).map((ws) => (
@@ -408,10 +407,10 @@ export default function FormalIAPortalView({
                   key={opt.id}
                   type="button"
                   onClick={() => setOriginFilter(opt.id)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-space font-semibold transition-colors cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-lg text-xs font-space font-semibold transition-colors cursor-pointer ${
                     originFilter === opt.id
-                      ? 'bg-primary text-on-primary shadow-xs'
-                      : 'text-on-surface-variant hover:text-white'
+                      ? 'bg-ink text-ground font-semibold'
+                      : 'text-on-surface-variant hover:text-ink'
                   }`}
                 >
                   {opt.label}
@@ -422,9 +421,9 @@ export default function FormalIAPortalView({
             <button
               type="button"
               onClick={loadSessions}
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface-container-highest border border-outline-variant hover:border-primary text-white font-space text-xs font-semibold transition-all cursor-pointer shrink-0 sm:ml-auto"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface-container-highest border border-outline-variant hover:border-primary text-ink font-space text-xs font-semibold transition cursor-pointer shrink-0 sm:ml-auto"
             >
-              <span className="material-symbols-outlined text-[16px] text-primary">refresh</span>
+              <Icon name="refresh" className="text-[16px] text-primary" />
               <span>Sincronizar</span>
             </button>
           </div>
@@ -435,8 +434,8 @@ export default function FormalIAPortalView({
             </div>
           ) : filteredSessions.length === 0 ? (
             <div className="bg-surface-container-low border border-outline-variant rounded-2xl p-12 text-center flex flex-col items-center gap-3">
-              <span className="material-symbols-outlined text-[36px] text-primary">auto_awesome</span>
-              <h3 className="font-space text-base font-bold text-white">No hay sesiones FORMALIA recopiladas aún</h3>
+              <Icon name="auto_awesome" className="text-[36px] text-primary" />
+              <h3 className="font-space text-base font-bold text-ink">No hay sesiones FORMALIA recopiladas aún</h3>
               <p className="font-jakarta text-xs text-on-surface-variant max-w-md">
                 Usa la pestaña <strong>Estudio en Vivo</strong> arriba para diagramar un flujo ahora mismo o conversar desde la portada pública.
               </p>
@@ -460,28 +459,28 @@ export default function FormalIAPortalView({
                       key={sess.session_id}
                       type="button"
                       onClick={() => setSelectedSessionId(sess.session_id)}
-                      className={`w-full text-left p-4 rounded-2xl border transition-all cursor-pointer flex flex-col gap-2 ${
+                      className={`w-full text-left p-4 rounded-2xl border transition cursor-pointer flex flex-col gap-2 ${
                         isSelected
                           ? 'bg-surface-container border-primary shadow-md'
                           : 'bg-surface-container-low border-outline-variant hover:border-outline'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-primary/15 text-primary border border-primary/30">
+                        <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-primary/15 text-primary border border-primary/30">
                           {sess.session_id}
                         </span>
-                        <span className="font-mono text-[10px] text-on-surface-variant">
+                        <span className="font-mono text-xs text-on-surface-variant">
                           {sess.process_graph?.completeness_score || sess.completeness_score || 0}% · {sess.turns_count || 0} turnos
                         </span>
                       </div>
 
                       <div>
                         <div className="flex items-center gap-1.5 mb-0.5 flex-wrap">
-                          <span className="px-1.5 py-0.2 rounded bg-surface-container-highest border border-outline-variant text-[10px] font-mono text-on-surface-variant">
+                          <span className="px-1.5 py-0.2 rounded bg-surface-container-highest border border-outline-variant text-xs font-mono text-on-surface-variant">
                             {sess.workspace_name || 'Mi Negocio / General'}
                           </span>
                         </div>
-                        <h4 className="font-space text-sm font-bold text-white truncate">
+                        <h4 className="font-space text-sm font-bold text-ink truncate">
                           {sess.canvas_title || ctx.process_name || 'Lienzo principal'}
                         </h4>
                         <p className="font-jakarta text-xs text-on-surface-variant truncate">
@@ -489,28 +488,28 @@ export default function FormalIAPortalView({
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-2 flex-wrap text-[10px] font-mono text-on-surface-variant pt-1 border-t border-outline-variant/50">
+                      <div className="flex items-center gap-2 flex-wrap text-xs font-mono text-on-surface-variant pt-1 border-t border-outline-variant/50">
                         <span>{(sess.messages || []).length} msgs</span>
                         <span>•</span>
                         <span>{(sess.process_graph?.steps || []).length} pasos</span>
                         <span>•</span>
                         <span>{(sess.generated_files || []).length} archivos</span>
                         {(sess.is_mine || sess.saved_to_account || sess.user_email) ? (
-                          <span className="px-1.5 py-0.5 rounded bg-[#FFC93C]/15 text-[#FFC93C] border border-[#FFC93C]/30">
+                          <span className="px-1.5 py-0.5 rounded bg-amber/15 text-amber-text border border-amber/30">
                             {sess.user_email || 'Guardada'}
                           </span>
                         ) : (
-                          <span className="px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">
+                          <span className="px-1.5 py-0.5 rounded bg-info/15 text-info border border-info/35">
                             Visitante sin sesión · Recopilado
                           </span>
                         )}
                         {sess.project_id && (
-                          <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                          <span className="px-1.5 py-0.5 rounded bg-ok/15 text-ok border border-ok/30">
                             Proyecto: {sess.project_id}
                           </span>
                         )}
                         {sess.linked_quote_id && (
-                          <span className="ml-auto px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                          <span className="ml-auto px-1.5 py-0.5 rounded bg-ok/15 text-ok border border-ok/30">
                             {sess.linked_quote_id}
                           </span>
                         )}
@@ -527,10 +526,10 @@ export default function FormalIAPortalView({
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-mono text-xs font-bold text-primary">{selectedSession.session_id}</span>
-                        <span className="px-2 py-0.5 rounded bg-surface-container-highest border border-outline-variant text-[11px] font-mono text-on-surface-variant">
+                        <span className="px-2 py-0.5 rounded bg-surface-container-highest border border-outline-variant text-xs font-mono text-on-surface-variant">
                           Espacio: {selectedSession.workspace_name || 'Mi Negocio / General'}
                         </span>
-                        <h3 className="font-space text-sm sm:text-base font-bold text-white">
+                        <h3 className="font-space text-sm sm:text-base font-bold text-ink">
                           {selectedSession.canvas_title || selectedSession.process_graph?.business_context?.process_name || 'Lienzo FORMALIA'}
                         </h3>
                       </div>
@@ -546,9 +545,9 @@ export default function FormalIAPortalView({
                           setStudioOverrideSession({ ...selectedSession, _resumeAt: Date.now() });
                           setPortalMode('studio');
                         }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface-container-highest border border-outline-variant hover:border-primary text-xs font-space font-semibold text-white cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface-container-highest border border-outline-variant hover:border-primary text-xs font-space font-semibold text-ink cursor-pointer"
                       >
-                        <span className="material-symbols-outlined text-[15px] text-primary">edit_note</span>
+                        <Icon name="edit_note" className="text-[15px] text-primary" />
                         <span>Retomar en Estudio</span>
                       </button>
 
@@ -556,9 +555,9 @@ export default function FormalIAPortalView({
                         <button
                           type="button"
                           onClick={() => handleMaterializeGraph(selectedSession.process_graph)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary text-on-primary hover:bg-[#e09419] text-xs font-space font-bold cursor-pointer shadow-xs"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary text-on-primary hover:bg-amber text-xs font-space font-bold cursor-pointer shadow-xs"
                         >
-                          <span className="material-symbols-outlined text-[15px]">rocket_launch</span>
+                          <Icon name="rocket_launch" className="text-[15px]" />
                           <span>Materializar en {activeProjectName}</span>
                         </button>
                       )}
@@ -566,25 +565,25 @@ export default function FormalIAPortalView({
                       <button
                         type="button"
                         onClick={() => downloadChatTranscriptFile(selectedSession, 'md', `v${selectedSession.versions?.length || 1}`)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface-container-highest border border-outline-variant hover:border-primary text-xs font-space text-white cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface-container-highest border border-outline-variant hover:border-primary text-xs font-space text-ink cursor-pointer"
                       >
-                        <span className="material-symbols-outlined text-[15px] text-primary">download</span>
+                        <Icon name="download" className="text-[15px] text-primary" />
                         <span>Chat .md</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => downloadPlantUMLFile(selectedSession.process_graph, `v${selectedSession.versions?.length || 1}`)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface-container-highest border border-outline-variant hover:border-primary text-xs font-space text-white cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface-container-highest border border-outline-variant hover:border-primary text-xs font-space text-ink cursor-pointer"
                       >
-                        <span className="material-symbols-outlined text-[15px] text-cyan-400">code</span>
+                        <Icon name="code" className="text-[15px] text-info" />
                         <span>.puml</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => downloadCanonicalJSONFile(selectedSession.process_graph, `v${selectedSession.versions?.length || 1}`)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface-container-highest border border-outline-variant hover:border-primary text-xs font-space text-white cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface-container-highest border border-outline-variant hover:border-primary text-xs font-space text-ink cursor-pointer"
                       >
-                        <span className="material-symbols-outlined text-[15px] text-emerald-400">data_object</span>
+                        <Icon name="data_object" className="text-[15px] text-ok" />
                         <span>.json</span>
                       </button>
                     </div>
@@ -604,10 +603,10 @@ export default function FormalIAPortalView({
                         className={`inline-flex items-center gap-1.5 py-2.5 px-2 text-xs font-space font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
                           detailTab === tab.id
                             ? 'border-primary text-primary'
-                            : 'border-transparent text-on-surface-variant hover:text-white'
+                            : 'border-transparent text-on-surface-variant hover:text-ink'
                         }`}
                       >
-                        <span className="material-symbols-outlined text-[16px]">{tab.icon}</span>
+                        <Icon name={tab.icon} className="text-[16px]" />
                         <span>{tab.label}</span>
                       </button>
                     ))}
@@ -626,9 +625,9 @@ export default function FormalIAPortalView({
                               <div key={st.id} className="p-3 rounded-xl bg-surface-container border border-outline-variant text-xs space-y-1">
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="font-mono text-primary font-bold">{st.id} · {st.role}</span>
-                                  <span className="font-mono text-[10px] text-on-surface-variant">Prioridad {st.priority} · {st.target_interface}</span>
+                                  <span className="font-mono text-xs text-on-surface-variant">Prioridad {st.priority} · {st.target_interface}</span>
                                 </div>
-                                <p className="text-white">
+                                <p className="text-ink">
                                   <strong>Como</strong> {st.role}, <strong>quiero</strong> {st.action} <strong>para</strong> {st.benefit}.
                                 </p>
                               </div>
@@ -638,28 +637,28 @@ export default function FormalIAPortalView({
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                           <div className="p-3 rounded-xl bg-surface-container border border-outline-variant">
-                            <h5 className="font-space text-xs font-bold text-white mb-2">
+                            <h5 className="font-space text-xs font-bold text-ink mb-2">
                               Interfaces Sugeridas ({handoff.suggested_interfaces?.length || 0})
                             </h5>
                             <div className="space-y-1.5">
                               {(handoff.suggested_interfaces || []).map((iface) => (
-                                <div key={iface.number} className="text-[11px] p-2 rounded-lg bg-surface-container-low border border-outline-variant/60">
-                                  <div className="font-semibold text-white">{iface.title}</div>
-                                  <div className="font-mono text-[10px] text-primary">{iface.platform}</div>
+                                <div key={iface.number} className="text-xs p-2 rounded-lg bg-surface-container-low border border-outline-variant/60">
+                                  <div className="font-semibold text-ink">{iface.title}</div>
+                                  <div className="font-mono text-xs text-primary">{iface.platform}</div>
                                 </div>
                               ))}
                             </div>
                           </div>
 
                           <div className="p-3 rounded-xl bg-surface-container border border-outline-variant">
-                            <h5 className="font-space text-xs font-bold text-white mb-2">
+                            <h5 className="font-space text-xs font-bold text-ink mb-2">
                               Tablas Derivadas ({handoff.suggested_data_models?.length || 0})
                             </h5>
                             <div className="space-y-1.5">
                               {(handoff.suggested_data_models || []).map((dm) => (
-                                <div key={dm.tableName} className="text-[11px] p-2 rounded-lg bg-surface-container-low border border-outline-variant/60 flex items-center justify-between">
-                                  <span className="font-mono font-semibold text-white">{dm.tableName}</span>
-                                  <span className="font-mono text-[10px] text-on-surface-variant">{dm.attributes.length} cols</span>
+                                <div key={dm.tableName} className="text-xs p-2 rounded-lg bg-surface-container-low border border-outline-variant/60 flex items-center justify-between">
+                                  <span className="font-mono font-semibold text-ink">{dm.tableName}</span>
+                                  <span className="font-mono text-xs text-on-surface-variant">{dm.attributes.length} cols</span>
                                 </div>
                               ))}
                             </div>
@@ -670,7 +669,7 @@ export default function FormalIAPortalView({
                           <h4 className="font-space text-xs uppercase tracking-wider text-on-surface-variant mb-2">
                             Código PlantUML Compilado
                           </h4>
-                          <pre className="p-3.5 rounded-xl bg-surface-container-lowest border border-outline-variant font-mono text-xs text-white overflow-x-auto">
+                          <pre className="p-3.5 rounded-xl bg-surface-container-lowest border border-outline-variant font-mono text-xs text-ink overflow-x-auto">
                             {handoff.plantuml}
                           </pre>
                         </div>
@@ -689,14 +688,14 @@ export default function FormalIAPortalView({
                             }`}
                           >
                             <div className="flex items-center justify-between gap-2 mb-1">
-                              <span className="font-mono text-[10px] font-bold uppercase text-primary">
+                              <span className="font-mono text-xs font-bold uppercase text-primary">
                                 {m.role === 'user' ? 'Usuario' : 'FORMALIA'}
                               </span>
-                              <span className="font-mono text-[10px] text-on-surface-variant">
+                              <span className="font-mono text-xs text-on-surface-variant">
                                 {m.timestamp ? new Date(m.timestamp).toLocaleString('es-PE') : ''}
                               </span>
                             </div>
-                            <p className="font-jakarta text-white leading-relaxed">{m.content}</p>
+                            <p className="font-jakarta text-ink leading-relaxed">{m.content}</p>
                           </div>
                         ))}
                       </div>
@@ -718,19 +717,17 @@ export default function FormalIAPortalView({
                                   className="p-3.5 rounded-xl bg-surface-container border border-outline-variant flex flex-wrap items-center justify-between gap-3"
                                 >
                                   <div className="flex items-center gap-3 min-w-0">
-                                    <div className="w-9 h-9 rounded-lg bg-primary/10 border border-primary/30 flex items-center justify-center text-primary shrink-0">
-                                      <span className="material-symbols-outlined text-[18px]">
-                                        {file.artifact_kind === 'png' ? 'image' : file.artifact_kind === 'pdf' ? 'picture_as_pdf' : 'description'}
-                                      </span>
+                                    <div className="w-9 h-9 rounded-[4px]-[4px] bg-raised border border-rule flex items-center justify-center text-ink-2 shrink-0">
+                                      <Icon name={file.artifact_kind === 'png' ? 'image' : file.artifact_kind === 'pdf' ? 'picture_as_pdf' : 'description'} className="text-[18px]" />
                                     </div>
                                     <div className="min-w-0">
                                       <div className="flex items-center gap-2 flex-wrap">
-                                        <span className="font-space text-xs font-bold text-white truncate">{file.file_name}</span>
-                                        <span className="px-1.5 py-0.5 rounded bg-primary/20 text-primary font-mono text-[10px] font-bold">
+                                        <span className="font-space text-xs font-bold text-ink truncate">{file.file_name}</span>
+                                        <span className="px-1.5 py-0.5 rounded bg-primary/20 text-primary font-mono text-xs font-bold">
                                           {file.version_label}
                                         </span>
                                       </div>
-                                      <p className="font-jakarta text-[11px] text-on-surface-variant truncate">
+                                      <p className="font-jakarta text-xs text-on-surface-variant truncate">
                                         {file.artifact_kind.toUpperCase()} · {formatBytes(file.size_bytes)} · {file.change_summary}
                                       </p>
                                     </div>
@@ -741,9 +738,9 @@ export default function FormalIAPortalView({
                                       <button
                                         type="button"
                                         onClick={() => handleDownloadArchivedFile(file)}
-                                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface-container-highest border border-outline-variant hover:border-primary text-xs font-space text-white cursor-pointer"
+                                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface-container-highest border border-outline-variant hover:border-primary text-xs font-space text-ink cursor-pointer"
                                       >
-                                        <span className="material-symbols-outlined text-[14px]">download</span>
+                                        <Icon name="download" className="text-sm" />
                                         <span>Descargar</span>
                                       </button>
                                     )}
@@ -751,9 +748,9 @@ export default function FormalIAPortalView({
                                       <button
                                         type="button"
                                         onClick={() => handlePromoteFileToProject(file)}
-                                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-primary text-on-primary hover:bg-[#e09419] text-xs font-space font-semibold cursor-pointer"
+                                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-primary text-on-primary hover:bg-amber text-xs font-space font-semibold cursor-pointer"
                                       >
-                                        <span className="material-symbols-outlined text-[14px]">drive_file_move</span>
+                                        <Icon name="drive_file_move" className="text-sm" />
                                         <span>Guardar en Proyecto</span>
                                       </button>
                                     )}
@@ -776,16 +773,16 @@ export default function FormalIAPortalView({
                               >
                                 <div className="min-w-0">
                                   <div className="flex items-center gap-2">
-                                    <span className="px-2 py-0.5 rounded bg-primary text-on-primary font-mono text-[10px] font-bold">
+                                    <span className="px-2 py-0.5 rounded bg-primary text-on-primary font-mono text-xs font-bold">
                                       {v.version_label}
                                     </span>
-                                    <span className="text-xs font-space font-semibold text-white">
+                                    <span className="text-xs font-space font-semibold text-ink">
                                       {v.actors_count} roles · {v.steps_count} pasos · {v.completeness_score}%
                                     </span>
                                   </div>
-                                  <p className="text-[11px] text-on-surface-variant truncate mt-0.5">{v.change_summary}</p>
+                                  <p className="text-xs text-on-surface-variant truncate mt-0.5">{v.change_summary}</p>
                                 </div>
-                                <span className="font-mono text-[10px] text-on-surface-variant shrink-0">
+                                <span className="font-mono text-xs text-on-surface-variant shrink-0">
                                   {v.created_at ? new Date(v.created_at).toLocaleString('es-PE') : ''}
                                 </span>
                               </div>

@@ -32,7 +32,7 @@ export default function Navbar({
   const isDarkTheme = theme !== 'light';
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-primary)] transition-colors">
+    <header className="sticky top-0 z-50 w-full border-b border-rule bg-ground text-ink">
       <div className="site-container h-16 flex items-center justify-between gap-4">
         {/* Brand */}
         <a
@@ -43,7 +43,7 @@ export default function Navbar({
               onNavigate('/');
             }
           }}
-          className="flex items-center gap-2.5 text-[var(--text-primary)] font-semibold tracking-tight text-lg group"
+          className="flex items-center gap-2.5 text-ink font-semibold tracking-tight text-lg"
         >
           <img
             src={
@@ -52,7 +52,7 @@ export default function Navbar({
                 : '/assets/images/logo-sin-fondo-claro.png'
             }
             alt="Pathrimonio"
-            className="h-9 sm:h-10 w-auto aspect-square shrink-0 object-contain transition-transform group-hover:scale-105"
+            className="h-9 sm:h-10 w-auto aspect-square shrink-0 object-contain"
           />
           <img
             src={
@@ -61,18 +61,18 @@ export default function Navbar({
                 : '/assets/images/Banner_Blanco_PATHRIMONIO_COMPANY.png'
             }
             alt="Pathrimonio Company"
-            className="h-8 sm:h-9 w-auto object-contain shrink-0 transition-transform group-hover:scale-[1.02]"
+            className="h-8 sm:h-9 w-auto object-contain shrink-0"
           />
         </a>
 
         {/* Desktop Nav Links */}
-        <nav className="hidden md:flex items-center gap-5 lg:gap-6">
+        <nav aria-label="Secciones" className="hidden md:flex items-center gap-6">
           {navLinks.map((link) => (
             <a
               key={link.name}
               href={link.href}
               onClick={handleNavClick(link.href)}
-              className="nav-link-draw text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+              className="nav-link-draw text-ui font-semibold text-ink-2 hover:text-ink transition-colors"
             >
               {link.name}
             </a>
@@ -80,35 +80,35 @@ export default function Navbar({
         </nav>
 
         {/* Desktop Actions */}
-        <div className="hidden sm:flex items-center gap-3">
+        <div className="hidden sm:flex items-center gap-2">
           {/* Theme Toggle Button */}
           <button
             type="button"
             onClick={onToggleTheme}
             aria-label={theme === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
             title={theme === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
-            className="btn-secondary-ghost p-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+            className="btn-ghost h-9 w-9 p-0"
           >
             {theme === 'dark' ? (
-              <Sun size={15} strokeWidth={1.75} className="text-[var(--accent-primary)]" />
+              <Sun size={18} strokeWidth={2} aria-hidden="true" />
             ) : (
-              <Moon size={15} strokeWidth={1.75} />
+              <Moon size={18} strokeWidth={2} aria-hidden="true" />
             )}
           </button>
 
           <button
             onClick={onOpenPortal}
-            className="btn-secondary-ghost px-3.5 py-1.5 text-xs font-medium cursor-pointer"
+            className="btn-secondary-ghost h-9 px-3.5 text-ui"
           >
             Portal Operativo
           </button>
           <a
             href={isSubpage ? '/#cotizador' : '#cotizador'}
             onClick={handleNavClick(isSubpage ? '/#cotizador' : '#cotizador')}
-            className="btn-accent group inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs shadow-sm cursor-pointer"
+            className="btn-accent group h-9 px-3.5 text-ui"
           >
             <span>Cotizar mi sistema</span>
-            <ArrowRight size={13} strokeWidth={1.75} className="transition-transform duration-150 group-hover:translate-x-[3px]" />
+            <ArrowRight size={16} strokeWidth={2} className="transition-transform duration-[var(--t-quick)] group-hover:translate-x-[3px]" aria-hidden="true" />
           </a>
         </div>
 
@@ -118,74 +118,75 @@ export default function Navbar({
             type="button"
             onClick={onToggleTheme}
             aria-label={theme === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
-            className="p-2 rounded-[6px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] transition-colors cursor-pointer"
+            className="btn-ghost h-11 w-11 p-0"
           >
             {theme === 'dark' ? (
-              <Sun size={18} strokeWidth={1.75} className="text-[var(--accent-primary)]" />
+              <Sun size={20} strokeWidth={2} aria-hidden="true" />
             ) : (
-              <Moon size={18} strokeWidth={1.75} />
+              <Moon size={20} strokeWidth={2} aria-hidden="true" />
             )}
           </button>
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="p-2 rounded-[6px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] transition-colors cursor-pointer"
-            aria-label="Abrir menú"
+            className="btn-ghost h-11 w-11 p-0"
+            aria-label={mobileMenuOpen ? 'Cerrar menú' : 'Abrir menú'}
+            aria-expanded={mobileMenuOpen}
           >
-            {mobileMenuOpen ? <X size={20} strokeWidth={1.5} /> : <Menu size={20} strokeWidth={1.5} />}
+            {mobileMenuOpen ? <X size={22} strokeWidth={2} aria-hidden="true" /> : <Menu size={22} strokeWidth={2} aria-hidden="true" />}
           </button>
         </div>
       </div>
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="sm:hidden border-b border-[var(--border-subtle)] bg-[var(--bg-page)] px-6 py-4 flex flex-col gap-3">
+        <div className="sm:hidden border-t border-rule bg-ground px-4 pb-5 pt-2 flex flex-col">
           {navLinks.map((link) => (
             <a
               key={link.name}
               href={link.href}
               onClick={handleNavClick(link.href)}
-              className="text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] py-1.5 transition-colors"
+              className="flex h-12 items-center border-b border-rule text-body font-semibold text-ink"
             >
               {link.name}
             </a>
           ))}
-          <div className="pt-3 border-t border-[var(--border-subtle)] flex flex-col gap-2">
-            <div className="flex items-center justify-between py-1.5 px-1">
-              <span className="text-xs font-medium text-[var(--text-secondary)]">Contraste</span>
+          <div className="pt-4 flex flex-col gap-2">
+            <div className="flex items-center justify-between py-1">
+              <span className="text-ui text-ink-2">Modo de color</span>
               <button
                 type="button"
                 onClick={onToggleTheme}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px]"
+                className="btn-secondary-ghost h-10 px-3 text-ui"
               >
                 {theme === 'dark' ? (
                   <>
-                    <Sun size={13} className="text-[var(--accent-primary)]" />
-                    <span>Claro (96%)</span>
+                    <Sun size={16} aria-hidden="true" />
+                    <span>Claro</span>
                   </>
                 ) : (
                   <>
-                    <Moon size={13} />
-                    <span>Oscuro (8%)</span>
+                    <Moon size={16} aria-hidden="true" />
+                    <span>Oscuro</span>
                   </>
                 )}
               </button>
             </div>
             <button
               onClick={() => { setMobileMenuOpen(false); onOpenPortal(); }}
-              className="w-full text-center py-2 text-xs font-medium text-[var(--text-primary)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px]"
+              className="btn-secondary-ghost w-full h-11 text-ui"
             >
               Portal Operativo (Ingreso)
             </button>
             <button
               onClick={() => { setMobileMenuOpen(false); onOpenRegister(); }}
-              className="w-full text-center py-2 text-xs font-medium text-[var(--text-on-silver)] bg-[var(--bg-silver)] hover:bg-[var(--bg-silver-hover)] rounded-[6px]"
+              className="btn-ghost w-full h-11 text-ui"
             >
               Crear Cuenta Colaborador
             </button>
             <a
               href={isSubpage ? '/#cotizador' : '#cotizador'}
               onClick={handleNavClick(isSubpage ? '/#cotizador' : '#cotizador')}
-              className="btn-accent w-full text-center py-2.5 text-xs"
+              className="btn-accent w-full h-12 text-body"
             >
               Cotizar mi sistema
             </a>

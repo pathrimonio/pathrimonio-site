@@ -15,15 +15,15 @@ import { isPathcomStaffRole } from '../../lib/pathcom/rbacPolicy';
 const STATUS_BADGE = {
   VALIDATED: {
     label: 'VALIDADO',
-    cls: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/35'
+    cls: 'bg-ok/15 text-ok border-ok/35'
   },
   PEER_REVIEW: {
     label: 'REVISIÓN POR PARES',
-    cls: 'bg-[var(--accent-soft)] text-[var(--accent-text)] border-[var(--accent-border)]'
+    cls: 'bg-raised text-amber-text border-rule-strong'
   },
   DRAFT: {
     label: 'BORRADOR',
-    cls: 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] border-[var(--border-subtle)]'
+    cls: 'bg-raised text-ink-2 border-rule'
   }
 };
 
@@ -80,10 +80,10 @@ export default function PathMarketView({
                 key={cat}
                 type="button"
                 onClick={() => setSelectedCategory(cat)}
-                className={`px-3 py-1.5 rounded-[6px] text-xs font-medium transition-colors cursor-pointer ${
+                className={`px-3 py-1.5 rounded-[4px] text-xs font-medium transition-colors cursor-pointer ${
                   active
-                    ? 'bg-[var(--accent-primary)] text-[var(--accent-text-on-solid)] font-semibold'
-                    : 'bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    ? 'bg-amber text-amber-on font-semibold'
+                    : 'bg-card border border-rule text-ink-2 hover:text-ink'
                 }`}
               >
                 {cat}
@@ -116,37 +116,37 @@ export default function PathMarketView({
           return (
             <div
               key={item.id}
-              className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden"
+              className="rounded-lg border border-rule bg-card overflow-hidden"
             >
               <div className="p-5 sm:p-6 flex flex-col gap-3">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-[11px] font-semibold text-[var(--text-muted)]">
+                    <span className="font-mono text-xs font-semibold text-muted">
                       {item.id}
                     </span>
                     <span
-                      className={`px-2 py-0.5 rounded-[4px] border font-mono text-[10px] font-semibold ${badge.cls}`}
+                      className={`px-2 py-0.5 rounded-[4px] border font-mono text-xs font-semibold ${badge.cls}`}
                     >
                       {badge.label}
                     </span>
                     {item.is_patrimonio_validated && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-[var(--accent-primary)] text-[var(--accent-text-on-solid)] font-mono text-[10px] font-bold">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-amber text-amber-on font-mono text-xs font-bold">
                         <Award size={11} />
                         <span>PATRIMONIO VALIDADO</span>
                       </span>
                     )}
-                    <span className="text-[11px] font-mono text-[var(--text-secondary)]">
+                    <span className="text-xs font-mono text-ink-2">
                       · {item.category}
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-3 text-xs font-mono tabular-nums text-[var(--text-primary)]">
+                  <div className="flex items-center gap-3 text-xs font-mono tabular-nums text-ink">
                     <span className="inline-flex items-center gap-1">
-                      <Star size={13} className="text-[var(--accent-primary)] fill-current" />
+                      <Star size={13} className="text-amber-text fill-current" />
                       <strong>{Number(item.avg_rating || 0).toFixed(2)}</strong>
-                      <span className="text-[var(--text-muted)]">({item.validations_count || 0})</span>
+                      <span className="text-muted">({item.validations_count || 0})</span>
                     </span>
-                    <span className="inline-flex items-center gap-1 text-[var(--text-secondary)]">
+                    <span className="inline-flex items-center gap-1 text-ink-2">
                       <Clock size={12} />
                       <span>{item.total_duration_minutes || 0} min</span>
                     </span>
@@ -154,24 +154,24 @@ export default function PathMarketView({
                 </div>
 
                 <div>
-                  <h3 className="text-base sm:text-lg font-bold text-[var(--text-primary)] tracking-tight mb-1">
+                  <h3 className="text-base sm:text-lg font-bold text-ink tracking-tight mb-1">
                     {item.title}
                   </h3>
-                  <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+                  <p className="text-xs sm:text-sm text-ink-2 leading-relaxed">
                     {item.summary}
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--border-subtle)]">
-                  <span className="text-xs text-[var(--text-muted)]">
-                    Autor: <strong className="text-[var(--text-primary)]">{item.author_name || item.author_user_id}</strong> · {steps.length} paso(s) auditables
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-rule">
+                  <span className="text-xs text-muted">
+                    Autor: <strong className="text-ink">{item.author_name || item.author_user_id}</strong> · {steps.length} paso(s) auditables
                   </span>
 
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() => setExpandedId(isExpanded ? null : item.id)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[var(--bg-page)] border border-[var(--border-strong)] text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-primary)] cursor-pointer transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-ground border border-rule-strong text-xs font-medium text-ink hover:border-ink cursor-pointer transition-colors"
                     >
                       <span>{isExpanded ? 'Ocultar recorrido' : 'Inspeccionar horas y pasos'}</span>
                       {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
@@ -206,7 +206,7 @@ export default function PathMarketView({
                             await submitSiteProjectCms({ id: item.id }, actor);
                           }
                         }}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-[6px] bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 text-xs font-semibold hover:bg-emerald-500/25 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-[4px] bg-ok/15 border border-ok/35 text-ok text-xs font-semibold hover:bg-ok/25 cursor-pointer"
                       >
                         <ShieldCheck size={12} />
                         <span>Encolar certificación</span>
@@ -218,10 +218,10 @@ export default function PathMarketView({
                 {ratingTargetId === item.id && (
                   <form
                     onSubmit={(e) => handleSubmitValidation(e, item.id)}
-                    className="mt-2 p-4 rounded-[8px] bg-[var(--bg-page)] border border-[var(--border-strong)] flex flex-col gap-3"
+                    className="mt-2 p-4 rounded-[8px] bg-ground border border-rule-strong flex flex-col gap-3"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-[var(--text-primary)]">
+                      <span className="text-xs font-semibold text-ink">
                         Califica la claridad y trazabilidad de esta ruta (1–5)
                       </span>
                       <div className="flex items-center gap-1">
@@ -232,8 +232,8 @@ export default function PathMarketView({
                             onClick={() => setScore(n)}
                             className={`px-2.5 py-1 rounded text-xs font-mono font-bold cursor-pointer ${
                               score >= n
-                                ? 'bg-[var(--accent-primary)] text-[var(--accent-text-on-solid)]'
-                                : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
+                                ? 'bg-amber text-amber-on'
+                                : 'bg-raised text-ink-2'
                             }`}
                           >
                             {n}
@@ -248,14 +248,14 @@ export default function PathMarketView({
                       value={feedback}
                       onChange={(e) => setFeedback(e.target.value)}
                       placeholder="Comenta si los tiempos reales y pasos te resultaron aplicables..."
-                      className="w-full rounded-[6px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] px-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
+                      className="w-full rounded-[4px] bg-card border border-rule px-3 py-2 text-xs text-ink focus:outline-none focus:border-ink"
                     />
 
                     <div className="flex justify-end gap-2">
                       <button
                         type="button"
                         onClick={() => setRatingTargetId(null)}
-                        className="px-3 py-1.5 rounded-[6px] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                        className="px-3 py-1.5 rounded-[4px] text-xs text-ink-2 hover:text-ink cursor-pointer"
                       >
                         Cancelar
                       </button>
@@ -272,9 +272,9 @@ export default function PathMarketView({
               </div>
 
               {isExpanded && (
-                <div className="px-5 sm:px-6 pb-6 pt-4 border-t border-[var(--border-subtle)] bg-[var(--bg-page)]/60">
+                <div className="px-5 sm:px-6 pb-6 pt-4 border-t border-rule bg-ground/60">
                   <div className="flex items-center justify-between mb-3">
-                    <span className="text-[11px] font-mono uppercase tracking-wider font-semibold text-[var(--text-secondary)]">
+                    <span className="text-xs font-mono uppercase tracking-wider font-semibold text-ink-2">
                       Recorrido cronológico real vinculado ({steps.length} pasos · {item.total_duration_minutes || 0} min)
                     </span>
                   </div>

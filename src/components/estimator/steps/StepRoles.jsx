@@ -14,23 +14,23 @@ export default function StepRoles({
     <div className="animate-step-enter flex flex-col gap-6">
       <div className="flex items-start sm:items-center justify-between gap-4">
         <div>
-          <h3 className="text-xl font-bold text-[var(--text-primary)] mb-1">
+          <h3 className="text-xl font-bold text-ink mb-1">
             2. Roles de tu Equipo
           </h3>
-          <p className="text-xs text-[var(--text-secondary)]">
+          <p className="text-xs text-ink-2">
             Tarifa Socio:{' '}
-            <strong className="text-[var(--text-primary)] font-mono">
+            <strong className="text-ink font-mono">
               $1 USD/día (${unitSocioPrice}/mes)
             </strong>{' '}
             por rol operativo activo.
           </p>
         </div>
 
-        <div className="text-right shrink-0 px-3 py-1.5 rounded-[8px] bg-[var(--bg-page)] border border-[var(--border-subtle)]">
-          <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-secondary)] block">
+        <div className="text-right shrink-0 px-3 py-1.5 rounded-[8px] bg-ground border border-rule">
+          <span className="text-xs font-mono uppercase tracking-wider text-ink-2 block">
             Total Roles
           </span>
-          <span className="text-lg font-bold font-mono tabular-nums text-[var(--accent-text)]">
+          <span className="text-lg font-bold font-mono tabular-nums text-amber-text">
             {totalAdminUsers}
           </span>
         </div>
@@ -46,22 +46,22 @@ export default function StepRoles({
           return (
             <div
               key={role.id}
-              className={`p-4 rounded-[8px] border transition-all flex items-center justify-between gap-3 ${
+              className={`p-4 rounded-[8px] border transition flex items-center justify-between gap-3 ${
                 isSelected
-                  ? 'bg-[var(--bg-subtle)] border-[var(--accent-border)]'
-                  : 'bg-[var(--bg-page)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
+                  ? 'bg-raised border-rule-strong'
+                  : 'bg-ground border-rule hover:border-rule-strong'
               }`}
             >
               <div className="min-w-0">
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="text-xs font-bold text-[var(--text-primary)] truncate">
+                  <span className="text-xs font-bold text-ink truncate">
                     {role.name}
                   </span>
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-[4px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)] shrink-0 tabular-nums">
+                  <span className="text-xs font-mono px-1.5 py-0.5 rounded-[4px] bg-card border border-rule text-ink-2 shrink-0 tabular-nums">
                     ${unitSocioPrice}/mes
                   </span>
                 </div>
-                <p className="text-[11px] text-[var(--text-secondary)] line-clamp-1" title={role.desc}>
+                <p className="text-xs text-ink-2 line-clamp-1" title={role.desc}>
                   {role.desc}
                 </p>
               </div>
@@ -72,13 +72,13 @@ export default function StepRoles({
                   onClick={() => onRoleCountChange(role.id, -1)}
                   disabled={count === 0}
                   aria-label={`Quitar usuario de ${role.name}`}
-                  className="w-8 h-8 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-page)] hover:bg-[var(--bg-surface)] disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center text-[var(--text-primary)] transition-colors cursor-pointer"
+                  className="w-8 h-8 rounded-[4px] border border-rule-strong bg-ground hover:bg-card disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center text-ink transition-colors cursor-pointer"
                 >
                   <Minus size={13} strokeWidth={2} />
                 </button>
                 <span
                   className={`w-7 text-center font-mono font-bold text-sm tabular-nums ${
-                    isSelected ? 'text-[var(--accent-text)]' : 'text-[var(--text-secondary)]'
+                    isSelected ? 'text-amber-text' : 'text-ink-2'
                   }`}
                 >
                   {count}
@@ -87,7 +87,7 @@ export default function StepRoles({
                   type="button"
                   onClick={() => onRoleCountChange(role.id, 1)}
                   aria-label={`Agregar usuario a ${role.name}`}
-                  className="w-8 h-8 rounded-[6px] border border-[var(--accent-primary)] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] flex items-center justify-center text-[var(--accent-text-on-solid)] transition-colors cursor-pointer"
+                  className="w-8 h-8 rounded-[4px] border border-ink bg-ink hover:bg-ink-2 flex items-center justify-center text-ground transition-colors cursor-pointer"
                 >
                   <Plus size={13} strokeWidth={2} />
                 </button>
@@ -98,18 +98,18 @@ export default function StepRoles({
       </div>
 
       {totalAdminUsers === 0 && (
-        <div className="p-3 rounded-[8px] bg-amber-500/10 border border-amber-500/35 text-xs text-[var(--text-primary)] flex items-center gap-2">
-          <AlertTriangle size={14} className="text-[var(--accent-text)] shrink-0" />
+        <div className="p-3 rounded-[8px] bg-warn/10 border border-warn/40 text-xs text-ink flex items-center gap-2">
+          <AlertTriangle size={14} className="text-amber-text shrink-0" />
           <span>Activa al menos 1 rol operativo para continuar al siguiente paso.</span>
         </div>
       )}
 
       {/* Navegación */}
-      <div className="pt-4 border-t border-[var(--border-subtle)] flex items-center justify-between">
+      <div className="pt-4 border-t border-rule flex items-center justify-between">
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-[6px] border border-[var(--border-strong)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-[4px] border border-rule-strong text-xs font-medium text-ink-2 hover:text-ink hover:bg-raised transition-colors cursor-pointer"
         >
           <ArrowLeft size={14} strokeWidth={1.5} />
           <span>Atrás</span>

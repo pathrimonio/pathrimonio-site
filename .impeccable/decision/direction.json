@@ -1,0 +1,120 @@
+{
+  "title": "Elige el estilo de Pathrimonio",
+  "question": "El sorteo asignó «Plano de rutas». Quédate con él, toma la alternativa o pide otra mano.",
+  "options": [
+    {
+      "id": "assigned",
+      "kind": "assigned",
+      "label": "Plano de rutas",
+      "kicker": "EL SORTEO",
+      "lineage": "Planos de líneas de transporte y señalética vial (Metropolitano, corredores, carreteras)",
+      "thesis": "Como el plano del Metropolitano: tu negocio dibujado como líneas de colores, una por rol, con paradas en cada paso.",
+      "palette": ["#FFC000", "#F6F5F2", "#15171A", "#1E7F5C", "#2563A8", "#C2385A"],
+      "materials": ["esmalte de señalética", "líneas de recorrido con paradas", "tipografía vial Overpass", "códigos de estación en mono"],
+      "viewport": "Portada: a la izquierda el titular y 'Cotizar mi sistema'; a la derecha el plano de una PYME (Pedido → Caja → Almacén → Despacho → Cobro), cada rol una línea de color que se ilumina al pasar el cursor. En el portal, el menú lateral son las líneas (Trabajo, Especificación, Código…) y la vista activa es la parada marcada.",
+      "risk": "Si las líneas se vuelven decoración en cada tarjeta, el plano se vuelve ruido; se limita a navegación, trazabilidad, pasos y la portada.",
+      "raised": [
+        {"from": "challenger-automata", "raise": "El ámbar se reserva para la parada activa y la acción principal; las demás líneas quedan en tono tranquilo hasta activarse."},
+        {"from": "challenger-coptic", "raise": "Cero brillos, degradados o 3D: la estructura (la línea) es el único ornamento."},
+        {"from": "challenger-saville", "raise": "Un solo sistema de códigos: cada pieza lleva su código de estación (US-201, INT-PS-03) en el mismo formato."},
+        {"from": "challenger-algorave", "raise": "Lo que va a cambiar se ve antes: la próxima parada se dibuja punteada hasta confirmarse (aprobaciones de Pathcom, pasos del cotizador)."},
+        {"from": "challenger-nixie", "raise": "Todas las cifras en dígitos tabulares de ancho fijo, con relevo suave al cambiar."}
+      ]
+    },
+    {
+      "id": "model-pick",
+      "kind": "pick",
+      "label": "Cuaderno de caja",
+      "kicker": "LA ELECCIÓN DE IMPECCABLE",
+      "lineage": "Cuaderno contable cuadriculado y libro de caja de bodega",
+      "thesis": "Como el cuaderno de caja de la bodega: columnas cuadriculadas, cifras a lápiz y un sello ámbar de 'cuadrado'.",
+      "palette": ["#FFC000", "#F3F1EA", "#1C1D1F", "#3E7C5A", "#B4433A"],
+      "materials": ["papel cuadriculado", "regla roja de margen", "sello de goma", "cifras tabulares"],
+      "viewport": "Una hoja de caja abierta: cada rol es una columna con sus movimientos del día y el total cuadra abajo junto a 'Cotizar mi sistema'.",
+      "risk": "Es lo que la mayoría elegiría para este rubro: cercano pero previsible, y el papel puede verse anticuado en el portal técnico."
+    },
+    {
+      "id": "challenger-nixie",
+      "kind": "challenger",
+      "catalogId": "signals-instruments-nixie-laboratory-counter",
+      "label": "Contador de laboratorio",
+      "verdict": "declined",
+      "lineage": "Contadores de tubos nixie",
+      "palette": ["#FF7A1A", "#111111", "#7A7A7A"],
+      "materials": ["dígitos luminosos", "chasis de acero"],
+      "case": "Ayuda a leer cifras, pero el dueño de una PYME no se reconoce en un instrumento de laboratorio.",
+      "kept": "Cifras tabulares de ancho fijo con relevo suave."
+    },
+    {
+      "id": "challenger-saville",
+      "kind": "challenger",
+      "catalogId": "brand-identity-canon-saville-catalog-sleeve",
+      "label": "Catálogo numerado",
+      "verdict": "declined",
+      "lineage": "Identidad de catálogo discográfico",
+      "palette": ["#0B0B0B", "#FFFFFF"],
+      "materials": ["negro mate", "líneas blancas"],
+      "case": "Sustituye palabras por códigos: confunde a un dueño no técnico.",
+      "kept": "Un solo sistema de códigos para cada pieza."
+    },
+    {
+      "id": "challenger-automata",
+      "kind": "challenger",
+      "catalogId": "kinetic-sculpture-automata-crank-paper-menagerie",
+      "label": "Autómata de papel",
+      "verdict": "declined",
+      "lineage": "Esculturas cinéticas de papel",
+      "palette": ["#FFFFFF", "#C8A97E", "#B3202A"],
+      "materials": ["papel cortado", "sombras"],
+      "case": "Encantador, pero oculta la oferta y el precio.",
+      "kept": "Un solo acento reservado para lo que está activo."
+    },
+    {
+      "id": "challenger-coptic",
+      "kind": "challenger",
+      "catalogId": "craft-making-coptic-exposed-binding",
+      "label": "Encuadernación expuesta",
+      "verdict": "declined",
+      "lineage": "Encuadernación copta",
+      "palette": ["#D9CBB0", "#6B4E2E"],
+      "materials": ["hilo de lino", "tapas de madera"],
+      "case": "Artesanal y lento para un portal de trabajo diario.",
+      "kept": "La estructura como único ornamento."
+    },
+    {
+      "id": "challenger-algorave",
+      "kind": "challenger",
+      "catalogId": "medium-native-algorave-source-floor",
+      "label": "Código en vivo",
+      "verdict": "declined",
+      "lineage": "Algorave",
+      "palette": ["#00FF88", "#FF2BD6", "#000000"],
+      "materials": ["terminal proyectada"],
+      "case": "Aleja a la PYME y cae en la estética de terminal.",
+      "kept": "Mostrar el próximo cambio antes de que ocurra."
+    },
+    {
+      "id": "challenger-manga",
+      "kind": "challenger",
+      "catalogId": "pop-culture-shelf-manga-screentone-page",
+      "label": "Página de manga",
+      "verdict": "declined",
+      "lineage": "Manga semanal",
+      "palette": ["#000000", "#FFFFFF"],
+      "materials": ["tramas", "líneas cinéticas"],
+      "case": "Sin relación con el negocio ni con el precio.",
+      "kept": "Densidad por pasos fijos: cada nivel de superficie sube un paso, nunca intermedios."
+    }
+  ],
+  "reroll": {"registers": ["safer", "bolder"]},
+  "canon": true,
+  "canonCard": {
+    "kind": "canon",
+    "label": "Lo de siempre",
+    "thesis": "Un SaaS oscuro con acento ámbar, tarjetas y tipografía sans limpia, hecho con esmero.",
+    "palette": ["#0F1012", "#1A1B1E", "#FFC000", "#F2F2F2"],
+    "materials": ["tarjetas", "rejilla limpia", "capturas del producto"],
+    "viewport": "Titular centrado con dos botones y una fila de tarjetas de beneficios.",
+    "risk": "Se parece a la versión actual y a cientos de SaaS."
+  }
+}

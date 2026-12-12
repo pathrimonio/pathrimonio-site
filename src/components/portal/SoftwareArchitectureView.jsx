@@ -11,6 +11,7 @@ import {
   testAiConnection,
   analyzeArchitectureWithAi
 } from '../../services/archiflyAiService';
+import Icon from '../ui/Icon';
 
 function formatArtifactBytes(bytes = 0) {
   const n = Number(bytes) || 0;
@@ -694,47 +695,47 @@ export default function SoftwareArchitectureView({
           {/* Top Row: Title + Project Selector + Actions */}
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-x-3.5 min-w-0">
-              <div className="w-11 h-11 rounded-xl bg-primary/10 border border-primary/30 flex items-center justify-center text-primary font-space shrink-0 shadow-sm">
-                <span className="material-symbols-outlined text-[24px]">account_tree</span>
+              <div className="w-11 h-11 rounded-[4px]-[4px] bg-raised border border-rule flex items-center justify-center text-ink-2 font-space shrink-0">
+                <Icon name="account_tree" className="text-[24px]" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-x-2 flex-wrap">
-                  <h1 className="font-space text-lg sm:text-xl text-white font-bold tracking-tight truncate">
+                  <h1 className="text-h2 text-ink truncate">
                     Arquitectura de Software
                   </h1>
                   <SectionInfoPopover
                     title="Arquitectura de Software"
                     description={`${architecture.architecturePattern} · ${architecture.synthesizedBy}`}
                   />
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary/10 border border-primary/30 text-primary font-space text-[10px] font-semibold uppercase tracking-wider">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary/10 border border-primary/30 text-primary font-space text-xs font-semibold uppercase tracking-wider">
                     <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
                     Skill archify
                   </span>
                   {projectArchArtifacts.length > 0 && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-mono text-[10px]">
-                      <span className="material-symbols-outlined text-[13px]">html</span>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-ok/10 border border-ok/30 text-ok font-mono text-xs">
+                      <Icon name="html" className="text-caption" />
                       {projectArchArtifacts.length} HTML
                     </span>
                   )}
                   {aiConfig.isAiEnabled ? (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-mono text-[10px]">
-                      <span className="material-symbols-outlined text-[13px]">neurology</span>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-ok/10 border border-ok/30 text-ok font-mono text-xs">
+                      <Icon name="neurology" className="text-caption" />
                       IA Conectada ({aiConfig.provider.toUpperCase()})
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-300 font-mono text-[10px]">
-                      <span className="material-symbols-outlined text-[13px]">offline_bolt</span>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-warn/10 border border-warn/30 text-warn font-mono text-xs">
+                      <Icon name="offline_bolt" className="text-caption" />
                       Motor Local Offline
                     </span>
                   )}
-                  <span className="inline-flex items-center px-2 py-0.5 rounded bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 font-mono text-[10px]">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded bg-info/10 border border-info/30 text-info font-mono text-xs">
                     0% Fuga de Código
                   </span>
                   <span
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-mono text-[10px]"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-ok/10 border border-ok/30 text-ok font-mono text-xs"
                     title="Registros reales de archivos y métodos sincronizados vía MCP"
                   >
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span className="w-1.5 h-1.5 rounded-full bg-ok animate-pulse"></span>
                     MCP Sync: {fileRecords.length} reg.
                   </span>
                 </div>
@@ -754,21 +755,19 @@ export default function SoftwareArchitectureView({
               <button
                 onClick={() => handleSyncArchify()}
                 disabled={isAnalyzing}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary text-[#09090B] font-space text-xs font-bold hover:bg-primary-hover active:scale-[0.98] transition-all shadow-[0_0_15px_rgba(255,192,0,0.25)] disabled:opacity-50 cursor-pointer"
+                className="btn-accent h-9 px-3.5 text-ui"
                 title="Sincronizar y renderizar el diagrama interactivo .html generado por la skill archify"
               >
-                <span className={`material-symbols-outlined text-[17px] ${isAnalyzing ? 'animate-spin' : ''}`}>
-                  {isAnalyzing ? 'sync' : 'auto_awesome'}
-                </span>
+                <Icon name={isAnalyzing ? 'sync' : 'auto_awesome'} className={`text-[17px] ${isAnalyzing ? 'animate-spin' : ''}`} />
                 <span>{isAnalyzing ? `Sincronizando (${analysisProgress}%)...` : 'Sincronizar con archify'}</span>
               </button>
 
               <button
                 onClick={() => htmlUploadInputRef.current?.click()}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant text-white font-space text-xs font-medium transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant text-ink font-space text-xs font-medium transition-colors cursor-pointer"
                 title="Cargar un archivo .html generado por archify (ej. arquitectura_implementacion.html)"
               >
-                <span className="material-symbols-outlined text-[17px] text-primary">upload_file</span>
+                <Icon name="upload_file" className="text-[17px] text-primary" />
                 <span>Cargar .html</span>
               </button>
 
@@ -783,33 +782,29 @@ export default function SoftwareArchitectureView({
                 className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border font-space text-xs font-medium transition-colors cursor-pointer ${
                   aiConfig.isAiEnabled
                     ? 'bg-primary/10 border-primary/40 text-primary hover:bg-primary/20'
-                    : 'bg-surface-container-high hover:bg-surface-container-highest border-outline-variant text-white'
+                    : 'bg-surface-container-high hover:bg-surface-container-highest border-outline-variant text-ink'
                 }`}
                 title="Configurar clave de API de IA (Google Gemini, OpenAI, DeepSeek)"
               >
-                <span className="material-symbols-outlined text-[17px]">
-                  {aiConfig.isAiEnabled ? 'key' : 'key_off'}
-                </span>
+                <Icon name={aiConfig.isAiEnabled ? 'key' : 'key_off'} className="text-[17px]" />
                 <span>{aiConfig.isAiEnabled ? 'API de Modelo: Conectada' : 'Configurar API Key'}</span>
               </button>
 
               <button
                 onClick={handleExportSnapshot}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant text-white font-space text-xs font-medium transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant text-ink font-space text-xs font-medium transition-colors cursor-pointer"
                 title="Descargar ArchitectureSnapshot.json inmutable"
               >
-                <span className="material-symbols-outlined text-[17px]">download</span>
+                <Icon name="download" className="text-[17px]" />
                 <span>Snapshot JSON</span>
               </button>
 
               <button
                 onClick={handleCopyMermaid}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant text-white font-space text-xs font-medium transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant text-ink font-space text-xs font-medium transition-colors cursor-pointer"
                 title="Copiar definición de diagrama Mermaid al portapapeles"
               >
-                <span className="material-symbols-outlined text-[17px] text-primary">
-                  {copiedMermaid ? 'check' : 'content_copy'}
-                </span>
+                <Icon name={copiedMermaid ? 'check' : 'content_copy'} className="text-[17px] text-primary" />
                 <span>{copiedMermaid ? '¡Copiado!' : 'Diagrama Mermaid'}</span>
               </button>
             </div>
@@ -819,7 +814,7 @@ export default function SoftwareArchitectureView({
           {isAnalyzing && (
             <div className="w-full bg-surface-container-high rounded-full h-1 overflow-hidden">
               <div 
-                className="bg-primary h-full transition-all duration-200 ease-out"
+                className="bg-primary h-full transition-[width] duration-200 ease-out"
                 style={{ width: `${analysisProgress}%` }}
               />
             </div>
@@ -827,16 +822,16 @@ export default function SoftwareArchitectureView({
 
           {/* Informational banner when running offline */}
           {!aiConfig.isAiEnabled && (
-            <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl px-3.5 py-2 flex items-center justify-between gap-3 text-xs flex-wrap">
-              <div className="flex items-center gap-2 text-amber-300 font-jakarta">
-                <span className="material-symbols-outlined text-[18px] shrink-0">offline_bolt</span>
+            <div className="bg-warn/10 border border-warn/30 rounded-xl px-3.5 py-2 flex items-center justify-between gap-3 text-xs flex-wrap">
+              <div className="flex items-center gap-2 text-warn font-jakarta">
+                <Icon name="offline_bolt" className="text-[18px] shrink-0" />
                 <span>
                   <strong>Modo Offline Activo:</strong> La arquitectura opera de forma instantánea y determinista sin requerir API Key. Si deseas análisis con IA en tiempo real, puedes conectar tu clave de Gemini API.
                 </span>
               </div>
               <button
                 onClick={() => setShowAiModal(true)}
-                className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 font-space text-[11px] font-semibold transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-lg bg-warn/20 hover:bg-warn/30 text-warn border border-warn/40 font-space text-xs font-semibold transition-colors cursor-pointer"
               >
                 Ingresar Clave de API
               </button>
@@ -846,39 +841,39 @@ export default function SoftwareArchitectureView({
           {/* Metrics Pills Row */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-1">
             <div className="bg-surface-container-low border border-outline-variant p-2.5 rounded-xl flex flex-col gap-0.5">
-              <span className="font-space text-[10px] text-on-surface-variant uppercase tracking-wider">Capas Nucleares</span>
-              <span className="font-space text-base font-bold text-white">{layersWithCustom.length} Capas</span>
-              <span className="font-jakarta text-[10px] text-emerald-400">Clean / Hexagonal</span>
+              <span className="font-space text-xs text-on-surface-variant uppercase tracking-wider">Capas Nucleares</span>
+              <span className="font-space text-base font-bold text-ink">{layersWithCustom.length} Capas</span>
+              <span className="font-jakarta text-xs text-ok">Clean / Hexagonal</span>
             </div>
 
             <div className="bg-surface-container-low border border-outline-variant p-2.5 rounded-xl flex flex-col gap-0.5">
-              <span className="font-space text-[10px] text-on-surface-variant uppercase tracking-wider">Firmas Abstractas</span>
+              <span className="font-space text-xs text-on-surface-variant uppercase tracking-wider">Firmas Abstractas</span>
               <span className="font-space text-base font-bold text-primary">{allAbstractMethods.length} Contratos</span>
-              <span className="font-jakarta text-[10px] text-on-surface-variant">Métodos AST</span>
+              <span className="font-jakarta text-xs text-on-surface-variant">Métodos AST</span>
             </div>
 
             <div className="bg-surface-container-low border border-outline-variant p-2.5 rounded-xl flex flex-col gap-0.5">
-              <span className="font-space text-[10px] text-on-surface-variant uppercase tracking-wider">Ahorro de Tokens</span>
-              <span className="font-space text-base font-bold text-emerald-400">{architecture.tokenSavingsPercent}%</span>
-              <span className="font-jakarta text-[10px] text-on-surface-variant">vs código en bruto</span>
+              <span className="font-space text-xs text-on-surface-variant uppercase tracking-wider">Ahorro de Tokens</span>
+              <span className="font-space text-base font-bold text-ok">{architecture.tokenSavingsPercent}%</span>
+              <span className="font-jakarta text-xs text-on-surface-variant">vs código en bruto</span>
             </div>
 
             <div className="bg-surface-container-low border border-outline-variant p-2.5 rounded-xl flex flex-col gap-0.5">
-              <span className="font-space text-[10px] text-on-surface-variant uppercase tracking-wider">Trazabilidad DoD</span>
-              <span className="font-space text-base font-bold text-cyan-300">100% Traced</span>
-              <span className="font-jakarta text-[10px] text-on-surface-variant">US ──► UI ──► DB</span>
+              <span className="font-space text-xs text-on-surface-variant uppercase tracking-wider">Trazabilidad DoD</span>
+              <span className="font-space text-base font-bold text-info">100% Traced</span>
+              <span className="font-jakarta text-xs text-on-surface-variant">US ──► UI ──► DB</span>
             </div>
 
             <div className="bg-surface-container-low border border-outline-variant p-2.5 rounded-xl flex flex-col gap-0.5">
-              <span className="font-space text-[10px] text-on-surface-variant uppercase tracking-wider">Modo Offline</span>
-              <span className="font-space text-base font-bold text-amber-300">{architecture.metrics.offlineReadiness.split(' ')[0]}</span>
-              <span className="font-jakarta text-[10px] text-on-surface-variant truncate">{architecture.metrics.offlineReadiness}</span>
+              <span className="font-space text-xs text-on-surface-variant uppercase tracking-wider">Modo Offline</span>
+              <span className="font-space text-base font-bold text-warn">{architecture.metrics.offlineReadiness.split(' ')[0]}</span>
+              <span className="font-jakarta text-xs text-on-surface-variant truncate">{architecture.metrics.offlineReadiness}</span>
             </div>
 
             <div className="bg-surface-container-low border border-outline-variant p-2.5 rounded-xl flex flex-col gap-0.5">
-              <span className="font-space text-[10px] text-on-surface-variant uppercase tracking-wider">Regla DIP (SOLID)</span>
-              <span className="font-space text-base font-bold text-purple-400">100% Compliant</span>
-              <span className="font-jakarta text-[10px] text-on-surface-variant">Dominio Aislado</span>
+              <span className="font-space text-xs text-on-surface-variant uppercase tracking-wider">Regla DIP (SOLID)</span>
+              <span className="font-space text-base font-bold text-line-magenta">100% Compliant</span>
+              <span className="font-jakarta text-xs text-on-surface-variant">Dominio Aislado</span>
             </div>
           </div>
 
@@ -889,11 +884,11 @@ export default function SoftwareArchitectureView({
                 onClick={() => setActiveSubTab('archify')}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-space text-xs transition-colors cursor-pointer ${
                   activeSubTab === 'archify'
-                    ? 'bg-primary text-[#09090B] font-bold shadow-sm'
-                    : 'text-on-surface-variant hover:text-white'
+                    ? 'bg-ink text-ground font-semibold'
+                    : 'text-on-surface-variant hover:text-ink'
                 }`}
               >
-                <span className="material-symbols-outlined text-[16px]">deployed_code</span>
+                <Icon name="deployed_code" className="text-[16px]" />
                 <span>Diagrama Interactivo (.html) ({projectArchArtifacts.length})</span>
               </button>
 
@@ -901,11 +896,11 @@ export default function SoftwareArchitectureView({
                 onClick={() => setActiveSubTab('docs')}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-space text-xs transition-colors cursor-pointer ${
                   activeSubTab === 'docs'
-                    ? 'bg-primary text-[#09090B] font-bold shadow-sm'
-                    : 'text-on-surface-variant hover:text-white'
+                    ? 'bg-ink text-ground font-semibold'
+                    : 'text-on-surface-variant hover:text-ink'
                 }`}
               >
-                <span className="material-symbols-outlined text-[16px]">menu_book</span>
+                <Icon name="menu_book" className="text-[16px]" />
                 <span>Documentos</span>
               </button>
 
@@ -913,11 +908,11 @@ export default function SoftwareArchitectureView({
                 onClick={() => setActiveSubTab('layers')}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-space text-xs transition-colors cursor-pointer ${
                   activeSubTab === 'layers'
-                    ? 'bg-primary text-[#09090B] font-bold shadow-sm'
-                    : 'text-on-surface-variant hover:text-white'
+                    ? 'bg-ink text-ground font-semibold'
+                    : 'text-on-surface-variant hover:text-ink'
                 }`}
               >
-                <span className="material-symbols-outlined text-[16px]">layers</span>
+                <Icon name="layers" className="text-[16px]" />
                 <span>Capas & Estructura ({layersWithCustom.length})</span>
               </button>
 
@@ -925,11 +920,11 @@ export default function SoftwareArchitectureView({
                 onClick={() => setActiveSubTab('diagram')}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-space text-xs transition-colors cursor-pointer ${
                   activeSubTab === 'diagram'
-                    ? 'bg-primary text-[#09090B] font-bold shadow-sm'
-                    : 'text-on-surface-variant hover:text-white'
+                    ? 'bg-ink text-ground font-semibold'
+                    : 'text-on-surface-variant hover:text-ink'
                 }`}
               >
-                <span className="material-symbols-outlined text-[16px]">schema</span>
+                <Icon name="schema" className="text-[16px]" />
                 <span>Diagrama Topológico C4</span>
               </button>
 
@@ -937,11 +932,11 @@ export default function SoftwareArchitectureView({
                 onClick={() => setActiveSubTab('contracts')}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-space text-xs transition-colors cursor-pointer ${
                   activeSubTab === 'contracts'
-                    ? 'bg-primary text-[#09090B] font-bold shadow-sm'
-                    : 'text-on-surface-variant hover:text-white'
+                    ? 'bg-ink text-ground font-semibold'
+                    : 'text-on-surface-variant hover:text-ink'
                 }`}
               >
-                <span className="material-symbols-outlined text-[16px]">code</span>
+                <Icon name="code" className="text-[16px]" />
                 <span>Métodos Abstractos ({allAbstractMethods.length})</span>
               </button>
 
@@ -949,11 +944,11 @@ export default function SoftwareArchitectureView({
                 onClick={() => setActiveSubTab('traceability')}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-space text-xs transition-colors cursor-pointer ${
                   activeSubTab === 'traceability'
-                    ? 'bg-primary text-[#09090B] font-bold shadow-sm'
-                    : 'text-on-surface-variant hover:text-white'
+                    ? 'bg-ink text-ground font-semibold'
+                    : 'text-on-surface-variant hover:text-ink'
                 }`}
               >
-                <span className="material-symbols-outlined text-[16px]">checklist_rtl</span>
+                <Icon name="checklist_rtl" className="text-[16px]" />
                 <span>Matriz de Trazabilidad DoD</span>
               </button>
 
@@ -961,26 +956,26 @@ export default function SoftwareArchitectureView({
                 onClick={() => setActiveSubTab('health')}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-space text-xs transition-colors cursor-pointer ${
                   activeSubTab === 'health'
-                    ? 'bg-primary text-[#09090B] font-bold shadow-sm'
-                    : 'text-on-surface-variant hover:text-white'
+                    ? 'bg-ink text-ground font-semibold'
+                    : 'text-on-surface-variant hover:text-ink'
                 }`}
               >
-                <span className="material-symbols-outlined text-[16px]">health_and_safety</span>
+                <Icon name="health_and_safety" className="text-[16px]" />
                 <span>Diagnóstico & Salud</span>
               </button>
             </div>
 
             {/* Project Switcher right pill */}
             <div className="flex items-center gap-2 bg-surface-container-highest px-3 py-1.5 rounded-xl border border-outline-variant">
-              <span className="material-symbols-outlined text-primary text-[16px]">folder_managed</span>
-              <span className="text-on-surface-variant text-[11px] font-jakarta">Proyecto:</span>
+              <Icon name="folder_managed" className="text-primary text-[16px]" />
+              <span className="text-on-surface-variant text-xs font-jakarta">Proyecto:</span>
               <select
                 value={effectiveProjectId}
                 onChange={(e) => onSelectProject?.(e.target.value)}
-                className="bg-transparent text-white font-space text-xs font-semibold focus:outline-none cursor-pointer"
+                className="bg-transparent text-ink font-space text-xs font-semibold focus:outline-none cursor-pointer"
               >
                 {projects.map((p) => (
-                  <option key={p.id} value={p.id} className="bg-surface-container-highest text-white">
+                  <option key={p.id} value={p.id} className="bg-surface-container-highest text-ink">
                     {p.name}
                   </option>
                 ))}
@@ -1017,16 +1012,14 @@ export default function SoftwareArchitectureView({
                           <button
                             key={art.slug}
                             onClick={() => setSelectedArtifactSlug(art.slug)}
-                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border font-space text-xs transition-all cursor-pointer ${
+                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border font-space text-xs transition cursor-pointer ${
                               isSelected
-                                ? 'bg-primary text-[#09090B] border-primary font-bold shadow-sm'
-                                : 'bg-surface-container border-outline-variant text-white hover:border-primary/40'
+                                ? 'bg-ink text-ground font-semibold'
+                                : 'bg-surface-container border-outline-variant text-ink hover:border-primary/40'
                             }`}
                             title={art.sourcePath || art.title}
                           >
-                            <span className="material-symbols-outlined text-[15px]">
-                              {isSelected ? 'visibility' : 'account_tree'}
-                            </span>
+                            <Icon name={isSelected ? 'visibility' : 'account_tree'} className="text-[15px]" />
                             <span className="truncate max-w-[260px]">{art.title}</span>
                           </button>
                         );
@@ -1034,7 +1027,7 @@ export default function SoftwareArchitectureView({
                     </div>
                   ) : (
                     <span className="font-space text-xs text-on-surface-variant flex items-center gap-1.5">
-                      <span className="material-symbols-outlined text-[16px] text-amber-400">info</span>
+                      <Icon name="info" className="text-[16px] text-warn" />
                       <span>
                         {archArtifactsLoading
                           ? 'Buscando artefactos Archify en Supabase...'
@@ -1045,15 +1038,15 @@ export default function SoftwareArchitectureView({
 
                   {selectedArtifact && (
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-mono text-[10px]">
+                      <span className="px-2 py-0.5 rounded bg-ok/10 border border-ok/30 text-ok font-mono text-xs">
                         {selectedArtifact.generatorVersion || 'archify 3.3.0'}
                       </span>
                       {Number(selectedArtifact.sizeBytes) > 0 && (
-                        <span className="px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant text-on-surface-variant font-mono text-[10px]">
+                        <span className="px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant text-on-surface-variant font-mono text-xs">
                           {formatArtifactBytes(selectedArtifact.sizeBytes)}
                         </span>
                       )}
-                      <span className="px-2 py-0.5 rounded bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 font-mono text-[10px]">
+                      <span className="px-2 py-0.5 rounded bg-info/10 border border-info/30 text-info font-mono text-xs">
                         {selectedArtifact.sourceOrigin === 'localhost'
                           ? 'Localhost Sync'
                           : selectedArtifact.sourceOrigin === 'supabase'
@@ -1067,51 +1060,45 @@ export default function SoftwareArchitectureView({
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <button
                     onClick={() => setShowSyncPathBar((v) => !v)}
-                    className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl border font-space text-[11px] font-medium transition-colors cursor-pointer ${
+                    className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl border font-space text-xs font-medium transition-colors cursor-pointer ${
                       showSyncPathBar
                         ? 'bg-primary/15 border-primary/40 text-primary'
-                        : 'bg-surface-container-high hover:bg-surface-container-highest border-outline-variant text-white'
+                        : 'bg-surface-container-high hover:bg-surface-container-highest border-outline-variant text-ink'
                     }`}
                     title="Indicar ruta local de repositorio o archivo .html para sincronizar en localhost"
                   >
-                    <span className="material-symbols-outlined text-[15px]">folder_open</span>
+                    <Icon name="folder_open" className="text-[15px]" />
                     <span>Ruta Local</span>
                   </button>
 
                   <button
                     onClick={() => setArchifyTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant text-white font-space text-[11px] font-medium transition-colors cursor-pointer"
+                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant text-ink font-space text-xs font-medium transition-colors cursor-pointer"
                     title="Cambiar tema del diagrama HTML interactivo"
                   >
-                    <span className="material-symbols-outlined text-[15px] text-primary">
-                      {archifyTheme === 'dark' ? 'dark_mode' : 'light_mode'}
-                    </span>
+                    <Icon name={archifyTheme === 'dark' ? 'dark_mode' : 'light_mode'} className="text-[15px] text-primary" />
                     <span>{archifyTheme === 'dark' ? 'Oscuro' : 'Claro'}</span>
                   </button>
 
                   <button
                     onClick={() => setArchifyEmbedMode((v) => !v)}
-                    className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl border font-space text-[11px] font-medium transition-colors cursor-pointer ${
+                    className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl border font-space text-xs font-medium transition-colors cursor-pointer ${
                       archifyEmbedMode
                         ? 'bg-primary/15 border-primary/40 text-primary'
-                        : 'bg-surface-container-high hover:bg-surface-container-highest border-outline-variant text-white'
+                        : 'bg-surface-container-high hover:bg-surface-container-highest border-outline-variant text-ink'
                     }`}
                     title="Alternar entre barra de herramientas nativa completa de Archify o vista limpia de lienzo"
                   >
-                    <span className="material-symbols-outlined text-[15px]">
-                      {archifyEmbedMode ? 'crop_free' : 'tune'}
-                    </span>
+                    <Icon name={archifyEmbedMode ? 'crop_free' : 'tune'} className="text-[15px]" />
                     <span>{archifyEmbedMode ? 'Solo Lienzo' : 'Controles Archify'}</span>
                   </button>
 
                   <button
                     onClick={() => setArchifyHeightMode((m) => (m === 'tall' ? 'expanded' : 'tall'))}
-                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant text-white font-space text-[11px] font-medium transition-colors cursor-pointer"
+                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant text-ink font-space text-xs font-medium transition-colors cursor-pointer"
                     title="Expandir altura del visor en pantalla"
                   >
-                    <span className="material-symbols-outlined text-[15px]">
-                      {archifyHeightMode === 'expanded' ? 'close_fullscreen' : 'open_in_full'}
-                    </span>
+                    <Icon name={archifyHeightMode === 'expanded' ? 'close_fullscreen' : 'open_in_full'} className="text-[15px]" />
                     <span>{archifyHeightMode === 'expanded' ? 'Compactar' : 'Ampliar'}</span>
                   </button>
 
@@ -1119,19 +1106,19 @@ export default function SoftwareArchitectureView({
                     <>
                       <button
                         onClick={handleDownloadArtifactHtml}
-                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant text-white font-space text-[11px] font-medium transition-colors cursor-pointer"
+                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant text-ink font-space text-xs font-medium transition-colors cursor-pointer"
                         title="Descargar archivo .html autónomo generado por archify"
                       >
-                        <span className="material-symbols-outlined text-[15px] text-primary">download</span>
+                        <Icon name="download" className="text-[15px] text-primary" />
                         <span>.html</span>
                       </button>
 
                       <button
                         onClick={handleOpenArtifactInNewTab}
-                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant text-white font-space text-[11px] font-medium transition-colors cursor-pointer"
+                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant text-ink font-space text-xs font-medium transition-colors cursor-pointer"
                         title="Abrir diagrama HTML en una pestaña independiente a pantalla completa"
                       >
-                        <span className="material-symbols-outlined text-[15px] text-primary">open_in_new</span>
+                        <Icon name="open_in_new" className="text-[15px] text-primary" />
                         <span>Nueva Pestaña</span>
                       </button>
                     </>
@@ -1146,21 +1133,21 @@ export default function SoftwareArchitectureView({
                     value={localRepoPath}
                     onChange={(e) => setLocalRepoPath(e.target.value)}
                     placeholder="Ruta local del proyecto o .html (ej. F:\SMATAD o F:\SMATAD\arquitectura_implementacion.html)"
-                    className="flex-1 min-w-[240px] bg-surface-container border border-outline-variant rounded-xl px-3 py-1.5 text-white font-mono text-xs focus:outline-none focus:border-primary"
+                    className="flex-1 min-w-[240px] bg-surface-container border border-outline-variant rounded-xl px-3 py-1.5 text-ink font-mono text-xs focus:outline-none focus:border-primary"
                   />
                   <button
                     onClick={() => handleSyncArchify(localRepoPath)}
                     disabled={isAnalyzing}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary text-[#09090B] font-space text-xs font-bold hover:bg-primary-hover transition-colors disabled:opacity-50 cursor-pointer"
+                    className="btn-secondary-ghost h-9 px-3.5 text-ui"
                   >
-                    <span className="material-symbols-outlined text-[15px]">sync</span>
+                    <Icon name="sync" className="text-[18px]" />
                     <span>{isLocalhost ? 'Leer / Renderizar en Localhost' : 'Sincronizar Vista'}</span>
                   </button>
                   <button
                     onClick={() => htmlUploadInputRef.current?.click()}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container-high border border-outline-variant text-white font-space text-xs font-medium hover:border-primary/40 transition-colors cursor-pointer"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container-high border border-outline-variant text-ink font-space text-xs font-medium hover:border-primary/40 transition-colors cursor-pointer"
                   >
-                    <span className="material-symbols-outlined text-[15px] text-primary">upload_file</span>
+                    <Icon name="upload_file" className="text-[15px] text-primary" />
                     <span>Seleccionar archivo .html</span>
                   </button>
                 </div>
@@ -1170,8 +1157,8 @@ export default function SoftwareArchitectureView({
             {/* Interactive Archify .HTML Frame */}
             {selectedArtifact ? (
               <div
-                className={`w-full rounded-2xl overflow-hidden border border-outline-variant shadow-xl transition-all ${
-                  archifyTheme === 'dark' ? 'bg-[#09090B]' : 'bg-white'
+                className={`w-full rounded-2xl overflow-hidden border border-outline-variant  transition ${
+                  archifyTheme === 'dark' ? 'bg-ground' : 'bg-card'
                 } ${archifyHeightMode === 'expanded' ? 'h-[88vh] min-h-[720px]' : 'h-[76vh] min-h-[600px]'}`}
               >
                 {selectedArtifact.htmlContent ? (
@@ -1197,31 +1184,31 @@ export default function SoftwareArchitectureView({
             ) : (
               <div className="bg-surface-container-low border border-outline-variant rounded-2xl p-8 sm:p-10 flex flex-col items-center justify-center text-center gap-4">
                 <div className="w-14 h-14 rounded-2xl bg-primary/10 border border-primary/30 flex items-center justify-center text-primary">
-                  <span className="material-symbols-outlined text-[30px]">account_tree</span>
+                  <Icon name="account_tree" className="text-[30px]" />
                 </div>
                 <div className="max-w-xl flex flex-col gap-1.5">
-                  <h3 className="font-space text-base font-bold text-white">
+                  <h3 className="font-space text-base font-bold text-ink">
                     Aún no hay un diagrama .html de Archify para {resolvedProject?.name || effectiveProjectId}
                   </h3>
                   <p className="font-jakarta text-xs text-on-surface-variant leading-relaxed">
-                    Haz clic en <strong className="text-white">Sincronizar con archify</strong> para detectar automáticamente tus diagramas en localhost / Supabase, usa la tool MCP{' '}
-                    <code className="px-1.5 py-0.5 rounded bg-surface-container-high text-primary font-mono text-[11px]">publish_archify_html</code>, o carga cualquier archivo generado por{' '}
-                    <code className="px-1.5 py-0.5 rounded bg-surface-container-high text-primary font-mono text-[11px]">archify</code> directamente desde tu disco.
+                    Haz clic en <strong className="text-ink">Sincronizar con archify</strong> para detectar automáticamente tus diagramas en localhost / Supabase, usa la tool MCP{' '}
+                    <code className="px-1.5 py-0.5 rounded bg-surface-container-high text-primary font-mono text-xs">publish_archify_html</code>, o carga cualquier archivo generado por{' '}
+                    <code className="px-1.5 py-0.5 rounded bg-surface-container-high text-primary font-mono text-xs">archify</code> directamente desde tu disco.
                   </p>
                 </div>
                 <div className="flex items-center gap-2.5 flex-wrap justify-center">
                   <button
                     onClick={() => handleSyncArchify()}
-                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-[#09090B] font-space text-xs font-bold hover:bg-primary-hover transition-all cursor-pointer"
+                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-amber-on font-space text-xs font-bold hover:bg-primary-hover transition cursor-pointer"
                   >
-                    <span className="material-symbols-outlined text-[17px]">auto_awesome</span>
+                    <Icon name="auto_awesome" className="text-[17px]" />
                     <span>Sincronizar con archify</span>
                   </button>
                   <button
                     onClick={() => htmlUploadInputRef.current?.click()}
-                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-surface-container-high border border-outline-variant text-white font-space text-xs font-semibold hover:border-primary/40 transition-colors cursor-pointer"
+                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-surface-container-high border border-outline-variant text-ink font-space text-xs font-semibold hover:border-primary/40 transition-colors cursor-pointer"
                   >
-                    <span className="material-symbols-outlined text-[17px] text-primary">upload_file</span>
+                    <Icon name="upload_file" className="text-[17px] text-primary" />
                     <span>Cargar .html desde PC</span>
                   </button>
                 </div>
@@ -1235,7 +1222,7 @@ export default function SoftwareArchitectureView({
           <div className="flex flex-col gap-6">
             <div className="flex items-center justify-between flex-wrap gap-3">
               <div>
-                <h2 className="font-space text-lg text-white font-bold flex items-center gap-2">
+                <h2 className="font-space text-lg text-ink font-bold flex items-center gap-2">
                   <span>Capas Arquitectónicas Desacopladas</span>
                   <span className="px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant text-on-surface-variant font-mono text-xs">
                     {architecture.architecturePattern}
@@ -1251,7 +1238,7 @@ export default function SoftwareArchitectureView({
                 <button
                   onClick={() => setSelectedLayerId('all')}
                   className={`px-2.5 py-1 rounded-lg font-space text-xs transition-colors cursor-pointer ${
-                    selectedLayerId === 'all' ? 'bg-primary text-[#09090B] font-bold' : 'bg-surface-container-high text-on-surface-variant hover:text-white'
+                    selectedLayerId === 'all' ? 'bg-ink text-ground font-semibold' : 'bg-surface-container-high text-on-surface-variant hover:text-ink'
                   }`}
                 >
                   Todas ({layersWithCustom.length})
@@ -1261,7 +1248,7 @@ export default function SoftwareArchitectureView({
                     key={l.id}
                     onClick={() => setSelectedLayerId(l.id)}
                     className={`px-2.5 py-1 rounded-lg font-space text-xs transition-colors cursor-pointer ${
-                      selectedLayerId === l.id ? 'bg-primary text-[#09090B] font-bold' : 'bg-surface-container-high text-on-surface-variant hover:text-white'
+                      selectedLayerId === l.id ? 'bg-ink text-ground font-semibold' : 'bg-surface-container-high text-on-surface-variant hover:text-ink'
                     }`}
                   >
                     {l.badge}
@@ -1282,19 +1269,19 @@ export default function SoftwareArchitectureView({
                     {/* Layer Header */}
                     <div className="flex items-center justify-between border-b border-outline-variant/60 pb-3">
                       <div className="flex items-center gap-2.5">
-                        <span className="w-6 h-6 rounded-md bg-surface-container-high text-white font-space font-bold text-xs flex items-center justify-center">
+                        <span className="w-6 h-6 rounded-md bg-surface-container-high text-ink font-space font-bold text-xs flex items-center justify-center">
                           0{idx + 1}
                         </span>
                         <div>
-                          <h3 className="font-space text-sm font-bold text-white tracking-tight">
+                          <h3 className="font-space text-sm font-bold text-ink tracking-tight">
                             {layer.name}
                           </h3>
-                          <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-mono border mt-0.5 ${layer.colorClass}`}>
+                          <span className={`inline-block px-2 py-0.5 rounded text-xs font-mono border mt-0.5 ${layer.colorClass}`}>
                             {layer.badge}
                           </span>
                         </div>
                       </div>
-                      <span className="text-[11px] font-mono text-on-surface-variant">
+                      <span className="text-xs font-mono text-on-surface-variant">
                         {layer.components.length} Componentes
                       </span>
                     </div>
@@ -1305,7 +1292,7 @@ export default function SoftwareArchitectureView({
 
                     {/* Components in this Layer */}
                     <div className="flex flex-col gap-2.5">
-                      <span className="font-space text-[10px] text-on-surface-variant uppercase tracking-wider font-semibold">
+                      <span className="font-space text-xs text-on-surface-variant uppercase tracking-wider font-semibold">
                         Componentes & Módulos Clave:
                       </span>
                       {layer.components.map((comp) => (
@@ -1315,12 +1302,10 @@ export default function SoftwareArchitectureView({
                         >
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
-                              <span className="material-symbols-outlined text-primary text-[16px]">
-                                {comp.type === 'screen' ? 'devices' : comp.type === 'service' ? 'hub' : comp.type === 'entity' ? 'data_object' : 'database'}
-                              </span>
-                              <span className="font-space text-xs font-bold text-white">{comp.name}</span>
+                              <Icon name={comp.type === 'screen' ? 'devices' : comp.type === 'service' ? 'hub' : comp.type === 'entity' ? 'data_object' : 'database'} className="text-primary text-[16px]" />
+                              <span className="font-space text-xs font-bold text-ink">{comp.name}</span>
                             </div>
-                            <span className="font-mono text-[10px] text-on-surface-variant truncate max-w-[200px]" title={comp.path}>
+                            <span className="font-mono text-xs text-on-surface-variant truncate max-w-[200px]" title={comp.path}>
                               {comp.path}
                             </span>
                           </div>
@@ -1330,18 +1315,18 @@ export default function SoftwareArchitectureView({
                             {comp.abstractMethods.map((m, mIdx) => (
                               <div key={mIdx} className="flex flex-col text-xs">
                                 <div className="flex items-center gap-2">
-                                  <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded ${m.visibility === 'public' ? 'text-emerald-400 bg-emerald-500/10' : 'text-amber-400 bg-amber-500/10'}`}>
+                                  <span className={`text-xs font-mono px-1.5 py-0.2 rounded ${m.visibility === 'public' ? 'text-ok bg-ok/10' : 'text-warn bg-warn/10'}`}>
                                     {m.visibility}
                                   </span>
                                   {m.isAsync && (
-                                    <span className="text-[10px] font-mono text-cyan-300">async</span>
+                                    <span className="text-xs font-mono text-info">async</span>
                                   )}
-                                  <code className="font-mono text-[11px] text-white font-medium truncate" title={m.signature}>
+                                  <code className="font-mono text-xs text-ink font-medium truncate" title={m.signature}>
                                     {m.signature}
                                   </code>
                                 </div>
                                 {m.doc && (
-                                  <p className="text-[11px] font-jakarta text-on-surface-variant/80 mt-0.5">
+                                  <p className="text-xs font-jakarta text-on-surface-variant/80 mt-0.5">
                                     {m.doc}
                                   </p>
                                 )}
@@ -1363,18 +1348,16 @@ export default function SoftwareArchitectureView({
           <div className="flex flex-col gap-5">
             <div className="flex items-center justify-between flex-wrap gap-3">
               <div>
-                <h2 className="font-space text-lg text-white font-bold">Topología C4 & Flujo de Componentes</h2>
+                <h2 className="font-space text-lg text-ink font-bold">Topología C4 & Flujo de Componentes</h2>
                 <p className="font-jakarta text-xs text-on-surface-variant">
                   Mapa visual sintetizado por archify para {resolvedProject?.name || activeProject?.name}. Muestra la dirección del flujo de control y las barreras de capa.
                 </p>
               </div>
               <button
                 onClick={handleCopyMermaid}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant text-white font-space text-xs font-medium transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant text-ink font-space text-xs font-medium transition-colors cursor-pointer"
               >
-                <span className="material-symbols-outlined text-[16px] text-primary">
-                  {copiedMermaid ? 'check' : 'content_copy'}
-                </span>
+                <Icon name={copiedMermaid ? 'check' : 'content_copy'} className="text-[16px] text-primary" />
                 <span>{copiedMermaid ? 'Copiado' : 'Copiar Mermaid Source'}</span>
               </button>
             </div>
@@ -1384,18 +1367,18 @@ export default function SoftwareArchitectureView({
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 
                 {/* Presentation Box */}
-                <div className="bg-surface-container border border-amber-500/30 rounded-xl p-4 flex flex-col gap-2 relative overflow-hidden">
-                  <div className="absolute top-0 left-0 right-0 h-1 bg-amber-400"></div>
+                <div className="bg-surface-container border border-warn/30 rounded-xl p-4 flex flex-col gap-2 relative overflow-hidden">
+                  <div className="absolute top-0 left-0 right-0 h-1 bg-amber"></div>
                   <div className="flex items-center justify-between">
-                    <span className="font-space text-xs font-bold text-amber-400">Capa 1: UI / Cliente</span>
-                    <span className="material-symbols-outlined text-amber-400 text-[18px]">smartphone</span>
+                    <span className="font-space text-xs font-bold text-warn">Capa 1: UI / Cliente</span>
+                    <Icon name="smartphone" className="text-warn text-[18px]" />
                   </div>
-                  <p className="text-[11px] font-jakarta text-on-surface-variant">
+                  <p className="text-xs font-jakarta text-on-surface-variant">
                     Captura interacciones táctiles y despacha comandos hacia los casos de uso.
                   </p>
                   <div className="mt-2 flex flex-col gap-1">
                     {layersWithCustom[0]?.components.map(c => (
-                      <span key={c.name} className="px-2 py-1 rounded bg-surface-container-high text-white font-mono text-[10px] truncate">
+                      <span key={c.name} className="px-2 py-1 rounded bg-surface-container-high text-ink font-mono text-xs truncate">
                         {c.name}
                       </span>
                     ))}
@@ -1403,18 +1386,18 @@ export default function SoftwareArchitectureView({
                 </div>
 
                 {/* Application Box */}
-                <div className="bg-surface-container border border-sky-500/30 rounded-xl p-4 flex flex-col gap-2 relative overflow-hidden">
-                  <div className="absolute top-0 left-0 right-0 h-1 bg-sky-400"></div>
+                <div className="bg-surface-container border border-info/30 rounded-xl p-4 flex flex-col gap-2 relative overflow-hidden">
+                  <div className="absolute top-0 left-0 right-0 h-1 bg-info"></div>
                   <div className="flex items-center justify-between">
-                    <span className="font-space text-xs font-bold text-sky-400">Capa 2: Aplicación</span>
-                    <span className="material-symbols-outlined text-sky-400 text-[18px]">hub</span>
+                    <span className="font-space text-xs font-bold text-info">Capa 2: Aplicación</span>
+                    <Icon name="hub" className="text-info text-[18px]" />
                   </div>
-                  <p className="text-[11px] font-jakarta text-on-surface-variant">
+                  <p className="text-xs font-jakarta text-on-surface-variant">
                     Orquestadores de procesos, validadores y casos de uso del software.
                   </p>
                   <div className="mt-2 flex flex-col gap-1">
                     {layersWithCustom[1]?.components.map(c => (
-                      <span key={c.name} className="px-2 py-1 rounded bg-surface-container-high text-white font-mono text-[10px] truncate">
+                      <span key={c.name} className="px-2 py-1 rounded bg-surface-container-high text-ink font-mono text-xs truncate">
                         {c.name}
                       </span>
                     ))}
@@ -1422,18 +1405,18 @@ export default function SoftwareArchitectureView({
                 </div>
 
                 {/* Domain Box */}
-                <div className="bg-surface-container border border-emerald-500/30 rounded-xl p-4 flex flex-col gap-2 relative overflow-hidden">
-                  <div className="absolute top-0 left-0 right-0 h-1 bg-emerald-400"></div>
+                <div className="bg-surface-container border border-ok/30 rounded-xl p-4 flex flex-col gap-2 relative overflow-hidden">
+                  <div className="absolute top-0 left-0 right-0 h-1 bg-ok"></div>
                   <div className="flex items-center justify-between">
-                    <span className="font-space text-xs font-bold text-emerald-400">Capa 3: Dominio</span>
-                    <span className="material-symbols-outlined text-emerald-400 text-[18px]">verified</span>
+                    <span className="font-space text-xs font-bold text-ok">Capa 3: Dominio</span>
+                    <Icon name="verified" className="text-ok text-[18px]" />
                   </div>
-                  <p className="text-[11px] font-jakarta text-on-surface-variant">
+                  <p className="text-xs font-jakarta text-on-surface-variant">
                     Reglas invariantes, entidades nucleares y políticas de negocio puras.
                   </p>
                   <div className="mt-2 flex flex-col gap-1">
                     {layersWithCustom[2]?.components.map(c => (
-                      <span key={c.name} className="px-2 py-1 rounded bg-surface-container-high text-white font-mono text-[10px] truncate">
+                      <span key={c.name} className="px-2 py-1 rounded bg-surface-container-high text-ink font-mono text-xs truncate">
                         {c.name}
                       </span>
                     ))}
@@ -1441,18 +1424,18 @@ export default function SoftwareArchitectureView({
                 </div>
 
                 {/* Infrastructure Box */}
-                <div className="bg-surface-container border border-purple-500/30 rounded-xl p-4 flex flex-col gap-2 relative overflow-hidden">
-                  <div className="absolute top-0 left-0 right-0 h-1 bg-purple-400"></div>
+                <div className="bg-surface-container border border-line-magenta/30 rounded-xl p-4 flex flex-col gap-2 relative overflow-hidden">
+                  <div className="absolute top-0 left-0 right-0 h-1 bg-line-magenta"></div>
                   <div className="flex items-center justify-between">
-                    <span className="font-space text-xs font-bold text-purple-400">Capa 4: Adaptadores</span>
-                    <span className="material-symbols-outlined text-purple-400 text-[18px]">database</span>
+                    <span className="font-space text-xs font-bold text-line-magenta">Capa 4: Adaptadores</span>
+                    <Icon name="database" className="text-line-magenta text-[18px]" />
                   </div>
-                  <p className="text-[11px] font-jakarta text-on-surface-variant">
+                  <p className="text-xs font-jakarta text-on-surface-variant">
                     Persistencia SQLite/Supabase, telemetría y adaptadores externos.
                   </p>
                   <div className="mt-2 flex flex-col gap-1">
                     {layersWithCustom[3]?.components.map(c => (
-                      <span key={c.name} className="px-2 py-1 rounded bg-surface-container-high text-white font-mono text-[10px] truncate">
+                      <span key={c.name} className="px-2 py-1 rounded bg-surface-container-high text-ink font-mono text-xs truncate">
                         {c.name}
                       </span>
                     ))}
@@ -1463,8 +1446,8 @@ export default function SoftwareArchitectureView({
 
               {/* Raw Mermaid Code View */}
               <div className="flex flex-col gap-2 mt-2">
-                <span className="font-space text-xs font-bold text-white flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-primary text-[16px]">terminal</span>
+                <span className="font-space text-xs font-bold text-ink flex items-center gap-1.5">
+                  <Icon name="terminal" className="text-primary text-[16px]" />
                   Definición Formal Mermaid (C4 Component Flow)
                 </span>
                 <pre className="p-4 rounded-xl bg-surface-container-lowest border border-outline-variant font-mono text-xs text-primary/90 overflow-x-auto leading-relaxed">
@@ -1480,7 +1463,7 @@ export default function SoftwareArchitectureView({
           <div className="flex flex-col gap-5">
             <div className="flex items-center justify-between flex-wrap gap-3">
               <div>
-                <h2 className="font-space text-lg text-white font-bold flex items-center gap-2">
+                <h2 className="font-space text-lg text-ink font-bold flex items-center gap-2">
                   <span>Inventario de Firmas & Contratos Abstractos</span>
                   <span className="px-2 py-0.5 rounded bg-primary/10 border border-primary/30 text-primary font-mono text-xs">
                     {filteredContracts.length} de {allAbstractMethods.length}
@@ -1494,9 +1477,9 @@ export default function SoftwareArchitectureView({
               <div className="flex items-center gap-2 flex-wrap">
                 <button
                   onClick={() => setShowAddContractModal(true)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary text-[#09090B] font-space text-xs font-bold hover:bg-primary-hover transition-all cursor-pointer"
+                  className="btn-secondary-ghost h-9 px-3.5 text-ui"
                 >
-                  <span className="material-symbols-outlined text-[16px]">add</span>
+                  <Icon name="add" className="text-[18px]" />
                   <span>Registrar Contrato</span>
                 </button>
               </div>
@@ -1505,32 +1488,32 @@ export default function SoftwareArchitectureView({
             {/* Filters Row (Adaptive Width) */}
             <div className="flex items-center justify-between gap-2.5 sm:gap-3 flex-wrap bg-surface-container-low p-3.5 sm:p-4 rounded-2xl border border-outline-variant shadow-sm">
               <div className="relative flex items-center gap-2 flex-1 min-w-[240px] sm:min-w-[280px] w-full sm:w-auto bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-1.5 focus-within:border-primary transition-colors">
-                <span className="material-symbols-outlined text-primary text-[18px] shrink-0">search</span>
+                <Icon name="search" className="text-primary text-[18px] shrink-0" />
                 <input
                   type="text"
                   value={contractSearchQuery}
                   onChange={(e) => setContractSearchQuery(e.target.value)}
                   placeholder="Buscar por método, símbolo, archivo o firma..."
-                  className="bg-transparent text-white font-jakarta text-xs focus:outline-none w-full"
+                  className="bg-transparent text-ink font-jakarta text-xs focus:outline-none w-full"
                 />
                 {contractSearchQuery && (
-                  <button onClick={() => setContractSearchQuery('')} className="text-on-surface-variant hover:text-white text-xs cursor-pointer">
+                  <button onClick={() => setContractSearchQuery('')} className="text-on-surface-variant hover:text-ink text-xs cursor-pointer">
                     ✕
                   </button>
                 )}
               </div>
 
               <div className="flex items-center gap-1.5 bg-surface-container-highest px-3 py-1.5 rounded-xl border border-outline-variant sm:ml-auto w-full sm:w-auto min-w-0 sm:min-w-[180px] overflow-hidden">
-                <span className="material-symbols-outlined text-primary text-[16px] shrink-0">layers</span>
-                <span className="text-[11px] font-jakarta text-on-surface-variant shrink-0">Capa:</span>
+                <Icon name="layers" className="text-primary text-[16px] shrink-0" />
+                <span className="text-xs font-jakarta text-on-surface-variant shrink-0">Capa:</span>
                 <select
                   value={selectedLayerId}
                   onChange={(e) => setSelectedLayerId(e.target.value)}
-                  className="w-full min-w-0 max-w-full bg-transparent text-white font-space text-xs focus:outline-none cursor-pointer truncate"
+                  className="w-full min-w-0 max-w-full bg-transparent text-ink font-space text-xs focus:outline-none cursor-pointer truncate"
                 >
-                  <option value="all" className="bg-surface-container-highest text-white">Todas las Capas</option>
+                  <option value="all" className="bg-surface-container-highest text-ink">Todas las Capas</option>
                   {layersWithCustom.map(l => (
-                    <option key={l.id} value={l.id} className="bg-surface-container-highest text-white">{l.name}</option>
+                    <option key={l.id} value={l.id} className="bg-surface-container-highest text-ink">{l.name}</option>
                   ))}
                 </select>
               </div>
@@ -1541,7 +1524,7 @@ export default function SoftwareArchitectureView({
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-outline-variant bg-surface-container text-on-surface-variant font-space text-[10px] uppercase tracking-wider">
+                    <tr className="border-b border-outline-variant bg-surface-container text-on-surface-variant font-space text-xs uppercase tracking-wider">
                       <th className="py-3 px-4">Capa</th>
                       <th className="py-3 px-4">Componente</th>
                       <th className="py-3 px-4">Firma Abstracta (AST Signature)</th>
@@ -1554,24 +1537,24 @@ export default function SoftwareArchitectureView({
                     {filteredContracts.map((c, i) => (
                       <tr key={i} className="hover:bg-surface-container transition-colors">
                         <td className="py-3 px-4 whitespace-nowrap">
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-mono border ${c.layerColor}`}>
+                          <span className={`px-2 py-0.5 rounded text-xs font-mono border ${c.layerColor}`}>
                             {c.layerBadge}
                           </span>
                         </td>
-                        <td className="py-3 px-4 whitespace-nowrap font-space font-bold text-white">
+                        <td className="py-3 px-4 whitespace-nowrap font-space font-bold text-ink">
                           {c.componentName}
                         </td>
-                        <td className="py-3 px-4 font-mono text-[11px] text-primary">
+                        <td className="py-3 px-4 font-mono text-xs text-primary">
                           <div className="flex items-center gap-1.5">
-                            {c.isAsync && <span className="text-[10px] text-cyan-300">async</span>}
+                            {c.isAsync && <span className="text-xs text-info">async</span>}
                             <span>{c.signature}</span>
                           </div>
-                          <span className="text-[10px] text-on-surface-variant block mt-0.5 font-mono">
+                          <span className="text-xs text-on-surface-variant block mt-0.5 font-mono">
                             {c.filePath}
                           </span>
                         </td>
-                        <td className="py-3 px-4 whitespace-nowrap font-mono text-[11px]">
-                          <span className={c.visibility === 'public' ? 'text-emerald-400' : 'text-amber-400'}>
+                        <td className="py-3 px-4 whitespace-nowrap font-mono text-xs">
+                          <span className={c.visibility === 'public' ? 'text-ok' : 'text-warn'}>
                             {c.visibility}
                           </span>
                         </td>
@@ -1601,7 +1584,7 @@ export default function SoftwareArchitectureView({
         {activeSubTab === 'traceability' && (
           <div className="flex flex-col gap-5">
             <div>
-              <h2 className="font-space text-lg text-white font-bold">Matriz de Trazabilidad Total (DoD ──► Código)</h2>
+              <h2 className="font-space text-lg text-ink font-bold">Matriz de Trazabilidad Total (DoD ──► Código)</h2>
               <p className="font-jakarta text-xs text-on-surface-variant">
                 Garantiza que cada Historia de Usuario cuente con una interfaz formal, un caso de uso con método abstracto y una tabla de datos vinculada.
               </p>
@@ -1611,7 +1594,7 @@ export default function SoftwareArchitectureView({
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-outline-variant bg-surface-container text-on-surface-variant font-space text-[10px] uppercase tracking-wider">
+                    <tr className="border-b border-outline-variant bg-surface-container text-on-surface-variant font-space text-xs uppercase tracking-wider">
                       <th className="py-3 px-4">Historia de Usuario (US)</th>
                       <th className="py-3 px-4">Interfaz UI/UX (Figma/Pantalla)</th>
                       <th className="py-3 px-4">Método / Contrato (archify)</th>
@@ -1623,28 +1606,28 @@ export default function SoftwareArchitectureView({
                   <tbody className="divide-y divide-outline-variant/40 font-jakarta text-xs">
                     {architecture.traceabilityMatrix.map((t, idx) => (
                       <tr key={idx} className="hover:bg-surface-container transition-colors">
-                        <td className="py-3.5 px-4 font-space font-bold text-white whitespace-nowrap">
+                        <td className="py-3.5 px-4 font-space font-bold text-ink whitespace-nowrap">
                           <span className="px-2 py-0.5 rounded bg-primary/10 text-primary font-mono text-xs mr-2">
                             {t.storyId}
                           </span>
                           <span>{t.storyTitle}</span>
                         </td>
                         <td className="py-3.5 px-4 whitespace-nowrap">
-                          <span className="px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant text-white font-mono text-[11px]">
+                          <span className="px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant text-ink font-mono text-xs">
                             {t.interfaceId} — {t.interfaceName}
                           </span>
                         </td>
-                        <td className="py-3.5 px-4 font-mono text-[11px] text-primary">
+                        <td className="py-3.5 px-4 font-mono text-xs text-primary">
                           {t.abstractMethod}
                         </td>
-                        <td className="py-3.5 px-4 font-mono text-[11px] text-cyan-300 whitespace-nowrap">
+                        <td className="py-3.5 px-4 font-mono text-xs text-info whitespace-nowrap">
                           {t.domainModel}
                         </td>
-                        <td className="py-3.5 px-4 text-on-surface-variant max-w-xs leading-relaxed text-[11px]">
+                        <td className="py-3.5 px-4 text-on-surface-variant max-w-xs leading-relaxed text-xs">
                           {t.doDCriterion}
                         </td>
                         <td className="py-3.5 px-4 whitespace-nowrap">
-                          <span className="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-mono text-[10px] font-bold">
+                          <span className="px-2 py-0.5 rounded bg-ok/10 border border-ok/30 text-ok font-mono text-xs font-bold">
                             ✓ {t.status}
                           </span>
                         </td>
@@ -1661,7 +1644,7 @@ export default function SoftwareArchitectureView({
         {activeSubTab === 'health' && (
           <div className="flex flex-col gap-6">
             <div>
-              <h2 className="font-space text-lg text-white font-bold">Diagnóstico de Salud & Principios Clean</h2>
+              <h2 className="font-space text-lg text-ink font-bold">Diagnóstico de Salud & Principios Clean</h2>
               <p className="font-jakarta text-xs text-on-surface-variant">
                 Evaluación automatizada contra los estándares de acoplamiento, inversión de dependencias y Zero-Code Leakage.
               </p>
@@ -1671,16 +1654,16 @@ export default function SoftwareArchitectureView({
               
               {/* Compliance Cards */}
               <div className="bg-surface-container-low border border-outline-variant rounded-2xl p-5 flex flex-col gap-4">
-                <h3 className="font-space text-sm font-bold text-white flex items-center gap-2">
-                  <span className="material-symbols-outlined text-emerald-400 text-[18px]">verified_user</span>
+                <h3 className="font-space text-sm font-bold text-ink flex items-center gap-2">
+                  <Icon name="verified_user" className="text-ok text-[18px]" />
                   Métricas de Cumplimiento de Principios
                 </h3>
 
                 <div className="flex flex-col gap-3">
                   <div className="p-3 rounded-xl bg-surface-container border border-outline-variant/60 flex flex-col gap-1">
                     <div className="flex items-center justify-between">
-                      <span className="font-space text-xs font-bold text-white">Inversión de Dependencias (DIP)</span>
-                      <span className="text-emerald-400 font-mono text-xs font-bold">100% PASS</span>
+                      <span className="font-space text-xs font-bold text-ink">Inversión de Dependencias (DIP)</span>
+                      <span className="text-ok font-mono text-xs font-bold">100% PASS</span>
                     </div>
                     <p className="font-jakarta text-xs text-on-surface-variant">
                       {architecture.diagnostics.dipCompliance}
@@ -1689,8 +1672,8 @@ export default function SoftwareArchitectureView({
 
                   <div className="p-3 rounded-xl bg-surface-container border border-outline-variant/60 flex flex-col gap-1">
                     <div className="flex items-center justify-between">
-                      <span className="font-space text-xs font-bold text-white">Zero-Code Leakage (Sin Fugas)</span>
-                      <span className="text-emerald-400 font-mono text-xs font-bold">100% SAFE</span>
+                      <span className="font-space text-xs font-bold text-ink">Zero-Code Leakage (Sin Fugas)</span>
+                      <span className="text-ok font-mono text-xs font-bold">100% SAFE</span>
                     </div>
                     <p className="font-jakarta text-xs text-on-surface-variant">
                       {architecture.diagnostics.zeroLeakageScore}
@@ -1699,8 +1682,8 @@ export default function SoftwareArchitectureView({
 
                   <div className="p-3 rounded-xl bg-surface-container border border-outline-variant/60 flex flex-col gap-1">
                     <div className="flex items-center justify-between">
-                      <span className="font-space text-xs font-bold text-white">Resiliencia Offline</span>
-                      <span className="text-amber-300 font-mono text-xs font-bold">{architecture.metrics.offlineReadiness.split(' ')[0]}</span>
+                      <span className="font-space text-xs font-bold text-ink">Resiliencia Offline</span>
+                      <span className="text-warn font-mono text-xs font-bold">{architecture.metrics.offlineReadiness.split(' ')[0]}</span>
                     </div>
                     <p className="font-jakarta text-xs text-on-surface-variant">
                       {architecture.diagnostics.offlineReadiness}
@@ -1711,16 +1694,16 @@ export default function SoftwareArchitectureView({
 
               {/* Recommendations */}
               <div className="bg-surface-container-low border border-outline-variant rounded-2xl p-5 flex flex-col gap-4">
-                <h3 className="font-space text-sm font-bold text-white flex items-center gap-2">
-                  <span className="material-symbols-outlined text-primary text-[18px]">lightbulb</span>
+                <h3 className="font-space text-sm font-bold text-ink flex items-center gap-2">
+                  <Icon name="lightbulb" className="text-primary text-[18px]" />
                   Recomendaciones de la Skill archify
                 </h3>
 
                 <div className="flex flex-col gap-2.5">
                   {architecture.diagnostics.recommendations.map((rec, rIdx) => (
                     <div key={rIdx} className="p-3 rounded-xl bg-surface-container border border-outline-variant/60 flex items-start gap-2.5">
-                      <span className="material-symbols-outlined text-primary text-[16px] shrink-0 mt-0.5">check_circle</span>
-                      <p className="font-jakarta text-xs text-white leading-relaxed">
+                      <Icon name="check_circle" className="text-primary text-[16px] shrink-0 mt-0.5" />
+                      <p className="font-jakarta text-xs text-ink leading-relaxed">
                         {rec}
                       </p>
                     </div>
@@ -1743,23 +1726,23 @@ export default function SoftwareArchitectureView({
 
       {/* ── Modal: Configurar API Key de Modelo de IA (Gemini / OpenAI / DeepSeek) ── */}
       {showAiModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fade-in">
-          <div className="bg-surface-container border border-outline-variant w-full max-w-lg rounded-2xl p-6 flex flex-col gap-4 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 animate-fade-in">
+          <div className="bg-surface-container border border-outline-variant w-full max-w-lg rounded-2xl p-6 flex flex-col gap-4">
             <div className="flex items-center justify-between border-b border-outline-variant pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/30 flex items-center justify-center text-primary">
-                  <span className="material-symbols-outlined text-[19px]">neurology</span>
+                  <Icon name="neurology" className="text-[19px]" />
                 </div>
                 <div>
-                  <h3 className="font-space text-base font-bold text-white">Configurar API de Modelo de IA</h3>
-                  <p className="font-jakarta text-[11px] text-on-surface-variant">
+                  <h3 className="font-space text-base font-bold text-ink">Configurar API de Modelo de IA</h3>
+                  <p className="font-jakarta text-xs text-on-surface-variant">
                     Conecta Google Gemini, OpenAI o DeepSeek para análisis generativo en vivo
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => setShowAiModal(false)}
-                className="text-on-surface-variant hover:text-white cursor-pointer"
+                className="text-on-surface-variant hover:text-ink cursor-pointer"
               >
                 ✕
               </button>
@@ -1780,14 +1763,14 @@ export default function SoftwareArchitectureView({
                         setTempModel(p.defaultModel);
                         setTestStatus(null);
                       }}
-                      className={`p-2.5 rounded-xl border text-left flex flex-col gap-1 transition-all cursor-pointer ${
+                      className={`p-2.5 rounded-xl border text-left flex flex-col gap-1 transition cursor-pointer ${
                         tempProvider === p.id
-                          ? 'bg-primary/15 border-primary text-white shadow-sm'
-                          : 'bg-surface-container-high border-outline-variant text-on-surface-variant hover:text-white'
+                          ? 'bg-primary/15 border-primary text-ink shadow-sm'
+                          : 'bg-surface-container-high border-outline-variant text-on-surface-variant hover:text-ink'
                       }`}
                     >
                       <span className="font-space font-bold text-xs truncate">{p.name.split(' ')[0]}</span>
-                      <span className="text-[10px] font-mono text-primary/80">{p.id}</span>
+                      <span className="text-xs font-mono text-primary/80">{p.id}</span>
                     </button>
                   ))}
                 </div>
@@ -1799,7 +1782,7 @@ export default function SoftwareArchitectureView({
                 <select
                   value={tempModel}
                   onChange={(e) => setTempModel(e.target.value)}
-                  className="bg-surface-container-high border border-outline-variant rounded-lg p-2 text-white font-space text-xs focus:outline-none focus:border-primary cursor-pointer"
+                  className="bg-surface-container-high border border-outline-variant rounded-lg p-2 text-ink font-space text-xs focus:outline-none focus:border-primary cursor-pointer"
                 >
                   {currentProviderMeta.models.map(m => (
                     <option key={m.id} value={m.id}>
@@ -1813,7 +1796,7 @@ export default function SoftwareArchitectureView({
               <div className="flex flex-col gap-1">
                 <div className="flex items-center justify-between">
                   <label className="text-on-surface-variant font-medium">Clave de API ({currentProviderMeta.name}):</label>
-                  <span className="text-[10px] text-on-surface-variant">Se guarda de forma segura en tu navegador</span>
+                  <span className="text-xs text-on-surface-variant">Se guarda de forma segura en tu navegador</span>
                 </div>
                 <div className="relative">
                   <input
@@ -1824,16 +1807,13 @@ export default function SoftwareArchitectureView({
                       setTestStatus(null);
                     }}
                     placeholder={`Ingresa tu clave de API (${currentProviderMeta.placeholder})`}
-                    className="w-full bg-surface-container-high border border-outline-variant rounded-lg p-2.5 pr-10 text-white font-mono text-xs focus:outline-none focus:border-primary"
+                    className="w-full bg-surface-container-high border border-outline-variant rounded-lg p-2.5 pr-10 text-ink font-mono text-xs focus:outline-none focus:border-primary"
                   />
                   <button
                     type="button"
                     onClick={() => setShowKeyPassword(!showKeyPassword)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-white cursor-pointer"
-                  >
-                    <span className="material-symbols-outlined text-[16px]">
-                      {showKeyPassword ? 'visibility_off' : 'visibility'}
-                    </span>
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-ink cursor-pointer" aria-label={showKeyPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}>
+                    <Icon name={showKeyPassword ? 'visibility_off' : 'visibility'} className="text-[16px]" />
                   </button>
                 </div>
               </div>
@@ -1844,11 +1824,9 @@ export default function SoftwareArchitectureView({
                   type="button"
                   onClick={handleTestConnection}
                   disabled={isTestingKey || !tempApiKey.trim()}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant text-white font-space text-xs font-medium disabled:opacity-50 transition-colors cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant text-ink font-space text-xs font-medium disabled:opacity-50 transition-colors cursor-pointer"
                 >
-                  <span className={`material-symbols-outlined text-[15px] ${isTestingKey ? 'animate-spin' : ''}`}>
-                    {isTestingKey ? 'sync' : 'network_check'}
-                  </span>
+                  <Icon name={isTestingKey ? 'sync' : 'network_check'} className={`text-[15px] ${isTestingKey ? 'animate-spin' : ''}`} />
                   <span>{isTestingKey ? 'Comprobando...' : 'Probar Conexión'}</span>
                 </button>
 
@@ -1859,7 +1837,7 @@ export default function SoftwareArchitectureView({
                       setTempApiKey('');
                       setTestStatus(null);
                     }}
-                    className="text-error hover:underline text-[11px]"
+                    className="text-error hover:underline text-xs"
                   >
                     Borrar Clave
                   </button>
@@ -1869,19 +1847,17 @@ export default function SoftwareArchitectureView({
               {testStatus && (
                 <div className={`p-2.5 rounded-lg border text-xs flex items-center gap-2 ${
                   testStatus.success
-                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                    ? 'bg-ok/10 border-ok/30 text-ok'
                     : 'bg-error-container/20 border-error/30 text-error'
                 }`}>
-                  <span className="material-symbols-outlined text-[16px] shrink-0">
-                    {testStatus.success ? 'check_circle' : 'error'}
-                  </span>
+                  <Icon name={testStatus.success ? 'check_circle' : 'error'} className="text-[16px] shrink-0" />
                   <span>{testStatus.message || testStatus.error}</span>
                 </div>
               )}
 
               {/* Mode switch explanation */}
-              <div className="p-3 rounded-xl bg-surface-container-lowest border border-outline-variant/60 flex flex-col gap-1 text-[11px] text-on-surface-variant">
-                <span className="font-space font-semibold text-white">¿Cómo opera archify?</span>
+              <div className="p-3 rounded-xl bg-surface-container-lowest border border-outline-variant/60 flex flex-col gap-1 text-xs text-on-surface-variant">
+                <span className="font-space font-semibold text-ink">¿Cómo opera archify?</span>
                 <p>
                   • <strong>Con API Key:</strong> archify envía el resumen ligero del proyecto (historias, interfaces, DER y rutas sin código fuente) a tu modelo de IA para generar un análisis arquitectónico en vivo.
                 </p>
@@ -1895,13 +1871,13 @@ export default function SoftwareArchitectureView({
                 <button
                   type="button"
                   onClick={() => setShowAiModal(false)}
-                  className="px-3 py-1.5 rounded-lg bg-surface-container-high text-on-surface-variant hover:text-white font-space text-xs cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-surface-container-high text-on-surface-variant hover:text-ink font-space text-xs cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 rounded-lg bg-primary text-[#09090B] font-space text-xs font-bold hover:bg-primary-hover shadow-sm cursor-pointer"
+                  className="px-4 py-1.5 rounded-lg bg-primary text-amber-on font-space text-xs font-bold hover:bg-primary-hover shadow-sm cursor-pointer"
                 >
                   Guardar Configuración
                 </button>
@@ -1914,16 +1890,16 @@ export default function SoftwareArchitectureView({
 
       {/* ── Modal: Registrar Contrato Abstracto Manual ── */}
       {showAddContractModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
-          <div className="bg-surface-container border border-outline-variant w-full max-w-lg rounded-2xl p-6 flex flex-col gap-4 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 animate-fade-in">
+          <div className="bg-surface-container border border-outline-variant w-full max-w-lg rounded-2xl p-6 flex flex-col gap-4">
             <div className="flex items-center justify-between border-b border-outline-variant pb-3">
               <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-primary text-[20px]">add_circle</span>
-                <h3 className="font-space text-base font-bold text-white">Registrar Contrato / Método Abstracto</h3>
+                <Icon name="add_circle" className="text-primary text-[20px]" />
+                <h3 className="font-space text-base font-bold text-ink">Registrar Contrato / Método Abstracto</h3>
               </div>
               <button
                 onClick={() => setShowAddContractModal(false)}
-                className="text-on-surface-variant hover:text-white cursor-pointer"
+                className="text-on-surface-variant hover:text-ink cursor-pointer"
               >
                 ✕
               </button>
@@ -1935,7 +1911,7 @@ export default function SoftwareArchitectureView({
                 <select
                   value={newContractForm.layerId}
                   onChange={(e) => setNewContractForm(prev => ({ ...prev, layerId: e.target.value }))}
-                  className="bg-surface-container-high border border-outline-variant rounded-lg p-2 text-white font-space focus:outline-none focus:border-primary cursor-pointer"
+                  className="bg-surface-container-high border border-outline-variant rounded-lg p-2 text-ink font-space focus:outline-none focus:border-primary cursor-pointer"
                 >
                   <option value="presentation">Capa 1: Presentación & UI</option>
                   <option value="application">Capa 2: Aplicación & Casos de Uso</option>
@@ -1953,7 +1929,7 @@ export default function SoftwareArchitectureView({
                     placeholder="Ej. QuoteService"
                     value={newContractForm.componentName}
                     onChange={(e) => setNewContractForm(prev => ({ ...prev, componentName: e.target.value }))}
-                    className="bg-surface-container-high border border-outline-variant rounded-lg p-2 text-white font-mono focus:outline-none focus:border-primary"
+                    className="bg-surface-container-high border border-outline-variant rounded-lg p-2 text-ink font-mono focus:outline-none focus:border-primary"
                   />
                 </div>
                 <div className="flex flex-col gap-1">
@@ -1963,7 +1939,7 @@ export default function SoftwareArchitectureView({
                     placeholder="src/services/QuoteService.ts"
                     value={newContractForm.path}
                     onChange={(e) => setNewContractForm(prev => ({ ...prev, path: e.target.value }))}
-                    className="bg-surface-container-high border border-outline-variant rounded-lg p-2 text-white font-mono focus:outline-none focus:border-primary"
+                    className="bg-surface-container-high border border-outline-variant rounded-lg p-2 text-ink font-mono focus:outline-none focus:border-primary"
                   />
                 </div>
               </div>
@@ -1976,7 +1952,7 @@ export default function SoftwareArchitectureView({
                   placeholder="QuoteService.calculateTotal"
                   value={newContractForm.symbol}
                   onChange={(e) => setNewContractForm(prev => ({ ...prev, symbol: e.target.value }))}
-                  className="bg-surface-container-high border border-outline-variant rounded-lg p-2 text-white font-mono focus:outline-none focus:border-primary"
+                  className="bg-surface-container-high border border-outline-variant rounded-lg p-2 text-ink font-mono focus:outline-none focus:border-primary"
                 />
               </div>
 
@@ -1988,7 +1964,7 @@ export default function SoftwareArchitectureView({
                   placeholder="public async calculateTotal(roles: number): Promise<PricingSummary>"
                   value={newContractForm.signature}
                   onChange={(e) => setNewContractForm(prev => ({ ...prev, signature: e.target.value }))}
-                  className="bg-surface-container-high border border-outline-variant rounded-lg p-2 text-white font-mono focus:outline-none focus:border-primary"
+                  className="bg-surface-container-high border border-outline-variant rounded-lg p-2 text-ink font-mono focus:outline-none focus:border-primary"
                 />
               </div>
 
@@ -1998,7 +1974,7 @@ export default function SoftwareArchitectureView({
                   <select
                     value={newContractForm.visibility}
                     onChange={(e) => setNewContractForm(prev => ({ ...prev, visibility: e.target.value }))}
-                    className="bg-surface-container-high border border-outline-variant rounded-lg p-2 text-white font-mono focus:outline-none focus:border-primary cursor-pointer"
+                    className="bg-surface-container-high border border-outline-variant rounded-lg p-2 text-ink font-mono focus:outline-none focus:border-primary cursor-pointer"
                   >
                     <option value="public">public</option>
                     <option value="private">private</option>
@@ -2010,7 +1986,7 @@ export default function SoftwareArchitectureView({
                   <select
                     value={newContractForm.isAsync ? 'async' : 'sync'}
                     onChange={(e) => setNewContractForm(prev => ({ ...prev, isAsync: e.target.value === 'async' }))}
-                    className="bg-surface-container-high border border-outline-variant rounded-lg p-2 text-white font-mono focus:outline-none focus:border-primary cursor-pointer"
+                    className="bg-surface-container-high border border-outline-variant rounded-lg p-2 text-ink font-mono focus:outline-none focus:border-primary cursor-pointer"
                   >
                     <option value="async">async</option>
                     <option value="sync">sync</option>
@@ -2023,7 +1999,7 @@ export default function SoftwareArchitectureView({
                     min="1"
                     value={newContractForm.line}
                     onChange={(e) => setNewContractForm(prev => ({ ...prev, line: Number(e.target.value) || 1 }))}
-                    className="bg-surface-container-high border border-outline-variant rounded-lg p-2 text-white font-mono focus:outline-none focus:border-primary"
+                    className="bg-surface-container-high border border-outline-variant rounded-lg p-2 text-ink font-mono focus:outline-none focus:border-primary"
                   />
                 </div>
               </div>
@@ -2035,7 +2011,7 @@ export default function SoftwareArchitectureView({
                   placeholder="Descripción del contrato arquitectónico sin revelar algoritmos internos..."
                   value={newContractForm.doc}
                   onChange={(e) => setNewContractForm(prev => ({ ...prev, doc: e.target.value }))}
-                  className="bg-surface-container-high border border-outline-variant rounded-lg p-2 text-white focus:outline-none focus:border-primary resize-none"
+                  className="bg-surface-container-high border border-outline-variant rounded-lg p-2 text-ink focus:outline-none focus:border-primary resize-none"
                 />
               </div>
 
@@ -2043,13 +2019,13 @@ export default function SoftwareArchitectureView({
                 <button
                   type="button"
                   onClick={() => setShowAddContractModal(false)}
-                  className="px-3 py-1.5 rounded-lg bg-surface-container-high text-on-surface-variant hover:text-white font-space text-xs cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-surface-container-high text-on-surface-variant hover:text-ink font-space text-xs cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 rounded-lg bg-primary text-[#09090B] font-space text-xs font-bold hover:bg-primary-hover shadow-sm cursor-pointer"
+                  className="px-4 py-1.5 rounded-lg bg-primary text-amber-on font-space text-xs font-bold hover:bg-primary-hover shadow-sm cursor-pointer"
                 >
                   Guardar Contrato
                 </button>

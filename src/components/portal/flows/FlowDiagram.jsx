@@ -4,27 +4,28 @@ import '@xyflow/react/dist/style.css';
 import { STEP_TYPES } from '../../../lib/flows/flowModel';
 import { computeFlowLayout } from '../../../lib/flows/flowLayout';
 import { STEP_STYLE } from './flowUi';
+import Icon from '../../ui/Icon';
 
 function StepNode({ data }) {
   const style = STEP_STYLE[data.step.type];
   const isDecision = data.step.type === 'decision';
   return (
     <div
-      className={`w-[210px] px-3 py-2 border-2 ${isDecision ? 'rounded-[18px] border-dashed' : 'rounded-xl'} ${style.className} ${
+      className={`w-[210px] px-3 py-2 border-2 ${isDecision ? 'rounded-lg border-dashed' : 'rounded-xl'} ${style.className} ${
         data.selected ? 'ring-2 ring-primary ring-offset-2 ring-offset-surface-container-lowest' : ''
-      } shadow-lg`}
+      } `}
     >
       <Handle type="target" position={Position.Top} className="!bg-outline-variant !w-2 !h-2 !border-0" />
       <div className="flex items-center gap-1.5">
-        <span className="material-symbols-outlined text-[15px]">{style.icon}</span>
-        <span className="font-space text-[9px] uppercase tracking-wider opacity-80">{STEP_TYPES[data.step.type].label}</span>
+        <Icon name={style.icon} className="text-[15px]" />
+        <span className="font-space text-xs uppercase tracking-wider opacity-80">{STEP_TYPES[data.step.type].label}</span>
         {data.issueCount > 0 && (
-          <span className="ml-auto px-1 rounded bg-red-500/20 text-red-300 font-mono text-[9px]" title="Problemas en este paso">
+          <span className="ml-auto px-1 rounded bg-error/20 text-error font-mono text-xs" title="Problemas en este paso">
             {data.issueCount}
           </span>
         )}
       </div>
-      <div className="font-inter text-xs font-semibold text-white leading-snug mt-0.5 break-words">
+      <div className="font-inter text-xs font-semibold text-ink leading-snug mt-0.5 break-words">
         {data.step.label || 'Sin nombre'}
       </div>
       {(data.actorName || data.interfaceTitle || data.tableCount > 0 || data.ruleCount > 0) && (
@@ -44,8 +45,8 @@ function StepNode({ data }) {
 
 function Chip({ icon, text }) {
   return (
-    <span className="inline-flex items-center gap-0.5 max-w-full px-1 py-0.5 rounded bg-black/30 text-[10px] text-on-surface-variant truncate">
-      <span className="material-symbols-outlined text-[11px]">{icon}</span>
+    <span className="inline-flex items-center gap-0.5 max-w-full px-1 py-0.5 rounded bg-ground text-xs text-on-surface-variant truncate">
+      <Icon name={icon} className="text-xs" />
       <span className="truncate">{text}</span>
     </span>
   );
@@ -82,7 +83,7 @@ function FlowDiagramInner({ flow, actorsById, interfacesById, issuesByStep, sele
           .map((edge, index) => {
             // Un retorno (corrección, reintento) sube en el diagrama: se dibuja por el lateral para no taparse con la ida.
             const isLoop = positions.get(edge.to).y <= positions.get(step.id).y;
-            const stroke = isLoop ? '#fbbf24' : '#94a3b8';
+            const stroke = isLoop ? 'var(--warn)' : 'var(--muted)';
             return {
             id: `${step.id}->${edge.to}-${index}`,
             source: step.id,
@@ -92,8 +93,8 @@ function FlowDiagramInner({ flow, actorsById, interfacesById, issuesByStep, sele
             type: 'smoothstep',
             markerEnd: { type: MarkerType.ArrowClosed, color: stroke },
             style: { stroke, strokeWidth: 1.5, ...(isLoop ? { strokeDasharray: '5 4' } : {}) },
-            labelStyle: { fill: '#f8fafc', fontSize: 11, fontWeight: 600 },
-            labelBgStyle: { fill: '#1e293b' },
+            labelStyle: { fill: 'var(--ink)', fontSize: 11, fontWeight: 600 },
+            labelBgStyle: { fill: 'var(--raised)' },
             labelBgPadding: [6, 3],
             labelBgBorderRadius: 4
             };
@@ -127,7 +128,7 @@ function FlowDiagramInner({ flow, actorsById, interfacesById, issuesByStep, sele
       <Background variant="dots" gap={22} size={1.2} color="rgba(255,255,255,0.12)" />
       <Controls
         showInteractive={false}
-        className="!bg-surface-container !border-outline-variant !rounded-xl overflow-hidden [&>button]:!bg-surface-container [&>button]:!text-white [&>button]:!border-outline-variant"
+        className="!bg-surface-container !border-outline-variant !rounded-xl overflow-hidden [&>button]:!bg-surface-container [&>button]:!text-ink [&>button]:!border-outline-variant"
       />
     </ReactFlow>
   );

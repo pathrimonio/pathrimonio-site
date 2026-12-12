@@ -2,6 +2,7 @@ import React from 'react';
 import SectionInfoPopover from './SectionInfoPopover';
 import BusinessAreasPopover from './BusinessAreasPopover';
 import { ACTOR_KINDS, analyzeActorRoleMapping, splitActorsByKind } from '../../lib/actors/actorKinds';
+import Icon from '../ui/Icon';
 
 export const ACTOR_SECTION_TABS = [
   { id: 'business', label: ACTOR_KINDS.business.plural, icon: ACTOR_KINDS.business.icon },
@@ -45,12 +46,12 @@ export default function ActorsControlsBar({
         {/* Top Title & Macro Meta */}
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-x-3.5 min-w-0">
-            <div className="w-10 h-10 rounded bg-primary/10 border border-primary/30 flex items-center justify-center text-primary font-space shrink-0 shadow-sm">
-              <span className="material-symbols-outlined text-[22px]">badge</span>
+            <div className="w-10 h-10 rounded-[4px] bg-raised border border-rule flex items-center justify-center text-ink-2 font-space shrink-0">
+              <Icon name="badge" className="text-[22px]" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-x-2 flex-wrap">
-                <h1 className="font-space text-base sm:text-lg text-white font-semibold tracking-tight truncate">
+                <h1 className="text-h2 text-ink truncate">
                   Actores & Roles
                 </h1>
                 <SectionInfoPopover
@@ -63,7 +64,7 @@ export default function ActorsControlsBar({
                     </>
                   }
                 />
-                <span className="px-2 py-0.5 rounded bg-surface-container border border-outline-variant text-primary font-space text-[11px] font-medium tracking-wide">
+                <span className="px-2 py-0.5 rounded bg-surface-container border border-outline-variant text-primary font-space text-xs font-medium tracking-wide">
                   Formalización de Requerimientos
                 </span>
               </div>
@@ -73,10 +74,10 @@ export default function ActorsControlsBar({
           {/* Quick Metrics Bar */}
           <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap">
             <div className="flex items-center gap-2 bg-surface-container-low border border-outline-variant px-3 py-1.5 rounded-xl">
-              <span className="material-symbols-outlined text-[18px] text-emerald-400">groups</span>
+              <Icon name="groups" className="text-[18px] text-ok" />
               <div className="flex flex-col">
-                <span className="font-space text-[10px] text-on-surface-variant uppercase tracking-wider">Actores · Roles</span>
-                <span className="font-mono text-xs font-bold text-white">
+                <span className="font-space text-xs text-on-surface-variant uppercase tracking-wider">Actores · Roles</span>
+                <span className="font-mono text-xs font-bold text-ink">
                   {business.length} · {softwareRoles.length}
                 </span>
               </div>
@@ -86,10 +87,10 @@ export default function ActorsControlsBar({
               className="flex items-center gap-2 bg-surface-container-low border border-outline-variant px-3 py-1.5 rounded-xl"
               title="Actores que usan el sistema y ya tienen rol de usuario asignado"
             >
-              <span className="material-symbols-outlined text-[18px] text-sky-400">link</span>
+              <Icon name="link" className="text-[18px] text-info" />
               <div className="flex flex-col">
-                <span className="font-space text-[10px] text-on-surface-variant uppercase tracking-wider">Mapeo</span>
-                <span className={`font-mono text-xs font-bold ${mapping.mappedPct < 100 ? 'text-amber-300' : 'text-white'}`}>
+                <span className="font-space text-xs text-on-surface-variant uppercase tracking-wider">Mapeo</span>
+                <span className={`font-mono text-xs font-bold ${mapping.mappedPct < 100 ? 'text-warn' : 'text-ink'}`}>
                   {mapping.mappedPct}% con rol
                 </span>
               </div>
@@ -106,19 +107,19 @@ export default function ActorsControlsBar({
               className="flex items-center gap-2 bg-surface-container-low border border-outline-variant px-3 py-1.5 rounded-xl text-left enabled:cursor-pointer enabled:hover:border-primary/50 transition-colors disabled:cursor-default"
               title="Usuarios del portal con acceso real a este proyecto"
             >
-              <span className="material-symbols-outlined text-[18px] text-tertiary">group</span>
+              <Icon name="group" className="text-[18px] text-tertiary" />
               <div className="flex flex-col">
-                <span className="font-space text-[10px] text-on-surface-variant uppercase tracking-wider">Colaboradores</span>
-                <span className="font-mono text-xs font-bold text-white">{collaboratorsCount} Usuarios</span>
+                <span className="font-space text-xs text-on-surface-variant uppercase tracking-wider">Colaboradores</span>
+                <span className="font-mono text-xs font-bold text-ink">{collaboratorsCount} Usuarios</span>
               </div>
             </button>
 
             {/* Metric 4: HU vinculadas */}
             <div className="flex items-center gap-2 bg-surface-container-low border border-outline-variant px-3 py-1.5 rounded-xl">
-              <span className="material-symbols-outlined text-[18px] text-emerald-400">task_alt</span>
+              <Icon name="task_alt" className="text-[18px] text-ok" />
               <div className="flex flex-col">
-                <span className="font-space text-[10px] text-on-surface-variant uppercase tracking-wider">HU Vinculadas</span>
-                <span className="font-mono text-xs font-bold text-white">{storiesLinkedCount} Historias</span>
+                <span className="font-space text-xs text-on-surface-variant uppercase tracking-wider">HU Vinculadas</span>
+                <span className="font-mono text-xs font-bold text-ink">{storiesLinkedCount} Historias</span>
               </div>
             </div>
           </div>
@@ -138,14 +139,14 @@ export default function ActorsControlsBar({
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border font-space text-xs font-semibold cursor-pointer transition-colors ${
                     active
                       ? 'bg-primary/15 border-primary text-primary'
-                      : 'bg-surface-container-low border-outline-variant text-on-surface-variant hover:text-white'
+                      : 'bg-surface-container-low border-outline-variant text-on-surface-variant hover:text-ink'
                   }`}
                 >
-                  <span className="material-symbols-outlined text-[16px]">{tab.icon}</span>
+                  <Icon name={tab.icon} className="text-[16px]" />
                   <span>{tab.label}</span>
                   <span
-                    className={`font-mono text-[10px] px-1.5 rounded ${
-                      tab.id === 'matrix' && tabCounts.matrix > 0 ? 'bg-amber-500/20 text-amber-300' : 'bg-surface-container-high'
+                    className={`font-mono text-xs px-1.5 rounded ${
+                      tab.id === 'matrix' && tabCounts.matrix > 0 ? 'bg-warn/20 text-warn' : 'bg-surface-container-high'
                     }`}
                     title={tab.id === 'matrix' ? 'Huecos de mapeo detectados' : undefined}
                   >

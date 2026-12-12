@@ -2382,7 +2382,7 @@ export const PATHRIMONIO_SITE_ARCHITECTURE = {
       id: 'presentation',
       name: 'Capa 1: Presentación Web & Portal SDD',
       badge: 'UI/UX',
-      colorClass: 'text-amber-400 border-amber-500/30 bg-amber-500/10',
+      colorClass: 'text-amber-text border-warn/30 bg-warn/10',
       description:
         'Componentes React de landing corporativa y subpantallas operativas de ancho completo (Actores, Historias, Interfaces/Hotspots, Datos/DER, Árbol de Archivos y Visor Interactivo Archify).',
       components: [
@@ -2420,7 +2420,7 @@ export const PATHRIMONIO_SITE_ARCHITECTURE = {
       id: 'application',
       name: 'Capa 2: Servicios, RBAC & Puentes de Sincronización',
       badge: 'USE CASES',
-      colorClass: 'text-sky-400 border-sky-500/30 bg-sky-500/10',
+      colorClass: 'text-info border-info/30 bg-info/10',
       description:
         'Control de acceso RBAC, puente Vite localhost (/api/archify/sync), cliente de datos Supabase e integración opcional con proveedores de IA (Gemini / OpenAI / DeepSeek).',
       components: [
@@ -2448,7 +2448,7 @@ export const PATHRIMONIO_SITE_ARCHITECTURE = {
       id: 'domain',
       name: 'Capa 3: Reglas RBAC, Contratos SDD & Extracción AST',
       badge: 'DOMAIN',
-      colorClass: 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10',
+      colorClass: 'text-ok border-ok/30 bg-ok/10',
       description:
         'Reglas de permisos RBAC, parser AST basado en TypeScript Compiler sin exposición de cuerpos y modelos iniciales del ecosistema Pathrimonio.',
       components: [
@@ -2475,7 +2475,7 @@ export const PATHRIMONIO_SITE_ARCHITECTURE = {
       id: 'infrastructure',
       name: 'Capa 4: Persistencia Supabase, Realtime & Servidor MCP',
       badge: 'INFRA',
-      colorClass: 'text-purple-400 border-purple-500/30 bg-purple-500/10',
+      colorClass: 'text-line-magenta border-line-magenta/30 bg-line-magenta/10',
       description:
         'Repositorios PostgreSQL en Supabase (19 tablas con RLS y Realtime), endpoints Vercel Serverless (/api/v1/*), servidor MCP stdio de 15 herramientas y páginas SSG desplegadas en Edge.',
       components: [

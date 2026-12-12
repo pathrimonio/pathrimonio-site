@@ -7,6 +7,7 @@ import {
   redeemPartnerCredits
 } from '../../services/platformService';
 import SectionInfoPopover from './SectionInfoPopover';
+import Icon from '../ui/Icon';
 
 export default function PartnerDashboardView({
   currentUser,
@@ -122,8 +123,8 @@ export default function PartnerDashboardView({
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-jakarta text-xl font-bold text-white flex items-center gap-2">
-            <span className="material-symbols-outlined text-primary">workspace_premium</span>
+          <h2 className="font-jakarta text-xl font-bold text-ink flex items-center gap-2">
+            <Icon name="workspace_premium" className="text-primary" />
             Panel de Socio & Billetera de Créditos
             <SectionInfoPopover
               title="Alianza Socio / Cliente Pathrimonio"
@@ -137,13 +138,13 @@ export default function PartnerDashboardView({
 
         <div className="flex items-center gap-2 bg-surface-container-low border border-primary/40 rounded-xl px-3.5 py-2">
           <div className="text-left">
-            <div className="text-[10px] font-mono uppercase text-on-surface-variant">Tu Código de Referido</div>
+            <div className="text-xs font-mono uppercase text-on-surface-variant">Tu Código de Referido</div>
             <div className="text-sm font-mono font-bold text-primary tracking-wider">{referralCode}</div>
           </div>
           <button
             type="button"
             onClick={handleCopyReferral}
-            className="ml-2 px-2.5 py-1.5 rounded-lg bg-primary text-[#18181b] text-xs font-bold hover:brightness-110 cursor-pointer"
+            className="ml-2 px-2.5 py-1.5 rounded-lg bg-primary text-amber-on text-xs font-bold hover:brightness-110 cursor-pointer"
           >
             {copiedCode ? '¡Copiado!' : 'Copiar'}
           </button>
@@ -153,27 +154,27 @@ export default function PartnerDashboardView({
       {/* KPIs Billetera & Referidos */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="rounded-2xl border border-primary/35 bg-primary/10 p-4 space-y-1">
-          <span className="text-[11px] font-mono uppercase text-primary font-semibold">Saldo Billetera Socio</span>
-          <div className="text-2xl font-bold font-mono text-white">${walletBalanceUsd} USD</div>
-          <p className="text-[11px] text-on-surface-variant">Equivalente a {Math.floor(walletBalanceUsd / unitRolePriceUsd)} mes(es) de rol</p>
+          <span className="text-xs font-mono uppercase text-primary font-semibold">Saldo Billetera Socio</span>
+          <div className="text-2xl font-bold font-mono text-ink">${walletBalanceUsd} USD</div>
+          <p className="text-xs text-on-surface-variant">Equivalente a {Math.floor(walletBalanceUsd / unitRolePriceUsd)} mes(es) de rol</p>
         </div>
 
         <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-4 space-y-1">
-          <span className="text-[11px] font-mono uppercase text-on-surface-variant">Meses de Rol Canjeados</span>
-          <div className="text-2xl font-bold font-mono text-white">+{bonusMonths} meses</div>
-          <p className="text-[11px] text-on-surface-variant">Regla: 2 referidos = 1 rol x 2 meses</p>
+          <span className="text-xs font-mono uppercase text-on-surface-variant">Meses de Rol Canjeados</span>
+          <div className="text-2xl font-bold font-mono text-ink">+{bonusMonths} meses</div>
+          <p className="text-xs text-on-surface-variant">Regla: 2 referidos = 1 rol x 2 meses</p>
         </div>
 
         <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-4 space-y-1">
-          <span className="text-[11px] font-mono uppercase text-on-surface-variant">Referidos Pagados</span>
-          <div className="text-2xl font-bold font-mono text-emerald-400">{paidReferralsCount}</div>
-          <p className="text-[11px] text-on-surface-variant">{referrals.length} registrados en total</p>
+          <span className="text-xs font-mono uppercase text-on-surface-variant">Referidos Pagados</span>
+          <div className="text-2xl font-bold font-mono text-ok">{paidReferralsCount}</div>
+          <p className="text-xs text-on-surface-variant">{referrals.length} registrados en total</p>
         </div>
 
         <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-4 space-y-1">
-          <span className="text-[11px] font-mono uppercase text-on-surface-variant">Proyectos & Solicitudes</span>
-          <div className="text-2xl font-bold font-mono text-white">{projects.length} / {implementationRequests.length}</div>
-          <p className="text-[11px] text-on-surface-variant">Activos bajo tu organización</p>
+          <span className="text-xs font-mono uppercase text-on-surface-variant">Proyectos & Solicitudes</span>
+          <div className="text-2xl font-bold font-mono text-ink">{projects.length} / {implementationRequests.length}</div>
+          <p className="text-xs text-on-surface-variant">Activos bajo tu organización</p>
         </div>
       </div>
 
@@ -185,8 +186,8 @@ export default function PartnerDashboardView({
           className="lg:col-span-5 rounded-2xl border border-outline-variant bg-surface-container-low p-5 space-y-4"
         >
           <div>
-            <h3 className="text-sm font-bold text-white flex items-center gap-2">
-              <span className="material-symbols-outlined text-primary text-[18px]">redeem</span>
+            <h3 className="text-sm font-bold text-ink flex items-center gap-2">
+              <Icon name="redeem" className="text-primary text-[18px]" />
               Canjear Créditos de Socio
             </h3>
             <p className="text-xs text-on-surface-variant mt-1">
@@ -196,11 +197,11 @@ export default function PartnerDashboardView({
 
           <div className="space-y-3">
             <div>
-              <label className="block text-[11px] font-mono text-on-surface-variant mb-1">Meses / Roles a activar</label>
+              <label className="block text-xs font-mono text-on-surface-variant mb-1">Meses / Roles a activar</label>
               <select
                 value={redeemMonths}
                 onChange={(e) => setRedeemMonths(Number(e.target.value))}
-                className="w-full bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-primary"
+                className="w-full bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-2 text-xs text-ink focus:outline-none focus:border-primary"
               >
                 <option value={1}>1 mes adicional (-${unitRolePriceUsd} USD)</option>
                 <option value={2}>1 rol x 2 meses (-${unitRolePriceUsd * 2} USD)</option>
@@ -210,11 +211,11 @@ export default function PartnerDashboardView({
 
             {projects.length > 0 && (
               <div>
-                <label className="block text-[11px] font-mono text-on-surface-variant mb-1">Aplicar al proyecto</label>
+                <label className="block text-xs font-mono text-on-surface-variant mb-1">Aplicar al proyecto</label>
                 <select
                   value={targetProjectId || projects[0]?.id || ''}
                   onChange={(e) => setTargetProjectId(e.target.value)}
-                  className="w-full bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-primary"
+                  className="w-full bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-2 text-xs text-ink focus:outline-none focus:border-primary"
                 >
                   {projects.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -229,7 +230,7 @@ export default function PartnerDashboardView({
           <button
             type="submit"
             disabled={redeeming || walletBalanceUsd < redeemMonths * unitRolePriceUsd}
-            className="w-full py-2.5 rounded-xl bg-primary text-[#18181b] text-xs font-bold hover:brightness-110 disabled:opacity-45 cursor-pointer"
+            className="w-full py-2.5 rounded-xl bg-primary text-amber-on text-xs font-bold hover:brightness-110 disabled:opacity-45 cursor-pointer"
           >
             {redeeming
               ? 'Procesando canje...'
@@ -243,11 +244,11 @@ export default function PartnerDashboardView({
         <div className="lg:col-span-7 rounded-2xl border border-outline-variant bg-surface-container-low p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                <span className="material-symbols-outlined text-primary text-[18px]">share</span>
+              <h3 className="text-sm font-bold text-ink flex items-center gap-2">
+                <Icon name="share" className="text-primary text-[18px]" />
                 Historial de Referidos ({referrals.length})
               </h3>
-              <p className="text-[11px] text-on-surface-variant">
+              <p className="text-xs text-on-surface-variant">
                 Registra empresas recomendadas; cuando Administrador apruebe su pago, tus créditos ingresan automáticamente.
               </p>
             </div>
@@ -260,19 +261,19 @@ export default function PartnerDashboardView({
               onChange={(e) => setRefCompany(e.target.value)}
               placeholder="Empresa referida (ej. Ferretería Solís)"
               required
-              className="sm:col-span-5 bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-2 text-xs text-white placeholder:text-on-surface-variant/60 focus:outline-none focus:border-primary"
+              className="sm:col-span-5 bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-2 text-xs text-ink placeholder:text-on-surface-variant/60 focus:outline-none focus:border-primary"
             />
             <input
               type="email"
               value={refEmail}
               onChange={(e) => setRefEmail(e.target.value)}
               placeholder="correo@empresa.com (opcional)"
-              className="sm:col-span-4 bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-2 text-xs text-white placeholder:text-on-surface-variant/60 focus:outline-none focus:border-primary"
+              className="sm:col-span-4 bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-2 text-xs text-ink placeholder:text-on-surface-variant/60 focus:outline-none focus:border-primary"
             />
             <button
               type="submit"
               disabled={submittingRef}
-              className="sm:col-span-3 px-3 py-2 rounded-xl bg-surface-container border border-primary/50 text-primary hover:bg-primary hover:text-[#18181b] text-xs font-bold transition-colors cursor-pointer"
+              className="sm:col-span-3 px-3 py-2 rounded-xl bg-surface-container border border-primary/50 text-primary hover:bg-primary hover:text-ink text-xs font-bold transition-colors cursor-pointer"
             >
               {submittingRef ? 'Guardando...' : '+ Referir PYME'}
             </button>
@@ -292,18 +293,18 @@ export default function PartnerDashboardView({
                   className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-surface-container border border-outline-variant text-xs"
                 >
                   <div>
-                    <div className="font-semibold text-white">{ref.referred_company}</div>
-                    <div className="text-[11px] text-on-surface-variant">
+                    <div className="font-semibold text-ink">{ref.referred_company}</div>
+                    <div className="text-xs text-on-surface-variant">
                       {ref.referred_email || 'Sin correo'} · {new Date(ref.created_at).toLocaleDateString('es-PE')}
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="font-mono font-bold text-primary">+${ref.credits_awarded_usd ?? unitRolePriceUsd} USD</span>
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                      className={`px-2 py-0.5 rounded-full text-xs font-bold border ${
                         ref.status === 'pagado_aprobado'
-                          ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
-                          : 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+                          ? 'bg-ok/15 text-ok border-ok/40'
+                          : 'bg-warn/15 text-warn border-warn/40'
                       }`}
                     >
                       {ref.status === 'pagado_aprobado' ? 'Aprobado y Acreditado' : 'Pendiente Pago'}
@@ -320,8 +321,8 @@ export default function PartnerDashboardView({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Talleres */}
         <div className="lg:col-span-7 rounded-2xl border border-outline-variant bg-surface-container-low p-5 space-y-3">
-          <h3 className="text-sm font-bold text-white flex items-center gap-2">
-            <span className="material-symbols-outlined text-primary text-[18px]">live_tv</span>
+          <h3 className="text-sm font-bold text-ink flex items-center gap-2">
+            <Icon name="live_tv" className="text-primary text-[18px]" />
             Talleres en Vivo de la Red de Socios
           </h3>
           <div className="space-y-2.5">
@@ -332,12 +333,12 @@ export default function PartnerDashboardView({
               >
                 <div className="space-y-0.5 min-w-[200px] flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded bg-primary/15 text-primary text-[10px] font-mono font-bold">
+                    <span className="px-2 py-0.5 rounded bg-primary/15 text-primary text-xs font-mono font-bold">
                       {ws.modality || 'En Vivo'}
                     </span>
-                    <span className="text-xs font-bold text-white">{ws.title}</span>
+                    <span className="text-xs font-bold text-ink">{ws.title}</span>
                   </div>
-                  <p className="text-[11px] text-on-surface-variant">
+                  <p className="text-xs text-on-surface-variant">
                     {ws.schedule} · {ws.host}
                   </p>
                 </div>
@@ -345,7 +346,7 @@ export default function PartnerDashboardView({
                   href={ws.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-3 py-1.5 rounded-xl bg-surface-container-highest border border-primary/40 hover:bg-primary hover:text-[#18181b] text-xs font-semibold text-primary transition-colors"
+                  className="px-3 py-1.5 rounded-xl bg-surface-container-highest border border-primary/40 hover:bg-primary hover:text-ink text-xs font-semibold text-primary transition-colors"
                 >
                   Reservar Cupo →
                 </a>
@@ -357,29 +358,29 @@ export default function PartnerDashboardView({
         {/* Beneficios Pathway + Estado de Proyectos */}
         <div className="lg:col-span-5 space-y-4">
           <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-5 space-y-3">
-            <h3 className="text-sm font-bold text-white flex items-center gap-2">
-              <span className="material-symbols-outlined text-primary text-[18px]">storefront</span>
+            <h3 className="text-sm font-bold text-ink flex items-center gap-2">
+              <Icon name="storefront" className="text-primary text-[18px]" />
               Beneficios Exclusivos en Pathway
             </h3>
             <ul className="space-y-2 text-xs text-on-surface-variant">
               <li className="flex items-start gap-2">
-                <span className="material-symbols-outlined text-emerald-400 text-[16px]">check_circle</span>
-                <span><strong className="text-white">0% comisiones por transacción</strong> en ventas y pedidos B2C dentro de la app Pathway.</span>
+                <Icon name="check_circle" className="text-ok text-[16px]" />
+                <span><strong className="text-ink">0% comisiones por transacción</strong> en ventas y pedidos B2C dentro de la app Pathway.</span>
               </li>
               <li className="flex items-start gap-2">
-                <span className="material-symbols-outlined text-emerald-400 text-[16px]">check_circle</span>
-                <span><strong className="text-white">Posicionamiento verificado</strong> con insignia Socio Pathrimonio para tu marca local.</span>
+                <Icon name="check_circle" className="text-ok text-[16px]" />
+                <span><strong className="text-ink">Posicionamiento verificado</strong> con insignia Socio Pathrimonio para tu marca local.</span>
               </li>
               <li className="flex items-start gap-2">
-                <span className="material-symbols-outlined text-emerald-400 text-[16px]">check_circle</span>
-                <span><strong className="text-white">Sincronización directa</strong> con FORMALIA (45 turnos IA/día) y soporte prioritario de arquitectura.</span>
+                <Icon name="check_circle" className="text-ok text-[16px]" />
+                <span><strong className="text-ink">Sincronización directa</strong> con FORMALIA (45 turnos IA/día) y soporte prioritario de arquitectura.</span>
               </li>
             </ul>
             <div className="pt-2 flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => onNavigateTab?.('implementationStatus')}
-                className="px-3 py-1.5 rounded-xl bg-surface-container border border-outline-variant hover:border-primary text-xs font-medium text-white cursor-pointer"
+                className="px-3 py-1.5 rounded-xl bg-surface-container border border-outline-variant hover:border-primary text-xs font-medium text-ink cursor-pointer"
               >
                 Ver estado de mis solicitudes
               </button>

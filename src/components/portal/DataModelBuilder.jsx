@@ -5,6 +5,7 @@ import {
   TABLE_STATUS_OPTIONS, 
   DATA_MODULE_OPTIONS 
 } from '../../data/initialDataModels';
+import Icon from '../ui/Icon';
 
 export default function DataModelBuilder({
   isOpen = false,
@@ -190,31 +191,31 @@ export default function DataModelBuilder({
 
   return (
     <div 
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-sm animate-fadeIn"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/80 animate-fadeIn"
       role="dialog"
       aria-modal="true"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose?.();
       }}
     >
-      <div className="relative w-full max-w-4xl bg-surface-container border border-outline-variant rounded-2xl shadow-2xl flex flex-col max-h-[92vh] overflow-hidden">
+      <div className="relative w-full max-w-4xl bg-surface-container border border-outline-variant rounded-2xl flex flex-col max-h-[92vh] overflow-hidden">
         
         {/* Sticky Header */}
         <div className="bg-surface-container-low shrink-0 border-b border-outline-variant/60 p-4 sm:p-5 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-primary/10 border border-primary/30 flex items-center justify-center text-primary font-space font-bold text-sm">
-              <span className="material-symbols-outlined text-[20px]">add_chart</span>
+            <div className="w-9 h-9 rounded-[4px]-[4px] bg-raised border border-rule flex items-center justify-center text-ink-2 font-space font-bold text-sm">
+              <Icon name="add_chart" className="text-[20px]" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="font-space text-sm sm:text-base text-white font-bold tracking-tight">
+                <h2 className="font-space text-sm sm:text-base text-ink font-bold tracking-tight">
                   Diseñar Nueva Tabla
                 </h2>
-                <span className="px-2 py-0.5 rounded bg-primary/10 border border-primary/30 text-primary font-space text-[10px] font-semibold uppercase tracking-wider">
+                <span className="px-2 py-0.5 rounded bg-primary/10 border border-primary/30 text-primary font-space text-xs font-semibold uppercase tracking-wider">
                   Data Model
                 </span>
               </div>
-              <p className="font-jakarta text-[11px] text-on-surface-variant">
+              <p className="font-jakarta text-xs text-on-surface-variant">
                 Formaliza el esquema relacional, atributos, llaves y destino de persistencia
               </p>
             </div>
@@ -228,20 +229,20 @@ export default function DataModelBuilder({
                   onClose?.();
                   onOpenSQLModal();
                 }}
-                className="flex items-center gap-1 font-space text-[11px] uppercase tracking-wider px-2.5 py-1.5 rounded-lg bg-surface-container-highest hover:bg-surface-container border border-primary/40 hover:border-primary text-primary transition-colors cursor-pointer"
+                className="flex items-center gap-1 font-space text-xs uppercase tracking-wider px-2.5 py-1.5 rounded-lg bg-surface-container-highest hover:bg-surface-container border border-primary/40 hover:border-primary text-primary transition-colors cursor-pointer"
                 title="Ingresar o cargar sentencias CREATE TABLE en script .sql"
               >
-                <span className="material-symbols-outlined text-[15px]">terminal</span>
+                <Icon name="terminal" className="text-[15px]" />
                 <span>Pegar .sql</span>
               </button>
             )}
             <button
               type="button"
               onClick={onClose}
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-white hover:bg-surface-container-highest transition-colors"
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-ink hover:bg-surface-container-highest transition-colors"
               title="Cerrar modal (Esc)"
             >
-              <span className="material-symbols-outlined text-[18px]">close</span>
+              <Icon name="close" className="text-[18px]" />
             </button>
           </div>
         </div>
@@ -253,7 +254,7 @@ export default function DataModelBuilder({
         {/* Table Name & Descriptive Name */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="flex flex-col gap-1.5">
-            <label className="font-space text-xs font-semibold text-white uppercase tracking-wider flex items-center gap-1.5">
+            <label className="font-space text-xs font-semibold text-ink uppercase tracking-wider flex items-center gap-1.5">
               <span>Nombre Físico (SQL)</span>
               <span className="text-primary font-mono">*</span>
             </label>
@@ -262,13 +263,13 @@ export default function DataModelBuilder({
               value={tableName}
               onChange={(e) => setTableName(e.target.value)}
               placeholder="ej. tb_ventas o tb_metas"
-              className="w-full bg-surface-container-highest border border-outline-variant rounded-xl px-3.5 py-2 text-xs font-mono text-white placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary transition-colors"
+              className="w-full bg-surface-container-highest border border-outline-variant rounded-xl px-3.5 py-2 text-xs font-mono text-ink placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary transition-colors"
               required
             />
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label className="font-space text-xs font-semibold text-white uppercase tracking-wider flex items-center gap-1.5">
+            <label className="font-space text-xs font-semibold text-ink uppercase tracking-wider flex items-center gap-1.5">
               <span>Nombre de Entidad</span>
               <span className="text-primary font-mono">*</span>
             </label>
@@ -277,7 +278,7 @@ export default function DataModelBuilder({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="ej. Registro de Ventas y Comprobantes"
-              className="w-full bg-surface-container-highest border border-outline-variant rounded-xl px-3.5 py-2 text-xs font-jakarta text-white placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary transition-colors"
+              className="w-full bg-surface-container-highest border border-outline-variant rounded-xl px-3.5 py-2 text-xs font-jakarta text-ink placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary transition-colors"
               required
             />
           </div>
@@ -286,17 +287,17 @@ export default function DataModelBuilder({
         {/* Storage Target & Module */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="flex flex-col gap-1.5">
-            <label className="font-space text-xs font-semibold text-white uppercase tracking-wider flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-primary text-[15px]">database</span>
+            <label className="font-space text-xs font-semibold text-ink uppercase tracking-wider flex items-center gap-1.5">
+              <Icon name="database" className="text-primary text-[15px]" />
               <span>Motor / Repositorio</span>
             </label>
             <select
               value={storageTarget}
               onChange={(e) => setStorageTarget(e.target.value)}
-              className="w-full bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-2 text-xs font-space text-white focus:outline-none focus:border-primary transition-colors"
+              className="w-full bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-2 text-xs font-space text-ink focus:outline-none focus:border-primary transition-colors"
             >
               {STORAGE_TARGET_OPTIONS.filter(o => o !== 'Todos').map(opt => (
-                <option key={opt} value={opt} className="bg-surface-container-highest text-white">
+                <option key={opt} value={opt} className="bg-surface-container-highest text-ink">
                   {opt}
                 </option>
               ))}
@@ -304,16 +305,16 @@ export default function DataModelBuilder({
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label className="font-space text-xs font-semibold text-white uppercase tracking-wider">
+            <label className="font-space text-xs font-semibold text-ink uppercase tracking-wider">
               Módulo del Software
             </label>
             <select
               value={module}
               onChange={(e) => setModule(e.target.value)}
-              className="w-full bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-2 text-xs font-space text-white focus:outline-none focus:border-primary transition-colors"
+              className="w-full bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-2 text-xs font-space text-ink focus:outline-none focus:border-primary transition-colors"
             >
               {DATA_MODULE_OPTIONS.filter(m => m !== 'Todos').map(mod => (
-                <option key={mod} value={mod} className="bg-surface-container-highest text-white">
+                <option key={mod} value={mod} className="bg-surface-container-highest text-ink">
                   {mod}
                 </option>
               ))}
@@ -324,7 +325,7 @@ export default function DataModelBuilder({
         {/* Storage Location & Sync Strategy */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="flex flex-col gap-1.5">
-            <label className="font-space text-xs font-semibold text-white uppercase tracking-wider">
+            <label className="font-space text-xs font-semibold text-ink uppercase tracking-wider">
               Ubicación & Cifrado en Reposo
             </label>
             <input
@@ -332,12 +333,12 @@ export default function DataModelBuilder({
               value={storageLocation}
               onChange={(e) => setStorageLocation(e.target.value)}
               placeholder="ej. SQLite Local (SQLCipher AES-256) + Supabase"
-              className="w-full bg-surface-container-highest border border-outline-variant rounded-xl px-3.5 py-2 text-xs font-jakarta text-white placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary transition-colors"
+              className="w-full bg-surface-container-highest border border-outline-variant rounded-xl px-3.5 py-2 text-xs font-jakarta text-ink placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary transition-colors"
             />
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label className="font-space text-xs font-semibold text-white uppercase tracking-wider">
+            <label className="font-space text-xs font-semibold text-ink uppercase tracking-wider">
               Estrategia de Sincronización
             </label>
             <input
@@ -345,7 +346,7 @@ export default function DataModelBuilder({
               value={syncStrategy}
               onChange={(e) => setSyncStrategy(e.target.value)}
               placeholder="ej. Offline-first con resolución por timestamp"
-              className="w-full bg-surface-container-highest border border-outline-variant rounded-xl px-3.5 py-2 text-xs font-jakarta text-white placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary transition-colors"
+              className="w-full bg-surface-container-highest border border-outline-variant rounded-xl px-3.5 py-2 text-xs font-jakarta text-ink placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary transition-colors"
             />
           </div>
         </div>
@@ -353,17 +354,17 @@ export default function DataModelBuilder({
         {/* Cross-linking: User Story & Interface */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="flex flex-col gap-1.5">
-            <label className="font-space text-xs font-semibold text-white uppercase tracking-wider">
+            <label className="font-space text-xs font-semibold text-ink uppercase tracking-wider">
               Historia Vinculada
             </label>
             <select
               value={linkedStory}
               onChange={(e) => setLinkedStory(e.target.value)}
-              className="w-full bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-2 text-xs font-space text-white focus:outline-none focus:border-primary transition-colors"
+              className="w-full bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-2 text-xs font-space text-ink focus:outline-none focus:border-primary transition-colors"
             >
               <option value="">(Ninguna)</option>
               {existingStories.map(s => (
-                <option key={s.id} value={s.id} className="bg-surface-container-highest text-white">
+                <option key={s.id} value={s.id} className="bg-surface-container-highest text-ink">
                   {s.id}: {s.role.slice(0, 24)}...
                 </option>
               ))}
@@ -371,17 +372,17 @@ export default function DataModelBuilder({
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label className="font-space text-xs font-semibold text-white uppercase tracking-wider">
+            <label className="font-space text-xs font-semibold text-ink uppercase tracking-wider">
               Interfaz Vinculada
             </label>
             <select
               value={linkedInterface}
               onChange={(e) => setLinkedInterface(e.target.value)}
-              className="w-full bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-2 text-xs font-space text-white focus:outline-none focus:border-primary transition-colors"
+              className="w-full bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-2 text-xs font-space text-ink focus:outline-none focus:border-primary transition-colors"
             >
               <option value="">(Ninguna)</option>
               {existingInterfaces.map(i => (
-                <option key={i.id} value={i.id} className="bg-surface-container-highest text-white">
+                <option key={i.id} value={i.id} className="bg-surface-container-highest text-ink">
                   {i.fullName || `${i.number}. ${i.title}`}
                 </option>
               ))}
@@ -389,16 +390,16 @@ export default function DataModelBuilder({
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label className="font-space text-xs font-semibold text-white uppercase tracking-wider">
+            <label className="font-space text-xs font-semibold text-ink uppercase tracking-wider">
               Estado de Arquitectura
             </label>
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value)}
-              className="w-full bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-2 text-xs font-space text-white focus:outline-none focus:border-primary transition-colors"
+              className="w-full bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-2 text-xs font-space text-ink focus:outline-none focus:border-primary transition-colors"
             >
               {TABLE_STATUS_OPTIONS.filter(s => s !== 'Todos').map(st => (
-                <option key={st} value={st} className="bg-surface-container-highest text-white">
+                <option key={st} value={st} className="bg-surface-container-highest text-ink">
                   {st}
                 </option>
               ))}
@@ -408,7 +409,7 @@ export default function DataModelBuilder({
 
         {/* Description */}
         <div className="flex flex-col gap-1.5">
-          <label className="font-space text-xs font-semibold text-white uppercase tracking-wider">
+          <label className="font-space text-xs font-semibold text-ink uppercase tracking-wider">
             Propósito / Regla de Negocio
           </label>
           <textarea
@@ -416,15 +417,15 @@ export default function DataModelBuilder({
             onChange={(e) => setDescription(e.target.value)}
             rows={2}
             placeholder="Describe qué datos maneja la entidad, reglas de integridad o políticas de retención..."
-            className="w-full bg-surface-container-highest border border-outline-variant rounded-xl p-3 text-xs font-jakarta text-white placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary transition-colors resize-none leading-relaxed"
+            className="w-full bg-surface-container-highest border border-outline-variant rounded-xl p-3 text-xs font-jakarta text-ink placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary transition-colors resize-none leading-relaxed"
           />
         </div>
 
         {/* ── Atributos / Columnas Builder ── */}
         <div className="flex flex-col gap-3 pt-3 border-t border-outline-variant/60">
           <div className="flex items-center justify-between">
-            <label className="font-space text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-primary text-[16px]">list_alt</span>
+            <label className="font-space text-xs font-bold text-ink uppercase tracking-wider flex items-center gap-1.5">
+              <Icon name="list_alt" className="text-primary text-[16px]" />
               <span>Definición de Atributos / Columnas ({attributes.length})</span>
             </label>
 
@@ -433,7 +434,7 @@ export default function DataModelBuilder({
               onClick={handleAddAttribute}
               className="flex items-center gap-1 px-3 py-1 rounded-lg bg-primary/10 hover:bg-primary/20 border border-primary/30 text-xs font-space text-primary transition-colors"
             >
-              <span className="material-symbols-outlined text-[15px]">add</span>
+              <Icon name="add" className="text-[15px]" />
               <span>+ Añadir Campo</span>
             </button>
           </div>
@@ -452,7 +453,7 @@ export default function DataModelBuilder({
                       value={attr.name}
                       onChange={(e) => handleAttributeChange(attr.id, 'name', e.target.value)}
                       placeholder="nombre_columna"
-                      className="w-full bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold text-white placeholder:text-on-surface-variant/40 focus:outline-none focus:border-primary transition-colors"
+                      className="w-full bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold text-ink placeholder:text-on-surface-variant/40 focus:outline-none focus:border-primary transition-colors"
                     />
                   </div>
 
@@ -461,10 +462,10 @@ export default function DataModelBuilder({
                     <select
                       value={attr.type}
                       onChange={(e) => handleAttributeChange(attr.id, 'type', e.target.value)}
-                      className="w-full bg-surface-container-lowest border border-outline-variant rounded-lg px-2 py-1.5 text-xs font-mono text-cyan-300 focus:outline-none focus:border-primary transition-colors"
+                      className="w-full bg-surface-container-lowest border border-outline-variant rounded-lg px-2 py-1.5 text-xs font-mono text-info focus:outline-none focus:border-primary transition-colors"
                     >
                       {DATA_TYPE_OPTIONS.map(t => (
-                        <option key={t} value={t} className="bg-surface-container text-white">
+                        <option key={t} value={t} className="bg-surface-container text-ink">
                           {t}
                         </option>
                       ))}
@@ -479,7 +480,7 @@ export default function DataModelBuilder({
                       onChange={(e) => handleAttributeChange(attr.id, 'isPrimary', e.target.checked)}
                       className="rounded accent-primary"
                     />
-                    <span className={attr.isPrimary ? 'text-amber-400 font-bold' : 'text-on-surface-variant'}>PK</span>
+                    <span className={attr.isPrimary ? 'text-warn font-bold' : 'text-on-surface-variant'}>PK</span>
                   </label>
 
                   {/* Nullable checkbox */}
@@ -491,7 +492,7 @@ export default function DataModelBuilder({
                       disabled={attr.isPrimary}
                       className="rounded accent-primary"
                     />
-                    <span className={attr.isNullable ? 'text-amber-400' : 'text-emerald-400'}>
+                    <span className={attr.isNullable ? 'text-warn' : 'text-ok'}>
                       {attr.isNullable ? 'NULL' : 'NOT NULL'}
                     </span>
                   </label>
@@ -500,10 +501,10 @@ export default function DataModelBuilder({
                   <button
                     type="button"
                     onClick={() => handleRemoveAttribute(attr.id)}
-                    className="p-1 rounded text-on-surface-variant hover:text-red-400 hover:bg-surface-container transition-colors"
+                    className="p-1 rounded text-on-surface-variant hover:text-error hover:bg-surface-container transition-colors"
                     title="Eliminar atributo"
                   >
-                    <span className="material-symbols-outlined text-[16px]">close</span>
+                    <Icon name="close" className="text-[16px]" />
                   </button>
                 </div>
 
@@ -514,7 +515,7 @@ export default function DataModelBuilder({
                     value={attr.foreignKey || ''}
                     onChange={(e) => handleAttributeChange(attr.id, 'foreignKey', e.target.value)}
                     placeholder="FK: ej. tb_metas(id)"
-                    className="w-full bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 py-1 text-[11px] font-mono text-cyan-400 placeholder:text-on-surface-variant/40 focus:outline-none focus:border-cyan-400 transition-colors"
+                    className="w-full bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 py-1 text-xs font-mono text-info placeholder:text-on-surface-variant/40 focus:outline-none focus:border-info transition-colors"
                   />
 
                   {/* Default value input */}
@@ -523,7 +524,7 @@ export default function DataModelBuilder({
                     value={attr.defaultValue || ''}
                     onChange={(e) => handleAttributeChange(attr.id, 'defaultValue', e.target.value)}
                     placeholder="Default: ej. CURRENT_TIMESTAMP"
-                    className="w-full bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 py-1 text-[11px] font-mono text-white placeholder:text-on-surface-variant/40 focus:outline-none focus:border-primary transition-colors"
+                    className="w-full bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 py-1 text-xs font-mono text-ink placeholder:text-on-surface-variant/40 focus:outline-none focus:border-primary transition-colors"
                   />
 
                   {/* Description input */}
@@ -532,7 +533,7 @@ export default function DataModelBuilder({
                     value={attr.description || ''}
                     onChange={(e) => handleAttributeChange(attr.id, 'description', e.target.value)}
                     placeholder="Descripción o regla de negocio..."
-                    className="w-full bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 py-1 text-[11px] font-jakarta text-on-surface-variant placeholder:text-on-surface-variant/40 focus:outline-none focus:border-primary transition-colors"
+                    className="w-full bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 py-1 text-xs font-jakarta text-on-surface-variant placeholder:text-on-surface-variant/40 focus:outline-none focus:border-primary transition-colors"
                   />
                 </div>
               </div>
@@ -547,15 +548,15 @@ export default function DataModelBuilder({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant text-white font-space text-xs transition-colors"
+              className="px-4 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant text-ink font-space text-xs transition-colors"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-surface font-space font-bold text-xs tracking-wide transition-colors flex items-center gap-2 shadow-lg"
+              className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-amber-on font-space font-bold text-xs tracking-wide transition-colors flex items-center gap-2"
             >
-              <span className="material-symbols-outlined text-[18px]">save</span>
+              <Icon name="save" className="text-[18px]" />
               <span>Guardar y Registrar Entidad</span>
             </button>
           </div>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ShieldCheck, SlidersHorizontal } from 'lucide-react';
+import { SlidersHorizontal } from 'lucide-react';
 import { useConsent } from '../../context/ConsentContext';
 
 export default function CookieBanner({ onNavigate }) {
@@ -18,57 +18,34 @@ export default function CookieBanner({ onNavigate }) {
     <aside
       role="region"
       aria-label="Aviso de privacidad y preferencias de cookies"
-      className="fixed bottom-4 left-4 right-4 sm:right-auto sm:max-w-[440px] z-[80] bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-strong)] rounded-[12px] p-4 sm:p-5 shadow-2xl transition-colors"
+      className="fixed inset-x-0 bottom-0 z-[80] border-t border-rule-strong bg-card text-ink shadow-overlay"
     >
-      <div className="flex items-start gap-3 mb-3">
-        <div className="w-8 h-8 rounded-[6px] bg-[var(--accent-soft)] border border-[var(--accent-border)] flex items-center justify-center text-[var(--accent-text)] shrink-0 mt-0.5">
-          <ShieldCheck size={17} strokeWidth={1.75} />
-        </div>
-        <div className="min-w-0">
-          <h2 className="text-sm font-semibold text-[var(--text-primary)] tracking-tight leading-snug">
-            Control real de tus cookies
-          </h2>
-          <p className="text-xs text-[var(--text-secondary)] leading-relaxed mt-1">
+      <div className="site-container flex flex-col lg:flex-row lg:items-center gap-3 lg:gap-8 py-3 sm:py-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-ui font-semibold text-ink">Control real de tus cookies</h2>
+          <p className="text-caption leading-snug text-ink-2 mt-0.5 max-w-[90ch]">
             Solo usamos almacenamiento técnico esencial (tema y borrador de tu cotización). Los scripts de analítica o marketing están{' '}
-            <strong className="text-[var(--text-primary)]">bloqueados por defecto</strong> hasta tu autorización.{' '}
-            <a
-              href="/legal/cookies"
-              onClick={handleCookiePolicyClick}
-              className="text-[var(--accent-text)] font-medium underline underline-offset-2 hover:opacity-80"
-            >
+            <strong className="text-ink">bloqueados por defecto</strong> hasta tu autorización.{' '}
+            <a href="/legal/cookies" onClick={handleCookiePolicyClick} className="font-semibold text-amber-text underline">
               Política de Cookies
             </a>
             .
           </p>
         </div>
-      </div>
 
-      {/* Equilibrio visual obligatorio sin dark patterns (SDD 3.4) */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
-        <button
-          type="button"
-          onClick={acceptAll}
-          className="btn-accent flex-1 inline-flex items-center justify-center px-3.5 py-2 text-xs cursor-pointer whitespace-nowrap"
-        >
-          Aceptar todas
-        </button>
-
-        <button
-          type="button"
-          onClick={rejectNonEssential}
-          className="flex-1 inline-flex items-center justify-center px-3.5 py-2 rounded-[6px] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] border border-[var(--border-strong)] text-[var(--text-primary)] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
-        >
-          Rechazar no esenciales
-        </button>
-
-        <button
-          type="button"
-          onClick={openPreferencesModal}
-          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-[6px] bg-[var(--bg-subtle)] hover:bg-[var(--bg-surface)] border border-[var(--border-strong)] text-[var(--text-primary)] text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
-        >
-          <SlidersHorizontal size={13} strokeWidth={1.75} />
-          <span>Configurar</span>
-        </button>
+        {/* Aceptar y rechazar pesan lo mismo: sin patrones oscuros (SDD 3.4). */}
+        <div className="grid grid-cols-[1fr_1fr_auto] sm:flex items-center gap-2 shrink-0">
+          <button type="button" onClick={acceptAll} className="btn-secondary-ghost h-11 sm:h-10 px-3 sm:px-4 text-ui">
+            Aceptar todas
+          </button>
+          <button type="button" onClick={rejectNonEssential} className="btn-secondary-ghost h-11 sm:h-10 px-3 sm:px-4 text-ui leading-tight">
+            Rechazar no esenciales
+          </button>
+          <button type="button" onClick={openPreferencesModal} aria-label="Configurar" className="btn-ghost h-11 sm:h-10 w-11 sm:w-auto p-0 sm:px-3 text-ui">
+            <SlidersHorizontal size={16} strokeWidth={2} aria-hidden="true" />
+            <span className="max-sm:sr-only">Configurar</span>
+          </button>
+        </div>
       </div>
     </aside>
   );

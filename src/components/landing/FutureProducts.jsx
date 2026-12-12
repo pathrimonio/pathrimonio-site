@@ -1,4 +1,5 @@
 import React from 'react';
+import Icon from '../ui/Icon';
 
 export default function FutureProducts({ onOpenContact }) {
   const directions = [
@@ -41,10 +42,10 @@ export default function FutureProducts({ onOpenContact }) {
           </div>
           <button
             onClick={onOpenContact}
-            className="hidden sm:inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-surface-container-high border border-outline-variant hover:border-primary text-white hover:text-primary font-space text-xs font-semibold uppercase tracking-wider transition-all"
+            className="hidden sm:inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-surface-container-high border border-outline-variant hover:border-primary text-white hover:text-primary font-space text-xs font-semibold uppercase tracking-wider transition"
           >
             <span>Proponer un Proyecto</span>
-            <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
+            <Icon name="arrow_forward" className="text-[16px]" />
           </button>
         </div>
 
@@ -53,12 +54,12 @@ export default function FutureProducts({ onOpenContact }) {
           {directions.map((dir, idx) => (
             <div 
               key={idx}
-              className="bg-surface-container border border-outline-variant/70 rounded-xl p-6 sm:p-7 flex flex-col justify-between hover:border-primary/50 transition-all duration-300 group shadow-sm hover:shadow-xl"
+              className="bg-surface-container border border-outline-variant/70 rounded-xl p-6 sm:p-7 flex flex-col justify-between hover:border-primary/50 transition duration-300 group shadow-sm hover:shadow-xl"
             >
               <div className="flex flex-col gap-4">
                 <div className="flex items-center justify-between">
                   <div className="w-12 h-12 rounded-xl bg-surface-container-highest border border-outline-variant flex items-center justify-center text-primary group-hover:scale-110 transition-transform">
-                    <span className="material-symbols-outlined text-[24px]">{dir.icon}</span>
+                    <Icon name={dir.icon} className="text-[24px]" />
                   </div>
                   <span className="px-2.5 py-1 rounded bg-primary/10 border border-primary/20 text-primary font-space text-[10px] font-bold uppercase tracking-wider">
                     {dir.badge}
@@ -76,7 +77,7 @@ export default function FutureProducts({ onOpenContact }) {
 
               <div className="pt-6 border-t border-outline-variant/40 mt-4 flex items-center gap-1 text-primary font-space text-xs font-medium">
                 <span>En constante evolución</span>
-                <span className="material-symbols-outlined text-[14px]">trending_flat</span>
+                <Icon name="trending_flat" className="text-[14px]" />
               </div>
             </div>
           ))}

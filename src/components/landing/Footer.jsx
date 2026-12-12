@@ -3,6 +3,8 @@ import { ExternalLink, SlidersHorizontal, BookOpenCheck, MessageSquare } from 'l
 import { useConsent } from '../../context/ConsentContext';
 import { LEGAL_ENTITY } from '../../config/siteConfig';
 
+const linkClass = 'text-[#b9bbbe] hover:text-[#f2f1ee] underline-offset-4 hover:underline';
+
 export default function Footer({ onNavigate }) {
   const { openPreferencesModal } = useConsent();
 
@@ -14,113 +16,81 @@ export default function Footer({ onNavigate }) {
   };
 
   return (
-    <footer className="w-full bg-[var(--hsl-dark-deep)] text-[var(--hsl-dark-text)] border-t border-[var(--hsl-dark-border)] py-14 transition-colors">
+    <footer className="[--focus-ring:#ffc000] w-full bg-[#0c0d0f] text-[#f2f1ee] border-t border-[#2e3135] py-14">
       <div className="site-container">
-        {/* Cabecera minimalista del Footer */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8 pb-10 border-b border-[var(--hsl-dark-border)]">
-          <div className="max-w-md">
+        <div className="grid gap-10 lg:grid-cols-12 pb-10 border-b border-[#2e3135]">
+          <div className="lg:col-span-5">
             <div className="flex items-center gap-2.5 mb-3">
-              <img
-                src="/assets/images/logo-sin-fondo-oscuro.png"
-                alt="Pathrimonio Company"
-                className="w-7 h-7 object-contain shrink-0"
-              />
-              <span className="font-semibold text-base text-[var(--hsl-dark-text)] tracking-tight">
-                Pathrimonio Company
-              </span>
+              <img src="/assets/images/logo-sin-fondo-oscuro.png" alt="Pathrimonio Company" className="w-8 h-8 object-contain shrink-0" />
+              <span className="font-bold text-[1.0625rem]">Pathrimonio Company</span>
             </div>
-            <p className="text-xs text-[var(--hsl-dark-text-secondary)] leading-relaxed">
+            <p className="text-ui text-[#b9bbbe] max-w-[44ch]">
               Software a medida estructurado por roles para ordenar negocios reales y fortalecer el desarrollo comunitario.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <a
-              href="/pathcom"
-              onClick={handleLinkClick('/pathcom')}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[6px] bg-[var(--hsl-dark-card)] border border-[var(--hsl-dark-border)] hover:border-[var(--accent-primary)]/60 text-xs font-medium text-[var(--hsl-dark-text)] transition-colors"
-            >
-              <span>Pathcom &amp; Market</span>
+          <nav aria-label="Comunidad y contacto" className="lg:col-span-7 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-6 gap-y-3 lg:justify-end text-ui">
+            <a href="/pathcom" onClick={handleLinkClick('/pathcom')} className={linkClass}>
+              Pathcom &amp; Market
             </a>
-
-            <a
-              href="/buzon"
-              onClick={handleLinkClick('/buzon')}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[6px] bg-[var(--hsl-dark-card)] border border-[var(--hsl-dark-border)] hover:border-[var(--accent-primary)]/60 text-xs font-medium text-[var(--hsl-dark-text)] transition-colors"
-            >
-              <span>Buzón de Sugerencias</span>
+            <a href="/buzon" onClick={handleLinkClick('/buzon')} className={linkClass}>
+              Buzón de Sugerencias
             </a>
-
             <a
               href="https://play.google.com/store/apps/details?id=com.pathrimonio.pathway"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[6px] bg-[var(--hsl-dark-card)] border border-[var(--hsl-dark-border)] hover:border-[var(--accent-primary)]/60 text-xs font-medium text-[var(--hsl-dark-text)] transition-colors"
+              className={`${linkClass} inline-flex items-center gap-1.5`}
             >
-              <span>Pathway App (Google Play)</span>
-              <ExternalLink size={12} strokeWidth={1.75} className="text-[var(--accent-primary)]" />
+              Pathway App (Google Play)
+              <ExternalLink size={14} strokeWidth={2} aria-hidden="true" />
+              <span className="sr-only">(abre en otra pestaña)</span>
             </a>
-
             <a
               href="https://wa.me/51950293223?text=Hola,%20quisiera%20contactar%20al%20equipo%20de%20Pathrimonio"
               target="_blank"
               rel="noopener noreferrer"
-              className="btn-accent inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold"
+              className="btn-accent h-11 px-4 text-ui self-start"
             >
-              <MessageSquare size={13} strokeWidth={2} />
+              <MessageSquare size={16} strokeWidth={2} aria-hidden="true" />
               <span>WhatsApp Directo</span>
             </a>
-          </div>
+          </nav>
         </div>
 
-        {/* Barra Legal & Cookies */}
-        <div className="pt-6 pb-4 border-b border-[var(--hsl-dark-border)] flex flex-wrap items-center justify-between gap-4 text-xs text-[var(--hsl-dark-text-secondary)]">
+        <div className="py-6 border-b border-[#2e3135] flex flex-wrap items-center justify-between gap-4 text-caption">
           <nav aria-label="Enlaces legales" className="flex flex-wrap items-center gap-x-6 gap-y-2">
-            <a
-              href="/legal/aviso-legal"
-              onClick={handleLinkClick('/legal/aviso-legal')}
-              className="hover:text-[var(--hsl-dark-text)] transition-colors"
-            >
+            <a href="/legal/aviso-legal" onClick={handleLinkClick('/legal/aviso-legal')} className={linkClass}>
               Aviso Legal
             </a>
-            <a
-              href="/legal/privacidad"
-              onClick={handleLinkClick('/legal/privacidad')}
-              className="hover:text-[var(--hsl-dark-text)] transition-colors"
-            >
+            <a href="/legal/privacidad" onClick={handleLinkClick('/legal/privacidad')} className={linkClass}>
               Política de Privacidad
             </a>
-            <a
-              href="/legal/cookies"
-              onClick={handleLinkClick('/legal/cookies')}
-              className="hover:text-[var(--hsl-dark-text)] transition-colors"
-            >
+            <a href="/legal/cookies" onClick={handleLinkClick('/legal/cookies')} className={linkClass}>
               Política de Cookies
             </a>
             <a
               href="/legal/libro-reclamaciones"
               onClick={handleLinkClick('/legal/libro-reclamaciones')}
-              className="inline-flex items-center gap-1.5 text-[var(--hsl-dark-text)] font-medium hover:text-[var(--accent-primary)] transition-colors"
+              className="inline-flex items-center gap-1.5 font-semibold text-[#f2f1ee] hover:underline underline-offset-4"
             >
-              <BookOpenCheck size={13} strokeWidth={1.75} className="text-[var(--accent-primary)]" />
+              <BookOpenCheck size={16} strokeWidth={2} aria-hidden="true" />
               <span>Libro de Reclamaciones</span>
             </a>
           </nav>
-
           <button
             type="button"
             onClick={openPreferencesModal}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[var(--hsl-dark-card)] border border-[var(--hsl-dark-border)] hover:border-[var(--accent-primary)]/60 text-xs font-medium text-[var(--hsl-dark-text)] transition-colors cursor-pointer"
+            className="inline-flex h-10 items-center gap-1.5 rounded-[4px] border border-[#5c6066] px-3 font-semibold text-[#f2f1ee] hover:bg-[#23262a] transition-colors"
           >
-            <SlidersHorizontal size={12} strokeWidth={1.75} className="text-[var(--accent-primary)]" />
+            <SlidersHorizontal size={14} strokeWidth={2} aria-hidden="true" />
             <span>Configurar cookies</span>
           </button>
         </div>
 
-        {/* Pie inferior */}
-        <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[var(--hsl-dark-text-muted)]">
+        <div className="pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-caption text-[#8e9196]">
           <span>© 2026 Pathrimonio Company. Todos los derechos reservados.</span>
-          <a href={`mailto:${LEGAL_ENTITY.email}`} className="hover:text-[var(--hsl-dark-text)] transition-colors">
+          <a href={`mailto:${LEGAL_ENTITY.email}`} className="hover:text-[#f2f1ee] hover:underline underline-offset-4">
             {LEGAL_ENTITY.email}
           </a>
         </div>

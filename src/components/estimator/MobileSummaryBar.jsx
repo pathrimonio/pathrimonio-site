@@ -12,47 +12,28 @@ export default function MobileSummaryBar({
 
   return (
     <div className="lg:hidden">
-      {/* Bottom Sheet desplegable con el contenido completo de EstimatorSummary */}
       {isOpen && (
         <div className="fixed inset-0 z-50 flex flex-col justify-end">
-          <div
-            aria-hidden="true"
-            onClick={onClose}
-            className="absolute inset-0 bg-black/55 backdrop-blur-xs"
-          />
-          <div className="relative z-10 max-h-[82vh] overflow-y-auto rounded-t-[16px] bg-[var(--bg-page)] p-3 border-t border-[var(--border-strong)] shadow-2xl">
+          <div aria-hidden="true" onClick={onClose} className="absolute inset-0 bg-black/55" />
+          <div className="relative z-10 max-h-[82vh] overflow-y-auto overscroll-contain rounded-t-lg bg-ground p-3 border-t border-rule-strong shadow-overlay">
             <EstimatorSummary {...summaryProps} onCloseMobileSheet={onClose} />
           </div>
         </div>
       )}
 
-      {/* Barra fija inferior (< 1024px) */}
-      <div className="fixed bottom-0 inset-x-0 z-40 bg-[var(--bg-surface)]/95 backdrop-blur-md border-t border-[var(--border-strong)] px-4 py-3 shadow-lg">
+      <div className="fixed bottom-0 inset-x-0 z-40 bg-card border-t border-rule-strong px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="flex items-center justify-between gap-3 max-w-2xl mx-auto">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="text-base font-bold font-mono tabular-nums text-[var(--text-primary)]">
-                $1 USD / día
-              </span>
-              {tarifaSocio && (
-                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-[var(--accent-primary)] text-[var(--accent-text-on-solid)]">
-                  Socio
-                </span>
-              )}
+              <span className="text-body font-semibold font-mono tabular-nums text-ink">$1 USD / día</span>
+              {tarifaSocio && <span className="code-chip !py-0">Socio</span>}
             </div>
-            <span className="text-[11px] font-mono text-[var(--text-secondary)] block">
-              por usuario*
-            </span>
+            <span className="text-caption text-muted block">por usuario*</span>
           </div>
 
-          <button
-            type="button"
-            onClick={onToggleOpen}
-            aria-expanded={isOpen}
-            className="btn-accent inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold shrink-0 cursor-pointer"
-          >
+          <button type="button" onClick={onToggleOpen} aria-expanded={isOpen} className="btn-accent h-11 px-4 text-ui shrink-0">
             <span>{isOpen ? 'Ocultar' : 'Ver desglose'}</span>
-            {isOpen ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
+            {isOpen ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronUp size={16} aria-hidden="true" />}
           </button>
         </div>
       </div>

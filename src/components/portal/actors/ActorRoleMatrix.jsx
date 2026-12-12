@@ -1,23 +1,24 @@
 import React, { useMemo } from 'react';
 import { analyzeActorRoleMapping, splitActorsByKind } from '../../../lib/actors/actorKinds';
+import Icon from '../../ui/Icon';
 
 function GapCard({ title, icon, items, empty, render, tone = 'amber' }) {
-  const toneClass = items.length ? (tone === 'red' ? 'text-red-300' : 'text-amber-300') : 'text-emerald-300';
+  const toneClass = items.length ? (tone === 'red' ? 'text-error' : 'text-warn') : 'text-ok';
   return (
     <div className="rounded-xl border border-outline-variant bg-surface-container-low p-3 flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="font-space text-xs text-white font-semibold flex items-center gap-1.5">
-          <span className="material-symbols-outlined text-[16px] text-on-surface-variant">{icon}</span>
+        <span className="font-space text-xs text-ink font-semibold flex items-center gap-1.5">
+          <Icon name={icon} className="text-[16px] text-on-surface-variant" />
           {title}
         </span>
-        <span className={`font-mono text-[11px] font-bold ${toneClass}`}>{items.length}</span>
+        <span className={`font-mono text-xs font-bold ${toneClass}`}>{items.length}</span>
       </div>
       {items.length === 0 ? (
-        <span className="text-[11px] text-on-surface-variant">{empty}</span>
+        <span className="text-xs text-on-surface-variant">{empty}</span>
       ) : (
         <ul className="flex flex-col gap-1.5 max-h-44 overflow-y-auto">
           {items.map((item, i) => (
-            <li key={i} className="text-[11px] text-on-surface-variant">
+            <li key={i} className="text-xs text-on-surface-variant">
               {render(item)}
             </li>
           ))}
@@ -44,8 +45,8 @@ export default function ActorRoleMatrix({
   if (business.length === 0 && softwareRoles.length === 0) {
     return (
       <div className="bg-surface-container-low border border-outline-variant rounded-2xl p-10 text-center flex flex-col items-center gap-2">
-        <span className="material-symbols-outlined text-[32px] text-on-surface-variant">table_chart</span>
-        <h3 className="font-space text-sm font-bold text-white">La matriz aparece cuando hay actores y roles</h3>
+        <Icon name="table_chart" className="text-[32px] text-on-surface-variant" />
+        <h3 className="font-space text-sm font-bold text-ink">La matriz aparece cuando hay actores y roles</h3>
         <p className="font-jakarta text-xs text-on-surface-variant max-w-md">
           Registra los actores del negocio y los roles de usuario del software; aquí indicarás con qué rol inicia sesión cada actor.
         </p>
@@ -56,7 +57,7 @@ export default function ActorRoleMatrix({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2 text-xs font-space">
-        <span className="px-3 py-1.5 rounded-xl bg-surface-container-low border border-outline-variant text-white">
+        <span className="px-3 py-1.5 rounded-xl bg-surface-container-low border border-outline-variant text-ink">
           <strong>{mapping.mappedPct}%</strong> de los actores que usan el sistema tienen rol
         </span>
         <span className="px-3 py-1.5 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface-variant">
@@ -66,14 +67,14 @@ export default function ActorRoleMatrix({
 
       <div className="rounded-2xl border border-outline-variant overflow-x-auto">
         <table className="w-full text-xs">
-          <thead className="bg-surface-container-high text-on-surface-variant font-space text-[10px] uppercase tracking-wider">
+          <thead className="bg-surface-container-high text-on-surface-variant font-space text-xs uppercase tracking-wider">
             <tr>
               <th className="text-left px-3 py-2 min-w-[180px]">Actor del negocio</th>
               <th className="px-2 py-2 text-center">Usa el sistema</th>
               {softwareRoles.map((role) => (
                 <th key={role.id} className="px-2 py-2 text-center min-w-[96px]" title={role.description || role.name}>
-                  <span className="block text-sky-200 normal-case tracking-normal font-semibold">{role.name}</span>
-                  {role.roleKey && <code className="block text-[9px] normal-case text-on-surface-variant">{role.roleKey}</code>}
+                  <span className="block text-info normal-case tracking-normal font-semibold">{role.name}</span>
+                  {role.roleKey && <code className="block text-xs normal-case text-on-surface-variant">{role.roleKey}</code>}
                 </th>
               ))}
               {softwareRoles.length === 0 && (
@@ -97,12 +98,12 @@ export default function ActorRoleMatrix({
                 <tr key={actor.id} className="border-t border-outline-variant">
                   <td className="px-3 py-2">
                     <div className="flex flex-col gap-0.5">
-                      <span className={`font-semibold ${missing ? 'text-amber-300' : 'text-white'}`}>{actor.name}</span>
+                      <span className={`font-semibold ${missing ? 'text-warn' : 'text-ink'}`}>{actor.name}</span>
                       {legacyIds.has(actor.id) && canEdit && onDeriveRole && (
                         <button
                           type="button"
                           onClick={() => onDeriveRole(actor)}
-                          className="self-start text-[10px] text-primary hover:underline cursor-pointer"
+                          className="self-start text-xs text-primary hover:underline cursor-pointer"
                           title="Este actor tiene permisos de acceso registrados: se crea un rol del software con ellos y se vincula"
                         >
                           Crear rol del software con sus permisos
@@ -130,7 +131,7 @@ export default function ActorRoleMatrix({
                           disabled={!canEdit || !usesSystem}
                           onChange={() => onToggleRole?.(actor, role.id)}
                           aria-label={`${actor.name} usa el rol ${role.name}`}
-                          className="rounded border-outline-variant text-sky-500 focus:ring-0 disabled:opacity-30"
+                          className="rounded border-outline-variant text-info focus:ring-0 disabled:opacity-30"
                         />
                       </td>
                     );

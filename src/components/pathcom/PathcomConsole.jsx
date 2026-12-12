@@ -5,7 +5,6 @@ import {
   Store,
   FolderGit2,
   ShieldCheck,
-  Sparkles,
   ArrowLeft,
   Lock,
   BarChart3
@@ -481,46 +480,37 @@ export default function PathcomConsole({
               <button
                 type="button"
                 onClick={onBackHome}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] mb-3 cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-2 hover:text-ink mb-3 cursor-pointer"
               >
                 <ArrowLeft size={13} />
                 <span>Volver al inicio</span>
               </button>
             )}
-            <div className="flex flex-wrap items-center gap-2 mb-2.5">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[4px] bg-[var(--bg-surface)] border border-[var(--border-strong)] text-xs font-mono font-semibold text-[var(--text-primary)]">
-                <Sparkles size={12} className="text-[var(--accent-text)]" />
-                <span>AGENTE PATHCOM · V1</span>
-              </span>
-              <span className="px-2.5 py-0.5 rounded-[4px] bg-[var(--accent-soft)] border border-[var(--accent-border)] font-mono text-[11px] font-semibold text-[var(--accent-text)]">
-                Rol: {ROLE_DISPLAY[actor.roleCode] || actor.roleCode}
-              </span>
-              <span className="px-2.5 py-0.5 rounded-[4px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] font-mono text-[11px] text-[var(--text-secondary)] tabular-nums">
-                Zona horaria: {clientTz}
-              </span>
-              <span className="px-2.5 py-0.5 rounded-[4px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] font-mono text-[10px] text-[var(--text-muted)]">
-                Clubes (Fit): {featureFlags.clubs_enabled ? 'Activo' : 'Fase Futura'}
-              </span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-[var(--text-primary)] tracking-[-0.025em]">
+            <h1 className="text-h1 text-ink max-w-[30ch]">
               Operaciones, Rutas Cronológicas y Pathrimonio Market
             </h1>
-            <p className="text-sm text-[var(--text-secondary)] mt-1.5 max-w-[68ch]">
+            <p className="text-body text-ink-2 mt-2 max-w-[68ch]">
               Registra avances reales con hora exacta sellada en servidor, compila conocimiento validado por pares y gestiona proyectos con aprobación humana.
             </p>
+            <dl className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-caption text-ink-2">
+              <div className="flex items-center gap-1.5"><dt className="text-muted">Agente</dt><dd className="code-chip !py-0">PATHCOM · V1</dd></div>
+              <div className="flex items-center gap-1.5"><dt className="text-muted">Rol</dt><dd className="font-semibold text-ink">{ROLE_DISPLAY[actor.roleCode] || actor.roleCode}</dd></div>
+              <div className="flex items-center gap-1.5"><dt className="text-muted">Zona horaria</dt><dd className="tabular-nums">{clientTz}</dd></div>
+              <div className="flex items-center gap-1.5"><dt className="text-muted">Clubes (Fit)</dt><dd>{featureFlags.clubs_enabled ? 'Activo' : 'Fase Futura'}</dd></div>
+            </dl>
             {isScopeLockedToWorkspace && workspaceProject && (
-              <div className="mt-3 inline-flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 rounded-[8px] border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[11px] text-[var(--text-primary)]">
+              <div className="mt-3 inline-flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 rounded-[8px] border border-rule-strong bg-raised text-xs text-ink">
                 <span className="inline-flex items-center gap-1.5 font-semibold">
-                  <FolderGit2 size={13} className="text-[var(--accent-text)]" />
+                  <FolderGit2 size={13} className="text-amber-text" />
                   <span>{workspaceProject.id === 'all' ? 'Todos los proyectos' : workspaceProject.name}</span>
                 </span>
                 {viewer && (
-                  <span className="text-[var(--text-secondary)]">
+                  <span className="text-ink-2">
                     {viewer.name}
                     {viewer.projectRole ? ` · ${viewer.projectRole} en el proyecto` : ''}
                   </span>
                 )}
-                <span className="text-[var(--text-muted)] font-mono tabular-nums">
+                <span className="text-muted font-mono tabular-nums">
                   {teamSize} miembro(s) en el equipo
                 </span>
               </div>
@@ -531,15 +521,15 @@ export default function PathcomConsole({
             <button
               type="button"
               onClick={onOpenPortal}
-              className="btn-accent inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold shrink-0 cursor-pointer"
+              className="btn-accent h-10 px-4 text-ui shrink-0"
             >
-              <Lock size={13} />
+              <Lock size={16} aria-hidden="true" />
               <span>Iniciar sesión para registrar avances</span>
             </button>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 pb-4 mb-6 border-b border-[var(--border-subtle)]">
+        <div role="tablist" aria-label="Secciones de Pathcom" className="flex flex-wrap items-end gap-x-6 mb-6 border-b border-rule">
           {navTabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeViewTab === tab.id;
@@ -547,14 +537,16 @@ export default function PathcomConsole({
               <button
                 key={tab.id}
                 type="button"
+                role="tab"
+                aria-selected={active}
                 onClick={() => setActiveViewTab(tab.id)}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-[8px] text-xs font-semibold transition-all cursor-pointer ${
+                className={`relative -mb-px inline-flex h-11 items-center gap-2 text-ui transition-colors duration-[var(--t-quick)] ${
                   active
-                    ? 'bg-[var(--accent-primary)] text-[var(--accent-text-on-solid)] shadow-xs'
-                    : 'bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    ? 'text-ink font-semibold after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:rounded-full after:bg-amber'
+                    : 'text-ink-2 hover:text-ink'
                 }`}
               >
-                <Icon size={14} />
+                <Icon size={16} aria-hidden="true" />
                 <span>{tab.label}</span>
               </button>
             );
@@ -562,7 +554,7 @@ export default function PathcomConsole({
         </div>
 
         {loading ? (
-          <div className="p-10 text-center text-xs font-mono text-[var(--text-secondary)]">
+          <div className="p-10 text-center text-xs font-mono text-ink-2">
             Cargando consola de Pathcom y registros cronológicos...
           </div>
         ) : (
@@ -587,7 +579,7 @@ export default function PathcomConsole({
                         <>
                           <span
                             title="El historial de mensajes se guarda por proyecto"
-                            className="px-1.5 py-0.5 rounded bg-[var(--accent-soft)] border border-[var(--accent-border)] font-mono text-[10px] font-semibold text-[var(--accent-text)]"
+                            className="px-1.5 py-0.5 rounded bg-raised border border-rule-strong font-mono text-xs font-semibold text-amber-text"
                           >
                             Historial · {chatScopeLabel}
                           </span>
@@ -612,38 +604,38 @@ export default function PathcomConsole({
 
                 <div className="lg:col-span-4 flex flex-col gap-4">
                   {actor.authenticated && intelligenceReport && (
-                    <div className="p-5 rounded-[12px] border border-[var(--accent-border)] bg-[var(--bg-surface)] flex flex-col gap-3">
+                    <div className="p-5 rounded-lg border border-rule-strong bg-card flex flex-col gap-3">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
-                          <BarChart3 size={14} className="text-[var(--accent-text)]" />
+                        <span className="font-mono text-xs font-bold text-ink flex items-center gap-1.5">
+                          <BarChart3 size={14} className="text-amber-text" />
                           <span>Salud SDD & BI</span>
                         </span>
-                        <span className="font-mono text-xs font-bold text-[var(--accent-text)]">
+                        <span className="font-mono text-xs font-bold text-amber-text">
                           {intelligenceReport.businessIntelligence.globalScore}/100
                         </span>
                       </div>
-                      <div className="grid grid-cols-2 gap-2 text-[11px]">
-                        <div className="p-2 rounded bg-[var(--bg-page)] border border-[var(--border-subtle)]">
-                          <span className="text-[var(--text-muted)] block">Roles sin ficha</span>
-                          <strong className="font-mono text-[var(--text-primary)]">
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        <div className="p-2 rounded bg-ground border border-rule">
+                          <span className="text-muted block">Roles sin ficha</span>
+                          <strong className="font-mono text-ink">
                             {intelligenceReport.rolesGovernance.ghostRoles.length}
                           </strong>
                         </div>
-                        <div className="p-2 rounded bg-[var(--bg-page)] border border-[var(--border-subtle)]">
-                          <span className="text-[var(--text-muted)] block">Vistas solapadas</span>
-                          <strong className="font-mono text-[var(--text-primary)]">
+                        <div className="p-2 rounded bg-ground border border-rule">
+                          <span className="text-muted block">Vistas solapadas</span>
+                          <strong className="font-mono text-ink">
                             {intelligenceReport.viewRedundancies.redundantPairs.length}
                           </strong>
                         </div>
-                        <div className="p-2 rounded bg-[var(--bg-page)] border border-[var(--border-subtle)]">
-                          <span className="text-[var(--text-muted)] block">Datos sin UI</span>
-                          <strong className="font-mono text-[var(--text-primary)]">
+                        <div className="p-2 rounded bg-ground border border-rule">
+                          <span className="text-muted block">Datos sin UI</span>
+                          <strong className="font-mono text-ink">
                             {intelligenceReport.dataVisibility.unexposedCount}
                           </strong>
                         </div>
-                        <div className="p-2 rounded bg-[var(--bg-page)] border border-[var(--border-subtle)]">
-                          <span className="text-[var(--text-muted)] block">Modelo BD</span>
-                          <strong className="font-mono text-[var(--text-primary)]">
+                        <div className="p-2 rounded bg-ground border border-rule">
+                          <span className="text-muted block">Modelo BD</span>
+                          <strong className="font-mono text-ink">
                             {intelligenceReport.dataModelHealth.schemaHealthScore}%
                           </strong>
                         </div>
@@ -651,22 +643,22 @@ export default function PathcomConsole({
                       <button
                         type="button"
                         onClick={() => setActiveViewTab('intelligence')}
-                        className="text-[11px] text-[var(--accent-text)] font-semibold hover:underline self-start cursor-pointer"
+                        className="text-xs text-amber-text font-semibold hover:underline self-start cursor-pointer"
                       >
                         Abrir diagnóstico y mejoras →
                       </button>
                     </div>
                   )}
 
-                  <div className="p-5 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] flex flex-col gap-3">
+                  <div className="p-5 rounded-lg border border-rule bg-card flex flex-col gap-3">
                     <div className="flex items-center justify-between">
-                      <span className="font-mono text-xs font-bold text-[var(--text-primary)]">
+                      <span className="font-mono text-xs font-bold text-ink">
                         Últimos registros con hora
                       </span>
                       <button
                         type="button"
                         onClick={openFullTimeline}
-                        className="text-[11px] text-[var(--accent-text)] font-semibold hover:underline cursor-pointer"
+                        className="text-xs text-amber-text font-semibold hover:underline cursor-pointer"
                       >
                         Ver todo →
                       </button>

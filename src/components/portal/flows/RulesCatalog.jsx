@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { RULE_CATEGORIES, RULE_STATUSES } from '../../../lib/flows/flowModel';
 import { inputClass } from './flowUi';
+import Icon from '../../ui/Icon';
 
 export default function RulesCatalog({ rules, flows, labels, canEdit, onEdit, onDelete }) {
   const [query, setQuery] = useState('');
@@ -54,30 +55,30 @@ export default function RulesCatalog({ rules, flows, labels, canEdit, onEdit, on
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="font-mono text-[11px] text-primary">{rule.code}</span>
-                      <span className="px-1.5 py-0.5 rounded border border-outline-variant text-[10px] text-on-surface-variant">
+                      <span className="font-mono text-xs text-primary">{rule.code}</span>
+                      <span className="px-1.5 py-0.5 rounded border border-outline-variant text-xs text-on-surface-variant">
                         {RULE_CATEGORIES[rule.category]}
                       </span>
-                      <span className="px-1.5 py-0.5 rounded border border-outline-variant text-[10px] text-on-surface-variant">
+                      <span className="px-1.5 py-0.5 rounded border border-outline-variant text-xs text-on-surface-variant">
                         {RULE_STATUSES[rule.status]}
                       </span>
                     </div>
-                    <h3 className="font-space text-sm text-white font-semibold mt-1">{rule.name}</h3>
+                    <h3 className="font-space text-sm text-ink font-semibold mt-1">{rule.name}</h3>
                   </div>
                   {canEdit && (
                     <div className="flex shrink-0">
-                      <button type="button" onClick={() => onEdit(rule)} className="p-1.5 rounded-lg text-on-surface-variant hover:text-white cursor-pointer" aria-label="Editar regla">
-                        <span className="material-symbols-outlined text-[17px]">edit</span>
+                      <button type="button" onClick={() => onEdit(rule)} className="p-1.5 rounded-lg text-on-surface-variant hover:text-ink cursor-pointer" aria-label="Editar regla">
+                        <Icon name="edit" className="text-[17px]" />
                       </button>
-                      <button type="button" onClick={() => onDelete(rule)} className="p-1.5 rounded-lg text-on-surface-variant hover:text-red-300 cursor-pointer" aria-label="Eliminar regla">
-                        <span className="material-symbols-outlined text-[17px]">delete</span>
+                      <button type="button" onClick={() => onDelete(rule)} className="p-1.5 rounded-lg text-on-surface-variant hover:text-error cursor-pointer" aria-label="Eliminar regla">
+                        <Icon name="delete" className="text-[17px]" />
                       </button>
                     </div>
                   )}
                 </div>
                 <p className="text-xs text-on-surface-variant leading-relaxed whitespace-pre-line">{rule.statement}</p>
-                {rule.source && <p className="text-[11px] text-on-surface-variant/80">Fuente: {rule.source}</p>}
-                <div className="flex flex-wrap gap-1 text-[10px]">
+                {rule.source && <p className="text-xs text-on-surface-variant/80">Fuente: {rule.source}</p>}
+                <div className="flex flex-wrap gap-1 text-xs">
                   {rule.linkedStoryIds.map((id) => (
                     <span key={`s-${id}`} className="px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface-variant">US {labels.story(id)}</span>
                   ))}
@@ -88,7 +89,7 @@ export default function RulesCatalog({ rules, flows, labels, canEdit, onEdit, on
                     <span key={`d-${id}`} className="px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface-variant">DB {labels.dataModel(id)}</span>
                   ))}
                 </div>
-                <div className={`text-[11px] ${usedIn.length ? 'text-emerald-300' : 'text-amber-300'}`}>
+                <div className={`text-xs ${usedIn.length ? 'text-ok' : 'text-warn'}`}>
                   {usedIn.length ? `Aplicada en ${usedIn.length} paso(s): ${usedIn.slice(0, 3).join(', ')}${usedIn.length > 3 ? '…' : ''}` : 'No se aplica en ningún paso de flujo.'}
                 </div>
               </article>

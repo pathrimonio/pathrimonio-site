@@ -138,9 +138,9 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     code: 'collaborator',
     name: 'Colaborador (Equipo Técnico)',
     desc: 'Equipo técnico, analistas o desarrolladores: cotizaciones entrantes, expedientes de FORMALIA (JSON, .puml, HUs, web_blueprints), Architecture (archifly) y Files (métodos abstractos). Sin cambios a tarifas ni borrar socios.',
-    color: 'text-cyan-400',
-    badgeColor: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40',
-    avatarBg: 'bg-cyan-600',
+    color: 'text-info',
+    badgeColor: 'bg-info/20 text-info border-info/40',
+    avatarBg: 'bg-info',
     allowedTabs: [
       'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'flows', 'formalia', 'pathcom', 'activity', 'agentTasks',
       'architecture', 'dataModel', 'files'
@@ -170,9 +170,9 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     code: 'partner',
     name: 'Socio / Cliente',
     desc: 'Empresa con membresía activa o desarrollo pactado: 45 turnos IA diarios en FORMALIA, 4 subvistas SDD + solicitud y Panel de Socio (referidos, créditos, proyectos, talleres, Pathway).',
-    color: 'text-emerald-400',
-    badgeColor: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
-    avatarBg: 'bg-emerald-600',
+    color: 'text-ok',
+    badgeColor: 'bg-ok/20 text-ok border-ok/40',
+    avatarBg: 'bg-ok',
     allowedTabs: ['actors', 'stories', 'interfaces', 'flows', 'formalia', 'pathcom', 'activity', 'implementationStatus', 'partnerPanel'],
     actions: {
       canCreateRoles: true,
@@ -197,9 +197,9 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     code: 'user',
     name: 'Usuario Registrado',
     desc: 'Emprendedor o PYME registrada en FORMALIA: 15 turnos IA diarios (00:00 UTC), hasta 5 Workspaces y 20 lienzos, edición manual ilimitada, "Implementar en solución web", 4 subvistas del portal y seguimiento de solicitud.',
-    color: 'text-amber-400',
-    badgeColor: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
-    avatarBg: 'bg-amber-600',
+    color: 'text-warn',
+    badgeColor: 'bg-warn/20 text-amber-text border-warn/40',
+    avatarBg: 'bg-warn',
     allowedTabs: ['actors', 'stories', 'interfaces', 'flows', 'formalia', 'pathcom', 'activity', 'implementationStatus'],
     actions: {
       canCreateRoles: true,
@@ -225,9 +225,9 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     code: 'collaborator',
     name: 'Desarrollador (Equipo Técnico)',
     desc: 'Perfil técnico de desarrollo: cotizaciones, expedientes FORMALIA, archify y Files AST.',
-    color: 'text-purple-400',
-    badgeColor: 'bg-purple-500/20 text-purple-300 border-purple-500/40',
-    avatarBg: 'bg-purple-500',
+    color: 'text-line-magenta',
+    badgeColor: 'bg-line-magenta/20 text-line-magenta border-line-magenta/40',
+    avatarBg: 'bg-line-magenta',
     allowedTabs: [
       'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'flows', 'formalia', 'pathcom', 'activity', 'agentTasks',
       'architecture', 'dataModel', 'files'
@@ -257,9 +257,9 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     code: 'collaborator',
     name: 'Analista / Fintech Lead',
     desc: 'Analista de preventa y producto: revisión de cotizaciones, expedientes FORMALIA y arquitectura.',
-    color: 'text-blue-400',
-    badgeColor: 'bg-blue-500/20 text-blue-300 border-blue-500/40',
-    avatarBg: 'bg-blue-500',
+    color: 'text-info',
+    badgeColor: 'bg-info/20 text-info border-info/40',
+    avatarBg: 'bg-info',
     allowedTabs: [
       'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'flows', 'formalia', 'pathcom', 'activity',
       'architecture', 'dataModel', 'files'
@@ -289,9 +289,9 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     code: 'collaborator',
     name: 'Auditor / Analista SDD',
     desc: 'Revisión técnica de expedientes FORMALIA, arquitectura y trazabilidad.',
-    color: 'text-teal-400',
-    badgeColor: 'bg-teal-500/20 text-teal-300 border-teal-500/40',
-    avatarBg: 'bg-teal-500',
+    color: 'text-ok',
+    badgeColor: 'bg-ok/20 text-ok border-ok/40',
+    avatarBg: 'bg-ok',
     allowedTabs: [
       'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'flows', 'formalia', 'activity',
       'architecture', 'files'
@@ -440,7 +440,7 @@ export function registerPortalUserLocally(user) {
         organization: user.organization || 'PYME Pathrimonio',
         role: user.role || 'Usuario Registrado',
         avatar: user.avatar || String(user.name || user.email || 'US').slice(0, 2).toUpperCase(),
-        color: user.color || 'bg-amber-600',
+        color: user.color || 'bg-warn',
         status: user.status || 'active',
         referral_code: user.referral_code || null,
         credit_balance_usd: Number(user.credit_balance_usd || 0),

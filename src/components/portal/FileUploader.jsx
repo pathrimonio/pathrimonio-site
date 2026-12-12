@@ -3,6 +3,7 @@ import {
   FILE_CATEGORY_OPTIONS, 
   FILE_STATUS_OPTIONS 
 } from '../../data/initialFiles';
+import Icon from '../ui/Icon';
 
 export default function FileUploader({
   isOpen = false,
@@ -180,31 +181,31 @@ CREATE TABLE IF NOT EXISTS tb_modulo_core (
 
   return (
     <div 
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-sm animate-fadeIn"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/80 animate-fadeIn"
       role="dialog"
       aria-modal="true"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose?.();
       }}
     >
-      <div className="relative w-full max-w-2xl bg-surface-container border border-outline-variant rounded-2xl shadow-2xl flex flex-col max-h-[92vh] overflow-hidden">
+      <div className="relative w-full max-w-2xl bg-surface-container border border-outline-variant rounded-2xl flex flex-col max-h-[92vh] overflow-hidden">
         
         {/* Sticky Header */}
         <div className="bg-surface-container-low shrink-0 border-b border-outline-variant/60 p-4 sm:p-5 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-primary/10 border border-primary/30 flex items-center justify-center text-primary font-space">
-              <span className="material-symbols-outlined text-[22px]">upload_file</span>
+            <div className="w-9 h-9 rounded-[4px]-[4px] bg-raised border border-rule flex items-center justify-center text-ink-2 font-space">
+              <Icon name="upload_file" className="text-[22px]" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="font-space text-sm sm:text-base text-white font-bold">
+                <h2 className="font-space text-sm sm:text-base text-ink font-bold">
                   Subir o Registrar Archivo
                 </h2>
-                <span className="px-2 py-0.5 rounded bg-primary/10 border border-primary/30 text-primary font-space text-[10px] font-semibold uppercase tracking-wider">
+                <span className="px-2 py-0.5 rounded bg-primary/10 border border-primary/30 text-primary font-space text-xs font-semibold uppercase tracking-wider">
                   Repositorio
                 </span>
               </div>
-              <p className="font-jakarta text-[11px] text-on-surface-variant">
+              <p className="font-jakarta text-xs text-on-surface-variant">
                 Centraliza documentación PRD, builds de Android (APKs), scripts SQL y contratos vinculados.
               </p>
             </div>
@@ -212,10 +213,10 @@ CREATE TABLE IF NOT EXISTS tb_modulo_core (
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-white hover:bg-surface-container-highest transition-colors"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-ink hover:bg-surface-container-highest transition-colors"
             title="Cerrar modal (Esc)"
           >
-            <span className="material-symbols-outlined text-[18px]">close</span>
+            <Icon name="close" className="text-[18px]" />
           </button>
         </div>
 
@@ -225,12 +226,12 @@ CREATE TABLE IF NOT EXISTS tb_modulo_core (
             
             {/* Quick Presets */}
             <div className="flex flex-col gap-1.5 p-3 rounded-xl bg-surface-container-lowest border border-outline-variant/60">
-              <span className="font-space text-[11px] text-on-surface-variant font-medium">Plantillas rápidas:</span>
+              <span className="font-space text-xs text-on-surface-variant font-medium">Plantillas rápidas:</span>
               <div className="flex items-center gap-1.5 flex-wrap">
                 <button
                   type="button"
                   onClick={() => loadPreset('apk')}
-                  className="px-2.5 py-1 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-emerald-400 hover:text-white font-space text-[11px] transition-colors flex items-center gap-1"
+                  className="px-2.5 py-1 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-ok hover:text-ink font-space text-xs transition-colors flex items-center gap-1"
                 >
                   <span>🤖</span>
                   <span>Build APK</span>
@@ -238,7 +239,7 @@ CREATE TABLE IF NOT EXISTS tb_modulo_core (
                 <button
                   type="button"
                   onClick={() => loadPreset('prd')}
-                  className="px-2.5 py-1 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-red-400 hover:text-white font-space text-[11px] transition-colors flex items-center gap-1"
+                  className="px-2.5 py-1 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-error hover:text-ink font-space text-xs transition-colors flex items-center gap-1"
                 >
                   <span>📄</span>
                   <span>PRD / SRS</span>
@@ -246,7 +247,7 @@ CREATE TABLE IF NOT EXISTS tb_modulo_core (
                 <button
                   type="button"
                   onClick={() => loadPreset('sql')}
-                  className="px-2.5 py-1 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-cyan-400 hover:text-white font-space text-[11px] transition-colors flex items-center gap-1"
+                  className="px-2.5 py-1 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-info hover:text-ink font-space text-xs transition-colors flex items-center gap-1"
                 >
                   <span>💾</span>
                   <span>Script SQL</span>
@@ -254,7 +255,7 @@ CREATE TABLE IF NOT EXISTS tb_modulo_core (
                 <button
                   type="button"
                   onClick={() => loadPreset('figma')}
-                  className="px-2.5 py-1 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-purple-400 hover:text-white font-space text-[11px] transition-colors flex items-center gap-1"
+                  className="px-2.5 py-1 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-line-magenta hover:text-ink font-space text-xs transition-colors flex items-center gap-1"
                 >
                   <span>🎨</span>
                   <span>Prototipo Figma</span>
@@ -264,7 +265,7 @@ CREATE TABLE IF NOT EXISTS tb_modulo_core (
         
         {/* Dropzone */}
         <div className="flex flex-col gap-1.5">
-          <label className="font-space text-xs text-white font-medium">
+          <label className="font-space text-xs text-ink font-medium">
             Seleccionar o Arrastrar Archivo
           </label>
           <label
@@ -278,13 +279,11 @@ CREATE TABLE IF NOT EXISTS tb_modulo_core (
               onChange={handleFileDrop} 
               className="hidden" 
             />
-            <span className="material-symbols-outlined text-primary group-hover:scale-110 transition-transform text-[26px]">
-              cloud_upload
-            </span>
-            <p className="font-jakarta text-xs text-white mt-1">
+            <Icon name="cloud_upload" className="text-primary group-hover:scale-110 transition-transform text-[26px]" />
+            <p className="font-jakarta text-xs text-ink mt-1">
               Arrastra tu archivo aquí o <span className="text-primary font-medium underline">explorar</span>
             </p>
-            <p className="font-space text-[10px] text-on-surface-variant">
+            <p className="font-space text-xs text-on-surface-variant">
               APK, PDF, SQL, Figma, PNG, XLSX, ZIP (máx. 100MB)
             </p>
           </label>
@@ -292,16 +291,16 @@ CREATE TABLE IF NOT EXISTS tb_modulo_core (
 
         {/* Nombre del Archivo */}
         <div className="flex flex-col gap-1">
-          <label className="font-space text-xs text-white flex items-center justify-between">
+          <label className="font-space text-xs text-ink flex items-center justify-between">
             <span className="font-medium">Nombre del Archivo</span>
-            <span className="text-on-surface-variant font-space text-[10px] uppercase">Requerido</span>
+            <span className="text-on-surface-variant font-space text-xs uppercase">Requerido</span>
           </label>
           <input
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Ej: Pathway_App_MVP_Release_v1.0.apk, Especificacion_PRD.pdf..."
-            className="w-full h-9 bg-surface-container-lowest border border-outline-variant rounded-xl px-3 font-mono text-xs text-white focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+            className="w-full h-9 bg-surface-container-lowest border border-outline-variant rounded-xl px-3 font-mono text-xs text-ink focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
             required
           />
         </div>
@@ -310,11 +309,11 @@ CREATE TABLE IF NOT EXISTS tb_modulo_core (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {/* Categoría */}
           <div className="flex flex-col gap-1">
-            <label className="font-space text-xs text-white font-medium">Categoría</label>
+            <label className="font-space text-xs text-ink font-medium">Categoría</label>
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="w-full h-9 bg-surface-container-lowest border border-outline-variant rounded-xl px-2.5 font-jakarta text-xs text-white focus:outline-none focus:border-primary cursor-pointer"
+              className="w-full h-9 bg-surface-container-lowest border border-outline-variant rounded-xl px-2.5 font-jakarta text-xs text-ink focus:outline-none focus:border-primary cursor-pointer"
             >
               {FILE_CATEGORY_OPTIONS.filter(c => c !== 'Todas').map((cat) => (
                 <option key={cat} value={cat}>{cat}</option>
@@ -324,13 +323,13 @@ CREATE TABLE IF NOT EXISTS tb_modulo_core (
 
           {/* Versión */}
           <div className="flex flex-col gap-1">
-            <label className="font-space text-xs text-white font-medium">Versión Documental</label>
+            <label className="font-space text-xs text-ink font-medium">Versión Documental</label>
             <input
               type="text"
               value={version}
               onChange={(e) => setVersion(e.target.value)}
               placeholder="Ej: v1.0, v1.0.4-prod, Final"
-              className="w-full h-9 bg-surface-container-lowest border border-outline-variant rounded-xl px-3 font-mono text-xs text-white focus:outline-none focus:border-primary"
+              className="w-full h-9 bg-surface-container-lowest border border-outline-variant rounded-xl px-3 font-mono text-xs text-ink focus:outline-none focus:border-primary"
             />
           </div>
         </div>
@@ -339,11 +338,11 @@ CREATE TABLE IF NOT EXISTS tb_modulo_core (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {/* Estado */}
           <div className="flex flex-col gap-1">
-            <label className="font-space text-xs text-white font-medium">Estado del Entregable</label>
+            <label className="font-space text-xs text-ink font-medium">Estado del Entregable</label>
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value)}
-              className="w-full h-9 bg-surface-container-lowest border border-outline-variant rounded-xl px-2.5 font-jakarta text-xs text-white focus:outline-none focus:border-primary cursor-pointer"
+              className="w-full h-9 bg-surface-container-lowest border border-outline-variant rounded-xl px-2.5 font-jakarta text-xs text-ink focus:outline-none focus:border-primary cursor-pointer"
             >
               {FILE_STATUS_OPTIONS.filter(s => s !== 'Todos').map((st) => (
                 <option key={st} value={st}>{st}</option>
@@ -353,50 +352,50 @@ CREATE TABLE IF NOT EXISTS tb_modulo_core (
 
           {/* Subido Por */}
           <div className="flex flex-col gap-1">
-            <label className="font-space text-xs text-white font-medium">Responsable / Autor</label>
+            <label className="font-space text-xs text-ink font-medium">Responsable / Autor</label>
             <input
               type="text"
               value={uploadedBy}
               onChange={(e) => setUploadedBy(e.target.value)}
               placeholder="Ej: Jhan C. (Product Owner), Gerencia"
-              className="w-full h-9 bg-surface-container-lowest border border-outline-variant rounded-xl px-3 font-jakarta text-xs text-white focus:outline-none focus:border-primary"
+              className="w-full h-9 bg-surface-container-lowest border border-outline-variant rounded-xl px-3 font-jakarta text-xs text-ink focus:outline-none focus:border-primary"
             />
           </div>
         </div>
 
         {/* Entidad Vinculada (Historia, Interfaz, Tabla) */}
         <div className="flex flex-col gap-1">
-          <label className="font-space text-xs text-white flex items-center justify-between">
+          <label className="font-space text-xs text-ink flex items-center justify-between">
             <span className="font-medium">Vinculación con Requerimientos</span>
-            <span className="text-on-surface-variant font-space text-[10px]">Opcional</span>
+            <span className="text-on-surface-variant font-space text-xs">Opcional</span>
           </label>
           <input
             type="text"
             value={linkedEntity}
             onChange={(e) => setLinkedEntity(e.target.value)}
             placeholder="Ej: US-201, INT-04, tb_metas..."
-            className="w-full h-9 bg-surface-container-lowest border border-outline-variant rounded-xl px-3 font-jakarta text-xs text-white focus:outline-none focus:border-primary"
+            className="w-full h-9 bg-surface-container-lowest border border-outline-variant rounded-xl px-3 font-jakarta text-xs text-ink focus:outline-none focus:border-primary"
           />
         </div>
 
         {/* Etiquetas (Tags) */}
         <div className="flex flex-col gap-1">
-          <label className="font-space text-xs text-white flex items-center justify-between">
+          <label className="font-space text-xs text-ink flex items-center justify-between">
             <span className="font-medium">Etiquetas (Separadas por comas)</span>
-            <span className="text-on-surface-variant font-space text-[10px]">Búsqueda rápida</span>
+            <span className="text-on-surface-variant font-space text-xs">Búsqueda rápida</span>
           </label>
           <input
             type="text"
             value={tagsInput}
             onChange={(e) => setTagsInput(e.target.value)}
             placeholder="Ej: Android, Play Store, Producción, Release"
-            className="w-full h-9 bg-surface-container-lowest border border-outline-variant rounded-xl px-3 font-jakarta text-xs text-white focus:outline-none focus:border-primary"
+            className="w-full h-9 bg-surface-container-lowest border border-outline-variant rounded-xl px-3 font-jakarta text-xs text-ink focus:outline-none focus:border-primary"
           />
         </div>
 
         {/* Descripción */}
         <div className="flex flex-col gap-1">
-          <label className="font-space text-xs text-white font-medium">
+          <label className="font-space text-xs text-ink font-medium">
             Descripción y Notas de Entrega
           </label>
           <textarea
@@ -404,7 +403,7 @@ CREATE TABLE IF NOT EXISTS tb_modulo_core (
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Describe el contenido, propósito para el cliente o instrucciones para el equipo de desarrollo..."
-            className="w-full bg-surface-container-lowest border border-outline-variant rounded-xl p-3 font-jakarta text-xs text-white focus:outline-none focus:border-primary resize-none leading-relaxed"
+            className="w-full bg-surface-container-lowest border border-outline-variant rounded-xl p-3 font-jakarta text-xs text-ink focus:outline-none focus:border-primary resize-none leading-relaxed"
           />
         </div>
 
@@ -415,15 +414,15 @@ CREATE TABLE IF NOT EXISTS tb_modulo_core (
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant text-white font-space text-xs transition-colors"
+              className="px-4 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant text-ink font-space text-xs transition-colors"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-xl bg-primary hover:bg-primary/90 text-on-primary font-space text-xs font-bold uppercase tracking-wider flex items-center gap-2 shadow-lg hover:shadow-primary/20 transition-all duration-200"
+              className="px-5 py-2 rounded-xl bg-primary hover:bg-primary/90 text-on-primary font-space text-xs font-bold uppercase tracking-wider flex items-center gap-2 hover:shadow-primary/20 transition duration-200"
             >
-              <span className="material-symbols-outlined text-[18px]">cloud_done</span>
+              <Icon name="cloud_done" className="text-[18px]" />
               <span>Guardar en Repositorio</span>
             </button>
           </div>

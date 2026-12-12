@@ -5,6 +5,7 @@ import {
   PERMISSION_LEVEL_OPTIONS 
 } from '../../data/initialActors';
 import { ACTOR_KINDS, actorsUsingRole, getActorKind, splitActorsByKind } from '../../lib/actors/actorKinds';
+import Icon from '../ui/Icon';
 
 export default function ActorFeed({
   actors = [],
@@ -91,22 +92,19 @@ export default function ActorFeed({
         
         {/* Search Bar (Adaptive Width) */}
         <div className="relative flex-1 min-w-[240px] sm:min-w-[260px] lg:min-w-[300px] w-full">
-          <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]">
-            search
-          </span>
+          <Icon name="search" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Buscar por rol (ej. Administrador, Cajero), área de negocio (ej. Ventas), o colaborador..."
-            className="w-full bg-surface-container-highest border border-outline-variant rounded-xl pl-10 pr-9 py-2 text-xs font-jakarta text-white placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary transition-colors"
+            className="w-full bg-surface-container-highest border border-outline-variant rounded-xl pl-10 pr-9 py-2 text-xs font-jakarta text-ink placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary transition-colors"
           />
           {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-white"
-            >
-              <span className="material-symbols-outlined text-[16px]">close</span>
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-ink" aria-label="Limpiar búsqueda">
+              <Icon name="close" className="text-[16px]" />
             </button>
           )}
         </div>
@@ -120,14 +118,14 @@ export default function ActorFeed({
             {/* Category Filter */}
             {!isRoleTab && (
             <div className="w-full min-w-0 sm:w-auto sm:min-w-[140px] flex items-center gap-1.5 bg-surface-container-highest px-2.5 sm:px-3 py-1.5 rounded-xl border border-outline-variant hover:border-outline focus-within:border-primary transition-colors overflow-hidden">
-              <span className="material-symbols-outlined text-primary text-[16px] shrink-0">category</span>
+              <Icon name="category" className="text-primary text-[16px] shrink-0" />
               <select
                 value={selectedCategory}
                 onChange={(e) => setSelectedCategory(e.target.value)}
-                className="w-full min-w-0 max-w-full bg-transparent text-white font-medium focus:outline-none cursor-pointer truncate text-xs"
+                className="w-full min-w-0 max-w-full bg-transparent text-ink font-medium focus:outline-none cursor-pointer truncate text-xs"
               >
                 {ACTOR_CATEGORY_OPTIONS.map((cat) => (
-                  <option key={cat} value={cat} className="bg-surface-container-highest text-white">
+                  <option key={cat} value={cat} className="bg-surface-container-highest text-ink">
                     {cat}
                   </option>
                 ))}
@@ -138,14 +136,14 @@ export default function ActorFeed({
             {/* Permission Level Filter */}
             {isRoleTab && (
             <div className="w-full min-w-0 sm:w-auto sm:min-w-[140px] flex items-center gap-1.5 bg-surface-container-highest px-2.5 sm:px-3 py-1.5 rounded-xl border border-outline-variant hover:border-outline focus-within:border-primary transition-colors overflow-hidden">
-              <span className="material-symbols-outlined text-secondary text-[16px] shrink-0">shield</span>
+              <Icon name="shield" className="text-secondary text-[16px] shrink-0" />
               <select
                 value={selectedPermission}
                 onChange={(e) => setSelectedPermission(e.target.value)}
-                className="w-full min-w-0 max-w-full bg-transparent text-white font-medium focus:outline-none cursor-pointer truncate text-xs"
+                className="w-full min-w-0 max-w-full bg-transparent text-ink font-medium focus:outline-none cursor-pointer truncate text-xs"
               >
                 {PERMISSION_LEVEL_OPTIONS.map((lvl) => (
-                  <option key={lvl} value={lvl} className="bg-surface-container-highest text-white">
+                  <option key={lvl} value={lvl} className="bg-surface-container-highest text-ink">
                     {lvl}
                   </option>
                 ))}
@@ -159,16 +157,16 @@ export default function ActorFeed({
             
             {/* Sort Filter */}
             <div className="flex-1 sm:flex-initial min-w-0 sm:min-w-[130px] flex items-center gap-1.5 bg-surface-container-highest px-2.5 sm:px-3 py-1.5 rounded-xl border border-outline-variant hover:border-outline focus-within:border-primary transition-colors overflow-hidden">
-              <span className="material-symbols-outlined text-on-surface-variant text-[16px] shrink-0">sort</span>
+              <Icon name="sort" className="text-on-surface-variant text-[16px] shrink-0" />
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
-                className="w-full min-w-0 max-w-full bg-transparent text-white font-medium focus:outline-none cursor-pointer truncate text-xs"
+                className="w-full min-w-0 max-w-full bg-transparent text-ink font-medium focus:outline-none cursor-pointer truncate text-xs"
               >
-                <option value="name" className="bg-surface-container-highest text-white">Alfabético</option>
-                <option value="stories" className="bg-surface-container-highest text-white">HU Vinculadas</option>
+                <option value="name" className="bg-surface-container-highest text-ink">Alfabético</option>
+                <option value="stories" className="bg-surface-container-highest text-ink">HU Vinculadas</option>
                 {isRoleTab && (
-                  <option value="permission" className="bg-surface-container-highest text-white">Nivel de Permiso</option>
+                  <option value="permission" className="bg-surface-container-highest text-ink">Nivel de Permiso</option>
                 )}
               </select>
             </div>
@@ -184,7 +182,7 @@ export default function ActorFeed({
                 className="text-xs text-primary hover:underline flex items-center gap-1 py-1 px-1.5 whitespace-nowrap cursor-pointer shrink-0"
                 title="Limpiar filtros activos"
               >
-                <span className="material-symbols-outlined text-[14px]">filter_alt_off</span>
+                <Icon name="filter_alt_off" className="text-sm" />
                 <span className="hidden sm:inline">Limpiar</span>
               </button>
             )}
@@ -193,10 +191,10 @@ export default function ActorFeed({
             {onOpenCreateModal && (
               <button
                 onClick={onOpenCreateModal}
-                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-primary text-on-primary hover:bg-[#e09419] font-space text-xs font-semibold shadow-sm transition-all whitespace-nowrap cursor-pointer active:scale-[0.98] shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-primary text-on-primary hover:bg-amber font-space text-xs font-semibold shadow-sm transition whitespace-nowrap cursor-pointer active:scale-[0.98] shrink-0"
                 title={isRoleTab ? 'Registrar nuevo rol de usuario del software' : 'Registrar nuevo actor del negocio'}
               >
-                <span className="material-symbols-outlined text-[16px]">person_add</span>
+                <Icon name="person_add" className="text-[16px]" />
                 <span>{isRoleTab ? 'Registrar rol' : 'Registrar actor'}</span>
               </button>
             )}
@@ -217,18 +215,18 @@ export default function ActorFeed({
       {sortedActors.length === 0 ? (
         <div className="bg-surface-container-low border border-outline-variant rounded-2xl p-12 text-center flex flex-col items-center gap-3">
           <div className="w-14 h-14 rounded-2xl bg-surface-container-high border border-outline-variant flex items-center justify-center text-on-surface-variant">
-            <span className="material-symbols-outlined text-[32px]">group_off</span>
+            <Icon name="group_off" className="text-[32px]" />
           </div>
-          <h3 className="font-space text-base font-bold text-white">
+          <h3 className="font-space text-base font-bold text-ink">
             {actorsOfKind.length ? 'Sin coincidencias' : `Aún no hay ${ACTOR_KINDS[kind].plural.toLowerCase()}`}
           </h3>
           <p className="font-jakarta text-xs text-on-surface-variant max-w-md">{ACTOR_KINDS[kind].hint}</p>
           {onOpenCreateModal && (
             <button
               onClick={onOpenCreateModal}
-              className="mt-2 flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-on-primary hover:bg-[#e09419] font-space text-xs font-semibold shadow-sm transition-all"
+              className="mt-2 flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-on-primary hover:bg-amber font-space text-xs font-semibold shadow-sm transition"
             >
-              <span className="material-symbols-outlined text-[16px]">person_add</span>
+              <Icon name="person_add" className="text-[16px]" />
               <span>{isRoleTab ? 'Registrar primer rol' : 'Registrar primer actor'}</span>
             </button>
           )}

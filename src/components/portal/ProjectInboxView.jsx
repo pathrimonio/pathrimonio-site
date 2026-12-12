@@ -17,6 +17,7 @@ import {
   upvoteProjectInboxItem
 } from '../../services/projectInboxService';
 import SectionInfoPopover from './SectionInfoPopover';
+import Icon from '../ui/Icon';
 
 function formatDateTime(iso) {
   if (!iso) return 'Reciente';
@@ -232,12 +233,12 @@ export default function ProjectInboxView({
         <div className="w-full flex flex-col gap-y-4">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-x-3.5 min-w-0">
-              <div className="w-10 h-10 rounded bg-primary/10 border border-primary/30 flex items-center justify-center text-primary shrink-0">
-                <span className="material-symbols-outlined text-[22px]">inbox</span>
+              <div className="w-10 h-10 rounded-[4px] bg-raised border border-rule flex items-center justify-center text-ink-2 shrink-0">
+                <Icon name="inbox" className="text-[22px]" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-x-2 flex-wrap">
-                  <h1 className="font-space text-base sm:text-lg text-white font-semibold tracking-tight truncate">
+                  <h1 className="text-h2 text-ink truncate">
                     Buzón de Proyecto · {activeProjectId === 'all' ? 'Todos los Proyectos' : (activeProject?.shortName || activeProject?.name || effectiveProjectId)}
                   </h1>
                   <SectionInfoPopover
@@ -245,7 +246,7 @@ export default function ProjectInboxView({
                     description="Recopila reportes de errores, incidencias en pruebas y sugerencias de mejora directamente de los usuarios de cada proyecto en desarrollo."
                   />
                   {activeProject?.status && activeProjectId !== 'all' && (
-                    <span className="px-2 py-0.5 rounded bg-surface-container border border-outline-variant text-primary font-space text-[11px] font-medium">
+                    <span className="px-2 py-0.5 rounded bg-surface-container border border-outline-variant text-primary font-space text-xs font-medium">
                       {activeProject.status}
                     </span>
                   )}
@@ -263,7 +264,7 @@ export default function ProjectInboxView({
                 className="px-3 py-1.5 rounded bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-on-surface flex items-center gap-1.5 transition-colors"
                 title={publicShareUrl}
               >
-                <span className="material-symbols-outlined text-[16px] text-primary">share</span>
+                <Icon name="share" className="text-[16px] text-primary" />
                 <span>Copiar enlace público</span>
               </button>
 
@@ -273,7 +274,7 @@ export default function ProjectInboxView({
                   onClick={() => setShowApiSnippet((v) => !v)}
                   className="px-3 py-1.5 rounded bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-on-surface flex items-center gap-1.5 transition-colors"
                 >
-                  <span className="material-symbols-outlined text-[16px] text-cyan-400">api</span>
+                  <Icon name="api" className="text-[16px] text-info" />
                   <span>Integración API</span>
                 </button>
               )}
@@ -281,11 +282,9 @@ export default function ProjectInboxView({
               <button
                 type="button"
                 onClick={() => setIsComposerOpen((v) => !v)}
-                className="px-3.5 py-1.5 rounded bg-primary hover:bg-primary/90 text-surface-container-lowest font-space text-xs font-bold flex items-center gap-1.5 transition-colors shadow-sm"
+                className="px-3.5 py-1.5 rounded bg-primary hover:bg-primary/90 text-amber-on font-space text-xs font-bold flex items-center gap-1.5 transition-colors shadow-sm"
               >
-                <span className="material-symbols-outlined text-[17px]">
-                  {isComposerOpen ? 'close' : 'add_comment'}
-                </span>
+                <Icon name={isComposerOpen ? 'close' : 'add_comment'} className="text-[17px]" />
                 <span>{isComposerOpen ? 'Cerrar formulario' : 'Nuevo Reporte / Sugerencia'}</span>
               </button>
             </div>
@@ -294,54 +293,54 @@ export default function ProjectInboxView({
           {/* KPIs */}
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
             <div className="bg-surface-container-low border border-outline-variant rounded px-3 py-2">
-              <span className="text-[10px] font-mono uppercase tracking-wider text-on-surface-variant">Total Buzón</span>
-              <div className="text-lg font-space font-bold text-white">{stats.total}</div>
+              <span className="text-xs font-mono uppercase tracking-wider text-on-surface-variant">Total Buzón</span>
+              <div className="text-lg font-space font-bold text-ink">{stats.total}</div>
             </div>
             <div className="bg-surface-container-low border border-outline-variant rounded px-3 py-2">
-              <span className="text-[10px] font-mono uppercase tracking-wider text-amber-300">Pendientes</span>
-              <div className="text-lg font-space font-bold text-amber-300">{stats.open}</div>
+              <span className="text-xs font-mono uppercase tracking-wider text-warn">Pendientes</span>
+              <div className="text-lg font-space font-bold text-warn">{stats.open}</div>
             </div>
             <div className="bg-surface-container-low border border-outline-variant rounded px-3 py-2">
-              <span className="text-[10px] font-mono uppercase tracking-wider text-rose-300">Reportes / Bugs</span>
-              <div className="text-lg font-space font-bold text-rose-300">{stats.reports}</div>
+              <span className="text-xs font-mono uppercase tracking-wider text-error">Reportes / Bugs</span>
+              <div className="text-lg font-space font-bold text-error">{stats.reports}</div>
             </div>
             <div className="bg-surface-container-low border border-outline-variant rounded px-3 py-2">
-              <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-300">Sugerencias</span>
-              <div className="text-lg font-space font-bold text-emerald-300">{stats.suggestions}</div>
+              <span className="text-xs font-mono uppercase tracking-wider text-ok">Sugerencias</span>
+              <div className="text-lg font-space font-bold text-ok">{stats.suggestions}</div>
             </div>
             <div className="bg-surface-container-low border border-outline-variant rounded px-3 py-2 col-span-2 sm:col-span-1">
-              <span className="text-[10px] font-mono uppercase tracking-wider text-sky-300">Resueltos</span>
-              <div className="text-lg font-space font-bold text-sky-300">{stats.resolved}</div>
+              <span className="text-xs font-mono uppercase tracking-wider text-info">Resueltos</span>
+              <div className="text-lg font-space font-bold text-info">{stats.resolved}</div>
             </div>
           </div>
 
           {showApiSnippet && isStaff && (
-            <div className="bg-surface-container border border-cyan-500/30 rounded-lg p-3.5 flex flex-col gap-2">
+            <div className="bg-surface-container border border-info/30 rounded-lg p-3.5 flex flex-col gap-2">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2">
-                  <span className="material-symbols-outlined text-[18px] text-cyan-400">webhook</span>
-                  <span className="font-space text-xs font-semibold text-white">
-                    Endpoint para apps en desarrollo: <code className="text-cyan-300">POST /api/v1/project-inbox</code>
+                  <Icon name="webhook" className="text-[18px] text-info" />
+                  <span className="font-space text-xs font-semibold text-ink">
+                    Endpoint para apps en desarrollo: <code className="text-info">POST /api/v1/project-inbox</code>
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => handleCopy(apiSnippet, 'Payload JSON')}
-                    className="px-2.5 py-1 rounded bg-surface-container-high border border-outline-variant text-[11px] font-space text-cyan-300 hover:text-white"
+                    className="px-2.5 py-1 rounded bg-surface-container-high border border-outline-variant text-xs font-space text-info hover:text-ink"
                   >
                     Copiar JSON
                   </button>
                   <button
                     type="button"
                     onClick={() => handleCopy(publicShareUrl, 'URL pública')}
-                    className="px-2.5 py-1 rounded bg-surface-container-high border border-outline-variant text-[11px] font-space text-primary hover:text-white"
+                    className="px-2.5 py-1 rounded bg-surface-container-high border border-outline-variant text-xs font-space text-primary hover:text-ink"
                   >
                     Copiar URL: /buzon/{effectiveProjectId}
                   </button>
                 </div>
               </div>
-              <pre className="text-[11px] font-mono text-slate-300 bg-surface-container-lowest border border-outline-variant rounded p-2.5 overflow-x-auto">
+              <pre className="text-xs font-mono text-ink bg-surface-container-lowest border border-outline-variant rounded p-2.5 overflow-x-auto">
                 {apiSnippet}
               </pre>
             </div>
@@ -354,11 +353,11 @@ export default function ProjectInboxView({
         {isComposerOpen && (
           <form
             onSubmit={handleCreate}
-            className="bg-surface-container-low border border-primary/35 rounded-lg p-4 flex flex-col gap-3.5 shadow-lg"
+            className="bg-surface-container-low border border-primary/35 rounded-lg p-4 flex flex-col gap-3.5"
           >
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-space text-sm font-semibold text-white flex items-center gap-2">
-                <span className="material-symbols-outlined text-[18px] text-primary">edit_note</span>
+              <h2 className="font-space text-sm font-semibold text-ink flex items-center gap-2">
+                <Icon name="edit_note" className="text-[18px] text-primary" />
                 Enviar Reporte o Sugerencia
               </h2>
               <div className="flex items-center gap-2">
@@ -370,10 +369,10 @@ export default function ProjectInboxView({
                     className={`px-3 py-1 rounded border font-space text-xs flex items-center gap-1.5 transition-colors ${
                       formType === t.id
                         ? t.badgeClass + ' font-semibold'
-                        : 'bg-surface-container border-outline-variant text-on-surface-variant hover:text-white'
+                        : 'bg-surface-container border-outline-variant text-on-surface-variant hover:text-ink'
                     }`}
                   >
-                    <span className="material-symbols-outlined text-[15px]">{t.icon}</span>
+                    <Icon name={t.icon} className="text-[15px]" />
                     {t.label}
                   </button>
                 ))}
@@ -383,11 +382,11 @@ export default function ProjectInboxView({
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {activeProjectId === 'all' && (
                 <div>
-                  <label className="block text-[11px] font-space text-on-surface-variant mb-1">Proyecto destino</label>
+                  <label className="block text-xs font-space text-on-surface-variant mb-1">Proyecto destino</label>
                   <select
                     value={formProjectId}
                     onChange={(e) => setFormProjectId(e.target.value)}
-                    className="w-full bg-surface-container border border-outline-variant rounded px-2.5 py-1.5 text-xs text-white"
+                    className="w-full bg-surface-container border border-outline-variant rounded px-2.5 py-1.5 text-xs text-ink"
                   >
                     {projects.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -399,7 +398,7 @@ export default function ProjectInboxView({
               )}
 
               <div className={activeProjectId === 'all' ? 'md:col-span-2' : 'md:col-span-2'}>
-                <label className="block text-[11px] font-space text-on-surface-variant mb-1">Título resumen *</label>
+                <label className="block text-xs font-space text-on-surface-variant mb-1">Título resumen *</label>
                 <input
                   type="text"
                   required
@@ -411,16 +410,16 @@ export default function ProjectInboxView({
                       ? 'Ej. Al guardar una meta sin conexión se cierra la pantalla'
                       : 'Ej. Permitir filtrar el historial por semana'
                   }
-                  className="w-full bg-surface-container border border-outline-variant rounded px-3 py-1.5 text-xs text-white focus:border-primary outline-none"
+                  className="w-full bg-surface-container border border-outline-variant rounded px-3 py-1.5 text-xs text-ink focus:border-primary outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-space text-on-surface-variant mb-1">Prioridad / Severidad</label>
+                <label className="block text-xs font-space text-on-surface-variant mb-1">Prioridad / Severidad</label>
                 <select
                   value={formSeverity}
                   onChange={(e) => setFormSeverity(e.target.value)}
-                  className="w-full bg-surface-container border border-outline-variant rounded px-2.5 py-1.5 text-xs text-white"
+                  className="w-full bg-surface-container border border-outline-variant rounded px-2.5 py-1.5 text-xs text-ink"
                 >
                   {INBOX_SEVERITIES.map((s) => (
                     <option key={s.id} value={s.id}>{s.label}</option>
@@ -430,7 +429,7 @@ export default function ProjectInboxView({
             </div>
 
             <div>
-              <label className="block text-[11px] font-space text-on-surface-variant mb-1">Descripción detallada *</label>
+              <label className="block text-xs font-space text-on-surface-variant mb-1">Descripción detallada *</label>
               <textarea
                 required
                 minLength={10}
@@ -438,20 +437,20 @@ export default function ProjectInboxView({
                 value={formDescription}
                 onChange={(e) => setFormDescription(e.target.value)}
                 placeholder="Describe qué ocurrió, pasos para reproducirlo o el detalle de tu sugerencia..."
-                className="w-full bg-surface-container border border-outline-variant rounded px-3 py-2 text-xs text-white focus:border-primary outline-none"
+                className="w-full bg-surface-container border border-outline-variant rounded px-3 py-2 text-xs text-ink focus:border-primary outline-none"
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-[11px] font-space text-on-surface-variant mb-1">Módulo / Pantalla</label>
+                <label className="block text-xs font-space text-on-surface-variant mb-1">Módulo / Pantalla</label>
                 <input
                   type="text"
                   list="project-inbox-modules"
                   value={formModule}
                   onChange={(e) => setFormModule(e.target.value)}
                   placeholder="Ej. Autenticación, Bitácora..."
-                  className="w-full bg-surface-container border border-outline-variant rounded px-3 py-1.5 text-xs text-white focus:border-primary outline-none"
+                  className="w-full bg-surface-container border border-outline-variant rounded px-3 py-1.5 text-xs text-ink focus:border-primary outline-none"
                 />
                 <datalist id="project-inbox-modules">
                   {availableModules.map((mod) => (
@@ -461,11 +460,11 @@ export default function ProjectInboxView({
               </div>
 
               <div>
-                <label className="block text-[11px] font-space text-on-surface-variant mb-1">Plataforma / Entorno</label>
+                <label className="block text-xs font-space text-on-surface-variant mb-1">Plataforma / Entorno</label>
                 <select
                   value={formEnvironment}
                   onChange={(e) => setFormEnvironment(e.target.value)}
-                  className="w-full bg-surface-container border border-outline-variant rounded px-2.5 py-1.5 text-xs text-white"
+                  className="w-full bg-surface-container border border-outline-variant rounded px-2.5 py-1.5 text-xs text-ink"
                 >
                   {INBOX_ENVIRONMENTS.map((env) => (
                     <option key={env.id} value={env.id}>{env.label}</option>
@@ -474,13 +473,13 @@ export default function ProjectInboxView({
               </div>
 
               <div>
-                <label className="block text-[11px] font-space text-on-surface-variant mb-1">Versión del proyecto</label>
+                <label className="block text-xs font-space text-on-surface-variant mb-1">Versión del proyecto</label>
                 <input
                   type="text"
                   value={formAppVersion}
                   onChange={(e) => setFormAppVersion(e.target.value)}
                   placeholder="Ej. v1.0.0"
-                  className="w-full bg-surface-container border border-outline-variant rounded px-3 py-1.5 text-xs text-white focus:border-primary outline-none"
+                  className="w-full bg-surface-container border border-outline-variant rounded px-3 py-1.5 text-xs text-ink focus:border-primary outline-none"
                 />
               </div>
             </div>
@@ -489,14 +488,14 @@ export default function ProjectInboxView({
               <button
                 type="button"
                 onClick={() => setIsComposerOpen(false)}
-                className="px-3 py-1.5 rounded bg-surface-container border border-outline-variant text-xs font-space text-on-surface-variant hover:text-white"
+                className="px-3 py-1.5 rounded bg-surface-container border border-outline-variant text-xs font-space text-on-surface-variant hover:text-ink"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="px-4 py-1.5 rounded bg-primary hover:bg-primary/90 text-surface-container-lowest font-space text-xs font-bold disabled:opacity-60"
+                className="px-4 py-1.5 rounded bg-primary hover:bg-primary/90 text-amber-on font-space text-xs font-bold disabled:opacity-60"
               >
                 {submitting ? 'Enviando...' : 'Publicar en Buzón'}
               </button>
@@ -519,7 +518,7 @@ export default function ProjectInboxView({
                 className={`px-2.5 py-1 rounded font-space text-xs transition-colors ${
                   typeFilter === tab.id
                     ? 'bg-primary/20 text-primary border border-primary/40 font-semibold'
-                    : 'bg-surface-container text-on-surface-variant border border-outline-variant hover:text-white'
+                    : 'bg-surface-container text-on-surface-variant border border-outline-variant hover:text-ink'
                 }`}
               >
                 {tab.label}
@@ -529,7 +528,7 @@ export default function ProjectInboxView({
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="bg-surface-container border border-outline-variant rounded px-2.5 py-1 text-xs text-white font-space"
+              className="bg-surface-container border border-outline-variant rounded px-2.5 py-1 text-xs text-ink font-space"
             >
               <option value="all">Todos los estados</option>
               {INBOX_STATUSES.map((s) => (
@@ -541,7 +540,7 @@ export default function ProjectInboxView({
               <select
                 value={moduleFilter}
                 onChange={(e) => setModuleFilter(e.target.value)}
-                className="bg-surface-container border border-outline-variant rounded px-2.5 py-1 text-xs text-white font-space"
+                className="bg-surface-container border border-outline-variant rounded px-2.5 py-1 text-xs text-ink font-space"
               >
                 <option value="all">Todos los módulos</option>
                 {availableModules.map((mod) => (
@@ -552,15 +551,13 @@ export default function ProjectInboxView({
           </div>
 
           <div className="relative flex-1 min-w-[210px] max-w-sm">
-            <span className="material-symbols-outlined text-[16px] text-on-surface-variant absolute left-2.5 top-1/2 -translate-y-1/2">
-              search
-            </span>
+            <Icon name="search" className="text-[16px] text-on-surface-variant absolute left-2.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Buscar por título, ID, autor o detalle..."
-              className="w-full bg-surface-container border border-outline-variant rounded pl-8 pr-3 py-1 text-xs text-white focus:border-primary outline-none"
+              className="w-full bg-surface-container border border-outline-variant rounded pl-8 pr-3 py-1 text-xs text-ink focus:border-primary outline-none"
             />
           </div>
         </div>
@@ -572,8 +569,8 @@ export default function ProjectInboxView({
           </div>
         ) : filteredItems.length === 0 ? (
           <div className="bg-surface-container-low border border-dashed border-outline-variant rounded-lg p-10 text-center flex flex-col items-center gap-2.5">
-            <span className="material-symbols-outlined text-[36px] text-on-surface-variant/60">mark_email_read</span>
-            <h3 className="font-space text-sm font-semibold text-white">
+            <Icon name="mark_email_read" className="text-[36px] text-on-surface-variant/60" />
+            <h3 className="font-space text-sm font-semibold text-ink">
               Sin registros en este buzón
             </h3>
             <p className="font-inter text-xs text-on-surface-variant max-w-md">
@@ -582,7 +579,7 @@ export default function ProjectInboxView({
             <button
               type="button"
               onClick={() => setIsComposerOpen(true)}
-              className="mt-1 px-3.5 py-1.5 rounded bg-primary text-surface-container-lowest font-space text-xs font-bold"
+              className="mt-1 px-3.5 py-1.5 rounded bg-primary text-amber-on font-space text-xs font-bold"
             >
               Crear primer reporte / sugerencia
             </button>
@@ -603,32 +600,32 @@ export default function ProjectInboxView({
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex flex-col gap-1.5 min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-mono text-[10px] text-on-surface-variant bg-surface-container px-1.5 py-0.5 rounded border border-outline-variant">
+                        <span className="font-mono text-xs text-on-surface-variant bg-surface-container px-1.5 py-0.5 rounded border border-outline-variant">
                           {item.id}
                         </span>
                         {activeProjectId === 'all' && (
-                          <span className="font-space text-[10px] text-primary bg-primary/10 px-2 py-0.5 rounded border border-primary/30">
+                          <span className="font-space text-xs text-primary bg-primary/10 px-2 py-0.5 rounded border border-primary/30">
                             {getProjectName(item.project_id)}
                           </span>
                         )}
-                        <span className={`px-2 py-0.5 rounded border font-space text-[10px] font-semibold flex items-center gap-1 ${typeMeta.badgeClass}`}>
-                          <span className="material-symbols-outlined text-[13px]">{typeMeta.icon}</span>
+                        <span className={`px-2 py-0.5 rounded border font-space text-xs font-semibold flex items-center gap-1 ${typeMeta.badgeClass}`}>
+                          <Icon name={typeMeta.icon} className="text-caption" />
                           {typeMeta.label}
                         </span>
-                        <span className={`px-2 py-0.5 rounded border font-space text-[10px] font-semibold ${statusMeta.badgeClass}`}>
+                        <span className={`px-2 py-0.5 rounded border font-space text-xs font-semibold ${statusMeta.badgeClass}`}>
                           {statusMeta.label}
                         </span>
-                        <span className={`px-2 py-0.5 rounded border font-space text-[10px] ${severityMeta.badgeClass}`}>
+                        <span className={`px-2 py-0.5 rounded border font-space text-xs ${severityMeta.badgeClass}`}>
                           Prioridad: {severityMeta.label}
                         </span>
                         {item.module && (
-                          <span className="px-2 py-0.5 rounded bg-surface-container border border-outline-variant font-space text-[10px] text-on-surface">
+                          <span className="px-2 py-0.5 rounded bg-surface-container border border-outline-variant font-space text-xs text-on-surface">
                             {item.module}
                           </span>
                         )}
                       </div>
 
-                      <h3 className="font-space text-sm font-semibold text-white">
+                      <h3 className="font-space text-sm font-semibold text-ink">
                         {item.title}
                       </h3>
                       <p className="font-inter text-xs text-on-surface-variant whitespace-pre-line leading-relaxed">
@@ -640,10 +637,10 @@ export default function ProjectInboxView({
                       <button
                         type="button"
                         onClick={() => handleUpvote(item)}
-                        className="px-2.5 py-1.5 rounded bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-white flex items-center gap-1 transition-colors"
+                        className="px-2.5 py-1.5 rounded bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-ink flex items-center gap-1 transition-colors"
                         title="Apoyar / confirmar reporte o sugerencia"
                       >
-                        <span className="material-symbols-outlined text-[15px] text-primary">thumb_up</span>
+                        <Icon name="thumb_up" className="text-[15px] text-primary" />
                         <span>{item.upvotes || 0}</span>
                       </button>
 
@@ -660,18 +657,18 @@ export default function ProjectInboxView({
                                 setEditResponse(item.staff_response || '');
                               }
                             }}
-                            className="px-2.5 py-1.5 rounded bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-cyan-300 flex items-center gap-1"
+                            className="px-2.5 py-1.5 rounded bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-info flex items-center gap-1"
                           >
-                            <span className="material-symbols-outlined text-[15px]">rate_review</span>
+                            <Icon name="rate_review" className="text-[15px]" />
                             <span>Gestionar</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => handleDelete(item.id)}
-                            className="p-1.5 rounded bg-surface-container hover:bg-rose-500/20 border border-outline-variant text-on-surface-variant hover:text-rose-300 transition-colors"
+                            className="p-1.5 rounded bg-surface-container hover:bg-error/20 border border-outline-variant text-on-surface-variant hover:text-error transition-colors"
                             title="Eliminar registro"
                           >
-                            <span className="material-symbols-outlined text-[15px]">delete</span>
+                            <Icon name="delete" className="text-[15px]" />
                           </button>
                         </>
                       )}
@@ -680,24 +677,24 @@ export default function ProjectInboxView({
 
                   {item.staff_response && !isEditing && (
                     <div className="bg-surface-container border-l-2 border-primary rounded px-3 py-2 flex flex-col gap-0.5">
-                      <span className="font-space text-[10px] font-semibold text-primary uppercase tracking-wider">
+                      <span className="font-space text-xs font-semibold text-primary uppercase tracking-wider">
                         Respuesta del equipo {item.reviewed_by ? `· ${item.reviewed_by}` : ''}
                       </span>
-                      <p className="font-inter text-xs text-white/90 whitespace-pre-line">
+                      <p className="font-inter text-xs text-ink whitespace-pre-line">
                         {item.staff_response}
                       </p>
                     </div>
                   )}
 
                   {isEditing && isStaff && (
-                    <div className="bg-surface-container border border-cyan-500/35 rounded p-3 flex flex-col gap-2.5">
+                    <div className="bg-surface-container border border-info/35 rounded p-3 flex flex-col gap-2.5">
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                         <div>
-                          <label className="block text-[10px] font-space text-on-surface-variant mb-1">Estado</label>
+                          <label className="block text-xs font-space text-on-surface-variant mb-1">Estado</label>
                           <select
                             value={editStatus}
                             onChange={(e) => setEditStatus(e.target.value)}
-                            className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-xs text-white"
+                            className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-xs text-ink"
                           >
                             {INBOX_STATUSES.map((s) => (
                               <option key={s.id} value={s.id}>{s.label}</option>
@@ -705,13 +702,13 @@ export default function ProjectInboxView({
                           </select>
                         </div>
                         <div className="sm:col-span-2">
-                          <label className="block text-[10px] font-space text-on-surface-variant mb-1">Nota o respuesta oficial al usuario</label>
+                          <label className="block text-xs font-space text-on-surface-variant mb-1">Nota o respuesta oficial al usuario</label>
                           <input
                             type="text"
                             value={editResponse}
                             onChange={(e) => setEditResponse(e.target.value)}
                             placeholder="Ej. Validado en Sprint actual, se corregirá en v1.0.1"
-                            className="w-full bg-surface-container-lowest border border-outline-variant rounded px-3 py-1.5 text-xs text-white outline-none focus:border-primary"
+                            className="w-full bg-surface-container-lowest border border-outline-variant rounded px-3 py-1.5 text-xs text-ink outline-none focus:border-primary"
                           />
                         </div>
                       </div>
@@ -726,7 +723,7 @@ export default function ProjectInboxView({
                         <button
                           type="button"
                           onClick={() => handleSaveStaffReview(item)}
-                          className="px-3 py-1 rounded bg-primary text-surface-container-lowest font-space text-xs font-bold"
+                          className="px-3 py-1 rounded bg-primary text-amber-on font-space text-xs font-bold"
                         >
                           Guardar gestión
                         </button>
@@ -734,10 +731,10 @@ export default function ProjectInboxView({
                     </div>
                   )}
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-outline-variant/60 text-[11px] font-inter text-on-surface-variant">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-outline-variant/60 text-xs font-inter text-on-surface-variant">
                     <div className="flex flex-wrap items-center gap-3">
                       <span className="flex items-center gap-1">
-                        <span className="material-symbols-outlined text-[14px]">person</span>
+                        <Icon name="person" className="text-sm" />
                         {item.reporter_name}
                       </span>
                       <span>Origen: {INBOX_SOURCES[item.source] || item.source}</span>

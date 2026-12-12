@@ -75,11 +75,11 @@ export default function EstimatorSummary({
     .filter(Boolean);
 
   return (
-    <div className="bg-[var(--bg-silver)] border border-[var(--border-silver)] text-[var(--text-on-silver)] rounded-[12px] p-5 sm:p-6 flex flex-col gap-5 shadow-xs">
+    <div className="bg-card border border-rule text-ink rounded-lg p-5 sm:p-6 flex flex-col gap-5">
       {/* Cabecera + Confirmación inline de reinicio en 2 clics */}
-      <div className="pb-4 border-b border-[var(--border-silver)]">
+      <div className="pb-4 border-b border-rule">
         <div className="flex items-center justify-between gap-2 mb-3">
-          <span className="text-xs font-mono font-bold text-[var(--text-on-silver)] uppercase tracking-wider">
+          <span className="text-xs font-mono font-bold text-ink uppercase tracking-wider">
             Resumen en Tiempo Real
           </span>
 
@@ -87,10 +87,10 @@ export default function EstimatorSummary({
             <button
               type="button"
               onClick={handleResetClick}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[5px] text-[11px] font-medium transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] text-xs font-medium transition-colors cursor-pointer ${
                 confirmReset
                   ? 'bg-red-500/15 text-red-500 border border-red-500/40 font-semibold'
-                  : 'text-[var(--text-secondary-on-silver)] hover:text-[var(--text-on-silver)] hover:bg-[var(--bg-silver-subtle)]'
+                  : 'text-ink-2 hover:text-ink hover:bg-raised'
               }`}
             >
               <RotateCcw size={12} strokeWidth={1.75} />
@@ -102,7 +102,7 @@ export default function EstimatorSummary({
                 type="button"
                 onClick={onCloseMobileSheet}
                 aria-label="Cerrar resumen"
-                className="p-1 rounded-[5px] text-[var(--text-secondary-on-silver)] hover:text-[var(--text-on-silver)] cursor-pointer"
+                className="p-1 rounded-[4px] text-ink-2 hover:text-ink cursor-pointer"
               >
                 <X size={16} />
               </button>
@@ -111,14 +111,14 @@ export default function EstimatorSummary({
         </div>
 
         {/* Switch Tarifa Socio Protagónico (pista 44x24px) */}
-        <div className="p-3 rounded-[8px] bg-[var(--bg-silver-subtle)] border border-[var(--border-silver)] flex items-center justify-between gap-3">
+        <div className="p-3 rounded-[8px] bg-raised border border-rule flex items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <span className="text-xs font-bold text-[var(--text-on-silver)]">
+              <span className="text-xs font-bold text-ink">
                 Tarifa Socio (${dailySocioLabel}/día)
               </span>
             </div>
-            <span className="text-[11px] text-[var(--text-secondary-on-silver)] block font-medium tabular-nums">
+            <span className="text-xs text-ink-2 block font-medium tabular-nums">
               {tarifaSocio
                 ? `Ahorras $${socioMonthlySavings}/mes como Socio`
                 : `Actívala para ahorrar $${Math.max(0, pricing.totalAdminUsers * Math.max(0, unitTradPrice - unitSocioPrice))}/mes`}
@@ -133,12 +133,12 @@ export default function EstimatorSummary({
             onClick={() => onToggleTarifaSocio(!tarifaSocio)}
             className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-200 cursor-pointer ${
               tarifaSocio
-                ? 'bg-[var(--accent-primary)] border-[var(--accent-text-on-solid)]/25'
-                : 'bg-[var(--hsl-dark-subtle)]/40 border-[var(--border-silver)]'
+                ? 'bg-ink border-ink'
+                : 'bg-raised/40 border-rule'
             }`}
           >
             <span
-              className={`inline-block h-4 w-4 rounded-full bg-[var(--accent-text-on-solid)] shadow-xs transition-transform duration-200 ${
+              className={`inline-block h-4 w-4 rounded-full bg-ground transition-transform duration-200 ${
                 tarifaSocio ? 'translate-x-6' : 'translate-x-1'
               }`}
             />
@@ -149,53 +149,53 @@ export default function EstimatorSummary({
       {/* Total Mensual + Diario */}
       <div>
         <div className="flex items-baseline justify-between mb-1">
-          <span className="text-xs text-[var(--text-secondary-on-silver)] font-medium">
+          <span className="text-xs text-ink-2 font-medium">
             Mensualidad Total
           </span>
           {tarifaSocio && socioMonthlySavings > 0 && (
-            <span className="text-xs font-mono text-[var(--text-secondary-on-silver)] line-through tabular-nums">
+            <span className="text-xs font-mono text-ink-2 line-through tabular-nums">
               ${traditionalCompareTotal} USD
             </span>
           )}
         </div>
 
         <div className="flex items-baseline gap-2 mb-2">
-          <span className="text-3xl font-bold font-mono tabular-nums text-[var(--text-on-silver)]">
+          <span className="text-3xl font-bold font-mono tabular-nums text-ink">
             ${pricing.monthlyTotal} USD
           </span>
-          <span className="text-xs text-[var(--text-secondary-on-silver)]">/ mes</span>
+          <span className="text-xs text-ink-2">/ mes</span>
         </div>
 
-        <div className="inline-flex items-center px-2.5 py-0.5 rounded-[5px] bg-[var(--hsl-dark-card)] text-[var(--accent-primary)] border border-[var(--hsl-dark-border)] text-xs font-mono tabular-nums font-semibold">
+        <div className="inline-flex items-center px-2.5 py-0.5 rounded-[4px] bg-card text-amber-text border border-rule text-xs font-mono tabular-nums font-semibold">
           ≈ ${pricing.dailyEquivalent} USD al día
         </div>
       </div>
 
       {/* Implementación (Setup) */}
-      <div className="p-3 rounded-[8px] bg-[var(--hsl-dark-card)] text-[var(--hsl-dark-text)] border border-[var(--hsl-dark-border)] flex items-center justify-between text-xs">
-        <span className="text-[var(--hsl-dark-text-secondary)]">Implementación inicial:</span>
+      <div className="p-3 rounded-[8px] bg-card text-ink border border-rule flex items-center justify-between text-xs">
+        <span className="text-ink-2">Implementación inicial:</span>
         <div className="flex items-center gap-2 font-mono tabular-nums">
           {pricing.setupFeeSavings > 0 && (
-            <span className="text-[var(--hsl-dark-text-muted)] line-through">${tradSetupFee} USD</span>
+            <span className="text-muted line-through">${tradSetupFee} USD</span>
           )}
-          <span className={`font-bold ${pricing.setupFee === 0 ? 'text-[var(--accent-primary)]' : 'text-[var(--hsl-dark-text)]'}`}>
+          <span className={`font-bold ${pricing.setupFee === 0 ? 'text-amber-text' : 'text-ink'}`}>
             ${pricing.setupFee} USD
           </span>
         </div>
       </div>
 
       {/* Desglose Granular Interactivo */}
-      <div className="flex flex-col gap-2 text-xs border-t border-[var(--border-silver)] pt-4">
-        <span className="text-[11px] font-mono font-bold text-[var(--text-on-silver)] uppercase tracking-wider mb-1">
+      <div className="flex flex-col gap-2 text-xs border-t border-rule pt-4">
+        <span className="text-xs font-mono font-bold text-ink uppercase tracking-wider mb-1">
           Desglose de tu plan
         </span>
 
         {/* Roles */}
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[var(--text-secondary-on-silver)]">
+          <span className="text-ink-2">
             Roles operativos ({pricing.totalAdminUsers})
           </span>
-          <span className="font-mono tabular-nums text-[var(--text-on-silver)] font-semibold">
+          <span className="font-mono tabular-nums text-ink font-semibold">
             ${pricing.monthlyRolesBase} USD
           </span>
         </div>
@@ -203,11 +203,11 @@ export default function EstimatorSummary({
         {/* Tramo clientes > base con botón × */}
         {pricing.monthlyCustomersExtra > 0 && selectedTier && (
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[var(--text-secondary-on-silver)] truncate">
+            <span className="text-ink-2 truncate">
               {selectedTier.name.replace(' activos/mes', '')}
             </span>
             <div className="flex items-center gap-1.5 shrink-0">
-              <span className="font-mono tabular-nums text-[var(--text-on-silver)] font-semibold">
+              <span className="font-mono tabular-nums text-ink font-semibold">
                 +${pricing.monthlyCustomersExtra} USD
               </span>
               <button
@@ -215,7 +215,7 @@ export default function EstimatorSummary({
                 onClick={onResetCustomerTier}
                 aria-label="Volver al tramo base de clientes"
                 title="Volver a hasta 100 clientes (incluido)"
-                className="w-4 h-4 rounded flex items-center justify-center text-[var(--text-secondary-on-silver)] hover:text-red-500 hover:bg-[var(--bg-silver-subtle)] transition-colors cursor-pointer"
+                className="w-4 h-4 rounded flex items-center justify-center text-ink-2 hover:text-red-500 hover:bg-raised transition-colors cursor-pointer"
               >
                 <X size={12} />
               </button>
@@ -226,9 +226,9 @@ export default function EstimatorSummary({
         {/* Interfaces seleccionadas */}
         {selectedInterfaces.map((item) => (
           <div key={item.id} className="flex items-center justify-between gap-2">
-            <span className="text-[var(--text-secondary-on-silver)] truncate">{item.name}</span>
+            <span className="text-ink-2 truncate">{item.name}</span>
             <div className="flex items-center gap-1.5 shrink-0">
-              <span className="font-mono tabular-nums text-[var(--text-on-silver)] font-semibold">
+              <span className="font-mono tabular-nums text-ink font-semibold">
                 {item.resolvedPrice === 0 ? 'Incluida' : `+$${item.resolvedPrice} USD`}
               </span>
               {!item.includedAlways && (
@@ -237,7 +237,7 @@ export default function EstimatorSummary({
                   onClick={() => onRemoveInterface(item.id)}
                   aria-label={`Quitar ${item.name}`}
                   title={`Quitar ${item.name}`}
-                  className="w-4 h-4 rounded flex items-center justify-center text-[var(--text-secondary-on-silver)] hover:text-red-500 hover:bg-[var(--bg-silver-subtle)] transition-colors cursor-pointer"
+                  className="w-4 h-4 rounded flex items-center justify-center text-ink-2 hover:text-red-500 hover:bg-raised transition-colors cursor-pointer"
                 >
                   <X size={12} />
                 </button>
@@ -249,9 +249,9 @@ export default function EstimatorSummary({
         {/* Extensiones y conexiones externas seleccionadas */}
         {selectedDataPackages.map((pkg) => (
           <div key={pkg.id} className="flex items-center justify-between gap-2">
-            <span className="text-[var(--text-secondary-on-silver)] truncate">{pkg.name}</span>
+            <span className="text-ink-2 truncate">{pkg.name}</span>
             <div className="flex items-center gap-1.5 shrink-0">
-              <span className="font-mono tabular-nums text-[var(--text-on-silver)] font-semibold">
+              <span className="font-mono tabular-nums text-ink font-semibold">
                 {pkg.resolvedPrice === 0 ? 'A medida' : `+$${pkg.resolvedPrice} USD`}
               </span>
               <button
@@ -259,7 +259,7 @@ export default function EstimatorSummary({
                 onClick={() => onRemoveDataPackage(pkg.id)}
                 aria-label={`Quitar ${pkg.name}`}
                 title={`Quitar ${pkg.name}`}
-                className="w-4 h-4 rounded flex items-center justify-center text-[var(--text-secondary-on-silver)] hover:text-red-500 hover:bg-[var(--bg-silver-subtle)] transition-colors cursor-pointer"
+                className="w-4 h-4 rounded flex items-center justify-center text-ink-2 hover:text-red-500 hover:bg-raised transition-colors cursor-pointer"
               >
                 <X size={12} />
               </button>
@@ -269,24 +269,24 @@ export default function EstimatorSummary({
       </div>
 
       {/* Garantías limpias */}
-      <div className="pt-3.5 border-t border-[var(--border-silver)] flex flex-col gap-2">
-        <span className="text-[11px] font-mono font-bold text-[var(--text-on-silver)] uppercase tracking-wider">
+      <div className="pt-3.5 border-t border-rule flex flex-col gap-2">
+        <span className="text-xs font-mono font-bold text-ink uppercase tracking-wider">
           Garantías de la Alianza
         </span>
-        <div className="flex items-center gap-2 text-xs text-[var(--text-secondary-on-silver)]">
-          <span className="w-4 h-4 rounded-full bg-[var(--hsl-dark-card)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
+        <div className="flex items-center gap-2 text-xs text-ink-2">
+          <span className="w-4 h-4 rounded-full bg-card text-amber-text flex items-center justify-center shrink-0">
             <Check size={10} strokeWidth={2.5} />
           </span>
           <span>Propiedad total sobre tu sistema y tus datos</span>
         </div>
-        <div className="flex items-center gap-2 text-xs text-[var(--text-secondary-on-silver)]">
-          <span className="w-4 h-4 rounded-full bg-[var(--hsl-dark-card)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
+        <div className="flex items-center gap-2 text-xs text-ink-2">
+          <span className="w-4 h-4 rounded-full bg-card text-amber-text flex items-center justify-center shrink-0">
             <Check size={10} strokeWidth={2.5} />
           </span>
           <span>Operación continua sin bloqueos por volumen</span>
         </div>
-        <div className="flex items-center gap-2 text-xs text-[var(--text-secondary-on-silver)]">
-          <span className="w-4 h-4 rounded-full bg-[var(--hsl-dark-card)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
+        <div className="flex items-center gap-2 text-xs text-ink-2">
+          <span className="w-4 h-4 rounded-full bg-card text-amber-text flex items-center justify-center shrink-0">
             <Check size={10} strokeWidth={2.5} />
           </span>
           <span>Soporte humano y mejoras sin costo por hora</span>
@@ -298,7 +298,7 @@ export default function EstimatorSummary({
         <button
           type="button"
           onClick={onGoToStep4}
-          className="btn-accent w-full py-2.5 text-xs font-bold cursor-pointer text-center shadow-xs"
+          className="btn-accent w-full py-2.5 text-xs font-bold cursor-pointer text-center"
         >
           Completar y Enviar Cotización
         </button>
@@ -307,7 +307,7 @@ export default function EstimatorSummary({
           type="button"
           onClick={onSubmit}
           disabled={!privacyAccepted}
-          className="btn-accent w-full py-2.5 disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold cursor-pointer text-center shadow-xs"
+          className="btn-accent w-full py-2.5 disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold cursor-pointer text-center"
         >
           Enviar a WhatsApp Ahora
         </button>

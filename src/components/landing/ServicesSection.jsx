@@ -1,4 +1,5 @@
 import React from 'react';
+import Icon from '../ui/Icon';
 
 export default function ServicesSection() {
   const services = [
@@ -50,7 +51,7 @@ export default function ServicesSection() {
             </p>
           </div>
           <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-surface-container border border-outline-variant text-white font-space text-xs">
-            <span className="material-symbols-outlined text-primary text-[18px]">code</span>
+            <Icon name="code" className="text-primary text-[18px]" />
             <span>Arquitectura Modular &amp; Escalable</span>
           </div>
         </div>
@@ -65,7 +66,7 @@ export default function ServicesSection() {
               <div className="flex flex-col gap-4">
                 <div className="flex items-center justify-between">
                   <div className="w-11 h-11 rounded-xl bg-surface-container-highest border border-outline-variant flex items-center justify-center text-primary group-hover:scale-105 transition-transform">
-                    <span className="material-symbols-outlined text-[22px]">{svc.icon}</span>
+                    <Icon name={svc.icon} className="text-[22px]" />
                   </div>
                   <span className="px-2 py-0.5 rounded bg-surface-container-high text-on-surface-variant font-mono text-[10px] font-semibold border border-outline-variant/60">
                     {svc.badge}

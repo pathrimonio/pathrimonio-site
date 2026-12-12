@@ -5,6 +5,7 @@ import {
   fetchPlantUMLSvg,
   downloadPlantUMLGraphic
 } from '../../services/plantumlService';
+import Icon from '../ui/Icon';
 
 // Helper to parse FK string formats:
 // "tb_metas(id)", "nucleo.tb_servicio(servicio_id)", "tb_metas(id) ON DELETE CASCADE", "tb_ventas.id", etc.
@@ -234,24 +235,24 @@ export default function DERModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-md animate-fadeIn">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/85 animate-fadeIn">
       <div 
-        className="w-full max-w-7xl h-[94vh] bg-surface-container-low border border-outline-variant rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+        className="w-full max-w-7xl h-[94vh] bg-surface-container-low border border-outline-variant rounded-2xl flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         
         {/* ── Modal Header ── */}
         <div className="flex flex-wrap items-center justify-between p-4 sm:p-5 border-b border-outline-variant/60 bg-surface-container-lowest gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/30 flex items-center justify-center text-primary font-space shrink-0 shadow-sm">
-              <span className="material-symbols-outlined text-[22px]">account_tree</span>
+            <div className="w-10 h-10 rounded-[4px]-[4px] bg-raised border border-rule flex items-center justify-center text-ink-2 font-space shrink-0">
+              <Icon name="account_tree" className="text-[22px]" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="font-space text-base sm:text-lg font-bold text-white tracking-tight truncate">
+                <h2 className="font-space text-base sm:text-lg font-bold text-ink tracking-tight truncate">
                   Diagrama Entidad-Relación (DER) & Modelo Lógico
                 </h2>
-                <span className="px-2.5 py-0.5 rounded-full bg-primary/10 border border-primary/30 text-primary font-space text-[11px] font-semibold">
+                <span className="px-2.5 py-0.5 rounded-full bg-primary/10 border border-primary/30 text-primary font-space text-xs font-semibold">
                   {projectName}
                 </span>
               </div>
@@ -265,28 +266,28 @@ export default function DERModal({
           <div className="flex items-center gap-2 flex-wrap">
             <button
               onClick={handleDownloadPUML}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-white transition-colors shadow-sm"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-ink transition-colors shadow-sm"
               title="Descargar diagrama en formato PlantUML (.puml)"
             >
-              <span className="material-symbols-outlined text-cyan-400 text-[16px]">download</span>
+              <Icon name="download" className="text-info text-[16px]" />
               <span>Exportar .puml</span>
             </button>
 
             <button
               onClick={handleDownloadSQL}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-white transition-colors shadow-sm"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-ink transition-colors shadow-sm"
               title="Descargar script completo en formato SQL (.sql)"
             >
-              <span className="material-symbols-outlined text-primary text-[16px]">file_download</span>
+              <Icon name="file_download" className="text-primary text-[16px]" />
               <span>Exportar .sql</span>
             </button>
 
             <button
               onClick={onClose}
-              className="p-1.5 rounded-lg text-on-surface-variant hover:text-white hover:bg-surface-container transition-colors ml-1"
+              className="p-1.5 rounded-lg text-on-surface-variant hover:text-ink hover:bg-surface-container transition-colors ml-1"
               title="Cerrar DER"
             >
-              <span className="material-symbols-outlined text-[22px]">close</span>
+              <Icon name="close" className="text-[22px]" />
             </button>
           </div>
         </div>
@@ -300,10 +301,10 @@ export default function DERModal({
               className={`flex items-center gap-2 px-4 py-2.5 border-b-2 font-semibold transition-colors whitespace-nowrap ${
                 activeTab === 'logical'
                   ? 'border-primary text-primary'
-                  : 'border-transparent text-on-surface-variant hover:text-white'
+                  : 'border-transparent text-on-surface-variant hover:text-ink'
               }`}
             >
-              <span className="material-symbols-outlined text-[17px]">hub</span>
+              <Icon name="hub" className="text-[17px]" />
               <span>Modelo Lógico (Relaciones & Conexiones)</span>
             </button>
 
@@ -312,11 +313,11 @@ export default function DERModal({
               onClick={() => setActiveTab('physical')}
               className={`flex items-center gap-2 px-4 py-2.5 border-b-2 font-semibold transition-colors whitespace-nowrap ${
                 activeTab === 'physical'
-                  ? 'border-amber-400 text-amber-300'
-                  : 'border-transparent text-on-surface-variant hover:text-white'
+                  ? 'border-warn text-warn'
+                  : 'border-transparent text-on-surface-variant hover:text-ink'
               }`}
             >
-              <span className="material-symbols-outlined text-[17px]">schema</span>
+              <Icon name="schema" className="text-[17px]" />
               <span>DER Físico (Detalle Completo)</span>
             </button>
 
@@ -325,11 +326,11 @@ export default function DERModal({
               onClick={() => setActiveTab('puml')}
               className={`flex items-center gap-2 px-4 py-2.5 border-b-2 font-semibold transition-colors whitespace-nowrap ${
                 activeTab === 'puml'
-                  ? 'border-cyan-400 text-cyan-400'
-                  : 'border-transparent text-on-surface-variant hover:text-white'
+                  ? 'border-info text-info'
+                  : 'border-transparent text-on-surface-variant hover:text-ink'
               }`}
             >
-              <span className="material-symbols-outlined text-[17px]">account_tree</span>
+              <Icon name="account_tree" className="text-[17px]" />
               <span>PlantUML (.puml)</span>
             </button>
 
@@ -338,11 +339,11 @@ export default function DERModal({
               onClick={() => setActiveTab('sql')}
               className={`flex items-center gap-2 px-4 py-2.5 border-b-2 font-semibold transition-colors whitespace-nowrap ${
                 activeTab === 'sql'
-                  ? 'border-emerald-400 text-emerald-400'
-                  : 'border-transparent text-on-surface-variant hover:text-white'
+                  ? 'border-ok text-ok'
+                  : 'border-transparent text-on-surface-variant hover:text-ink'
               }`}
             >
-              <span className="material-symbols-outlined text-[17px]">code</span>
+              <Icon name="code" className="text-[17px]" />
               <span>Script SQL DDL (.sql)</span>
             </button>
           </div>
@@ -352,24 +353,24 @@ export default function DERModal({
             <div className="hidden sm:flex items-center gap-1.5 bg-surface-container px-2 py-1 rounded-lg border border-outline-variant mb-2 shrink-0">
               <button
                 onClick={() => setZoomLevel(prev => Math.max(0.7, prev - 0.1))}
-                className="p-1 rounded text-on-surface-variant hover:text-white"
+                className="p-1 rounded text-on-surface-variant hover:text-ink"
                 title="Reducir zoom"
               >
-                <span className="material-symbols-outlined text-[15px]">zoom_out</span>
+                <Icon name="zoom_out" className="text-[15px]" />
               </button>
-              <span className="font-mono text-[11px] text-white px-1">
+              <span className="font-mono text-xs text-ink px-1">
                 {Math.round(zoomLevel * 100)}%
               </span>
               <button
                 onClick={() => setZoomLevel(prev => Math.min(1.3, prev + 0.1))}
-                className="p-1 rounded text-on-surface-variant hover:text-white"
+                className="p-1 rounded text-on-surface-variant hover:text-ink"
                 title="Aumentar zoom"
               >
-                <span className="material-symbols-outlined text-[15px]">zoom_in</span>
+                <Icon name="zoom_in" className="text-[15px]" />
               </button>
               <button
                 onClick={() => setZoomLevel(1)}
-                className="p-1 rounded text-on-surface-variant hover:text-white text-[10px] font-mono ml-1"
+                className="p-1 rounded text-on-surface-variant hover:text-ink text-xs font-mono ml-1"
                 title="Restablecer zoom"
               >
                 100%
@@ -394,12 +395,12 @@ export default function DERModal({
               <div className="bg-surface-container-low border border-outline-variant rounded-2xl p-4 sm:p-5 flex flex-col gap-3.5 shadow-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="material-symbols-outlined text-primary text-[20px]">hub</span>
-                    <h3 className="font-space text-xs sm:text-sm font-bold text-white uppercase tracking-wider">
+                    <Icon name="hub" className="text-primary text-[20px]" />
+                    <h3 className="font-space text-xs sm:text-sm font-bold text-ink uppercase tracking-wider">
                       Conexiones y Relaciones entre Tablas ({relationships.length})
                     </h3>
                   </div>
-                  <span className="text-on-surface-variant text-[11px] font-jakarta">
+                  <span className="text-on-surface-variant text-xs font-jakarta">
                     Haz clic en una relación para <strong>resaltar las tablas involucradas</strong> en el modelo lógico.
                   </span>
                 </div>
@@ -407,7 +408,7 @@ export default function DERModal({
                 {/* Relationships Pills Flow */}
                 {relationships.length === 0 ? (
                   <div className="p-4 rounded-xl bg-surface-container border border-outline-variant/60 text-xs text-on-surface-variant flex items-center gap-2">
-                    <span className="material-symbols-outlined text-amber-400 text-[18px]">info</span>
+                    <Icon name="info" className="text-warn text-[18px]" />
                     <span>No se han definido llaves foráneas en este proyecto aún. Puedes agregarlas editando una tabla o importando un script SQL con sentencias REFERENCES.</span>
                   </div>
                 ) : (
@@ -419,21 +420,21 @@ export default function DERModal({
                           key={rel.id}
                           type="button"
                           onClick={() => handleSelectRelationship(rel)}
-                          className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg font-mono text-xs transition-all duration-200 cursor-pointer select-none text-left ${
+                          className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg font-mono text-xs transition duration-200 cursor-pointer select-none text-left ${
                             isSelected
-                              ? 'bg-primary/20 border-2 border-primary ring-2 ring-primary/50 shadow-[0_0_18px_rgba(245,166,35,0.45)] scale-105'
-                              : 'bg-surface-container-highest border border-outline-variant/80 hover:border-primary/50 text-white'
+                              ? 'bg-primary/20 border-2 border-primary ring-2 ring-primary/50  scale-105'
+                              : 'bg-surface-container-highest border border-outline-variant/80 hover:border-primary/50 text-ink'
                           }`}
                           title={`Hacer clic para resaltar la conexión: ${rel.sourceTable} y ${rel.targetTable}`}
                         >
-                          <span className="text-white font-bold">{rel.sourceTable}</span>
-                          <span className="text-emerald-400 font-bold">───&lt; 1:N &gt;───</span>
-                          <span className="text-cyan-300 font-bold">{rel.targetTable}</span>
-                          <span className="text-on-surface-variant text-[11px] bg-surface-container px-1.5 py-0.5 rounded border border-outline-variant">
+                          <span className="text-ink font-bold">{rel.sourceTable}</span>
+                          <span className="text-ok font-bold">───&lt; 1:N &gt;───</span>
+                          <span className="text-info font-bold">{rel.targetTable}</span>
+                          <span className="text-on-surface-variant text-xs bg-surface-container px-1.5 py-0.5 rounded border border-outline-variant">
                             fk: {rel.foreignKey}
                           </span>
                           {isSelected && (
-                            <span className="w-2 h-2 rounded-full bg-primary animate-ping ml-0.5"></span>
+                            <span className="w-2 h-2 rounded-full bg-primary ml-0.5"></span>
                           )}
                         </button>
                       );
@@ -446,20 +447,20 @@ export default function DERModal({
                   <div className="bg-primary/10 border border-primary/50 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs font-space animate-fadeIn mt-1">
                     <div className="flex items-center gap-3">
                       <div className="w-8 h-8 rounded-lg bg-primary/20 border border-primary/40 flex items-center justify-center text-primary shrink-0">
-                        <span className="material-symbols-outlined text-[18px] animate-pulse">link</span>
+                        <Icon name="link" className="text-[18px]" />
                       </div>
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-white font-bold">Relación Activa:</span>
-                          <span className="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 font-mono font-bold">
+                          <span className="text-ink font-bold">Relación Activa:</span>
+                          <span className="px-2 py-0.5 rounded bg-warn/20 border border-warn/40 text-warn font-mono font-bold">
                             👑 [Padre] {selectedRelationship.sourceTable} ({selectedRelationship.sourceColumn || 'id'})
                           </span>
-                          <span className="text-emerald-400 font-mono font-bold">───&lt; 1:N &gt;───</span>
-                          <span className="px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 font-mono font-bold">
+                          <span className="text-ok font-mono font-bold">───&lt; 1:N &gt;───</span>
+                          <span className="px-2 py-0.5 rounded bg-info/20 border border-info/40 text-info font-mono font-bold">
                             🔗 [Hija] {selectedRelationship.targetTable} ({selectedRelationship.foreignKey})
                           </span>
                         </div>
-                        <p className="text-on-surface-variant text-[11px] font-jakarta mt-0.5">
+                        <p className="text-on-surface-variant text-xs font-jakarta mt-0.5">
                           Mostrando tablas involucradas resaltadas en dorado y cian. Los atributos clave se han desglosado automáticamente.
                         </p>
                       </div>
@@ -468,9 +469,9 @@ export default function DERModal({
                     <button
                       type="button"
                       onClick={() => setSelectedRelationship(null)}
-                      className="px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-white font-space text-xs transition-colors flex items-center gap-1.5 ml-auto"
+                      className="px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-ink font-space text-xs transition-colors flex items-center gap-1.5 ml-auto"
                     >
-                      <span className="material-symbols-outlined text-[15px]">close</span>
+                      <Icon name="close" className="text-[15px]" />
                       <span>Quitar Resaltado (Ver Todas)</span>
                     </button>
                   </div>
@@ -483,15 +484,13 @@ export default function DERModal({
                 {/* Search Bar & Filter */}
                 <div className="flex items-center gap-2 flex-wrap flex-1 min-w-[280px]">
                   <div className="relative flex-1 max-w-sm">
-                    <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[16px]">
-                      search
-                    </span>
+                    <Icon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[16px]" />
                     <input
                       type="text"
                       value={searchFilter}
                       onChange={(e) => setSearchFilter(e.target.value)}
                       placeholder="Filtrar entidades en el modelo lógico..."
-                      className="w-full h-8 bg-surface-container border border-outline-variant rounded-xl pl-9 pr-3 text-xs text-white placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary"
+                      className="w-full h-8 bg-surface-container border border-outline-variant rounded-xl pl-9 pr-3 text-xs text-ink placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary"
                     />
                   </div>
 
@@ -501,10 +500,10 @@ export default function DERModal({
                     className={`px-3 py-1.5 rounded-xl border text-xs transition-colors flex items-center gap-1.5 ${
                       filterOnlyConnected
                         ? 'bg-primary/20 border-primary text-primary font-semibold'
-                        : 'bg-surface-container border-outline-variant text-on-surface-variant hover:text-white'
+                        : 'bg-surface-container border-outline-variant text-on-surface-variant hover:text-ink'
                     }`}
                   >
-                    <span className="material-symbols-outlined text-[16px]">polyline</span>
+                    <Icon name="polyline" className="text-[16px]" />
                     <span>Solo conectadas ({connectedCount})</span>
                   </button>
                 </div>
@@ -514,20 +513,20 @@ export default function DERModal({
                   <button
                     type="button"
                     onClick={handleExpandAll}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant text-white transition-colors"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant text-ink transition-colors"
                     title="Desglosar y mostrar todos los atributos de todas las tablas"
                   >
-                    <span className="material-symbols-outlined text-primary text-[16px]">unfold_more</span>
+                    <Icon name="unfold_more" className="text-primary text-[16px]" />
                     <span>Desglosar Atributos</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={handleCollapseAll}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant text-white transition-colors"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant text-ink transition-colors"
                     title="Mantener comprimidos los atributos para una vista compacta de relaciones"
                   >
-                    <span className="material-symbols-outlined text-cyan-400 text-[16px]">unfold_less</span>
+                    <Icon name="unfold_less" className="text-info text-[16px]" />
                     <span>Comprimir Atributos</span>
                   </button>
                 </div>
@@ -552,11 +551,11 @@ export default function DERModal({
                   return (
                     <div
                       key={table.id}
-                      className={`rounded-2xl overflow-hidden transition-all duration-300 flex flex-col ${
+                      className={`rounded-2xl overflow-hidden transition duration-300 flex flex-col ${
                         isSource
-                          ? 'border-2 border-amber-400 ring-4 ring-amber-400/25 bg-surface-container shadow-[0_0_30px_rgba(245,166,35,0.4)] scale-[1.02] z-20'
+                          ? 'border-2 border-warn ring-4 ring-warn/25 bg-surface-container  scale-[1.02] z-20'
                           : isTarget
-                          ? 'border-2 border-cyan-400 ring-4 ring-cyan-400/25 bg-surface-container shadow-[0_0_30px_rgba(34,211,238,0.4)] scale-[1.02] z-20'
+                          ? 'border-2 border-info ring-4 ring-info/25 bg-surface-container  scale-[1.02] z-20'
                           : isDimmed
                           ? 'opacity-25 grayscale-[50%] scale-[0.98] border border-outline-variant bg-surface-container-low'
                           : 'bg-surface-container-low border border-outline-variant hover:border-primary/60 shadow-md'
@@ -564,38 +563,34 @@ export default function DERModal({
                     >
                       {/* Relationship Role Highlight Banner */}
                       {isSource && (
-                        <div className="bg-amber-500/20 border-b border-amber-500/40 px-3.5 py-1.5 flex items-center justify-between text-amber-300 font-space text-xs font-bold">
+                        <div className="bg-warn/20 border-b border-warn/40 px-3.5 py-1.5 flex items-center justify-between text-warn font-space text-xs font-bold">
                           <div className="flex items-center gap-1.5">
-                            <span className="material-symbols-outlined text-[16px]">workspace_premium</span>
+                            <Icon name="workspace_premium" className="text-[16px]" />
                             <span>TABLA ORIGEN / PADRE (PK: {selectedRelationship.sourceColumn || 'id'})</span>
                           </div>
-                          <span className="font-mono text-[11px] bg-amber-500/30 px-2 py-0.5 rounded">LADO 1</span>
+                          <span className="font-mono text-xs bg-warn/30 px-2 py-0.5 rounded">LADO 1</span>
                         </div>
                       )}
 
                       {isTarget && (
-                        <div className="bg-cyan-500/20 border-b border-cyan-500/40 px-3.5 py-1.5 flex items-center justify-between text-cyan-300 font-space text-xs font-bold">
+                        <div className="bg-info/20 border-b border-info/40 px-3.5 py-1.5 flex items-center justify-between text-info font-space text-xs font-bold">
                           <div className="flex items-center gap-1.5">
-                            <span className="material-symbols-outlined text-[16px]">link</span>
+                            <Icon name="link" className="text-[16px]" />
                             <span>TABLA DESTINO / HIJA (FK: {selectedRelationship.foreignKey})</span>
                           </div>
-                          <span className="font-mono text-[11px] bg-cyan-500/30 px-2 py-0.5 rounded">LADO N</span>
+                          <span className="font-mono text-xs bg-info/30 px-2 py-0.5 rounded">LADO N</span>
                         </div>
                       )}
 
                       {/* Entity Header */}
                       <div className="bg-surface-container p-3.5 border-b border-outline-variant flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <span className={`material-symbols-outlined text-[20px] shrink-0 ${
-                            isSource ? 'text-amber-400' : isTarget ? 'text-cyan-400' : 'text-primary'
-                          }`}>
-                            table_chart
-                          </span>
+                          <Icon name="table_chart" className={`text-[20px] shrink-0 ${ isSource ? 'text-warn' : isTarget ? 'text-info' : 'text-primary' }`} />
                           <div className="min-w-0">
-                            <h4 className="font-mono text-sm font-bold text-white tracking-wide truncate">
+                            <h4 className="font-mono text-sm font-bold text-ink tracking-wide truncate">
                               {table.tableName}
                             </h4>
-                            <span className="font-jakarta text-[11px] text-on-surface-variant truncate block">
+                            <span className="font-jakarta text-xs text-on-surface-variant truncate block">
                               {table.name}
                             </span>
                           </div>
@@ -609,13 +604,11 @@ export default function DERModal({
                             className={`p-1.5 rounded-lg border transition-colors flex items-center justify-center ${
                               isExpanded
                                 ? 'bg-primary/20 border-primary text-primary'
-                                : 'bg-surface-container-highest border-outline-variant text-on-surface-variant hover:text-white hover:border-primary/50'
+                                : 'bg-surface-container-highest border-outline-variant text-on-surface-variant hover:text-ink hover:border-primary/50'
                             }`}
                             title={isExpanded ? "Comprimir atributos de esta tabla" : "Desglosar campos y atributos"}
                           >
-                            <span className="material-symbols-outlined text-[18px]">
-                              {isExpanded ? 'expand_less' : 'expand_more'}
-                            </span>
+                            <Icon name={isExpanded ? 'expand_less' : 'expand_more'} className="text-[18px]" />
                           </button>
                         </div>
                       </div>
@@ -626,19 +619,19 @@ export default function DERModal({
                           {/* Quick Keys Summary */}
                           <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
                             {pks.length > 0 && (
-                              <div className="flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-300 text-[11px]">
+                              <div className="flex items-center gap-1 px-2 py-0.5 rounded bg-warn/10 border border-warn/30 text-warn text-xs">
                                 <span className="font-bold">PK:</span>
                                 <span>{pks.map(p => p.name).join(', ')}</span>
                               </div>
                             )}
 
                             {fks.length > 0 ? (
-                              <div className="flex items-center gap-1 px-2 py-0.5 rounded bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-[11px]">
+                              <div className="flex items-center gap-1 px-2 py-0.5 rounded bg-info/10 border border-info/30 text-info text-xs">
                                 <span className="font-bold">FK:</span>
                                 <span>{fks.map(f => f.name).join(', ')}</span>
                               </div>
                             ) : (
-                              <span className="text-[10px] text-on-surface-variant/60 font-space">Sin llaves foráneas</span>
+                              <span className="text-xs text-on-surface-variant/60 font-space">Sin llaves foráneas</span>
                             )}
                           </div>
 
@@ -646,14 +639,14 @@ export default function DERModal({
                           <button
                             type="button"
                             onClick={() => toggleExpandTable(table.id)}
-                            className="w-full py-2 px-3 rounded-xl bg-surface-container-highest/60 hover:bg-surface-container-highest border border-dashed border-outline-variant text-left flex items-center justify-between text-xs font-space text-on-surface-variant hover:text-white transition-colors group"
+                            className="w-full py-2 px-3 rounded-xl bg-surface-container-highest/60 hover:bg-surface-container-highest border border-dashed border-outline-variant text-left flex items-center justify-between text-xs font-space text-on-surface-variant hover:text-ink transition-colors group"
                           >
                             <span className="truncate">
                               {table.attributes?.length || 0} atributos comprimidos
                             </span>
-                            <span className="flex items-center gap-1 text-primary text-[11px] font-medium group-hover:underline">
+                            <span className="flex items-center gap-1 text-primary text-xs font-medium group-hover:underline">
                               <span>Desglosar</span>
-                              <span className="material-symbols-outlined text-[14px]">expand_more</span>
+                              <Icon name="expand_more" className="text-sm" />
                             </span>
                           </button>
                         </div>
@@ -671,28 +664,28 @@ export default function DERModal({
                                 className={`py-1.5 px-2 flex items-center justify-between gap-2 rounded transition-colors ${
                                   isHighlightedCol
                                     ? isSource 
-                                      ? 'bg-amber-500/20 border border-amber-500/40 text-amber-200' 
-                                      : 'bg-cyan-500/20 border border-cyan-500/40 text-cyan-200'
+                                      ? 'bg-warn/20 border border-warn/40 text-warn' 
+                                      : 'bg-info/20 border border-info/40 text-info'
                                     : 'hover:bg-surface-container-highest/40'
                                 }`}
                               >
                                 <div className="flex items-center gap-2 min-w-0">
                                   {col.isPrimary ? (
                                     <span 
-                                      className="w-5 h-5 rounded bg-amber-500/20 text-amber-400 font-mono text-[10px] font-bold border border-amber-500/30 flex items-center justify-center shrink-0" 
+                                      className="w-5 h-5 rounded bg-warn/20 text-warn font-mono text-xs font-bold border border-warn/30 flex items-center justify-center shrink-0" 
                                       title="Primary Key (Llave Primaria)"
                                     >
                                       PK
                                     </span>
                                   ) : col.foreignKey ? (
                                     <span 
-                                      className="w-5 h-5 rounded bg-cyan-500/20 text-cyan-400 font-mono text-[10px] font-bold border border-cyan-500/30 flex items-center justify-center shrink-0" 
+                                      className="w-5 h-5 rounded bg-info/20 text-info font-mono text-xs font-bold border border-info/30 flex items-center justify-center shrink-0" 
                                       title={`Foreign Key: ${col.foreignKey}`}
                                     >
                                       FK
                                     </span>
                                   ) : (
-                                    <span className="w-5 h-5 flex items-center justify-center text-on-surface-variant/40 shrink-0 font-mono text-[10px]">
+                                    <span className="w-5 h-5 flex items-center justify-center text-on-surface-variant/40 shrink-0 font-mono text-xs">
                                       •
                                     </span>
                                   )}
@@ -700,18 +693,18 @@ export default function DERModal({
                                   <div className="flex items-center gap-1.5 min-w-0">
                                     <span className={`font-mono text-xs truncate ${
                                       col.isPrimary 
-                                        ? 'text-amber-300 font-bold' 
+                                        ? 'text-warn font-bold' 
                                         : col.foreignKey 
-                                        ? 'text-cyan-300 font-medium' 
-                                        : 'text-white'
+                                        ? 'text-info font-medium' 
+                                        : 'text-ink'
                                     }`}>
                                       {col.name}
                                     </span>
 
                                     {/* Specific connection tag */}
                                     {isHighlightedCol && (
-                                      <span className={`px-1.5 py-0.2 rounded text-[9px] font-space font-bold uppercase tracking-wider shrink-0 ${
-                                        isSource ? 'bg-amber-400 text-black' : 'bg-cyan-400 text-black'
+                                      <span className={`px-1.5 py-0.2 rounded text-xs font-space font-bold uppercase tracking-wider shrink-0 ${
+                                        isSource ? 'bg-amber text-amber-on' : 'bg-info text-ink'
                                       }`}>
                                         {isSource ? 'PK Referenciada' : 'FK Vinculada'}
                                       </span>
@@ -719,12 +712,12 @@ export default function DERModal({
                                   </div>
                                 </div>
 
-                                <div className="flex items-center gap-1.5 shrink-0 font-mono text-[11px]">
-                                  <span className="text-on-surface-variant text-[10px]">
+                                <div className="flex items-center gap-1.5 shrink-0 font-mono text-xs">
+                                  <span className="text-on-surface-variant text-xs">
                                     {col.type}
                                   </span>
                                   {!col.isNullable && (
-                                    <span className="text-emerald-400 font-bold text-[9px] bg-emerald-950/40 px-1 rounded">
+                                    <span className="text-ok font-bold text-xs bg-ok/40 px-1 rounded">
                                       NN
                                     </span>
                                   )}
@@ -736,7 +729,7 @@ export default function DERModal({
                       )}
 
                       {/* Entity Footer */}
-                      <div className="bg-surface-container/60 p-2.5 border-t border-outline-variant/60 flex items-center justify-between text-[11px] font-space text-on-surface-variant">
+                      <div className="bg-surface-container/60 p-2.5 border-t border-outline-variant/60 flex items-center justify-between text-xs font-space text-on-surface-variant">
                         <span>{table.storageTarget?.includes('SQLite') ? 'SQLite Móvil' : 'PostgreSQL'}</span>
                         <span>{pks.length} PK • {fks.length} FK</span>
                       </div>
@@ -761,8 +754,8 @@ export default function DERModal({
               {relationships.length > 0 && (
                 <div className="bg-surface-container-low border border-outline-variant rounded-xl p-3.5 flex flex-col gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="material-symbols-outlined text-primary text-[18px]">polyline</span>
-                    <span className="font-space text-xs font-bold text-white uppercase tracking-wider">
+                    <Icon name="polyline" className="text-primary text-[18px]" />
+                    <span className="font-space text-xs font-bold text-ink uppercase tracking-wider">
                       Relaciones y Llaves Foráneas Detectadas ({relationships.length})
                     </span>
                   </div>
@@ -772,10 +765,10 @@ export default function DERModal({
                         key={rel.id}
                         className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-container-highest border border-outline-variant/80 font-mono text-xs"
                       >
-                        <span className="text-white font-bold">{rel.sourceTable}</span>
-                        <span className="text-emerald-400 font-bold">───&lt; 1:N &gt;───</span>
-                        <span className="text-cyan-300 font-bold">{rel.targetTable}</span>
-                        <span className="text-on-surface-variant text-[11px] bg-surface-container px-1.5 py-0.5 rounded border border-outline-variant">
+                        <span className="text-ink font-bold">{rel.sourceTable}</span>
+                        <span className="text-ok font-bold">───&lt; 1:N &gt;───</span>
+                        <span className="text-info font-bold">{rel.targetTable}</span>
+                        <span className="text-on-surface-variant text-xs bg-surface-container px-1.5 py-0.5 rounded border border-outline-variant">
                           fk: {rel.foreignKey}
                         </span>
                       </div>
@@ -793,23 +786,23 @@ export default function DERModal({
                   return (
                     <div
                       key={table.id}
-                      className="bg-surface-container-low border-2 border-outline-variant rounded-2xl overflow-hidden shadow-lg hover:border-primary transition-all duration-200 flex flex-col"
+                      className="bg-surface-container-low border-2 border-outline-variant rounded-2xl overflow-hidden hover:border-primary transition duration-200 flex flex-col"
                     >
                       {/* Entity Header */}
                       <div className="bg-surface-container p-3.5 border-b border-outline-variant flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="material-symbols-outlined text-primary text-[18px] shrink-0">table_chart</span>
+                          <Icon name="table_chart" className="text-primary text-[18px] shrink-0" />
                           <div className="min-w-0">
-                            <h3 className="font-mono text-sm font-bold text-white tracking-wide truncate">
+                            <h3 className="font-mono text-sm font-bold text-ink tracking-wide truncate">
                               {table.tableName}
                             </h3>
-                            <span className="font-jakarta text-[11px] text-on-surface-variant truncate block">
+                            <span className="font-jakarta text-xs text-on-surface-variant truncate block">
                               {table.name}
                             </span>
                           </div>
                         </div>
 
-                        <span className="font-mono text-[10px] text-cyan-300 bg-cyan-950/60 border border-cyan-800/40 px-2 py-0.5 rounded shrink-0">
+                        <span className="font-mono text-xs text-info bg-info/60 border border-info/40 px-2 py-0.5 rounded shrink-0">
                           {table.storageTarget?.includes('SQLite') ? 'SQLite Móvil' : 'PostgreSQL'}
                         </span>
                       </div>
@@ -823,30 +816,30 @@ export default function DERModal({
                           >
                             <div className="flex items-center gap-2 min-w-0">
                               {col.isPrimary ? (
-                                <span className="w-5 h-5 rounded bg-amber-500/20 text-amber-400 font-mono text-[10px] font-bold border border-amber-500/30 flex items-center justify-center shrink-0" title="Primary Key">
+                                <span className="w-5 h-5 rounded bg-warn/20 text-warn font-mono text-xs font-bold border border-warn/30 flex items-center justify-center shrink-0" title="Primary Key">
                                   PK
                                 </span>
                               ) : col.foreignKey ? (
-                                <span className="w-5 h-5 rounded bg-cyan-500/20 text-cyan-400 font-mono text-[10px] font-bold border border-cyan-500/30 flex items-center justify-center shrink-0" title={`Foreign Key: ${col.foreignKey}`}>
+                                <span className="w-5 h-5 rounded bg-info/20 text-info font-mono text-xs font-bold border border-info/30 flex items-center justify-center shrink-0" title={`Foreign Key: ${col.foreignKey}`}>
                                   FK
                                 </span>
                               ) : (
-                                <span className="w-5 h-5 flex items-center justify-center text-on-surface-variant/40 shrink-0 text-center font-mono text-[10px]">
+                                <span className="w-5 h-5 flex items-center justify-center text-on-surface-variant/40 shrink-0 text-center font-mono text-xs">
                                   •
                                 </span>
                               )}
 
-                              <span className={`font-mono text-xs truncate ${col.isPrimary ? 'text-amber-300 font-bold' : col.foreignKey ? 'text-cyan-300 font-medium' : 'text-white'}`}>
+                              <span className={`font-mono text-xs truncate ${col.isPrimary ? 'text-warn font-bold' : col.foreignKey ? 'text-info font-medium' : 'text-ink'}`}>
                                 {col.name}
                               </span>
                             </div>
 
-                            <div className="flex items-center gap-1.5 shrink-0 font-mono text-[11px]">
-                              <span className="text-on-surface-variant text-[10px]">
+                            <div className="flex items-center gap-1.5 shrink-0 font-mono text-xs">
+                              <span className="text-on-surface-variant text-xs">
                                 {col.type}
                               </span>
                               {!col.isNullable && (
-                                <span className="text-emerald-400 font-bold text-[9px] bg-emerald-950/40 px-1 rounded">
+                                <span className="text-ok font-bold text-xs bg-ok/40 px-1 rounded">
                                   NN
                                 </span>
                               )}
@@ -856,7 +849,7 @@ export default function DERModal({
                       </div>
 
                       {/* Entity Footer */}
-                      <div className="bg-surface-container/60 p-2.5 border-t border-outline-variant/60 flex items-center justify-between text-[11px] font-space text-on-surface-variant">
+                      <div className="bg-surface-container/60 p-2.5 border-t border-outline-variant/60 flex items-center justify-between text-xs font-space text-on-surface-variant">
                         <span>{table.attributes?.length || 0} atributos</span>
                         <span>{pks.length} PK • {fks.length} FK</span>
                       </div>
@@ -877,13 +870,13 @@ export default function DERModal({
               {/* Header and Controls Bar */}
               <div className="bg-surface-container-low border border-outline-variant rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-lg bg-cyan-950/80 border border-cyan-800/60 flex items-center justify-center text-cyan-400">
-                    <span className="material-symbols-outlined text-[20px]">account_tree</span>
+                  <div className="w-9 h-9 rounded-lg bg-info/80 border border-info/60 flex items-center justify-center text-info">
+                    <Icon name="account_tree" className="text-[20px]" />
                   </div>
                   <div>
-                    <h3 className="font-space text-sm font-bold text-white flex items-center gap-2">
+                    <h3 className="font-space text-sm font-bold text-ink flex items-center gap-2">
                       <span>Diagrama PlantUML (.puml)</span>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-cyan-900/50 text-cyan-300 border border-cyan-700/50">
+                      <span className="px-2 py-0.5 rounded-full text-xs font-mono bg-info/50 text-info border border-info/50">
                         Node.js On-The-Fly
                       </span>
                     </h3>
@@ -901,11 +894,11 @@ export default function DERModal({
                       onClick={() => setPumlViewMode('graphic')}
                       className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-space transition-colors ${
                         pumlViewMode === 'graphic'
-                          ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-semibold'
-                          : 'text-on-surface-variant hover:text-white'
+                          ? 'bg-info/20 text-info border border-info/40 font-semibold'
+                          : 'text-on-surface-variant hover:text-ink'
                       }`}
                     >
-                      <span className="material-symbols-outlined text-[16px]">image</span>
+                      <Icon name="image" className="text-[16px]" />
                       <span>Vista Gráfica</span>
                     </button>
                     <button
@@ -913,11 +906,11 @@ export default function DERModal({
                       onClick={() => setPumlViewMode('code')}
                       className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-space transition-colors ${
                         pumlViewMode === 'code'
-                          ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-semibold'
-                          : 'text-on-surface-variant hover:text-white'
+                          ? 'bg-info/20 text-info border border-info/40 font-semibold'
+                          : 'text-on-surface-variant hover:text-ink'
                       }`}
                     >
-                      <span className="material-symbols-outlined text-[16px]">code</span>
+                      <Icon name="code" className="text-[16px]" />
                       <span>Código (.puml)</span>
                     </button>
                   </div>
@@ -931,10 +924,10 @@ export default function DERModal({
                             key={fmt}
                             type="button"
                             onClick={() => setPumlFormat(fmt)}
-                            className={`px-2 py-1 rounded uppercase tracking-wider text-[11px] transition-colors ${
+                            className={`px-2 py-1 rounded uppercase tracking-wider text-xs transition-colors ${
                               pumlFormat === fmt
-                                ? 'bg-cyan-600 text-white font-bold'
-                                : 'text-on-surface-variant hover:text-white'
+                                ? 'bg-info text-ground font-bold'
+                                : 'text-on-surface-variant hover:text-ink'
                             }`}
                           >
                             {fmt}
@@ -947,15 +940,15 @@ export default function DERModal({
                         <button
                           type="button"
                           onClick={() => setPumlZoom((prev) => Math.max(0.4, Number((prev - 0.2).toFixed(1))))}
-                          className="p-1 text-on-surface-variant hover:text-white transition-colors"
+                          className="p-1 text-on-surface-variant hover:text-ink transition-colors"
                           title="Alejar (-)"
                         >
-                          <span className="material-symbols-outlined text-[16px]">zoom_out</span>
+                          <Icon name="zoom_out" className="text-[16px]" />
                         </button>
                         <button
                           type="button"
                           onClick={() => setPumlZoom(1)}
-                          className="px-2 py-0.5 text-[11px] font-mono text-cyan-300 hover:text-white transition-colors"
+                          className="px-2 py-0.5 text-xs font-mono text-info hover:text-ink transition-colors"
                           title="Restablecer zoom al 100%"
                         >
                           {Math.round(pumlZoom * 100)}%
@@ -963,10 +956,10 @@ export default function DERModal({
                         <button
                           type="button"
                           onClick={() => setPumlZoom((prev) => Math.min(2.5, Number((prev + 0.2).toFixed(1))))}
-                          className="p-1 text-on-surface-variant hover:text-white transition-colors"
+                          className="p-1 text-on-surface-variant hover:text-ink transition-colors"
                           title="Acercar (+)"
                         >
-                          <span className="material-symbols-outlined text-[16px]">zoom_in</span>
+                          <Icon name="zoom_in" className="text-[16px]" />
                         </button>
                       </div>
                     </>
@@ -978,9 +971,9 @@ export default function DERModal({
                       <button
                         type="button"
                         onClick={() => handleDownloadGraphic(pumlFormat)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-space font-semibold text-xs transition-colors shadow-sm"
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-info hover:bg-info text-ground font-space font-semibold text-xs transition-colors shadow-sm"
                       >
-                        <span className="material-symbols-outlined text-[16px]">download</span>
+                        <Icon name="download" className="text-[16px]" />
                         <span>Descargar {pumlFormat.toUpperCase()}</span>
                       </button>
                       {pumlUrls.svgUrl && (
@@ -988,10 +981,10 @@ export default function DERModal({
                           href={pumlFormat === 'png' ? pumlUrls.pngUrl : pumlUrls.svgUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-on-surface-variant hover:text-white transition-colors"
+                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-on-surface-variant hover:text-ink transition-colors"
                           title="Abrir gráfico en pestaña nueva"
                         >
-                          <span className="material-symbols-outlined text-[16px]">open_in_new</span>
+                          <Icon name="open_in_new" className="text-[16px]" />
                         </a>
                       )}
                     </>
@@ -1000,20 +993,18 @@ export default function DERModal({
                       <button
                         type="button"
                         onClick={handleCopyPUML}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-white transition-colors"
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-ink transition-colors"
                       >
-                        <span className="material-symbols-outlined text-cyan-400 text-[16px]">
-                          {copiedPuml ? 'check' : 'content_copy'}
-                        </span>
+                        <Icon name={copiedPuml ? 'check' : 'content_copy'} className="text-info text-[16px]" />
                         <span>{copiedPuml ? '¡Copiado!' : 'Copiar PUML'}</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={handleDownloadPUML}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-space font-semibold text-xs transition-colors shadow-sm"
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-info hover:bg-info text-ground font-space font-semibold text-xs transition-colors shadow-sm"
                       >
-                        <span className="material-symbols-outlined text-[16px]">download</span>
+                        <Icon name="download" className="text-[16px]" />
                         <span>Descargar .puml</span>
                       </button>
                     </>
@@ -1025,9 +1016,9 @@ export default function DERModal({
               {pumlViewMode === 'graphic' ? (
                 <div className="relative bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden min-h-[460px] max-h-[68vh] flex flex-col">
                   {pumlLoading && (
-                    <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/60 backdrop-blur-sm gap-3">
-                      <div className="w-10 h-10 border-3 border-cyan-500/30 border-t-cyan-400 rounded-full animate-spin" />
-                      <p className="font-space text-xs text-cyan-300 animate-pulse">
+                    <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/60 gap-3">
+                      <div className="w-10 h-10 border-3 border-info/30 border-t-info rounded-full animate-spin" />
+                      <p className="font-space text-xs text-info animate-pulse">
                         Renderizando gráfico PlantUML con motor Node.js...
                       </p>
                     </div>
@@ -1035,8 +1026,8 @@ export default function DERModal({
 
                   {pumlError ? (
                     <div className="flex-1 flex flex-col items-center justify-center p-8 text-center gap-3">
-                      <span className="material-symbols-outlined text-amber-400 text-[36px]">error</span>
-                      <p className="font-space text-sm text-white font-semibold">
+                      <Icon name="error" className="text-warn text-[36px]" />
+                      <p className="font-space text-sm text-ink font-semibold">
                         No se pudo renderizar la vista gráfica automáticamente
                       </p>
                       <p className="font-jakarta text-xs text-on-surface-variant max-w-md">
@@ -1058,14 +1049,14 @@ export default function DERModal({
                                 setPumlLoading(false);
                               });
                           }}
-                          className="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-space font-semibold transition-colors"
+                          className="px-3 py-1.5 rounded-lg bg-info hover:bg-info text-ground text-xs font-space font-semibold transition-colors"
                         >
                           Reintentar
                         </button>
                         <button
                           type="button"
                           onClick={() => setPumlViewMode('code')}
-                          className="px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-white transition-colors"
+                          className="px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-ink transition-colors"
                         >
                           Ver Código Fuente
                         </button>
@@ -1079,7 +1070,7 @@ export default function DERModal({
                           transformOrigin: 'top center',
                           transition: 'transform 0.15s ease-out'
                         }}
-                        className="inline-block max-w-none shadow-2xl rounded-lg bg-surface-container-lowest/90 p-4 border border-outline-variant/60 [&>svg]:max-w-none [&>svg]:h-auto"
+                        className="inline-block max-w-none rounded-lg bg-surface-container-lowest/90 p-4 border border-outline-variant/60 [&>svg]:max-w-none [&>svg]:h-auto"
                         dangerouslySetInnerHTML={{ __html: pumlSvg }}
                       />
                     </div>
@@ -1090,10 +1081,10 @@ export default function DERModal({
                   )}
 
                   {/* Footer status bar */}
-                  <div className="px-4 py-2 border-t border-outline-variant/60 bg-surface-container-lowest/80 flex items-center justify-between text-[11px] font-mono text-on-surface-variant">
+                  <div className="px-4 py-2 border-t border-outline-variant/60 bg-surface-container-lowest/80 flex items-center justify-between text-xs font-mono text-on-surface-variant">
                     <div className="flex items-center gap-3">
                       <span className="flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                        <span className="w-2 h-2 rounded-full bg-ok animate-pulse" />
                         <span>Motor: Node.js / PlantUML SVG Vectorial</span>
                       </span>
                       <span>•</span>
@@ -1109,7 +1100,7 @@ export default function DERModal({
               ) : (
                 /* PUML Code display */
                 <div className="relative">
-                  <pre className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 font-mono text-xs text-cyan-300 leading-relaxed overflow-x-auto selection:bg-cyan-600 selection:text-white">
+                  <pre className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 font-mono text-xs text-info leading-relaxed overflow-x-auto selection:bg-info selection:text-ink">
                     <code>{pumlCode}</code>
                   </pre>
                 </div>
@@ -1126,9 +1117,9 @@ export default function DERModal({
               
               <div className="bg-surface-container-low border border-outline-variant rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <span className="material-symbols-outlined text-primary text-[22px]">terminal</span>
+                  <Icon name="terminal" className="text-primary text-[22px]" />
                   <div>
-                    <h3 className="font-space text-sm font-bold text-white">Script DDL SQL Completo</h3>
+                    <h3 className="font-space text-sm font-bold text-ink">Script DDL SQL Completo</h3>
                     <p className="font-jakarta text-xs text-on-surface-variant">
                       Sentencias CREATE TABLE, restricciones PRIMARY KEY, FOREIGN KEY y comentarios COMMENT ON COLUMN
                     </p>
@@ -1138,19 +1129,17 @@ export default function DERModal({
                 <div className="flex items-center gap-2">
                   <button
                     onClick={handleCopySQL}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-white transition-colors"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-ink transition-colors"
                   >
-                    <span className="material-symbols-outlined text-primary text-[16px]">
-                      {copiedSql ? 'check' : 'content_copy'}
-                    </span>
+                    <Icon name={copiedSql ? 'check' : 'content_copy'} className="text-primary text-[16px]" />
                     <span>{copiedSql ? '¡Copiado!' : 'Copiar SQL'}</span>
                   </button>
 
                   <button
                     onClick={handleDownloadSQL}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary-hover text-surface font-space font-bold text-xs transition-colors shadow-sm"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary-hover text-amber-on font-space font-bold text-xs transition-colors shadow-sm"
                   >
-                    <span className="material-symbols-outlined text-[16px]">file_download</span>
+                    <Icon name="file_download" className="text-[16px]" />
                     <span>Descargar .sql</span>
                   </button>
                 </div>
@@ -1171,14 +1160,14 @@ export default function DERModal({
         {/* ── Modal Footer ── */}
         <div className="flex items-center justify-between p-4 border-t border-outline-variant/60 bg-surface-container-lowest text-xs font-space">
           <div className="flex items-center gap-2 text-on-surface-variant">
-            <span className="material-symbols-outlined text-primary text-[16px]">verified</span>
+            <Icon name="verified" className="text-primary text-[16px]" />
             <span>Modelo Lógico & DER conforme a arquitectura de datos de Pathrimonio</span>
           </div>
 
           <div className="flex items-center gap-3">
             <button
               onClick={onClose}
-              className="px-5 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-white transition-colors"
+              className="px-5 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-ink transition-colors"
             >
               Cerrar
             </button>

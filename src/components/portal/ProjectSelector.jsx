@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import Icon from '../ui/Icon';
 
 export default function ProjectSelector({
   projects = [],
@@ -36,36 +37,32 @@ export default function ProjectSelector({
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex items-center justify-between p-2 rounded-xl bg-surface-container border border-outline-variant hover:border-primary/50 transition-all text-left group shadow-sm"
+        className="w-full flex items-center justify-between p-2 rounded-xl bg-surface-container border border-outline-variant hover:border-primary/50 transition text-left group shadow-sm"
       >
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/30 flex items-center justify-center text-primary shrink-0 group-hover:scale-105 transition-transform">
-            <span className="material-symbols-outlined text-[18px]">
-              {isAllSelected ? 'folder_copy' : (activeProject.icon || 'apps')}
-            </span>
+            <Icon name={isAllSelected ? 'folder_copy' : (activeProject.icon || 'apps')} className="text-[18px]" />
           </div>
 
           <div className="flex flex-col min-w-0">
-            <span className="text-[10px] font-space text-on-surface-variant uppercase tracking-wider flex items-center gap-1">
+            <span className="text-xs font-space text-on-surface-variant uppercase tracking-wider flex items-center gap-1">
               <span>Proyecto Activo</span>
               <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
             </span>
-            <span className="font-space text-xs font-bold text-white truncate max-w-[140px]">
+            <span className="font-space text-xs font-bold text-ink truncate max-w-[140px]">
               {isAllSelected ? 'Todos los Proyectos' : activeProject.name}
             </span>
           </div>
         </div>
 
-        <span className={`material-symbols-outlined text-[18px] text-on-surface-variant group-hover:text-primary transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}>
-          expand_more
-        </span>
+        <Icon name="expand_more" className={`text-[18px] text-on-surface-variant group-hover:text-primary transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
       </button>
 
       {/* Dropdown Menu */}
       {isOpen && (
-        <div className="absolute top-full left-0 right-0 mt-2 z-50 bg-surface-container-high border border-outline-variant/80 rounded-xl shadow-2xl p-2 flex flex-col gap-1 backdrop-blur-xl animate-fadeIn">
+        <div className="absolute top-full left-0 right-0 mt-2 z-50 bg-surface-container-high border border-outline-variant/80 rounded-xl p-2 flex flex-col gap-1 animate-fadeIn">
           
-          <div className="px-2 py-1 text-[10px] font-space text-on-surface-variant uppercase tracking-wider border-b border-outline-variant/60 flex items-center justify-between">
+          <div className="px-2 py-1 text-xs font-space text-on-surface-variant uppercase tracking-wider border-b border-outline-variant/60 flex items-center justify-between">
             <span>Cambiar de Software</span>
             <span className="font-mono text-primary">{projects.length} disponibles</span>
           </div>
@@ -82,28 +79,24 @@ export default function ProjectSelector({
                     onSelectProject(proj.id);
                     setIsOpen(false);
                   }}
-                  className={`flex items-center justify-between p-2 rounded-lg text-left transition-all ${
+                  className={`flex items-center justify-between p-2 rounded-lg text-left transition ${
                     isSelected
-                      ? 'bg-primary/15 border border-primary/40 text-white font-semibold'
-                      : 'hover:bg-surface-container text-on-surface-variant hover:text-white'
+                      ? 'bg-primary/15 border border-primary/40 text-ink font-semibold'
+                      : 'hover:bg-surface-container text-on-surface-variant hover:text-ink'
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <span className={`material-symbols-outlined text-[18px] ${isSelected ? 'text-primary' : 'text-on-surface-variant'}`}>
-                      {proj.icon || 'apps'}
-                    </span>
+                    <Icon name={proj.icon || 'apps'} className={`text-[18px] ${isSelected ? 'text-primary' : 'text-on-surface-variant'}`} />
                     <div className="flex flex-col min-w-0">
                       <span className="font-space text-xs truncate max-w-[150px]">{proj.name}</span>
-                      <span className="text-[10px] text-on-surface-variant/80 font-jakarta truncate">
+                      <span className="text-xs text-on-surface-variant/80 font-jakarta truncate">
                         {proj.category || proj.subtitle}
                       </span>
                     </div>
                   </div>
 
                   {isSelected && (
-                    <span className="material-symbols-outlined text-primary text-[16px] shrink-0">
-                      check
-                    </span>
+                    <Icon name="check" className="text-primary text-[16px] shrink-0" />
                   )}
                 </button>
               );
@@ -116,27 +109,23 @@ export default function ProjectSelector({
                 onSelectProject('all');
                 setIsOpen(false);
               }}
-              className={`flex items-center justify-between p-2 rounded-lg text-left transition-all border-t border-outline-variant/40 mt-1 ${
+              className={`flex items-center justify-between p-2 rounded-lg text-left transition border-t border-outline-variant/40 mt-1 ${
                 isAllSelected
-                  ? 'bg-primary/15 border border-primary/40 text-white font-semibold'
-                  : 'hover:bg-surface-container text-on-surface-variant hover:text-white'
+                  ? 'bg-primary/15 border border-primary/40 text-ink font-semibold'
+                  : 'hover:bg-surface-container text-on-surface-variant hover:text-ink'
               }`}
             >
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="material-symbols-outlined text-[18px] text-primary">
-                  dashboard_customize
-                </span>
+                <Icon name="dashboard_customize" className="text-[18px] text-primary" />
                 <div className="flex flex-col min-w-0">
                   <span className="font-space text-xs">Todos los Proyectos</span>
-                  <span className="text-[10px] text-on-surface-variant/80 font-jakarta">
+                  <span className="text-xs text-on-surface-variant/80 font-jakarta">
                     Vista consolidada de todo el software
                   </span>
                 </div>
               </div>
               {isAllSelected && (
-                <span className="material-symbols-outlined text-primary text-[16px] shrink-0">
-                  check
-                </span>
+                <Icon name="check" className="text-primary text-[16px] shrink-0" />
               )}
             </button>
           </div>
@@ -149,9 +138,9 @@ export default function ProjectSelector({
                 setIsOpen(false);
                 onOpenNewProjectModal();
               }}
-              className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-primary text-on-primary font-space text-xs font-bold uppercase tracking-wider hover:opacity-95 transition-all shadow-sm"
+              className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-primary text-on-primary font-space text-xs font-bold uppercase tracking-wider hover:opacity-95 transition shadow-sm"
             >
-              <span className="material-symbols-outlined text-[16px]">add_circle</span>
+              <Icon name="add_circle" className="text-[16px]" />
               <span>+ Nuevo Software / Proyecto</span>
             </button>
           </div>

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import MarkdownDoc from './MarkdownDoc';
 import { fetchRepoDoc, fetchRepoDocs } from '../../../services/pathcomService';
 import { listProjectDocNodes } from '../../../lib/docs/projectDocs';
+import Icon from '../../ui/Icon';
 
 // Solo el repositorio del sitio viaja con su docs/ en el despliegue; de los demás el MCP sincroniza
 // nombres y firmas, nunca el contenido, así que de ellos se listan los documentos sin abrirlos.
@@ -23,7 +24,7 @@ function formatDate(iso) {
 function EmptyState({ icon = 'description', children }) {
   return (
     <div className="p-6 rounded-xl border border-dashed border-outline-variant text-center flex flex-col items-center gap-2">
-      <span className="material-symbols-outlined text-[28px] text-on-surface-variant">{icon}</span>
+      <Icon name={icon} className="text-[28px] text-on-surface-variant" />
       <p className="text-xs text-on-surface-variant max-w-md">{children}</p>
     </div>
   );
@@ -103,8 +104,8 @@ function SiteDocs() {
                   : 'bg-surface-container-low border-outline-variant/70 hover:border-primary/40'
               }`}
             >
-              <span className={`block font-space text-xs leading-snug ${active ? 'text-white font-semibold' : 'text-on-surface'}`}>{item.title}</span>
-              <span className="block font-mono text-[10px] text-on-surface-variant mt-0.5 truncate">
+              <span className={`block font-space text-xs leading-snug ${active ? 'text-ink font-semibold' : 'text-on-surface'}`}>{item.title}</span>
+              <span className="block font-mono text-xs text-on-surface-variant mt-0.5 truncate">
                 {item.path} · {formatBytes(item.bytes)}
               </span>
             </button>
@@ -114,15 +115,15 @@ function SiteDocs() {
 
       <div className="min-w-0 p-4 sm:p-5 rounded-xl bg-surface-container-low border border-outline-variant/70">
         {docLoading && <p className="text-xs text-on-surface-variant">Abriendo documento…</p>}
-        {!docLoading && docError && <p className="text-xs text-rose-300">{docError}</p>}
+        {!docLoading && docError && <p className="text-xs text-error">{docError}</p>}
         {!docLoading && doc && (
           <>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2 pb-2 border-b border-outline-variant/50">
-              <span className="font-mono text-[11px] text-on-surface-variant">{doc.path}</span>
-              <span className="font-mono text-[11px] text-on-surface-variant">Actualizado {formatDate(doc.updated_at)}</span>
+              <span className="font-mono text-xs text-on-surface-variant">{doc.path}</span>
+              <span className="font-mono text-xs text-on-surface-variant">Actualizado {formatDate(doc.updated_at)}</span>
             </div>
             {doc.truncated && (
-              <p className="mb-2 text-[11px] text-amber-300">Documento largo: se muestra solo el comienzo.</p>
+              <p className="mb-2 text-xs text-warn">Documento largo: se muestra solo el comienzo.</p>
             )}
             <MarkdownDoc markdown={doc.content} />
           </>
@@ -149,8 +150,8 @@ function SyncedDocList({ treeNodes, projectName }) {
       <ul className="grid grid-cols-1 md:grid-cols-2 gap-1.5">
         {docNodes.map((node) => (
           <li key={node.id || `${node.rootName}/${node.path}`} className="px-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant/70 flex items-center gap-2 min-w-0">
-            <span className="material-symbols-outlined text-[16px] text-primary shrink-0">description</span>
-            <span className="font-mono text-[11px] text-on-surface truncate" title={`${node.rootName} / ${node.path}`}>
+            <Icon name="description" className="text-[16px] text-primary shrink-0" />
+            <span className="font-mono text-xs text-on-surface truncate" title={`${node.rootName} / ${node.path}`}>
               {node.rootName ? `${node.rootName} / ` : ''}{node.path}
             </span>
           </li>
@@ -164,8 +165,8 @@ export default function RepoDocsPanel({ projectId, projectName, treeNodes = [] }
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
-        <span className="material-symbols-outlined text-primary text-[20px]">menu_book</span>
-        <h2 className="font-space text-sm font-semibold text-white">Documentos del repositorio</h2>
+        <Icon name="menu_book" className="text-primary text-[20px]" />
+        <h2 className="font-space text-sm font-semibold text-ink">Documentos del repositorio</h2>
       </div>
       {projectId === SITE_PROJECT_ID ? <SiteDocs /> : <SyncedDocList treeNodes={treeNodes} projectName={projectName || projectId} />}
     </section>

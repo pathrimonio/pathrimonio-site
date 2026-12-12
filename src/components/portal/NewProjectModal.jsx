@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { PROJECT_CATEGORIES, PROJECT_ICONS } from '../../data/initialProjects';
+import Icon from '../ui/Icon';
 
 export default function NewProjectModal({
   isOpen,
@@ -56,17 +57,17 @@ export default function NewProjectModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-      <div className="relative w-full max-w-xl bg-surface-container border border-outline-variant rounded-2xl shadow-2xl p-6 flex flex-col gap-5 max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 animate-fadeIn">
+      <div className="relative w-full max-w-xl bg-surface-container border border-outline-variant rounded-2xl p-6 flex flex-col gap-5 max-h-[90vh] overflow-y-auto">
         
         {/* Header */}
         <div className="flex items-center justify-between border-b border-outline-variant/60 pb-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-primary/10 border border-primary/30 flex items-center justify-center text-primary font-space">
-              <span className="material-symbols-outlined text-[20px]">add_box</span>
+            <div className="w-9 h-9 rounded-[4px]-[4px] bg-raised border border-rule flex items-center justify-center text-ink-2 font-space">
+              <Icon name="add_box" className="text-[20px]" />
             </div>
             <div>
-              <h2 className="font-space text-base font-bold text-white">
+              <h2 className="font-space text-base font-bold text-ink">
                 Crear Nuevo Software / Proyecto
               </h2>
               <p className="font-jakarta text-xs text-on-surface-variant">
@@ -77,9 +78,8 @@ export default function NewProjectModal({
 
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-on-surface-variant hover:text-white hover:bg-surface-container-high transition-colors"
-          >
-            <span className="material-symbols-outlined text-[20px]">close</span>
+            className="p-1.5 rounded-lg text-on-surface-variant hover:text-ink hover:bg-surface-container-high transition-colors" aria-label="Cerrar">
+            <Icon name="close" className="text-[20px]" />
           </button>
         </div>
 
@@ -89,7 +89,7 @@ export default function NewProjectModal({
           {/* Nombre y Nombre Corto */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2 flex flex-col gap-1">
-              <label className="text-xs font-space text-white">
+              <label className="text-xs font-space text-ink">
                 Nombre del Software / Proyecto *
               </label>
               <input
@@ -97,25 +97,25 @@ export default function NewProjectModal({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="ej. App de Logística & Rutas"
-                className="h-9 px-3 bg-surface-container-lowest border border-outline-variant rounded-lg text-xs font-jakarta text-white focus:border-primary focus:outline-none"
+                className="h-9 px-3 bg-surface-container-lowest border border-outline-variant rounded-lg text-xs font-jakarta text-ink focus:border-primary focus:outline-none"
                 required
               />
             </div>
             <div className="flex flex-col gap-1">
-              <label className="text-xs font-space text-white">Nombre Corto</label>
+              <label className="text-xs font-space text-ink">Nombre Corto</label>
               <input
                 type="text"
                 value={shortName}
                 onChange={(e) => setShortName(e.target.value)}
                 placeholder="ej. Logística"
-                className="h-9 px-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg text-xs font-jakarta text-white focus:border-primary focus:outline-none"
+                className="h-9 px-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg text-xs font-jakarta text-ink focus:border-primary focus:outline-none"
               />
             </div>
           </div>
 
           {/* Subtítulo / Propósito */}
           <div className="flex flex-col gap-1">
-            <label className="text-xs font-space text-white">
+            <label className="text-xs font-space text-ink">
               Subtítulo / Objetivo Central
             </label>
             <input
@@ -123,18 +123,18 @@ export default function NewProjectModal({
               value={subtitle}
               onChange={(e) => setSubtitle(e.target.value)}
               placeholder="ej. Trazabilidad de entregas en tiempo real para transportistas"
-              className="h-9 px-3 bg-surface-container-lowest border border-outline-variant rounded-lg text-xs font-jakarta text-white focus:border-primary focus:outline-none"
+              className="h-9 px-3 bg-surface-container-lowest border border-outline-variant rounded-lg text-xs font-jakarta text-ink focus:border-primary focus:outline-none"
             />
           </div>
 
           {/* Categoría y Cliente */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="flex flex-col gap-1">
-              <label className="text-xs font-space text-white">Tipo de Software</label>
+              <label className="text-xs font-space text-ink">Tipo de Software</label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="h-9 px-2 bg-surface-container-lowest border border-outline-variant rounded-lg text-xs font-jakarta text-white focus:border-primary focus:outline-none"
+                className="h-9 px-2 bg-surface-container-lowest border border-outline-variant rounded-lg text-xs font-jakarta text-ink focus:border-primary focus:outline-none"
               >
                 {PROJECT_CATEGORIES.map(cat => (
                   <option key={cat} value={cat}>{cat}</option>
@@ -143,33 +143,32 @@ export default function NewProjectModal({
             </div>
 
             <div className="flex flex-col gap-1">
-              <label className="text-xs font-space text-white">Cliente / Organización</label>
+              <label className="text-xs font-space text-ink">Cliente / Organización</label>
               <input
                 type="text"
                 value={client}
                 onChange={(e) => setClient(e.target.value)}
                 placeholder="ej. Empresa Aliada o Pathrimonio"
-                className="h-9 px-3 bg-surface-container-lowest border border-outline-variant rounded-lg text-xs font-jakarta text-white focus:border-primary focus:outline-none"
+                className="h-9 px-3 bg-surface-container-lowest border border-outline-variant rounded-lg text-xs font-jakarta text-ink focus:border-primary focus:outline-none"
               />
             </div>
           </div>
 
           {/* Icon Picker */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-space text-white">Icono Representativo</label>
+            <label className="text-xs font-space text-ink">Icono Representativo</label>
             <div className="flex flex-wrap gap-2">
               {PROJECT_ICONS.map(ic => (
                 <button
                   key={ic}
                   type="button"
                   onClick={() => setIcon(ic)}
-                  className={`w-9 h-9 rounded-lg border flex items-center justify-center transition-all ${
+                  className={`w-9 h-9 rounded-lg border flex items-center justify-center transition ${
                     icon === ic 
-                      ? 'bg-primary text-on-primary border-primary shadow-sm scale-105' 
-                      : 'bg-surface-container-lowest border-outline-variant text-on-surface-variant hover:text-white'
-                  }`}
-                >
-                  <span className="material-symbols-outlined text-[18px]">{ic}</span>
+                      ? 'bg-ink text-ground scale-105 font-semibold' 
+                      : 'bg-surface-container-lowest border-outline-variant text-on-surface-variant hover:text-ink'
+                  }`} aria-label={`Icono ${ic}`}>
+                  <Icon name={ic} className="text-[18px]" />
                 </button>
               ))}
             </div>
@@ -177,13 +176,13 @@ export default function NewProjectModal({
 
           {/* Descripción */}
           <div className="flex flex-col gap-1">
-            <label className="text-xs font-space text-white">Descripción Funcional</label>
+            <label className="text-xs font-space text-ink">Descripción Funcional</label>
             <textarea
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Breve descripción del alcance, usuarios objetivo y metas de este software..."
-              className="p-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg text-xs font-jakarta text-white focus:border-primary focus:outline-none"
+              className="p-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg text-xs font-jakarta text-ink focus:border-primary focus:outline-none"
             />
           </div>
 
@@ -192,15 +191,15 @@ export default function NewProjectModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg bg-surface-container-high border border-outline-variant text-white hover:text-primary font-space text-xs transition-colors"
+              className="px-4 py-2 rounded-lg bg-surface-container-high border border-outline-variant text-ink hover:text-primary font-space text-xs transition-colors"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-primary text-on-primary font-space text-xs font-bold uppercase tracking-wider transition-all shadow-[0_0_16px_rgba(245,166,35,0.35)] hover:shadow-[0_0_24px_rgba(245,166,35,0.55)] hover:scale-[1.01]"
+              className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-primary text-on-primary font-space text-xs font-bold uppercase tracking-wider transition hover:scale-[1.01]"
             >
-              <span className="material-symbols-outlined text-[16px]">rocket_launch</span>
+              <Icon name="rocket_launch" className="text-[16px]" />
               <span>Crear y Activar Software</span>
             </button>
           </div>
