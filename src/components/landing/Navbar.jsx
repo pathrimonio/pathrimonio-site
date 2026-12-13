@@ -43,7 +43,7 @@ export default function Navbar({
               onNavigate('/');
             }
           }}
-          className="flex items-center gap-2.5 text-ink font-semibold tracking-tight text-lg"
+          className="flex shrink-0 items-center gap-2.5 text-ink font-semibold tracking-tight text-lg"
         >
           <img
             src={
@@ -66,7 +66,7 @@ export default function Navbar({
         </a>
 
         {/* Desktop Nav Links */}
-        <nav aria-label="Secciones" className="hidden md:flex items-center gap-6">
+        <nav aria-label="Secciones" className="hidden lg:flex items-center gap-6">
           {navLinks.map((link) => (
             <a
               key={link.name}
@@ -110,6 +110,14 @@ export default function Navbar({
             <span>Cotizar mi sistema</span>
             <ArrowRight size={16} strokeWidth={2} className="transition-transform duration-[var(--t-quick)] group-hover:translate-x-[3px]" aria-hidden="true" />
           </a>
+          <button
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="btn-ghost h-9 w-9 p-0 lg:hidden"
+            aria-label={mobileMenuOpen ? 'Cerrar menú' : 'Abrir menú'}
+            aria-expanded={mobileMenuOpen}
+          >
+            {mobileMenuOpen ? <X size={20} strokeWidth={2} aria-hidden="true" /> : <Menu size={20} strokeWidth={2} aria-hidden="true" />}
+          </button>
         </div>
 
         {/* Mobile Menu & Theme Buttons */}
@@ -139,7 +147,7 @@ export default function Navbar({
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="sm:hidden border-t border-rule bg-ground px-4 pb-5 pt-2 flex flex-col">
+        <div className="lg:hidden border-t border-rule bg-ground px-4 pb-5 pt-2 flex flex-col">
           {navLinks.map((link) => (
             <a
               key={link.name}
@@ -151,7 +159,7 @@ export default function Navbar({
             </a>
           ))}
           <div className="pt-4 flex flex-col gap-2">
-            <div className="flex items-center justify-between py-1">
+            <div className="flex sm:hidden items-center justify-between py-1">
               <span className="text-ui text-ink-2">Modo de color</span>
               <button
                 type="button"
@@ -173,7 +181,7 @@ export default function Navbar({
             </div>
             <button
               onClick={() => { setMobileMenuOpen(false); onOpenPortal(); }}
-              className="btn-secondary-ghost w-full h-11 text-ui"
+              className="btn-secondary-ghost w-full h-11 text-ui sm:hidden"
             >
               Portal Operativo (Ingreso)
             </button>
@@ -186,7 +194,7 @@ export default function Navbar({
             <a
               href={isSubpage ? '/#cotizador' : '#cotizador'}
               onClick={handleNavClick(isSubpage ? '/#cotizador' : '#cotizador')}
-              className="btn-accent w-full h-12 text-body"
+              className="btn-accent w-full h-12 text-body sm:hidden"
             >
               Cotizar mi sistema
             </a>
