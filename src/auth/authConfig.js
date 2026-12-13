@@ -18,7 +18,7 @@ export const DEMO_USERS = [
     name: "Sofía V.",
     role: "Fintech Lead",
     avatar: "SV",
-    color: "bg-blue-500",
+    color: "bg-info",
     permissions: ["read", "write", "export"]
   },
   {
@@ -28,7 +28,7 @@ export const DEMO_USERS = [
     name: "Carlos D.",
     role: "Desarrollador",
     avatar: "CD",
-    color: "bg-purple-500",
+    color: "bg-line-magenta",
     permissions: ["read", "write"]
   },
   {
@@ -38,7 +38,7 @@ export const DEMO_USERS = [
     name: "Elena Morales",
     role: "Auditora de Impacto",
     avatar: "EM",
-    color: "bg-teal-500",
+    color: "bg-ok",
     permissions: ["read", "export"]
   }
 ];

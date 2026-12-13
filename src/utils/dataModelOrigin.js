@@ -6,9 +6,9 @@ export const DATA_MODEL_ORIGINS = {
     badgeText: 'Usuario / SQL',
     description: 'Tablas creadas manualmente por usuarios, importador SQL o migraciones del proyecto.',
     icon: 'person',
-    badgeClass: 'bg-cyan-500/15 border-cyan-500/35 text-cyan-300',
-    sectionClass: 'border-cyan-500/30 bg-cyan-500/5',
-    dotClass: 'bg-cyan-400'
+    badgeClass: 'bg-info/15 border-info/35 text-info',
+    sectionClass: 'border-info/30 bg-info/5',
+    dotClass: 'bg-info'
   },
   ia: {
     key: 'ia',
@@ -17,9 +17,9 @@ export const DATA_MODEL_ORIGINS = {
     badgeText: 'Agente IA / BI',
     description: 'Dimensiones, hechos y vistas analíticas BI generadas por agente IA o MCP.',
     icon: 'monitoring',
-    badgeClass: 'bg-violet-500/15 border-violet-500/35 text-violet-300',
-    sectionClass: 'border-violet-500/30 bg-violet-500/5',
-    dotClass: 'bg-violet-400'
+    badgeClass: 'bg-line-magenta/15 border-line-magenta/35 text-line-magenta',
+    sectionClass: 'border-line-magenta/30 bg-line-magenta/5',
+    dotClass: 'bg-line-magenta'
   },
   formalia: {
     key: 'formalia',
@@ -28,9 +28,9 @@ export const DATA_MODEL_ORIGINS = {
     badgeText: 'FORMALIA Studio',
     description: 'Entidades conceptuales generadas automáticamente desde flujos y lienzos FORMALIA.',
     icon: 'auto_awesome',
-    badgeClass: 'bg-amber-500/15 border-amber-500/35 text-amber-300',
-    sectionClass: 'border-amber-500/30 bg-amber-500/5',
-    dotClass: 'bg-amber-400'
+    badgeClass: 'bg-warn/15 border-warn/35 text-amber-text',
+    sectionClass: 'border-warn/30 bg-warn/5',
+    dotClass: 'bg-amber'
   }
 };
 

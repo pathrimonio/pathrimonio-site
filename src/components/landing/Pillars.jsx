@@ -1,4 +1,5 @@
 import React from 'react';
+import Icon from '../ui/Icon';
 
 export default function Pillars() {
   const principles = [
@@ -50,7 +51,7 @@ export default function Pillars() {
             </p>
           </div>
           <div className="flex items-center gap-2 text-on-surface-variant font-space text-xs uppercase bg-surface-container-high px-3.5 py-1.5 rounded-lg border border-outline-variant">
-            <span className="material-symbols-outlined text-primary text-[18px]">verified_user</span>
+            <Icon name="verified_user" className="text-primary text-[18px]" />
             <span>Compromiso Ético</span>
           </div>
         </div>
@@ -68,7 +69,7 @@ export default function Pillars() {
                     {pillar.num}
                   </span>
                   <div className="w-10 h-10 rounded-xl bg-surface-container-highest border border-outline-variant/80 flex items-center justify-center text-primary group-hover:scale-105 transition-transform">
-                    <span className="material-symbols-outlined text-[20px]">{pillar.icon}</span>
+                    <Icon name={pillar.icon} className="text-[20px]" />
                   </div>
                 </div>
                 <div className="flex flex-col gap-2">

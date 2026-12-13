@@ -3,10 +3,10 @@ import { ShieldAlert, ShieldCheck, RotateCcw, Ban } from 'lucide-react';
 import { IMPACT_NOUNS } from '../../../lib/pathcom/risk/changeRisk';
 
 export const RISK_TONES = {
-  bajo: 'bg-emerald-500/10 border-emerald-500/40 text-emerald-300',
-  medio: 'bg-amber-500/10 border-amber-500/40 text-amber-300',
-  alto: 'bg-orange-500/10 border-orange-500/50 text-orange-300',
-  critico: 'bg-red-500/10 border-red-500/50 text-red-300'
+  bajo: 'bg-ok/10 border-ok/40 text-ok',
+  medio: 'bg-warn/10 border-warn/40 text-warn',
+  alto: 'bg-warn/10 border-warn/50 text-warn',
+  critico: 'bg-error/10 border-error/50 text-error'
 };
 
 const LEVEL_LABELS = { bajo: 'Bajo', medio: 'Medio', alto: 'Alto', critico: 'Crítico' };
@@ -15,7 +15,7 @@ const LEVEL_LABELS = { bajo: 'Bajo', medio: 'Medio', alto: 'Alto', critico: 'Cr�
 export function RiskLevelBadge({ level, score = null }) {
   const Icon = level === 'bajo' ? ShieldCheck : ShieldAlert;
   return (
-    <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border font-mono text-[10px] font-bold uppercase ${RISK_TONES[level] || RISK_TONES.medio}`}>
+    <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border font-mono text-xs font-bold uppercase ${RISK_TONES[level] || RISK_TONES.medio}`}>
       <Icon size={11} />
       Riesgo {LEVEL_LABELS[level] || level}
       {score !== null && score !== undefined ? ` · ${score}` : ''}
@@ -33,20 +33,20 @@ export default function RiskAssessmentCard({ assessment, maxRisks = 6, showHeade
   const impactParts = IMPACT_NOUNS.map(([key, one, many]) => [(impact[key] || []).length, one, many]).filter(([n]) => n > 0);
 
   return (
-    <div className="flex flex-col gap-2 text-[11px]">
+    <div className="flex flex-col gap-2 text-xs">
       {showHeader && (
         <div className="flex flex-wrap items-center gap-1.5">
           <RiskLevelBadge level={level} score={score} />
           {assessment.reversible === false ? (
-            <span className="inline-flex items-center gap-1 text-[10px] text-red-300">
+            <span className="inline-flex items-center gap-1 text-xs text-error">
               <Ban size={11} /> No reversible
             </span>
           ) : assessment.reversible ? (
-            <span className="inline-flex items-center gap-1 text-[10px] text-[var(--text-muted)]">
+            <span className="inline-flex items-center gap-1 text-xs text-muted">
               <RotateCcw size={11} /> Reversible
             </span>
           ) : null}
-          <span className="text-[10px] text-[var(--text-muted)]">
+          <span className="text-xs text-muted">
             {impactParts.length ? `Impacta ${impactParts.map(([n, one, many]) => `${n} ${n === 1 ? one : many}`).join(' · ')}` : 'Sin dependencias detectadas'}
           </span>
         </div>
@@ -55,15 +55,15 @@ export default function RiskAssessmentCard({ assessment, maxRisks = 6, showHeade
         {risks.slice(0, maxRisks).map((risk) => (
           <li key={risk.id || risk.title} className={`p-2 rounded-[8px] border ${RISK_TONES[risk.severity] || RISK_TONES.medio}`}>
             <div className="flex items-center justify-between gap-2">
-              <span className="font-semibold text-[var(--text-primary)]">{risk.title}</span>
-              <span className="font-mono text-[9px] uppercase opacity-80 shrink-0">{risk.categoryLabel || risk.category}</span>
+              <span className="font-semibold text-ink">{risk.title}</span>
+              <span className="font-mono text-xs uppercase opacity-80 shrink-0">{risk.categoryLabel || risk.category}</span>
             </div>
-            {risk.detail && <p className="text-[var(--text-secondary)] mt-0.5">{risk.detail}</p>}
-            {risk.mitigation && <p className="text-[var(--text-primary)] mt-0.5">Mitigación: {risk.mitigation}</p>}
+            {risk.detail && <p className="text-ink-2 mt-0.5">{risk.detail}</p>}
+            {risk.mitigation && <p className="text-ink mt-0.5">Mitigación: {risk.mitigation}</p>}
           </li>
         ))}
       </ul>
-      {risks.length > maxRisks && <span className="text-[10px] text-[var(--text-muted)]">+{risks.length - maxRisks} riesgo(s) más</span>}
+      {risks.length > maxRisks && <span className="text-xs text-muted">+{risks.length - maxRisks} riesgo(s) más</span>}
     </div>
   );
 }

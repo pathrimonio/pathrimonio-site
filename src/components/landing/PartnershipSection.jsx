@@ -1,14 +1,5 @@
 import React, { useState } from 'react';
-import {
-  Check,
-  X,
-  Gift,
-  ArrowRight,
-  GraduationCap,
-  Trophy,
-  Route,
-  ExternalLink
-} from 'lucide-react';
+import { Check, X, ArrowRight, GraduationCap, Trophy, Route, ExternalLink } from 'lucide-react';
 
 export default function PartnershipSection({
   pricingConfig = null,
@@ -33,286 +24,162 @@ export default function PartnershipSection({
   const sportsMetric = communityImpact?.sports?.metric || '8 ligas';
   const sportsLabel = communityImpact?.sports?.label || 'iniciativas vecinales';
 
+  const standardDrawbacks = [
+    'Descapitalizas tu caja al inicio sin saber si el equipo lo adoptará.',
+    'Cobros por hora cada vez que cambia una pantalla o tarifa.',
+    'Trabas contractuales y dependencia cuando quieres exportar tus datos.',
+    'Cero retorno comunitario ni acompañamiento en tu territorio.'
+  ];
+  const partnerBenefits = [
+    ['$0 en implementación:', 'diseñamos y ponemos tu sistema en marcha sin descapitalizarte.'],
+    ['Ajustes y acompañamiento incluidos:', 'mejoras operativas y soporte humano continuo.'],
+    ['Propiedad total de tus datos:', 'exporta tus registros libremente en cualquier momento.'],
+    ['Propósito comunitario real:', 'tu membresía financia talleres y deporte local.']
+  ];
+  const impact = [
+    { icon: GraduationCap, figure: `${eduMetric} · ${eduLabel}`, title: 'Talleres en vivo de educación y valores', text: 'Cada suscripción financia capacitaciones presenciales y en vivo para equipos operativos, jóvenes y emprendedores locales.' },
+    { icon: Trophy, figure: `${sportsMetric} · ${sportsLabel}`, title: 'Iniciativas deportivas comunitarias', text: 'Respaldamos campeonatos escolares, ligas de barrio y actividades deportivas impulsadas por organizaciones vecinales.' }
+  ];
+
   return (
-    <section
-      id="socios"
-      className="w-full py-20 lg:py-28 bg-[var(--bg-silver)] text-[var(--text-on-silver)] border-b border-[var(--border-silver)] transition-colors"
-    >
+    <section id="socios" className="w-full scroll-mt-16 py-20 lg:py-24 bg-card border-b border-rule">
       <div className="site-container">
-        {/* Encabezado */}
-        <div className="max-w-3xl mb-14">
-          <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-[4px] bg-[var(--hsl-dark-card)] border border-[var(--hsl-dark-border)] text-[var(--accent-primary)] text-xs font-mono mb-3">
-            <span className="font-semibold">PROGRAMA DE SOCIOS</span>
-          </div>
-          <h2 className="text-3xl sm:text-4xl lg:text-[42px] font-bold text-[var(--text-on-silver)] tracking-[-0.025em] leading-[1.1] mb-4">
+        <div className="max-w-3xl mb-12">
+          <h2 className="text-[clamp(1.875rem,3vw,2.5rem)] font-bold leading-[1.1] tracking-[-0.02em] text-ink mb-4 max-w-[24ch]">
             Una alianza justa para PYMEs, con retorno directo en tu comunidad.
           </h2>
-          <p className="text-base text-[var(--text-secondary-on-silver)] leading-relaxed max-w-[62ch]">
-            Nuestro modelo de{' '}
-            <strong className="font-semibold text-[var(--text-on-silver)]">${dailyRateLabel} USD/día por rol</strong>{' '}
-            elimina las barreras financieras de entrada a cambio de permanencia y crecimiento compartido entre negocios reales.
+          <p className="text-body text-ink-2 max-w-[62ch]">
+            Nuestro modelo de <strong className="font-semibold text-ink">${dailyRateLabel} USD/día por rol</strong> elimina las barreras financieras de entrada a cambio de permanencia y crecimiento compartido entre negocios reales.
           </p>
         </div>
 
-        {/* 1. Comparativa limpia: Tarifa Estándar vs Tarifa Socio */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 xl:gap-8 items-stretch mb-8">
-          {/* Columna Tarifa Estándar (HSL oscuro 10-12%) */}
-          <div className="bg-[var(--hsl-dark-card)] border border-[var(--hsl-dark-border)] rounded-[12px] p-7 sm:p-8 flex flex-col justify-between text-[var(--hsl-dark-text)]">
+        <div className="grid grid-cols-1 lg:grid-cols-2 rounded-lg border border-rule overflow-hidden mb-10">
+          <div className="p-6 sm:p-8 bg-ground flex flex-col gap-6">
+            <header className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-caption text-muted">Modelo tradicional · Mercado habitual</p>
+                <h3 className="text-h2 text-ink mt-1">Tarifa Estándar</h3>
+              </div>
+            </header>
             <div>
-              <div className="flex items-center justify-between pb-4 border-b border-[var(--hsl-dark-border)] mb-6">
-                <div>
-                  <span className="text-xs font-mono text-[var(--hsl-dark-text-muted)] uppercase tracking-wider block mb-1">
-                    Modelo Tradicional
-                  </span>
-                  <h3 className="text-xl font-bold text-[var(--hsl-dark-text)]">Tarifa Estándar</h3>
-                </div>
-                <span className="text-xs font-mono px-2.5 py-1 bg-[var(--hsl-dark-subtle)] text-[var(--hsl-dark-text-secondary)] border border-[var(--hsl-dark-border)] rounded-[4px]">
-                  Mercado Habitual
-                </span>
-              </div>
-
-              <div className="mb-6">
-                <div className="text-3xl font-bold text-[var(--hsl-dark-text)] font-mono tabular-nums mb-1">
-                  $2,500 – $5,000+
-                </div>
-                <p className="text-xs text-[var(--hsl-dark-text-secondary)]">
-                  Inversión inicial elevada antes de poder usar tu sistema
-                </p>
-              </div>
-
-              <ul className="flex flex-col gap-3.5 text-sm text-[var(--hsl-dark-text-secondary)]">
-                <li className="flex items-start gap-3">
-                  <X size={16} strokeWidth={1.6} className="text-[var(--hsl-dark-text-muted)] shrink-0 mt-0.5" />
-                  <span>Descapitalizas tu caja al inicio sin saber si el equipo lo adoptará.</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <X size={16} strokeWidth={1.6} className="text-[var(--hsl-dark-text-muted)] shrink-0 mt-0.5" />
-                  <span>Cobros por hora cada vez que cambia una pantalla o tarifa.</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <X size={16} strokeWidth={1.6} className="text-[var(--hsl-dark-text-muted)] shrink-0 mt-0.5" />
-                  <span>Trabas contractuales y dependencia cuando quieres exportar tus datos.</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <X size={16} strokeWidth={1.6} className="text-[var(--hsl-dark-text-muted)] shrink-0 mt-0.5" />
-                  <span>Cero retorno comunitario ni acompañamiento en tu territorio.</span>
-                </li>
-              </ul>
+              <p className="font-mono text-[1.75rem] font-semibold tabular-nums text-ink-2 line-through decoration-1 decoration-[var(--rule-strong)]">$2,500 – $5,000+</p>
+              <p className="text-ui text-muted mt-1">Inversión inicial elevada antes de poder usar tu sistema</p>
             </div>
-
-            <div className="pt-6 mt-8 border-t border-[var(--hsl-dark-border)] text-xs text-[var(--hsl-dark-text-muted)] font-mono">
-              Barrera financiera para negocios en crecimiento
-            </div>
+            <ul className="flex flex-col gap-3">
+              {standardDrawbacks.map((item) => (
+                <li key={item} className="flex items-start gap-3 text-ui text-ink-2">
+                  <X size={16} strokeWidth={2} className="text-muted shrink-0 mt-0.5" aria-hidden="true" />
+                  {item}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-auto pt-5 border-t border-rule text-caption text-muted">Barrera financiera para negocios en crecimiento</p>
           </div>
 
-          {/* Columna Tarifa Socio ($1/día — HSL card elevado 12% + borde dorado) */}
-          <div className="bg-[var(--hsl-dark-card)] border-2 border-[var(--accent-primary)] rounded-[12px] p-7 sm:p-8 flex flex-col justify-between shadow-lg relative text-[var(--hsl-dark-text)]">
-            <div className="absolute -top-3 right-6 bg-[var(--accent-primary)] text-[var(--accent-text-on-solid)] text-[11px] font-mono font-bold px-3 py-0.5 rounded-full uppercase tracking-wider shadow-xs">
-              Tarifa Socio · Beneficio Activo
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between pb-4 border-b border-[var(--hsl-dark-border)] mb-6">
-                <div>
-                  <span className="text-xs font-mono text-[var(--accent-primary)] font-medium uppercase tracking-wider block mb-1">
-                    Alianza Pathrimonio
-                  </span>
-                  <h3 className="text-xl font-bold text-[var(--hsl-dark-text)]">Tarifa Socio</h3>
-                </div>
-                <span className="text-xs font-mono px-2.5 py-1 bg-[var(--accent-primary)] text-[var(--accent-text-on-solid)] rounded-[4px] font-bold">
-                  ${dailyRateLabel} USD / día
-                </span>
-              </div>
-
-              <div className="mb-6">
-                <div className="flex items-baseline gap-2 mb-1.5">
-                  <span className="text-3xl font-bold text-[var(--hsl-dark-text)] font-mono tabular-nums">${unitRolePrice} USD</span>
-                  <span className="text-sm text-[var(--hsl-dark-text-secondary)]">/ mes por rol activo</span>
-                </div>
-                <p className="text-xs text-[var(--hsl-dark-text)] font-medium">
-                  Implementación inicial:{' '}
-                  <span className="font-mono font-bold bg-[var(--accent-primary)] text-[var(--accent-text-on-solid)] px-2 py-0.5 rounded-[4px]">
-                    $0 USD
-                  </span>{' '}
-                  con permanencia de 6 meses
+          <div className="p-6 sm:p-8 bg-card flex flex-col gap-6 border-t lg:border-t-0 lg:border-l border-rule">
+            <header className="flex items-start justify-between gap-3">
+              <div>
+                <p className="flex items-center gap-2 text-caption text-muted">
+                  <span className="route-stop" data-state="active" aria-hidden="true" />
+                  Alianza Pathrimonio · Beneficio activo
                 </p>
+                <h3 className="text-h2 text-ink mt-1">Tarifa Socio</h3>
               </div>
-
-              <ul className="flex flex-col gap-3.5 text-sm text-[var(--hsl-dark-text)]">
-                <li className="flex items-start gap-3">
-                  <span className="w-5 h-5 rounded-full bg-[var(--accent-primary)] text-[var(--accent-text-on-solid)] flex items-center justify-center shrink-0 mt-0.5">
-                    <Check size={12} strokeWidth={2.5} />
-                  </span>
-                  <span>
-                    <strong>$0 en implementación:</strong> diseñamos y ponemos tu sistema en marcha sin descapitalizarte.
-                  </span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <span className="w-5 h-5 rounded-full bg-[var(--accent-primary)] text-[var(--accent-text-on-solid)] flex items-center justify-center shrink-0 mt-0.5">
-                    <Check size={12} strokeWidth={2.5} />
-                  </span>
-                  <span>
-                    <strong>Ajustes y acompañamiento incluidos:</strong> mejoras operativas y soporte humano continuo.
-                  </span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <span className="w-5 h-5 rounded-full bg-[var(--accent-primary)] text-[var(--accent-text-on-solid)] flex items-center justify-center shrink-0 mt-0.5">
-                    <Check size={12} strokeWidth={2.5} />
-                  </span>
-                  <span>
-                    <strong>Propiedad total de tus datos:</strong> exporta tus registros libremente en cualquier momento.
-                  </span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <span className="w-5 h-5 rounded-full bg-[var(--accent-primary)] text-[var(--accent-text-on-solid)] flex items-center justify-center shrink-0 mt-0.5">
-                    <Check size={12} strokeWidth={2.5} />
-                  </span>
-                  <span>
-                    <strong>Propósito comunitario real:</strong> tu membresía financia talleres y deporte local.
-                  </span>
-                </li>
-              </ul>
+              <span className="code-chip">${dailyRateLabel} USD / día</span>
+            </header>
+            <div>
+              <p className="flex items-baseline gap-2">
+                <span className="font-mono text-[1.75rem] font-semibold tabular-nums text-ink">${unitRolePrice} USD</span>
+                <span className="text-ui text-ink-2">/ mes por rol activo</span>
+              </p>
+              <p className="text-ui text-ink mt-1">
+                Implementación inicial: <strong className="font-mono font-semibold">$0 USD</strong> con permanencia de 6 meses
+              </p>
             </div>
-
-            <div className="pt-6 mt-8 border-t border-[var(--hsl-dark-border)] flex items-center justify-between gap-3">
-              <span className="text-xs text-[var(--hsl-dark-text-secondary)] font-mono">
-                Sin comisiones por venta
-              </span>
-              <a
-                href="#cotizador"
-                className="btn-accent group inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold shrink-0 cursor-pointer"
-              >
+            <ul className="flex flex-col gap-3">
+              {partnerBenefits.map(([lead, rest]) => (
+                <li key={lead} className="flex items-start gap-3 text-ui text-ink">
+                  <Check size={16} strokeWidth={2.5} className="text-ok shrink-0 mt-0.5" aria-hidden="true" />
+                  <span><strong className="font-semibold">{lead}</strong> {rest}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-auto pt-5 border-t border-rule flex flex-wrap items-center justify-between gap-3">
+              <span className="text-caption text-muted">Sin comisiones por venta</span>
+              <a href="#cotizador" className="btn-accent group h-11 px-5 text-ui">
                 <span>Cotizar mi sistema</span>
-                <ArrowRight size={13} strokeWidth={2} className="transition-transform duration-150 group-hover:translate-x-[3px]" />
+                <ArrowRight size={16} strokeWidth={2} className="transition-transform duration-[var(--t-quick)] group-hover:translate-x-[3px]" aria-hidden="true" />
               </a>
             </div>
           </div>
         </div>
 
-        {/* 2. Bucle de crecimiento en una línea clara */}
-        <div className="bg-[var(--hsl-dark-card)] text-[var(--hsl-dark-text)] border border-[var(--hsl-dark-border)] rounded-[12px] p-5 sm:p-6 mb-8 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-          <div className="flex items-start sm:items-center gap-3.5">
-            <div className="w-10 h-10 rounded-[8px] bg-[var(--hsl-dark-subtle)] border border-[var(--accent-border)] flex items-center justify-center text-[var(--accent-primary)] shrink-0">
-              <Gift size={18} strokeWidth={1.75} />
-            </div>
-            <div>
-              <span className="text-[11px] font-mono uppercase tracking-wider text-[var(--accent-primary)] block mb-0.5">
-                Bucle de crecimiento compartido
-              </span>
-              <p className="text-sm sm:text-base font-semibold text-[var(--hsl-dark-text)]">
-                Por cada negocio que refieras, ganas créditos para sumar roles o meses gratis.
-              </p>
-            </div>
+        <div className="grid gap-6 lg:grid-cols-12 lg:items-center py-8 border-y border-rule mb-10">
+          <div className="lg:col-span-6">
+            <h3 className="text-h3 text-ink">Bucle de crecimiento compartido</h3>
+            <p className="text-body text-ink-2 mt-1">Por cada negocio que refieras, ganas créditos para sumar roles o meses gratis.</p>
           </div>
-
-          <div className="flex flex-wrap items-center gap-4 shrink-0">
-            <div className="inline-flex items-center bg-[var(--hsl-dark-page)] p-1 rounded-[8px] border border-[var(--hsl-dark-border)]">
+          <div className="lg:col-span-6 flex flex-wrap items-center gap-4 lg:justify-end">
+            <div role="group" aria-label="Negocios referidos" className="inline-flex rounded-[4px] border border-rule-strong overflow-hidden">
               {[1, 2, 4, 6].map((num) => (
                 <button
                   key={num}
                   type="button"
+                  aria-pressed={referralsCount === num}
                   onClick={() => setReferralsCount(num)}
-                  className={`px-3 py-1.5 text-xs font-mono font-semibold rounded-[6px] transition-all cursor-pointer ${
-                    referralsCount === num
-                      ? 'bg-[var(--accent-primary)] text-[var(--accent-text-on-solid)]'
-                      : 'text-[var(--hsl-dark-text-secondary)] hover:text-[var(--hsl-dark-text)]'
+                  className={`h-10 max-sm:h-11 px-3.5 text-ui font-semibold tabular-nums border-l border-rule-strong first:border-l-0 transition-colors duration-[var(--t-quick)] ${
+                    referralsCount === num ? 'bg-ink text-ground' : 'bg-card text-ink-2 hover:bg-raised'
                   }`}
                 >
                   {num} {num === 1 ? 'ref.' : 'refs.'}
                 </button>
               ))}
             </div>
-
-            <div className="px-3.5 py-2 rounded-[8px] bg-[var(--hsl-dark-subtle)] border border-[var(--accent-border)] flex items-baseline gap-2.5">
-              <span className="text-lg font-bold font-mono tabular-nums text-[var(--accent-primary)]">
-                ${creditValue} USD
+            <p className="flex items-baseline gap-2" aria-live="polite">
+              <span key={creditValue} className="digit-swap font-mono text-[1.5rem] font-semibold tabular-nums text-ink">${creditValue} USD</span>
+              <span className="text-caption text-muted tabular-nums">
+                {monthsBonifiedSingleRole > 0 ? `(${monthsBonifiedSingleRole} meses o ${monthsBonifiedSingleRole} roles)` : '(en acumulación)'}
               </span>
-              <span className="text-xs text-[var(--hsl-dark-text-secondary)] font-mono tabular-nums">
-                {monthsBonifiedSingleRole > 0
-                  ? `(${monthsBonifiedSingleRole} meses o ${monthsBonifiedSingleRole} roles)`
-                  : '(en acumulación)'}
-              </span>
-            </div>
+            </p>
           </div>
         </div>
 
-        {/* 3. Impacto real y ecosistema */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          <div className="card-on-silver p-6 flex flex-col justify-between gap-4">
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <div className="w-9 h-9 rounded-[6px] bg-[var(--hsl-dark-subtle)] border border-[var(--hsl-dark-border)] flex items-center justify-center text-[var(--accent-primary)]">
-                  <GraduationCap size={18} strokeWidth={1.7} />
-                </div>
-                <span className="text-xs font-mono font-bold text-[var(--accent-primary)] tabular-nums">
-                  {eduMetric} · {eduLabel}
-                </span>
-              </div>
-              <h3 className="text-base font-bold text-[var(--hsl-dark-text)] mb-1.5">
-                Talleres en vivo de educación y valores
-              </h3>
-              <p className="text-xs text-[var(--hsl-dark-text-secondary)] leading-relaxed">
-                Cada suscripción financia capacitaciones presenciales y en vivo para equipos operativos, jóvenes y emprendedores locales.
+        <ul className="grid gap-x-10 gap-y-8 md:grid-cols-3">
+          {impact.map(({ icon: Icon, figure, title, text }) => (
+            <li key={title} className="flex flex-col gap-2">
+              <p className="flex items-center gap-2 text-caption font-semibold text-ink-2">
+                <Icon size={16} strokeWidth={2} aria-hidden="true" />
+                <span className="font-mono tabular-nums">{figure}</span>
               </p>
-            </div>
-          </div>
+              <h3 className="text-h3 text-ink">{title}</h3>
+              <p className="text-ui text-ink-2">{text}</p>
+            </li>
+          ))}
+          <li className="flex flex-col gap-2">
+            <p className="flex items-center gap-2 text-caption font-semibold text-ink-2">
+              <Route size={16} strokeWidth={2} aria-hidden="true" />
+              <a
+                href="https://play.google.com/store/apps/details?id=com.pathrimonio.pathway"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-amber-text underline"
+              >
+                App Pathway
+                <ExternalLink size={13} aria-hidden="true" />
+                <span className="sr-only">(abre en otra pestaña)</span>
+              </a>
+            </p>
+            <h3 className="text-h3 text-ink">Beneficios exclusivos en Pathway</h3>
+            <p className="text-ui text-ink-2">Vincula tu cooperativa, tienda o proyecto a nuestra app comunitaria para compartir hitos públicos y metas transparentes.</p>
+          </li>
+        </ul>
 
-          <div className="card-on-silver p-6 flex flex-col justify-between gap-4">
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <div className="w-9 h-9 rounded-[6px] bg-[var(--hsl-dark-subtle)] border border-[var(--hsl-dark-border)] flex items-center justify-center text-[var(--accent-primary)]">
-                  <Trophy size={18} strokeWidth={1.7} />
-                </div>
-                <span className="text-xs font-mono font-bold text-[var(--accent-primary)] tabular-nums">
-                  {sportsMetric} · {sportsLabel}
-                </span>
-              </div>
-              <h3 className="text-base font-bold text-[var(--hsl-dark-text)] mb-1.5">
-                Iniciativas deportivas comunitarias
-              </h3>
-              <p className="text-xs text-[var(--hsl-dark-text-secondary)] leading-relaxed">
-                Respaldamos campeonatos escolares, ligas de barrio y actividades deportivas impulsadas por organizaciones vecinales.
-              </p>
-            </div>
-          </div>
-
-          <div className="card-on-silver p-6 flex flex-col justify-between gap-4">
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <div className="w-9 h-9 rounded-[6px] bg-[var(--hsl-dark-subtle)] border border-[var(--accent-border)] flex items-center justify-center text-[var(--accent-primary)]">
-                  <Route size={18} strokeWidth={1.7} />
-                </div>
-                <a
-                  href="https://play.google.com/store/apps/details?id=com.pathrimonio.pathway"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[11px] font-mono font-semibold text-[var(--accent-primary)] hover:underline"
-                >
-                  <span>App Pathway</span>
-                  <ExternalLink size={11} />
-                </a>
-              </div>
-              <h3 className="text-base font-bold text-[var(--hsl-dark-text)] mb-1.5">
-                Beneficios exclusivos en Pathway
-              </h3>
-              <p className="text-xs text-[var(--hsl-dark-text-secondary)] leading-relaxed">
-                Vincula tu cooperativa, tienda o proyecto a nuestra app comunitaria para compartir hitos públicos y metas transparentes.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* 4. Proyectos activos publicados desde Pathcom (site_projects aprobados) */}
         {Array.isArray(publishedProjects) && publishedProjects.length > 0 && (
-          <div className="mt-8 bg-[var(--hsl-dark-card)] text-[var(--hsl-dark-text)] border border-[var(--hsl-dark-border)] rounded-[12px] p-5 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-4 border-b border-[var(--hsl-dark-border)]">
+          <div className="mt-12 pt-8 border-t border-rule">
+            <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
               <div>
-                <span className="text-[11px] font-mono font-semibold text-[var(--accent-primary)] uppercase tracking-wider block">
-                  ECOSISTEMA EN VIVO · PATHCOM CMS
-                </span>
-                <h3 className="text-sm sm:text-base font-bold text-[var(--hsl-dark-text)]">
-                  Proyectos actuales gestionados en pathrimonio.site
-                </h3>
+                <p className="text-caption text-muted">Ecosistema en vivo · Pathcom CMS</p>
+                <h3 className="text-h3 text-ink">Proyectos actuales gestionados en pathrimonio.site</h3>
               </div>
               <a
                 href="/pathcom"
@@ -322,34 +189,21 @@ export default function PartnershipSection({
                     onNavigate('/pathcom');
                   }
                 }}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-primary)] hover:underline"
+                className="inline-flex items-center gap-1.5 text-ui font-semibold text-amber-text underline"
               >
                 <span>Explorar Pathcom &amp; Market</span>
-                <ArrowRight size={12} />
+                <ArrowRight size={16} aria-hidden="true" />
               </a>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <ul className="grid gap-4 md:grid-cols-3">
               {publishedProjects.map((proj) => (
-                <div
-                  key={proj.id}
-                  className="p-4 rounded-[8px] bg-[var(--hsl-dark-page)] border border-[var(--hsl-dark-border)] flex flex-col justify-between gap-2"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-1.5">
-                      <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent-primary)] border border-[var(--accent-border)]">
-                        {proj.status}
-                      </span>
-                    </div>
-                    <h4 className="text-xs sm:text-sm font-bold text-[var(--hsl-dark-text)] mb-1">
-                      {proj.name}
-                    </h4>
-                    <p className="text-[11px] text-[var(--hsl-dark-text-secondary)] leading-relaxed">
-                      {proj.public_summary}
-                    </p>
-                  </div>
-                </div>
+                <li key={proj.id} className="rounded-lg border border-rule bg-ground p-4 flex flex-col gap-2">
+                  <span className="code-chip self-start">{proj.status}</span>
+                  <h4 className="text-ui font-semibold text-ink">{proj.name}</h4>
+                  <p className="text-caption text-ink-2">{proj.public_summary}</p>
+                </li>
               ))}
-            </div>
+            </ul>
           </div>
         )}
       </div>

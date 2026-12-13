@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import Icon from '../ui/Icon';
 
 const COMMUNITY_SCENARIOS = [
   {
@@ -57,7 +58,7 @@ export default function CommunityImpactSection({ onOpenContact, onOpenPortal }) 
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div className="flex flex-col gap-2 max-w-2xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary font-space text-xs font-bold uppercase tracking-wider w-fit">
-              <span className="material-symbols-outlined text-[16px]">groups_3</span>
+              <Icon name="groups_3" className="text-[16px]" />
               <span>Desarrollo Comunitario en Acción</span>
             </div>
             <h2 className="font-space text-3xl lg:text-4xl text-white font-bold tracking-tight">
@@ -83,7 +84,7 @@ export default function CommunityImpactSection({ onOpenContact, onOpenPortal }) 
                 key={sc.id}
                 type="button"
                 onClick={() => setActiveTab(sc.id)}
-                className={`p-4 rounded-xl border text-left transition-all cursor-pointer flex flex-col gap-2 ${
+                className={`p-4 rounded-xl border text-left transition cursor-pointer flex flex-col gap-2 ${
                   isSelected
                     ? 'bg-surface-container-high border-primary text-white shadow-lg ring-1 ring-primary/40'
                     : 'bg-surface-container border-outline-variant/60 hover:border-primary/40 text-on-surface-variant hover:text-white'
@@ -93,7 +94,7 @@ export default function CommunityImpactSection({ onOpenContact, onOpenPortal }) 
                   <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${
                     isSelected ? 'bg-primary text-on-primary' : 'bg-surface-container-highest text-primary'
                   }`}>
-                    <span className="material-symbols-outlined text-[20px]">{sc.icon}</span>
+                    <Icon name={sc.icon} className="text-[20px]" />
                   </div>
                   <span className="font-space text-[10px] uppercase font-bold text-primary">
                     {sc.tag}
@@ -114,7 +115,7 @@ export default function CommunityImpactSection({ onOpenContact, onOpenPortal }) 
           <div className="flex-1 flex flex-col gap-5">
             <div className="flex items-center gap-3">
               <div className="w-12 h-12 rounded-xl bg-primary/10 border border-primary/30 flex items-center justify-center text-primary shrink-0">
-                <span className="material-symbols-outlined text-[24px]">{activeScenario.icon}</span>
+                <Icon name={activeScenario.icon} className="text-[24px]" />
               </div>
               <div>
                 <span className="font-space text-xs uppercase text-primary font-bold tracking-wider">
@@ -130,7 +131,7 @@ export default function CommunityImpactSection({ onOpenContact, onOpenPortal }) 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
               <div className="p-4 rounded-xl bg-surface-container-lowest/80 border border-outline-variant/60 flex flex-col gap-2">
                 <div className="flex items-center gap-1.5 text-red-400 font-space text-xs font-bold uppercase">
-                  <span className="material-symbols-outlined text-[16px]">cancel</span>
+                  <Icon name="cancel" className="text-[16px]" />
                   <span>El Desafío Tradicional</span>
                 </div>
                 <p className="font-jakarta text-xs text-on-surface-variant leading-relaxed">
@@ -140,7 +141,7 @@ export default function CommunityImpactSection({ onOpenContact, onOpenPortal }) 
 
               <div className="p-4 rounded-xl bg-surface-container-lowest/80 border border-emerald-500/30 flex flex-col gap-2">
                 <div className="flex items-center gap-1.5 text-emerald-400 font-space text-xs font-bold uppercase">
-                  <span className="material-symbols-outlined text-[16px]">check_circle</span>
+                  <Icon name="check_circle" className="text-[16px]" />
                   <span>Solución Pathrimonio</span>
                 </div>
                 <p className="font-jakarta text-xs text-on-surface-variant leading-relaxed">
@@ -151,7 +152,7 @@ export default function CommunityImpactSection({ onOpenContact, onOpenPortal }) 
 
             {/* Impact Metric Banner */}
             <div className="p-3.5 rounded-xl bg-primary/10 border border-primary/30 flex items-center gap-3 text-xs font-space text-primary">
-              <span className="material-symbols-outlined text-[20px] shrink-0">trending_up</span>
+              <Icon name="trending_up" className="text-[20px] shrink-0" />
               <span><strong>Impacto directo:</strong> {activeScenario.metric}</span>
             </div>
           </div>
@@ -160,7 +161,7 @@ export default function CommunityImpactSection({ onOpenContact, onOpenPortal }) 
           <div className="w-full lg:w-96 rounded-xl bg-surface-container-lowest border border-outline-variant p-5 flex flex-col gap-4 shadow-lg shrink-0">
             <div className="flex items-center justify-between border-b border-outline-variant/60 pb-3">
               <div className="flex items-center gap-1.5 text-white font-space text-xs font-bold">
-                <span className="material-symbols-outlined text-primary text-[16px]">terminal</span>
+                <Icon name="terminal" className="text-primary text-[16px]" />
                 <span>Ficha de Requerimientos</span>
               </div>
               <span className="text-[10px] font-mono text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
@@ -190,7 +191,7 @@ export default function CommunityImpactSection({ onOpenContact, onOpenPortal }) 
               <div className="flex flex-col gap-2">
                 {activeScenario.stories.map((s, i) => (
                   <div key={i} className="p-2.5 rounded-lg bg-surface-container/60 border border-outline-variant/40 font-jakarta text-[11px] text-on-surface leading-tight flex items-start gap-2">
-                    <span className="material-symbols-outlined text-primary text-[14px] shrink-0 mt-0.5">bookmark</span>
+                    <Icon name="bookmark" className="text-primary text-[14px] shrink-0 mt-0.5" />
                     <span>{s}</span>
                   </div>
                 ))}
@@ -200,9 +201,9 @@ export default function CommunityImpactSection({ onOpenContact, onOpenPortal }) 
             {/* CTA to Portal */}
             <button
               onClick={onOpenPortal}
-              className="mt-2 w-full py-2.5 rounded-lg bg-surface-container-high border border-outline-variant hover:border-primary text-white hover:text-primary font-space text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+              className="mt-2 w-full py-2.5 rounded-lg bg-surface-container-high border border-outline-variant hover:border-primary text-white hover:text-primary font-space text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <span className="material-symbols-outlined text-[16px] text-primary">open_in_new</span>
+              <Icon name="open_in_new" className="text-[16px] text-primary" />
               <span>Explorar en el Portal de Software</span>
             </button>
           </div>

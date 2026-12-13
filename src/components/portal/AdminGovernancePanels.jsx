@@ -7,6 +7,7 @@ import {
   fetchSystemAuditLogs
 } from '../../services/platformService';
 import { DEFAULT_PRICING_CONFIG } from '../../data/pricingRules';
+import Icon from '../ui/Icon';
 
 export function AdminPricingPanel({ pricingConfig, onSavePricingConfig, currentUser, onNotify }) {
   const buildFormState = (cfg = {}) => ({
@@ -60,15 +61,15 @@ export function AdminPricingPanel({ pricingConfig, onSavePricingConfig, currentU
     <form onSubmit={handleSave} className="rounded-xl border border-outline-variant bg-surface-container p-5 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant pb-3">
         <div>
-          <h3 className="font-space text-sm font-bold text-white flex items-center gap-2">
-            <span className="material-symbols-outlined text-primary text-[18px]">payments</span>
+          <h3 className="font-space text-sm font-bold text-ink flex items-center gap-2">
+            <Icon name="payments" className="text-primary text-[18px]" />
             Configuración Global de Tarifas (pricing-config)
           </h3>
           <p className="text-xs text-on-surface-variant mt-0.5">
             Solo Administrador puede ajustar estas tarifas. Se reflejan en tiempo real en la Landing Pública y en el canje de Créditos de Socios.
           </p>
         </div>
-        <span className="px-2.5 py-0.5 rounded bg-primary/15 border border-primary/40 text-primary text-[10px] font-mono font-bold">
+        <span className="px-2.5 py-0.5 rounded bg-primary/15 border border-primary/40 text-primary text-xs font-mono font-bold">
           SOLO ADMIN
         </span>
       </div>
@@ -81,7 +82,7 @@ export function AdminPricingPanel({ pricingConfig, onSavePricingConfig, currentU
             min="1"
             value={form.admin_role_monthly_usd}
             onChange={(e) => setForm({ ...form, admin_role_monthly_usd: e.target.value })}
-            className="w-full h-9 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-white font-mono focus:outline-none focus:border-primary"
+            className="w-full h-9 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-ink font-mono focus:outline-none focus:border-primary"
           />
         </div>
 
@@ -92,7 +93,7 @@ export function AdminPricingPanel({ pricingConfig, onSavePricingConfig, currentU
             min="1"
             value={form.traditional_role_monthly_usd}
             onChange={(e) => setForm({ ...form, traditional_role_monthly_usd: e.target.value })}
-            className="w-full h-9 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-white font-mono focus:outline-none focus:border-primary"
+            className="w-full h-9 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-ink font-mono focus:outline-none focus:border-primary"
           />
         </div>
 
@@ -103,7 +104,7 @@ export function AdminPricingPanel({ pricingConfig, onSavePricingConfig, currentU
             min="0"
             value={form.setup_fee_no_permanence_usd}
             onChange={(e) => setForm({ ...form, setup_fee_no_permanence_usd: e.target.value, traditional_setup_fee_usd: e.target.value })}
-            className="w-full h-9 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-white font-mono focus:outline-none focus:border-primary"
+            className="w-full h-9 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-ink font-mono focus:outline-none focus:border-primary"
           />
         </div>
 
@@ -114,7 +115,7 @@ export function AdminPricingPanel({ pricingConfig, onSavePricingConfig, currentU
             min="1"
             value={form.referrals_required}
             onChange={(e) => setForm({ ...form, referrals_required: e.target.value })}
-            className="w-full h-9 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-white font-mono focus:outline-none focus:border-primary"
+            className="w-full h-9 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-ink font-mono focus:outline-none focus:border-primary"
           />
         </div>
 
@@ -125,7 +126,7 @@ export function AdminPricingPanel({ pricingConfig, onSavePricingConfig, currentU
             min="1"
             value={form.bonus_role_months}
             onChange={(e) => setForm({ ...form, bonus_role_months: e.target.value })}
-            className="w-full h-9 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-white font-mono focus:outline-none focus:border-primary"
+            className="w-full h-9 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-ink font-mono focus:outline-none focus:border-primary"
           />
         </div>
 
@@ -141,14 +142,14 @@ export function AdminPricingPanel({ pricingConfig, onSavePricingConfig, currentU
         <button
           type="button"
           onClick={() => setForm(buildFormState(DEFAULT_PRICING_CONFIG))}
-          className="px-3.5 py-2 rounded-lg border border-outline-variant text-xs text-on-surface-variant hover:text-white cursor-pointer"
+          className="px-3.5 py-2 rounded-lg border border-outline-variant text-xs text-on-surface-variant hover:text-ink cursor-pointer"
         >
           Restaurar estándar
         </button>
         <button
           type="submit"
           disabled={saving}
-          className="px-4 py-2 rounded-lg bg-primary text-[#18181b] text-xs font-bold hover:brightness-110 cursor-pointer disabled:opacity-50"
+          className="px-4 py-2 rounded-lg bg-primary text-amber-on text-xs font-bold hover:brightness-110 cursor-pointer disabled:opacity-50"
         >
           {saving ? 'Guardando...' : 'Publicar Tarifario Global'}
         </button>
@@ -208,8 +209,8 @@ export function AdminReferralsPanel({ currentUser, portalUsers = [], pricingConf
     <div className="rounded-xl border border-outline-variant bg-surface-container p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant pb-3">
         <div>
-          <h3 className="font-space text-sm font-bold text-white flex items-center gap-2">
-            <span className="material-symbols-outlined text-primary text-[18px]">verified</span>
+          <h3 className="font-space text-sm font-bold text-ink flex items-center gap-2">
+            <Icon name="verified" className="text-primary text-[18px]" />
             Aprobación de Pagos de Referidos & Emisión de Créditos
           </h3>
           <p className="text-xs text-on-surface-variant mt-0.5">
@@ -219,7 +220,7 @@ export function AdminReferralsPanel({ currentUser, portalUsers = [], pricingConf
         <button
           type="button"
           onClick={loadAll}
-          className="px-3 py-1.5 rounded-lg border border-outline-variant text-xs text-on-surface-variant hover:text-white cursor-pointer"
+          className="px-3 py-1.5 rounded-lg border border-outline-variant text-xs text-on-surface-variant hover:text-ink cursor-pointer"
         >
           Actualizar lista
         </button>
@@ -238,21 +239,21 @@ export function AdminReferralsPanel({ currentUser, portalUsers = [], pricingConf
             >
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-[10px] text-primary font-bold">{ref.id}</span>
-                  <span className="font-bold text-white">{ref.referred_company}</span>
-                  <span className="px-2 py-0.5 rounded bg-surface-container font-mono text-[10px] text-on-surface-variant">
+                  <span className="font-mono text-xs text-primary font-bold">{ref.id}</span>
+                  <span className="font-bold text-ink">{ref.referred_company}</span>
+                  <span className="px-2 py-0.5 rounded bg-surface-container font-mono text-xs text-on-surface-variant">
                     Código: {ref.referral_code}
                   </span>
                 </div>
-                <p className="text-[11px] text-on-surface-variant">
-                  Socio que refirió: <strong className="text-white">{ref.referrer_email}</strong> · Empresa referida: {ref.referred_email || 'N/A'}
+                <p className="text-xs text-on-surface-variant">
+                  Socio que refirió: <strong className="text-ink">{ref.referrer_email}</strong> · Empresa referida: {ref.referred_email || 'N/A'}
                 </p>
               </div>
 
               <div className="flex items-center gap-3">
                 <span className="font-mono font-bold text-primary">+${ref.credits_awarded_usd || creditRuleUsd} USD</span>
                 {ref.status === 'pagado_aprobado' ? (
-                  <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold">
+                  <span className="px-2.5 py-1 rounded-full bg-ok/15 border border-ok/40 text-ok text-xs font-bold">
                     ✓ Aprobado y Acreditado
                   </span>
                 ) : (
@@ -260,7 +261,7 @@ export function AdminReferralsPanel({ currentUser, portalUsers = [], pricingConf
                     type="button"
                     disabled={busyId === ref.id}
                     onClick={() => handleApprove(ref)}
-                    className="px-3.5 py-1.5 rounded-lg bg-primary text-[#18181b] font-bold text-xs hover:brightness-110 cursor-pointer disabled:opacity-50"
+                    className="px-3.5 py-1.5 rounded-lg bg-primary text-amber-on font-bold text-xs hover:brightness-110 cursor-pointer disabled:opacity-50"
                   >
                     {busyId === ref.id ? 'Acreditando...' : 'Aprobar Pago y Abonar Crédito'}
                   </button>
@@ -306,8 +307,8 @@ export function AdminImpactPanel({ communityImpact, onSaveCommunityImpact, curre
     <form onSubmit={handleSubmit} className="rounded-xl border border-outline-variant bg-surface-container p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant pb-3">
         <div>
-          <h3 className="font-space text-sm font-bold text-white flex items-center gap-2">
-            <span className="material-symbols-outlined text-primary text-[18px]">volunteer_activism</span>
+          <h3 className="font-space text-sm font-bold text-ink flex items-center gap-2">
+            <Icon name="volunteer_activism" className="text-primary text-[18px]" />
             Publicador de Métricas de Impacto Comunitario (Educación, Deporte, Valores)
           </h3>
           <p className="text-xs text-on-surface-variant mt-0.5">
@@ -324,7 +325,7 @@ export function AdminImpactPanel({ communityImpact, onSaveCommunityImpact, curre
             value={form.education.metric}
             onChange={(e) => setForm({ ...form, education: { ...form.education, metric: e.target.value } })}
             placeholder="+120 hrs"
-            className="w-full h-9 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-white font-mono focus:outline-none focus:border-primary"
+            className="w-full h-9 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-ink font-mono focus:outline-none focus:border-primary"
           />
         </div>
 
@@ -334,7 +335,7 @@ export function AdminImpactPanel({ communityImpact, onSaveCommunityImpact, curre
             type="text"
             value={form.education.label}
             onChange={(e) => setForm({ ...form, education: { ...form.education, label: e.target.value } })}
-            className="w-full h-9 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-white focus:outline-none focus:border-primary"
+            className="w-full h-9 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-ink focus:outline-none focus:border-primary"
           />
         </div>
 
@@ -345,7 +346,7 @@ export function AdminImpactPanel({ communityImpact, onSaveCommunityImpact, curre
             value={form.sports.metric}
             onChange={(e) => setForm({ ...form, sports: { ...form.sports, metric: e.target.value } })}
             placeholder="8 ligas"
-            className="w-full h-9 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-white font-mono focus:outline-none focus:border-primary"
+            className="w-full h-9 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-ink font-mono focus:outline-none focus:border-primary"
           />
         </div>
 
@@ -355,7 +356,7 @@ export function AdminImpactPanel({ communityImpact, onSaveCommunityImpact, curre
             type="text"
             value={form.sports.label}
             onChange={(e) => setForm({ ...form, sports: { ...form.sports, label: e.target.value } })}
-            className="w-full h-9 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-white focus:outline-none focus:border-primary"
+            className="w-full h-9 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-ink focus:outline-none focus:border-primary"
           />
         </div>
 
@@ -366,7 +367,7 @@ export function AdminImpactPanel({ communityImpact, onSaveCommunityImpact, curre
             value={form.values.metric}
             onChange={(e) => setForm({ ...form, values: { ...form.values, metric: e.target.value } })}
             placeholder="0% fees"
-            className="w-full h-9 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-white font-mono focus:outline-none focus:border-primary"
+            className="w-full h-9 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-ink font-mono focus:outline-none focus:border-primary"
           />
         </div>
 
@@ -376,7 +377,7 @@ export function AdminImpactPanel({ communityImpact, onSaveCommunityImpact, curre
             type="text"
             value={form.values.label}
             onChange={(e) => setForm({ ...form, values: { ...form.values, label: e.target.value } })}
-            className="w-full h-9 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-white focus:outline-none focus:border-primary"
+            className="w-full h-9 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-ink focus:outline-none focus:border-primary"
           />
         </div>
 
@@ -386,7 +387,7 @@ export function AdminImpactPanel({ communityImpact, onSaveCommunityImpact, curre
             type="text"
             value={form.pathway.title}
             onChange={(e) => setForm({ ...form, pathway: { ...form.pathway, title: e.target.value } })}
-            className="w-full h-9 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-white focus:outline-none focus:border-primary"
+            className="w-full h-9 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-ink focus:outline-none focus:border-primary"
           />
         </div>
       </div>
@@ -395,14 +396,14 @@ export function AdminImpactPanel({ communityImpact, onSaveCommunityImpact, curre
         <button
           type="button"
           onClick={() => setForm(mergeState(DEFAULT_COMMUNITY_IMPACT))}
-          className="px-3.5 py-2 rounded-lg border border-outline-variant text-xs text-on-surface-variant hover:text-white cursor-pointer"
+          className="px-3.5 py-2 rounded-lg border border-outline-variant text-xs text-on-surface-variant hover:text-ink cursor-pointer"
         >
           Restaurar estándar
         </button>
         <button
           type="submit"
           disabled={saving}
-          className="px-4 py-2 rounded-lg bg-primary text-[#18181b] text-xs font-bold hover:brightness-110 cursor-pointer disabled:opacity-50"
+          className="px-4 py-2 rounded-lg bg-primary text-amber-on text-xs font-bold hover:brightness-110 cursor-pointer disabled:opacity-50"
         >
           {saving ? 'Publicando...' : 'Publicar en Landing Pública'}
         </button>
@@ -452,8 +453,8 @@ export function AdminAuditPanel() {
     <div className="rounded-xl border border-outline-variant bg-surface-container p-5 space-y-4">
       <div className="flex items-center justify-between border-b border-outline-variant pb-3">
         <div>
-          <h3 className="font-space text-sm font-bold text-white flex items-center gap-2">
-            <span className="material-symbols-outlined text-primary text-[18px]">history</span>
+          <h3 className="font-space text-sm font-bold text-ink flex items-center gap-2">
+            <Icon name="history" className="text-primary text-[18px]" />
             Auditoría del Sistema (Trazabilidad RBAC)
           </h3>
           <p className="text-xs text-on-surface-variant mt-0.5">
@@ -463,7 +464,7 @@ export function AdminAuditPanel() {
         <button
           type="button"
           onClick={loadLogs}
-          className="px-3 py-1.5 rounded-lg border border-outline-variant text-xs text-on-surface-variant hover:text-white cursor-pointer"
+          className="px-3 py-1.5 rounded-lg border border-outline-variant text-xs text-on-surface-variant hover:text-ink cursor-pointer"
         >
           Refrescar
         </button>
@@ -482,16 +483,16 @@ export function AdminAuditPanel() {
             >
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 rounded bg-primary/15 text-primary font-mono text-[10px] font-bold">
+                  <span className="px-2 py-0.5 rounded bg-primary/15 text-primary font-mono text-xs font-bold">
                     {log.action_type}
                   </span>
-                  <span className="font-semibold text-white">{log.summary}</span>
+                  <span className="font-semibold text-ink">{log.summary}</span>
                 </div>
-                <p className="text-[11px] text-on-surface-variant">
-                  Actor: <strong className="text-white">{log.actor_email || 'Sistema'}</strong> ({log.actor_role || 'Admin'}) · Target: <span className="font-mono">{log.target_id || 'N/A'}</span>
+                <p className="text-xs text-on-surface-variant">
+                  Actor: <strong className="text-ink">{log.actor_email || 'Sistema'}</strong> ({log.actor_role || 'Admin'}) · Target: <span className="font-mono">{log.target_id || 'N/A'}</span>
                 </p>
               </div>
-              <span className="font-mono text-[10px] text-on-surface-variant">
+              <span className="font-mono text-xs text-on-surface-variant">
                 {new Date(log.created_at).toLocaleString('es-PE')}
               </span>
             </div>

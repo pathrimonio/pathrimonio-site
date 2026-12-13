@@ -133,7 +133,7 @@ export default function ArchitectureSection() {
                 key={pillar.id}
                 type="button"
                 onClick={() => setActiveTab(pillar.id)}
-                className={`p-4 rounded-[8px] border text-left transition-all cursor-pointer flex flex-col justify-between gap-3 ${
+                className={`p-4 rounded-[8px] border text-left transition cursor-pointer flex flex-col justify-between gap-3 ${
                   isSelected
                     ? 'bg-[var(--bg-surface)] border-2 border-[#FFC93C] shadow-xs'
                     : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]'

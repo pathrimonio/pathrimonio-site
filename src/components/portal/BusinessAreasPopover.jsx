@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
+import Icon from '../ui/Icon';
 
 export default function BusinessAreasPopover({ actors = [] }) {
   const [pinned, setPinned] = useState(false);
@@ -126,24 +127,20 @@ export default function BusinessAreasPopover({ actors = [] }) {
         onMouseLeave={scheduleCloseHover}
         onFocus={openHover}
         onBlur={() => setHovered(false)}
-        className="flex items-center gap-2 bg-surface-container-low border border-outline-variant hover:border-secondary/60 px-3 py-1.5 rounded-xl text-left transition-all cursor-pointer group shadow-sm hover:shadow-md"
+        className="flex items-center gap-2 bg-surface-container-low border border-outline-variant hover:border-secondary/60 px-3 py-1.5 rounded-xl text-left transition cursor-pointer group shadow-sm hover:shadow-md"
         title={tooltipSummary}
         aria-label="Ver detalle de áreas de negocio cubiertas"
         aria-expanded={isOpen}
       >
-        <span className="material-symbols-outlined text-[18px] text-secondary group-hover:scale-110 transition-transform">
-          domain_verification
-        </span>
+        <Icon name="domain_verification" className="text-[18px] text-secondary group-hover:scale-110 transition-transform" />
         <div className="flex flex-col">
           <div className="flex items-center gap-1">
-            <span className="font-space text-[10px] text-on-surface-variant uppercase tracking-wider group-hover:text-white transition-colors">
+            <span className="font-space text-xs text-on-surface-variant uppercase tracking-wider group-hover:text-ink transition-colors">
               Áreas de Negocio
             </span>
-            <span className="material-symbols-outlined text-[13px] text-on-surface-variant/60 group-hover:text-secondary transition-colors">
-              info
-            </span>
+            <Icon name="info" className="text-caption text-on-surface-variant/60 group-hover:text-secondary transition-colors" />
           </div>
-          <span className="font-mono text-xs font-bold text-white group-hover:text-secondary transition-colors">
+          <span className="font-mono text-xs font-bold text-ink group-hover:text-secondary transition-colors">
             {totalAreasCovered} {totalAreasCovered === 1 ? 'Área' : 'Áreas'}
           </span>
         </div>
@@ -166,22 +163,22 @@ export default function BusinessAreasPopover({ actors = [] }) {
               transform: coords.preferTop ? 'translateY(-100%)' : 'none',
               zIndex: 9999
             }}
-            className="bg-[#18181b] border border-[#3f3f46] rounded-2xl p-4 shadow-[0_20px_50px_rgba(0,0,0,0.75)] text-left flex flex-col gap-3 animate-fadeIn"
+            className="bg-card border border-rule rounded-2xl p-4 text-left flex flex-col gap-3 animate-fadeIn"
           >
             {/* Header */}
-            <div className="flex items-start justify-between gap-3 border-b border-[#3f3f46]/60 pb-3">
+            <div className="flex items-start justify-between gap-3 border-b border-rule/60 pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-secondary/15 border border-secondary/30 flex items-center justify-center text-secondary shrink-0">
-                  <span className="material-symbols-outlined text-[18px]">domain_verification</span>
+                  <Icon name="domain_verification" className="text-[18px]" />
                 </div>
                 <div>
-                  <h4 className="font-space text-xs font-bold text-white flex items-center gap-1.5">
+                  <h4 className="font-space text-xs font-bold text-ink flex items-center gap-1.5">
                     <span>Áreas de Negocio Cubiertas</span>
-                    <span className="px-1.5 py-0.2 rounded bg-secondary/20 text-secondary border border-secondary/30 text-[10px] font-mono font-bold">
+                    <span className="px-1.5 py-0.2 rounded bg-secondary/20 text-secondary border border-secondary/30 text-xs font-mono font-bold">
                       {totalAreasCovered}
                     </span>
                   </h4>
-                  <p className="font-jakarta text-[11px] text-on-surface-variant">
+                  <p className="font-jakarta text-xs text-on-surface-variant">
                     Módulos y dominios de negocio con roles asignados
                   </p>
                 </div>
@@ -193,10 +190,10 @@ export default function BusinessAreasPopover({ actors = [] }) {
                   setPinned(false);
                   setHovered(false);
                 }}
-                className="text-on-surface-variant hover:text-white transition-colors p-1 rounded-md hover:bg-white/5 cursor-pointer shrink-0"
+                className="text-on-surface-variant hover:text-ink transition-colors p-1 rounded-md hover:bg-ink/5 cursor-pointer shrink-0"
                 title="Cerrar (Esc)"
               >
-                <span className="material-symbols-outlined text-[16px]">close</span>
+                <Icon name="close" className="text-[16px]" />
               </button>
             </div>
 
@@ -215,11 +212,11 @@ export default function BusinessAreasPopover({ actors = [] }) {
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <span className="w-2 h-2 rounded-full bg-secondary shrink-0"></span>
-                        <span className="font-space text-xs font-bold text-white truncate" title={area.name}>
+                        <span className="font-space text-xs font-bold text-ink truncate" title={area.name}>
                           {area.name}
                         </span>
                       </div>
-                      <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-surface-container-highest border border-outline-variant text-secondary font-semibold shrink-0">
+                      <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-surface-container-highest border border-outline-variant text-secondary font-semibold shrink-0">
                         {area.count} {area.count === 1 ? 'rol' : 'roles'}
                       </span>
                     </div>
@@ -229,12 +226,10 @@ export default function BusinessAreasPopover({ actors = [] }) {
                       {area.coveringActors.map((actor, aIdx) => (
                         <span
                           key={aIdx}
-                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-surface-container-lowest border border-outline-variant/60 font-jakarta text-[10px] text-on-surface-variant"
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-surface-container-lowest border border-outline-variant/60 font-jakarta text-xs text-on-surface-variant"
                           title={`Rol: ${actor.name} (${actor.permissionLevel})`}
                         >
-                          <span className="material-symbols-outlined text-[11px] text-primary">
-                            {actor.avatarIcon || 'person'}
-                          </span>
+                          <Icon name={actor.avatarIcon || 'person'} className="text-xs text-primary" />
                           <span className="truncate max-w-[140px]">{actor.name}</span>
                         </span>
                       ))}
@@ -245,7 +240,7 @@ export default function BusinessAreasPopover({ actors = [] }) {
             </div>
 
             {/* Footer Tip */}
-            <div className="pt-2 border-t border-[#3f3f46]/60 flex items-center justify-between text-[10px] text-on-surface-variant/80 font-space">
+            <div className="pt-2 border-t border-rule/60 flex items-center justify-between text-xs text-on-surface-variant/80 font-space">
               <span>Vinculadas con Historias & Requerimientos</span>
               <span className="text-secondary font-mono">100% Cobertura</span>
             </div>

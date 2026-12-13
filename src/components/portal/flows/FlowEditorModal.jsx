@@ -9,6 +9,7 @@ import {
   validateFlow
 } from '../../../lib/flows/flowModel';
 import { ChipMultiSelect, Field, ISSUE_STYLE, STEP_STYLE, inputClass, labelClass } from './flowUi';
+import Icon from '../../ui/Icon';
 
 function StepEditor({ step, index, steps, options, issues, onChange, onRemove }) {
   const style = STEP_STYLE[step.type];
@@ -18,12 +19,12 @@ function StepEditor({ step, index, steps, options, issues, onChange, onRemove })
     update({ next: step.next.map((edge, i) => (i === edgeIndex ? { ...edge, ...patch } : edge)) });
 
   return (
-    <div className={`rounded-xl border ${issues.length ? 'border-amber-500/40' : 'border-outline-variant'} bg-surface-container-low p-3 flex flex-col gap-2.5`}>
+    <div className={`rounded-xl border ${issues.length ? 'border-warn/40' : 'border-outline-variant'} bg-surface-container-low p-3 flex flex-col gap-2.5`}>
       <div className="flex items-center gap-2">
         <span className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 ${style.className}`}>
-          <span className="material-symbols-outlined text-[16px]">{style.icon}</span>
+          <Icon name={style.icon} className="text-[16px]" />
         </span>
-        <span className="font-mono text-[10px] text-on-surface-variant">#{index + 1}</span>
+        <span className="font-mono text-xs text-on-surface-variant">#{index + 1}</span>
         <select
           className={`${inputClass} !w-auto`}
           value={step.type}
@@ -44,10 +45,10 @@ function StepEditor({ step, index, steps, options, issues, onChange, onRemove })
         <button
           type="button"
           onClick={onRemove}
-          className="p-1.5 rounded-lg text-on-surface-variant hover:text-red-300 hover:bg-red-500/10 cursor-pointer shrink-0"
+          className="p-1.5 rounded-lg text-on-surface-variant hover:text-error hover:bg-error/10 cursor-pointer shrink-0"
           aria-label="Eliminar paso"
         >
-          <span className="material-symbols-outlined text-[18px]">delete</span>
+          <Icon name="delete" className="text-[18px]" />
         </button>
       </div>
 
@@ -99,7 +100,7 @@ function StepEditor({ step, index, steps, options, issues, onChange, onRemove })
           <span className={labelClass}>{step.type === 'decision' ? 'Salidas (una por condición)' : 'Continúa en'}</span>
           {step.next.map((edge, edgeIndex) => (
             <div key={edgeIndex} className="flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-[16px] text-on-surface-variant">arrow_downward</span>
+              <Icon name="arrow_downward" className="text-[16px] text-on-surface-variant" />
               <select className={inputClass} value={edge.to} onChange={(e) => updateEdge(edgeIndex, { to: e.target.value })}>
                 {!targets.some((t) => t.id === edge.to) && <option value={edge.to}>(paso eliminado)</option>}
                 {targets.map((t) => (
@@ -117,10 +118,10 @@ function StepEditor({ step, index, steps, options, issues, onChange, onRemove })
               <button
                 type="button"
                 onClick={() => update({ next: step.next.filter((_, i) => i !== edgeIndex) })}
-                className="p-1 text-on-surface-variant hover:text-red-300 cursor-pointer"
+                className="p-1 text-on-surface-variant hover:text-error cursor-pointer"
                 aria-label="Quitar salida"
               >
-                <span className="material-symbols-outlined text-[16px]">close</span>
+                <Icon name="close" className="text-[16px]" />
               </button>
             </div>
           ))}
@@ -128,9 +129,9 @@ function StepEditor({ step, index, steps, options, issues, onChange, onRemove })
             <button
               type="button"
               onClick={() => update({ next: [...step.next, { to: targets[0].id, label: '' }] })}
-              className="self-start inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-dashed border-outline-variant text-[11px] text-on-surface-variant hover:text-white hover:border-primary cursor-pointer"
+              className="self-start inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-dashed border-outline-variant text-xs text-on-surface-variant hover:text-ink hover:border-primary cursor-pointer"
             >
-              <span className="material-symbols-outlined text-[14px]">add</span>
+              <Icon name="add" className="text-sm" />
               {step.type === 'decision' ? 'Añadir salida' : 'Conectar con un paso'}
             </button>
           )}
@@ -140,7 +141,7 @@ function StepEditor({ step, index, steps, options, issues, onChange, onRemove })
       {issues.length > 0 && (
         <ul className="flex flex-col gap-1">
           {issues.map((issue, i) => (
-            <li key={i} className={`px-2 py-1 rounded border text-[11px] ${ISSUE_STYLE[issue.severity]}`}>
+            <li key={i} className={`px-2 py-1 rounded border text-xs ${ISSUE_STYLE[issue.severity]}`}>
               {issue.message}
             </li>
           ))}
@@ -190,20 +191,20 @@ export default function FlowEditorModal({ initialFlow, flows, options, modules, 
 
   return (
     <div className="fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-6">
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/70" onClick={onClose} />
       <form
         onSubmit={handleSubmit}
-        className="relative w-full max-w-3xl max-h-[92vh] bg-surface-container border border-outline-variant rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+        className="relative w-full max-w-3xl max-h-[92vh] bg-surface-container border border-outline-variant rounded-2xl flex flex-col overflow-hidden"
       >
         <div className="px-5 py-3.5 border-b border-outline-variant flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="font-space text-sm text-white font-semibold truncate">
+            <h2 className="font-space text-sm text-ink font-semibold truncate">
               {FLOW_KINDS[flow.kind].label} · <span className="font-mono text-primary">{flow.code}</span>
             </h2>
-            <p className="text-[11px] text-on-surface-variant">Define los pasos; el diagrama se genera solo.</p>
+            <p className="text-xs text-on-surface-variant">Define los pasos; el diagrama se genera solo.</p>
           </div>
-          <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-on-surface-variant hover:text-white cursor-pointer" aria-label="Cerrar">
-            <span className="material-symbols-outlined">close</span>
+          <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-on-surface-variant hover:text-ink cursor-pointer" aria-label="Cerrar">
+            <Icon name="close" />
           </button>
         </div>
 
@@ -281,16 +282,16 @@ export default function FlowEditorModal({ initialFlow, flows, options, modules, 
           </div>
 
           <div className="flex items-center justify-between gap-2 pt-1">
-            <span className="font-space text-xs text-white font-semibold">Pasos ({flow.steps.length})</span>
+            <span className="font-space text-xs text-ink font-semibold">Pasos ({flow.steps.length})</span>
             <div className="flex flex-wrap gap-1.5">
               {Object.entries(STEP_TYPES).map(([type, def]) => (
                 <button
                   key={type}
                   type="button"
                   onClick={() => addStep(type)}
-                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] cursor-pointer hover:brightness-125 ${STEP_STYLE[type].className}`}
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-xs cursor-pointer hover:brightness-125 ${STEP_STYLE[type].className}`}
                 >
-                  <span className="material-symbols-outlined text-[14px]">add</span>
+                  <Icon name="add" className="text-sm" />
                   {def.label}
                 </button>
               ))}
@@ -315,7 +316,7 @@ export default function FlowEditorModal({ initialFlow, flows, options, modules, 
           {flowIssues.length > 0 && (
             <ul className="flex flex-col gap-1">
               {flowIssues.map((issue, i) => (
-                <li key={i} className={`px-2 py-1 rounded border text-[11px] ${ISSUE_STYLE[issue.severity]}`}>
+                <li key={i} className={`px-2 py-1 rounded border text-xs ${ISSUE_STYLE[issue.severity]}`}>
                   {issue.message}
                 </li>
               ))}
@@ -324,11 +325,11 @@ export default function FlowEditorModal({ initialFlow, flows, options, modules, 
         </div>
 
         <div className="px-5 py-3 border-t border-outline-variant flex items-center justify-between gap-3">
-          <span className="text-[11px] text-on-surface-variant">
+          <span className="text-xs text-on-surface-variant">
             {issues.length === 0 ? 'Flujo consistente.' : `${issues.length} observación(es); puedes guardar y corregir después.`}
           </span>
           <div className="flex gap-2">
-            <button type="button" onClick={onClose} className="px-3 py-1.5 rounded-lg border border-outline-variant text-xs text-on-surface-variant hover:text-white cursor-pointer">
+            <button type="button" onClick={onClose} className="px-3 py-1.5 rounded-lg border border-outline-variant text-xs text-on-surface-variant hover:text-ink cursor-pointer">
               Cancelar
             </button>
             <button

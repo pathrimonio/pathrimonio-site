@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import Icon from '../ui/Icon';
 
 export default function SectionInfoPopover({ title, description }) {
   const [pinned, setPinned] = useState(false);
@@ -103,7 +104,7 @@ export default function SectionInfoPopover({ title, description }) {
             : 'bg-surface-container border-outline-variant text-on-surface-variant hover:text-primary hover:border-primary/40'
         }`}
       >
-        <span className="material-symbols-outlined text-[14px] leading-none">info</span>
+        <Icon name="info" className="text-sm leading-none" />
       </button>
 
       {isOpen &&
@@ -123,11 +124,11 @@ export default function SectionInfoPopover({ title, description }) {
               transform: coords.preferTop ? 'translateY(-100%)' : 'none',
               zIndex: 9999
             }}
-            className="bg-[#18181b] border border-[#3f3f46] rounded-xl p-3.5 shadow-[0_16px_40px_rgba(0,0,0,0.65)] text-left"
+            className="bg-card border border-rule rounded-xl p-3.5 text-left"
           >
             <div className="flex items-start justify-between gap-2 mb-1">
-              <div className="flex items-center gap-1.5 text-primary font-space text-[11px] font-semibold uppercase tracking-wider">
-                <span className="material-symbols-outlined text-[14px]">info</span>
+              <div className="flex items-center gap-1.5 text-primary font-space text-xs font-semibold uppercase tracking-wider">
+                <Icon name="info" className="text-sm" />
                 <span>{title || 'Descripción'}</span>
               </div>
               {pinned && (
@@ -138,9 +139,9 @@ export default function SectionInfoPopover({ title, description }) {
                     setHovered(false);
                   }}
                   aria-label="Cerrar información"
-                  className="text-on-surface-variant hover:text-white transition-colors p-0.5 rounded cursor-pointer"
+                  className="text-on-surface-variant hover:text-ink transition-colors p-0.5 rounded cursor-pointer"
                 >
-                  <span className="material-symbols-outlined text-[14px]">close</span>
+                  <Icon name="close" className="text-sm" />
                 </button>
               )}
             </div>

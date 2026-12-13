@@ -28,11 +28,11 @@ export default function PathcomThinkingIndicator({ prompt = '', compact = false 
   return (
     <div className="flex items-start" role="status" aria-live="polite">
       <div
-        className={`max-w-[90%] rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-secondary)] flex items-center gap-2 ${
+        className={`max-w-[90%] rounded-lg border border-rule bg-ground text-ink-2 flex items-center gap-2 ${
           compact ? 'px-3 py-2 text-xs' : 'px-4 py-3 text-xs sm:text-sm'
         }`}
       >
-        <Bot size={14} className="text-[var(--accent-text)] shrink-0" aria-hidden="true" />
+        <Bot size={14} className="text-amber-text shrink-0" aria-hidden="true" />
         <span className="flex gap-0.5 shrink-0" aria-hidden="true">
           {[0, 150, 300].map((delay) => (
             <span
@@ -44,7 +44,7 @@ export default function PathcomThinkingIndicator({ prompt = '', compact = false 
         </span>
         <span>{message}</span>
         {seconds >= SHOW_ELAPSED_AFTER_S && (
-          <span className="font-mono text-[10px] text-[var(--text-muted)] shrink-0">{seconds}s</span>
+          <span className="font-mono text-xs text-muted shrink-0">{seconds}s</span>
         )}
       </div>
     </div>

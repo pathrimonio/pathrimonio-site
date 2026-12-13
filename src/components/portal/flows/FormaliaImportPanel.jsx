@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { fetchFormaliaArchive, normalizeSessionWorkspace } from '../../../services/formaliaService';
 import { findFormaliaFlowRepresentation, formaliaSessionName, formaliaSessionToFlow, importableFormaliaSessions } from '../../../lib/flows/formaliaImport';
+import Icon from '../../ui/Icon';
 
 /**
  * Trae a Procesos y Flujos los lienzos que se mapearon en Formalia, para que el proyecto tenga un solo
@@ -64,10 +65,10 @@ export default function FormaliaImportPanel({ projectId, currentUser, flows, act
   };
 
   return (
-    <div className="px-3 py-2.5 rounded-lg border border-primary/30 bg-primary/5 text-[11px] text-on-surface flex flex-col gap-2">
+    <div className="px-3 py-2.5 rounded-lg border border-primary/30 bg-primary/5 text-xs text-on-surface flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span>
-          <span className="material-symbols-outlined text-[15px] align-middle mr-1 text-primary">auto_awesome</span>
+          <Icon name="auto_awesome" className="text-[15px] align-middle mr-1 text-primary" />
           {pending.length > 0
             ? `${pending.length} lienzo(s) de Formalia aún no están en Procesos y Flujos.`
             : `Los ${candidates.length} lienzo(s) de Formalia ya están en Procesos y Flujos.`}
@@ -82,7 +83,7 @@ export default function FormaliaImportPanel({ projectId, currentUser, flows, act
             type="button"
             onClick={() => setExpanded((v) => !v)}
             aria-expanded={expanded}
-            className="px-2.5 py-1 rounded-lg border border-outline-variant text-white hover:border-primary cursor-pointer"
+            className="px-2.5 py-1 rounded-lg border border-outline-variant text-ink hover:border-primary cursor-pointer"
           >
             {expanded ? 'Ocultar' : 'Ver lienzos'}
           </button>
@@ -96,7 +97,7 @@ export default function FormaliaImportPanel({ projectId, currentUser, flows, act
             const represented = Boolean(match);
             return (
               <li key={s.session_id} className="flex items-center justify-between gap-2 px-2 py-1.5 rounded bg-surface-container">
-                <span className="truncate text-white">
+                <span className="truncate text-ink">
                   {formaliaSessionName(s) || s.session_id}
                   <span className="text-on-surface-variant"> · {(s.process_graph?.steps || []).length} pasos</span>
                   {represented && !imported && (

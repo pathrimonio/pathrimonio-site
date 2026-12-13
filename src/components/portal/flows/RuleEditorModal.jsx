@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { RULE_CATEGORIES, RULE_STATUSES, normalizeRule } from '../../../lib/flows/flowModel';
 import { ChipMultiSelect, Field, inputClass } from './flowUi';
+import Icon from '../../ui/Icon';
 
 export default function RuleEditorModal({ initialRule, options, onSave, onClose }) {
   const [rule, setRule] = useState(() => normalizeRule(initialRule));
@@ -14,17 +15,17 @@ export default function RuleEditorModal({ initialRule, options, onSave, onClose 
 
   return (
     <div className="fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-6">
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/70" onClick={onClose} />
       <form
         onSubmit={handleSubmit}
-        className="relative w-full max-w-2xl max-h-[92vh] bg-surface-container border border-outline-variant rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+        className="relative w-full max-w-2xl max-h-[92vh] bg-surface-container border border-outline-variant rounded-2xl flex flex-col overflow-hidden"
       >
         <div className="px-5 py-3.5 border-b border-outline-variant flex items-center justify-between gap-3">
-          <h2 className="font-space text-sm text-white font-semibold">
+          <h2 className="font-space text-sm text-ink font-semibold">
             Regla de negocio · <span className="font-mono text-primary">{rule.code}</span>
           </h2>
-          <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-on-surface-variant hover:text-white cursor-pointer" aria-label="Cerrar">
-            <span className="material-symbols-outlined">close</span>
+          <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-on-surface-variant hover:text-ink cursor-pointer" aria-label="Cerrar">
+            <Icon name="close" />
           </button>
         </div>
 
@@ -86,7 +87,7 @@ export default function RuleEditorModal({ initialRule, options, onSave, onClose 
         </div>
 
         <div className="px-5 py-3 border-t border-outline-variant flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="px-3 py-1.5 rounded-lg border border-outline-variant text-xs text-on-surface-variant hover:text-white cursor-pointer">
+          <button type="button" onClick={onClose} className="px-3 py-1.5 rounded-lg border border-outline-variant text-xs text-on-surface-variant hover:text-ink cursor-pointer">
             Cancelar
           </button>
           <button

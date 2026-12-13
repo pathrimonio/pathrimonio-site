@@ -3,6 +3,7 @@ import ModuleSelect from './ModuleSelect';
 import DataUsagePicker from './DataUsagePicker';
 import DataUsageList from './DataUsageList';
 import { ASPECT_RATIO_LABELS, classifyAspect } from '../../utils/aspectRatio';
+import Icon from '../ui/Icon';
 
 export default function InterfaceBuilder({
   isOpen = false,
@@ -377,25 +378,25 @@ export default function InterfaceBuilder({
 
   return (
     <div 
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 animate-fadeIn"
       role="dialog"
       aria-modal="true"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose?.();
       }}
     >
-      <div className="relative w-full max-w-4xl bg-surface-container border border-outline-variant rounded-2xl shadow-2xl flex flex-col max-h-[92vh] overflow-hidden">
+      <div className="relative w-full max-w-4xl bg-surface-container border border-outline-variant rounded-2xl flex flex-col max-h-[92vh] overflow-hidden">
         
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-outline-variant/60 bg-surface-container-low shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-primary/10 border border-primary/30 flex items-center justify-center text-primary font-space">
-              <span className="material-symbols-outlined text-[20px]">table_chart</span>
+            <div className="w-9 h-9 rounded-[4px]-[4px] bg-raised border border-rule flex items-center justify-center text-ink-2 font-space">
+              <Icon name="table_chart" className="text-[20px]" />
             </div>
             <div>
-              <h2 className="font-space text-base font-bold text-white flex items-center gap-2">
+              <h2 className="font-space text-base font-bold text-ink flex items-center gap-2">
                 <span>Nueva Ficha de Interfaz</span>
-                <span className="px-2 py-0.5 rounded bg-primary/20 text-primary border border-primary/30 text-[10px] font-mono font-semibold">
+                <span className="px-2 py-0.5 rounded bg-primary/20 text-primary border border-primary/30 text-xs font-mono font-semibold">
                   UI SPEC
                 </span>
               </h2>
@@ -409,18 +410,18 @@ export default function InterfaceBuilder({
             <button
               type="button"
               onClick={handleReset}
-              className="p-1.5 rounded-lg text-on-surface-variant hover:text-white hover:bg-surface-container transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg text-on-surface-variant hover:text-ink hover:bg-surface-container transition-colors cursor-pointer"
               title="Limpiar formulario"
             >
-              <span className="material-symbols-outlined text-[18px]">restart_alt</span>
+              <Icon name="restart_alt" className="text-[18px]" />
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg text-on-surface-variant hover:text-white hover:bg-surface-container transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg text-on-surface-variant hover:text-ink hover:bg-surface-container transition-colors cursor-pointer"
               title="Cerrar modal (Esc)"
             >
-              <span className="material-symbols-outlined text-[20px]">close</span>
+              <Icon name="close" className="text-[20px]" />
             </button>
           </div>
         </div>
@@ -433,7 +434,7 @@ export default function InterfaceBuilder({
         {/* 1. Módulo del Software, Número, Nombre e Historia vinculada */}
         <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
           <div className="sm:col-span-3 flex flex-col gap-1">
-            <label className="text-xs font-space text-white">Módulo del Software</label>
+            <label className="text-xs font-space text-ink">Módulo del Software</label>
             <ModuleSelect
               value={module}
               modules={modules}
@@ -446,11 +447,11 @@ export default function InterfaceBuilder({
           </div>
           <div className="sm:col-span-1 flex flex-col gap-1">
             <label
-              className="text-[10px] font-space text-white flex items-center justify-between gap-1"
+              className="text-xs font-space text-ink flex items-center justify-between gap-1"
               title="Número automático"
             >
               <span className="truncate">N°</span>
-              <span className="hidden md:inline text-[8px] font-mono text-primary/80">AUTO</span>
+              <span className="hidden md:inline text-xs font-mono text-primary/80">AUTO</span>
             </label>
             <input
               type="text"
@@ -463,24 +464,24 @@ export default function InterfaceBuilder({
             />
           </div>
           <div className="sm:col-span-4 flex flex-col gap-1">
-            <label className="text-xs font-space text-white flex items-center justify-between">
+            <label className="text-xs font-space text-ink flex items-center justify-between">
               <span>Nombre de la Interfaz *</span>
-              <span className="hidden md:inline text-[10px] text-on-surface-variant">Ej: Dashboard</span>
+              <span className="hidden md:inline text-xs text-on-surface-variant">Ej: Dashboard</span>
             </label>
             <input
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="ej. Dashboard"
-              className="w-full h-9 px-3 bg-surface-container-lowest border border-outline-variant rounded-lg text-xs font-jakarta text-white focus:border-primary focus:outline-none"
+              className="w-full h-9 px-3 bg-surface-container-lowest border border-outline-variant rounded-lg text-xs font-jakarta text-ink focus:border-primary focus:outline-none"
             />
           </div>
           <div className="sm:col-span-4 flex flex-col gap-1">
-            <label className="text-xs font-space text-white">Historia de Usuario Vinculada</label>
+            <label className="text-xs font-space text-ink">Historia de Usuario Vinculada</label>
             <select
               value={linkedStory}
               onChange={(e) => setLinkedStory(e.target.value)}
-              className="w-full h-9 px-2 bg-surface-container-lowest border border-outline-variant rounded-lg text-xs font-mono text-white focus:border-primary focus:outline-none"
+              className="w-full h-9 px-2 bg-surface-container-lowest border border-outline-variant rounded-lg text-xs font-mono text-ink focus:border-primary focus:outline-none"
             >
               <option value="">Sin historia vinculada</option>
               {existingStories.map(story => (
@@ -495,15 +496,15 @@ export default function InterfaceBuilder({
         {/* 2. Asignación de Roles del Negocio */}
         <div className="flex flex-col gap-2 p-3 rounded-xl bg-surface-container-lowest border border-outline-variant/60">
           <div className="flex items-center justify-between">
-            <label className="text-xs font-space text-white font-semibold flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-[16px] text-primary">badge</span>
+            <label className="text-xs font-space text-ink font-semibold flex items-center gap-1.5">
+              <Icon name="badge" className="text-[16px] text-primary" />
               <span>Roles del Negocio Asignados *</span>
             </label>
-            <span className="text-[11px] font-mono text-primary font-bold">
+            <span className="text-xs font-mono text-primary font-bold">
               {selectedRoles.length} {selectedRoles.length === 1 ? 'rol asignado' : 'roles asignados'}
             </span>
           </div>
-          <p className="font-jakarta text-[11px] text-on-surface-variant">
+          <p className="font-jakarta text-xs text-on-surface-variant">
             Selecciona los roles del negocio que interactúan o tienen permisos en esta pantalla:
           </p>
 
@@ -513,17 +514,17 @@ export default function InterfaceBuilder({
             {selectedRoles.map((roleName) => (
               <span
                 key={roleName}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-space bg-primary/20 border border-primary text-white font-bold shadow-sm"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-space bg-primary/20 border border-primary text-ink font-bold shadow-sm"
               >
-                <span className="material-symbols-outlined text-primary text-[14px]">check_circle</span>
+                <Icon name="check_circle" className="text-primary text-sm" />
                 <span>{roleName}</span>
                 <button
                   type="button"
                   onClick={() => handleToggleRole(roleName)}
-                  className="hover:text-red-400 ml-0.5 text-on-surface-variant transition-colors"
+                  className="hover:text-error ml-0.5 text-on-surface-variant transition-colors"
                   title="Remover rol"
                 >
-                  <span className="material-symbols-outlined text-[13px]">close</span>
+                  <Icon name="close" className="text-caption" />
                 </button>
               </span>
             ))}
@@ -534,12 +535,10 @@ export default function InterfaceBuilder({
                 type="button"
                 key={actor.id || actor.name}
                 onClick={() => handleToggleRole(actor.name)}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-space bg-surface-container border border-outline-variant text-on-surface-variant hover:text-white hover:border-outline-variant/80 transition-all cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-space bg-surface-container border border-outline-variant text-on-surface-variant hover:text-ink hover:border-outline-variant/80 transition cursor-pointer"
                 title={`${actor.category} — ${actor.description || ''}`}
               >
-                <span className="material-symbols-outlined text-[14px] text-on-surface-variant">
-                  {actor.avatarIcon || 'person'}
-                </span>
+                <Icon name={actor.avatarIcon || 'person'} className="text-sm text-on-surface-variant" />
                 <span>{actor.name}</span>
               </button>
             ))}
@@ -553,7 +552,7 @@ export default function InterfaceBuilder({
                 value={customRoleInput}
                 onChange={(e) => setCustomRoleInput(e.target.value)}
                 placeholder="Nombre del rol del negocio..."
-                className="h-8 px-2.5 bg-surface-container border border-outline-variant rounded-lg text-xs font-jakarta text-white flex-1 focus:border-primary focus:outline-none"
+                className="h-8 px-2.5 bg-surface-container border border-outline-variant rounded-lg text-xs font-jakarta text-ink flex-1 focus:border-primary focus:outline-none"
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddCustomRole(); } }}
               />
               <button
@@ -566,7 +565,7 @@ export default function InterfaceBuilder({
               <button
                 type="button"
                 onClick={() => setShowAddCustomRole(false)}
-                className="px-2 h-8 rounded-lg text-on-surface-variant hover:text-white text-xs font-space"
+                className="px-2 h-8 rounded-lg text-on-surface-variant hover:text-ink text-xs font-space"
               >
                 Cancelar
               </button>
@@ -576,9 +575,9 @@ export default function InterfaceBuilder({
               <button
                 type="button"
                 onClick={() => setShowAddCustomRole(true)}
-                className="inline-flex items-center gap-1 text-[11px] font-space text-primary hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs font-space text-primary hover:underline cursor-pointer"
               >
-                <span className="material-symbols-outlined text-[14px]">add</span>
+                <Icon name="add" className="text-sm" />
                 <span>+ Asignar otro rol del negocio</span>
               </button>
             </div>
@@ -592,13 +591,13 @@ export default function InterfaceBuilder({
           onMouseLeave={() => setIsImageAreaHovered(false)}
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-space text-white font-semibold flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-[16px] text-primary">add_photo_alternate</span>
+            <span className="text-xs font-space text-ink font-semibold flex items-center gap-1.5">
+              <Icon name="add_photo_alternate" className="text-[16px] text-primary" />
               <span>Imágenes o Wireframes de la Pantalla:</span>
             </span>
             {images.length > 0 && (
-              <span className="text-[11px] font-mono text-primary font-bold flex items-center gap-1">
-                <span className="material-symbols-outlined text-[13px]">photo_library</span>
+              <span className="text-xs font-mono text-primary font-bold flex items-center gap-1">
+                <Icon name="photo_library" className="text-caption" />
                 <span>{images.length} {images.length === 1 ? 'imagen' : 'imágenes'}</span>
               </span>
             )}
@@ -622,18 +621,18 @@ export default function InterfaceBuilder({
 
                 {/* Badges on active preview */}
                 <div className="absolute top-2 left-2 flex items-center gap-1">
-                  <span className="px-2 py-0.5 rounded-full bg-black/75 backdrop-blur-md text-white font-mono text-[10px] font-bold border border-white/20">
+                  <span className="px-2 py-0.5 rounded-full bg-black/75 text-ink font-mono text-xs font-bold border border-rule-strong">
                     {activeImageIdx + 1} / {images.length}
                   </span>
                   {activeImageIdx === 0 ? (
-                    <span className="px-2 py-0.5 rounded-full bg-primary/20 text-primary border border-primary/40 font-space text-[10px] font-bold">
+                    <span className="px-2 py-0.5 rounded-full bg-primary/20 text-primary border border-primary/40 font-space text-xs font-bold">
                       ★ Portada
                     </span>
                   ) : (
                     <button
                       type="button"
                       onClick={() => handleSetPrimaryImage(activeImageIdx)}
-                      className="px-2 py-0.5 rounded-full bg-black/75 hover:bg-primary hover:text-on-primary text-white font-space text-[10px] border border-white/20 transition-colors cursor-pointer"
+                      className="px-2 py-0.5 rounded-full bg-black/75 hover:bg-primary hover:text-on-primary text-ink font-space text-xs border border-rule-strong transition-colors cursor-pointer"
                       title="Convertir esta imagen en la portada principal"
                     >
                       Hacer portada
@@ -644,10 +643,10 @@ export default function InterfaceBuilder({
                 <button
                   type="button"
                   onClick={() => handleRemoveImage(activeImageIdx)}
-                  className="absolute top-2 right-2 p-1 rounded-full bg-red-500/80 hover:bg-red-500 text-white transition-colors cursor-pointer shadow"
+                  className="absolute top-2 right-2 p-1 rounded-full bg-error/80 hover:bg-error text-ink transition-colors cursor-pointer shadow"
                   title="Quitar esta imagen"
                 >
-                  <span className="material-symbols-outlined text-[14px]">close</span>
+                  <Icon name="close" className="text-sm" />
                 </button>
               </div>
 
@@ -658,7 +657,7 @@ export default function InterfaceBuilder({
                     <button
                       type="button"
                       onClick={() => setActiveImageIdx(idx)}
-                      className={`w-14 h-14 rounded-lg overflow-hidden border-2 transition-all cursor-pointer bg-surface-container flex items-center justify-center ${
+                      className={`w-14 h-14 rounded-lg overflow-hidden border-2 transition cursor-pointer bg-surface-container flex items-center justify-center ${
                         activeImageIdx === idx
                           ? 'border-primary ring-2 ring-primary/40 scale-105'
                           : 'border-outline-variant/60 opacity-70 hover:opacity-100 hover:border-outline-variant'
@@ -668,17 +667,17 @@ export default function InterfaceBuilder({
                       <img src={src} alt={`Thumb ${idx + 1}`} className="w-full h-full object-cover" />
                     </button>
                     {idx === 0 && (
-                      <span className="absolute bottom-0 left-0 right-0 bg-primary/90 text-on-primary font-mono text-[8px] font-bold text-center leading-tight py-0.5 pointer-events-none">
+                      <span className="absolute bottom-0 left-0 right-0 bg-primary/90 text-on-primary font-mono text-xs font-bold text-center leading-tight py-0.5 pointer-events-none">
                         PORTADA
                       </span>
                     )}
                     <button
                       type="button"
                       onClick={(e) => { e.stopPropagation(); handleRemoveImage(idx); }}
-                      className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-red-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow cursor-pointer"
+                      className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-error text-ground flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow cursor-pointer"
                       title="Eliminar"
                     >
-                      <span className="material-symbols-outlined text-[10px]">close</span>
+                      <Icon name="close" className="text-xs" />
                     </button>
                   </div>
                 ))}
@@ -690,8 +689,8 @@ export default function InterfaceBuilder({
                   className="w-14 h-14 rounded-lg border-2 border-dashed border-outline-variant hover:border-primary text-on-surface-variant hover:text-primary flex flex-col items-center justify-center gap-0.5 shrink-0 transition-colors bg-surface-container/30 cursor-pointer"
                   title="Subir más imágenes desde tu dispositivo"
                 >
-                  <span className="material-symbols-outlined text-[18px]">add_photo_alternate</span>
-                  <span className="font-space text-[9px] font-semibold">+ Más</span>
+                  <Icon name="add_photo_alternate" className="text-[18px]" />
+                  <span className="font-space text-xs font-semibold">+ Más</span>
                 </button>
               </div>
 
@@ -703,12 +702,12 @@ export default function InterfaceBuilder({
                   onChange={(e) => setImageUrlInput(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleUrlApply(); } }}
                   placeholder="Pegar otra URL de imagen (Figma / Web)..."
-                  className="h-8 px-2.5 bg-surface-container border border-outline-variant rounded text-[11px] font-mono text-white flex-1 focus:border-primary focus:outline-none"
+                  className="h-8 px-2.5 bg-surface-container border border-outline-variant rounded text-xs font-mono text-ink flex-1 focus:border-primary focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={handleUrlApply}
-                  className="px-2.5 h-8 rounded bg-surface-container-high border border-outline-variant text-white hover:text-primary text-xs font-space shrink-0 cursor-pointer"
+                  className="px-2.5 h-8 rounded bg-surface-container-high border border-outline-variant text-ink hover:text-primary text-xs font-space shrink-0 cursor-pointer"
                 >
                   + Añadir URL
                 </button>
@@ -720,16 +719,16 @@ export default function InterfaceBuilder({
                 onClick={() => fileInputRef.current?.click()}
                 className="border-2 border-dashed border-outline-variant hover:border-primary rounded-lg p-3 text-center cursor-pointer transition-colors bg-surface-container/40"
               >
-                <span className="material-symbols-outlined text-primary text-[24px]">cloud_upload</span>
-                <p className="text-[11px] text-white font-space mt-1 font-semibold">
+                <Icon name="cloud_upload" className="text-primary text-[24px]" />
+                <p className="text-xs text-ink font-space mt-1 font-semibold">
                   Haz clic para subir una o varias imágenes (PNG, JPG)
                 </p>
-                <span className="text-[10px] text-on-surface-variant">
+                <span className="text-xs text-on-surface-variant">
                   Puedes seleccionar múltiples capturas a la vez o agregar por URL
                 </span>
                 {isImageAreaHovered && (
-                  <span className="mt-1.5 inline-flex items-center justify-center gap-1 px-2 py-1 rounded-md bg-primary/10 border border-primary/30 text-[10px] font-space font-semibold text-primary animate-fadeIn">
-                    <span className="material-symbols-outlined text-[13px]">content_paste</span>
+                  <span className="mt-1.5 inline-flex items-center justify-center gap-1 px-2 py-1 rounded-md bg-primary/10 border border-primary/30 text-xs font-space font-semibold text-primary animate-fadeIn">
+                    <Icon name="content_paste" className="text-caption" />
                     <span>Ctrl + V para pegar una imagen</span>
                   </span>
                 )}
@@ -743,22 +742,22 @@ export default function InterfaceBuilder({
                   onChange={(e) => setImageUrlInput(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleUrlApply(); } }}
                   placeholder="O pega URL de imagen (Figma / Web)..."
-                  className="h-8 px-2.5 bg-surface-container border border-outline-variant rounded text-[11px] font-mono text-white flex-1 focus:border-primary focus:outline-none"
+                  className="h-8 px-2.5 bg-surface-container border border-outline-variant rounded text-xs font-mono text-ink flex-1 focus:border-primary focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={handleUrlApply}
-                  className="px-2.5 h-8 rounded bg-surface-container-high border border-outline-variant text-white hover:text-primary text-xs font-space shrink-0 cursor-pointer"
+                  className="px-2.5 h-8 rounded bg-surface-container-high border border-outline-variant text-ink hover:text-primary text-xs font-space shrink-0 cursor-pointer"
                 >
                   Cargar
                 </button>
                 <button
                   type="button"
                   onClick={handlePasteFromClipboard}
-                  className="px-2.5 h-8 rounded bg-surface-container-high border border-outline-variant text-white hover:text-primary text-xs font-space shrink-0 cursor-pointer inline-flex items-center gap-1"
+                  className="px-2.5 h-8 rounded bg-surface-container-high border border-outline-variant text-ink hover:text-primary text-xs font-space shrink-0 cursor-pointer inline-flex items-center gap-1"
                   title="Pegar una imagen del portapapeles"
                 >
-                  <span className="material-symbols-outlined text-[14px]">content_paste</span>
+                  <Icon name="content_paste" className="text-sm" />
                   Pegar
                 </button>
               </div>
@@ -775,7 +774,7 @@ export default function InterfaceBuilder({
           />
 
           {imageAspect && (
-            <span className="text-[10px] font-jakarta text-on-surface-variant">
+            <span className="text-xs font-jakarta text-on-surface-variant">
               Relación detectada automáticamente:{' '}
               <span className="text-primary font-semibold">
                 {ASPECT_RATIO_LABELS[classifyAspect(imageAspect)] || '—'}
@@ -787,78 +786,78 @@ export default function InterfaceBuilder({
         {/* 3. Cuadro con sus Detalles (Exact format: Campo | Detalle) */}
         <div className="flex flex-col gap-2.5">
           <span className="text-xs font-space text-primary font-bold uppercase tracking-wider flex items-center gap-1.5">
-            <span className="material-symbols-outlined text-[16px]">list_alt</span>
+            <Icon name="list_alt" className="text-[16px]" />
             <span>Cuadro con sus Detalles:</span>
           </span>
 
           {/* Campo: Objetivo */}
           <div className="flex flex-col gap-1">
-            <label className="text-xs font-space text-white flex items-center justify-between">
+            <label className="text-xs font-space text-ink flex items-center justify-between">
               <span className="font-semibold text-primary">Objetivo *</span>
-              <span className="text-[10px] text-on-surface-variant font-mono">¿Qué busca lograr?</span>
+              <span className="text-xs text-on-surface-variant font-mono">¿Qué busca lograr?</span>
             </label>
             <textarea
               rows={2}
               value={objetivo}
               onChange={(e) => setObjetivo(e.target.value)}
               placeholder="ej. Monitorear ventas, ingresos, egresos y alertas en tiempo real."
-              className="p-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg text-xs font-jakarta text-white placeholder-on-surface-variant/60 focus:border-primary focus:outline-none"
+              className="p-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg text-xs font-jakarta text-ink placeholder-on-surface-variant/60 focus:border-primary focus:outline-none"
             />
           </div>
 
           {/* Campo: Contenido */}
           <div className="flex flex-col gap-1">
-            <label className="text-xs font-space text-white flex items-center justify-between">
+            <label className="text-xs font-space text-ink flex items-center justify-between">
               <span className="font-semibold text-primary">Contenido *</span>
-              <span className="text-[10px] text-on-surface-variant font-mono">¿Qué elementos incluye?</span>
+              <span className="text-xs text-on-surface-variant font-mono">¿Qué elementos incluye?</span>
             </label>
             <textarea
               rows={2}
               value={contenido}
               onChange={(e) => setContenido(e.target.value)}
               placeholder="ej. Ventas, ingresos, egresos, alertas de inventario y accesos rápidos."
-              className="p-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg text-xs font-jakarta text-white placeholder-on-surface-variant/60 focus:border-primary focus:outline-none"
+              className="p-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg text-xs font-jakarta text-ink placeholder-on-surface-variant/60 focus:border-primary focus:outline-none"
             />
           </div>
 
           {/* Campo: Reglas */}
           <div className="flex flex-col gap-1">
-            <label className="text-xs font-space text-white flex items-center justify-between">
+            <label className="text-xs font-space text-ink flex items-center justify-between">
               <span className="font-semibold text-primary">Reglas</span>
-              <span className="text-[10px] text-on-surface-variant font-mono">¿Qué restricciones aplican?</span>
+              <span className="text-xs text-on-surface-variant font-mono">¿Qué restricciones aplican?</span>
             </label>
             <textarea
               rows={2}
               value={reglas}
               onChange={(e) => setReglas(e.target.value)}
               placeholder="ej. Solo administrador."
-              className="p-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg text-xs font-jakarta text-white placeholder-on-surface-variant/60 focus:border-primary focus:outline-none"
+              className="p-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg text-xs font-jakarta text-ink placeholder-on-surface-variant/60 focus:border-primary focus:outline-none"
             />
           </div>
 
           {/* Campo: Detalles */}
           <div className="flex flex-col gap-1">
-            <label className="text-xs font-space text-white flex items-center justify-between">
+            <label className="text-xs font-space text-ink flex items-center justify-between">
               <span className="font-semibold text-primary">Detalles</span>
-              <span className="text-[10px] text-on-surface-variant font-mono">Aspectos técnicos / comportamiento</span>
+              <span className="text-xs text-on-surface-variant font-mono">Aspectos técnicos / comportamiento</span>
             </label>
             <textarea
               rows={2}
               value={detalles}
               onChange={(e) => setDetalles(e.target.value)}
               placeholder="ej. Datos en tiempo real."
-              className="p-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg text-xs font-jakarta text-white placeholder-on-surface-variant/60 focus:border-primary focus:outline-none"
+              className="p-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg text-xs font-jakarta text-ink placeholder-on-surface-variant/60 focus:border-primary focus:outline-none"
             />
           </div>
         </div>
 
         {/* 4. Datos utilizados por la interfaz */}
         <div className="flex flex-col gap-2 p-3 rounded-xl bg-surface-container-lowest border border-outline-variant/60">
-          <span className="text-xs font-space text-white font-semibold flex items-center gap-1.5">
-            <span className="material-symbols-outlined text-[16px] text-primary">database</span>
+          <span className="text-xs font-space text-ink font-semibold flex items-center gap-1.5">
+            <Icon name="database" className="text-[16px] text-primary" />
             <span>Datos Utilizados en esta Interfaz</span>
           </span>
-          <p className="font-jakarta text-[11px] text-on-surface-variant">
+          <p className="font-jakarta text-xs text-on-surface-variant">
             Busca campos del Modelado de Datos. Cada sugerencia incluye la tabla y el esquema al que pertenece.
           </p>
           <DataUsagePicker
@@ -880,11 +879,11 @@ export default function InterfaceBuilder({
         {/* 5. Metadatos complementarios */}
         <div className="flex flex-col gap-3 pt-2 border-t border-outline-variant/60">
           <div className="flex flex-col gap-1">
-            <label className="text-xs font-space text-white">Estado Inicial</label>
+            <label className="text-xs font-space text-ink">Estado Inicial</label>
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value)}
-              className="h-8 px-2 bg-surface-container-lowest border border-outline-variant rounded-lg text-xs font-jakarta text-white focus:border-primary focus:outline-none"
+              className="h-8 px-2 bg-surface-container-lowest border border-outline-variant rounded-lg text-xs font-jakarta text-ink focus:border-primary focus:outline-none"
             >
               <option value="Borrador">Borrador</option>
               <option value="En Revisión">En Revisión</option>
@@ -900,16 +899,16 @@ export default function InterfaceBuilder({
         <button
           type="button"
           onClick={onClose}
-          className="px-4 py-2 rounded-lg bg-surface-container-high border border-outline-variant text-white hover:text-primary font-space text-xs transition-colors cursor-pointer"
+          className="px-4 py-2 rounded-lg bg-surface-container-high border border-outline-variant text-ink hover:text-primary font-space text-xs transition-colors cursor-pointer"
         >
           Cancelar
         </button>
 
         <button
           type="submit"
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-primary text-on-primary font-space text-xs font-bold uppercase tracking-wider transition-all shadow-[0_0_16px_rgba(245,166,35,0.35)] hover:shadow-[0_0_24px_rgba(245,166,35,0.55)] hover:scale-[1.01] active:scale-[0.98] cursor-pointer"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-primary text-on-primary font-space text-xs font-bold uppercase tracking-wider transition hover:scale-[1.01] active:scale-[0.98] cursor-pointer"
         >
-          <span className="material-symbols-outlined text-[17px]">save</span>
+          <Icon name="save" className="text-[17px]" />
           <span>Registrar Ficha de Pantalla</span>
         </button>
       </div>

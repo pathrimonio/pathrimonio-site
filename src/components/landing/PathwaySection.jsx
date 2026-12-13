@@ -1,4 +1,5 @@
 import React from 'react';
+import Icon from '../ui/Icon';
 
 export default function PathwaySection() {
   const WEB_URL = "https://pathrimonio-pathway.vercel.app/";
@@ -57,7 +58,7 @@ export default function PathwaySection() {
           {/* Status Badge */}
           <div className="flex flex-col sm:items-end gap-1">
             <span className="px-3 py-1 rounded-full bg-primary/15 border border-primary/30 text-primary font-space text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-[16px]">hourglass_top</span>
+              <Icon name="hourglass_top" className="text-[16px]" />
               <span>En Espera de Aprobación en Play Store</span>
             </span>
             <span className="font-jakarta text-xs text-on-surface-variant">
@@ -122,11 +123,11 @@ export default function PathwaySection() {
                 href={WEB_URL} 
                 target="_blank" 
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-lg bg-primary text-on-primary font-space text-xs sm:text-sm font-bold uppercase tracking-wider transition-all duration-300 shadow-[0_0_24px_rgba(245,166,35,0.35)] hover:shadow-[0_0_36px_rgba(245,166,35,0.55)] hover:scale-[1.02] active:scale-[0.98]"
+                className="inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-lg bg-primary text-on-primary font-space text-xs sm:text-sm font-bold uppercase tracking-wider transition duration-300 shadow-[0_0_24px_rgba(245,166,35,0.35)] hover:shadow-[0_0_36px_rgba(245,166,35,0.55)] hover:scale-[1.02] active:scale-[0.98]"
               >
-                <span className="material-symbols-outlined text-[20px]">language</span>
+                <Icon name="language" className="text-[20px]" />
                 <span>Probar la Versión Web</span>
-                <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
+                <Icon name="arrow_forward" className="text-[16px]" />
               </a>
 
               {/* Google Play Store Link */}
@@ -134,7 +135,7 @@ export default function PathwaySection() {
                 href={PLAYSTORE_URL} 
                 target="_blank" 
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-lg bg-surface-container-high border border-outline-variant hover:border-primary text-white hover:text-primary font-space text-xs sm:text-sm font-bold uppercase tracking-wider transition-all duration-200 hover:bg-surface-container-highest"
+                className="inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-lg bg-surface-container-high border border-outline-variant hover:border-primary text-white hover:text-primary font-space text-xs sm:text-sm font-bold uppercase tracking-wider transition duration-200 hover:bg-surface-container-highest"
               >
                 <svg className="w-5 h-5 fill-current text-primary" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                   <path d="M3.609 1.814L13.792 12 3.61 22.186a1.91 1.91 0 0 1-.61-.913V2.727c.143-.377.362-.697.609-.913zm11.235 11.238l2.298 2.298-11.455 6.613 9.157-8.911zm0-2.104l-9.157-8.91L17.142 8.65l-2.298 2.298zm1.052 1.052l3.437-1.984a1.868 1.868 0 0 1 0 3.238l-3.437-1.254z"/>
@@ -145,17 +146,17 @@ export default function PathwaySection() {
 
             <div className="flex flex-wrap items-center gap-3 text-on-surface-variant font-jakarta text-xs">
               <span className="flex items-center gap-1">
-                <span className="material-symbols-outlined text-primary text-[15px]">check</span>
+                <Icon name="check" className="text-primary text-[15px]" />
                 Gratis para comenzar
               </span>
               <span>•</span>
               <span className="flex items-center gap-1">
-                <span className="material-symbols-outlined text-primary text-[15px]">wifi_off</span>
+                <Icon name="wifi_off" className="text-primary text-[15px]" />
                 Uso sin conexión disponible
               </span>
               <span>•</span>
               <span className="flex items-center gap-1">
-                <span className="material-symbols-outlined text-primary text-[15px]">devices</span>
+                <Icon name="devices" className="text-primary text-[15px]" />
                 Sincronización en tus dispositivos
               </span>
             </div>
@@ -197,15 +198,15 @@ export default function PathwaySection() {
                 {/* Milestone nodes checklist */}
                 <div className="flex flex-col gap-2 pt-1 font-jakarta text-xs">
                   <div className="flex items-center gap-2 text-white">
-                    <span className="material-symbols-outlined text-primary text-[16px]">check_circle</span>
+                    <Icon name="check_circle" className="text-primary text-[16px]" />
                     <span>Paso 1: Definir alcance y diseño funcional</span>
                   </div>
                   <div className="flex items-center gap-2 text-white">
-                    <span className="material-symbols-outlined text-primary text-[16px]">check_circle</span>
+                    <Icon name="check_circle" className="text-primary text-[16px]" />
                     <span>Paso 2: Desarrollar la aplicación MVP</span>
                   </div>
                   <div className="flex items-center gap-2 text-on-surface-variant">
-                    <span className="material-symbols-outlined text-primary text-[16px]">hourglass_top</span>
+                    <Icon name="hourglass_top" className="text-primary text-[16px]" />
                     <span>Paso 3: Esperando aprobación en Play Store</span>
                   </div>
                 </div>
@@ -215,7 +216,7 @@ export default function PathwaySection() {
               <div className="bg-surface-container-high/60 p-3.5 rounded-lg border border-outline-variant/40 flex flex-col gap-1.5">
                 <div className="flex items-center justify-between text-[11px] font-space text-on-surface-variant">
                   <span className="font-bold text-white flex items-center gap-1">
-                    <span className="material-symbols-outlined text-primary text-[14px]">edit_note</span>
+                    <Icon name="edit_note" className="text-primary text-[14px]" />
                     Bitácora de Hoy
                   </span>
                   <span className="text-primary font-medium">Día 24</span>

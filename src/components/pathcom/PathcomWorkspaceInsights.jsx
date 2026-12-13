@@ -1,18 +1,18 @@
 import React, { useState } from 'react';
 import { UserCircle2, UserPlus, Users, Layers, Eye, Database, BarChart3, CheckCircle2, Copy } from 'lucide-react';
 
-const PANEL = 'p-5 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] flex flex-col gap-3';
-const ITEM = 'p-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-page)]';
+const PANEL = 'p-5 rounded-lg border border-rule bg-card flex flex-col gap-3';
+const ITEM = 'p-3 rounded-[8px] border border-rule bg-ground';
 
 function PanelHeader({ icon: Icon, title, subtitle, action }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div>
-        <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
-          <Icon size={15} className="text-[var(--accent-text)]" />
+        <h3 className="text-sm font-bold text-ink flex items-center gap-2">
+          <Icon size={15} className="text-amber-text" />
           <span>{title}</span>
         </h3>
-        {subtitle && <p className="text-xs text-[var(--text-secondary)] mt-0.5">{subtitle}</p>}
+        {subtitle && <p className="text-xs text-ink-2 mt-0.5">{subtitle}</p>}
       </div>
       {action}
     </div>
@@ -21,7 +21,7 @@ function PanelHeader({ icon: Icon, title, subtitle, action }) {
 
 function EmptyOk({ children }) {
   return (
-    <div className="p-3 rounded-[8px] bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300 flex items-center gap-2">
+    <div className="p-3 rounded-[8px] bg-ok/10 border border-ok/30 text-xs text-ok flex items-center gap-2">
       <CheckCircle2 size={14} />
       <span>{children}</span>
     </div>
@@ -33,7 +33,7 @@ export function ViewerWorkspaceCard({ workspace, onNavigatePortalTab }) {
   const roleLabel = workspace.assignedActors.map((a) => a.name).join(', ') || workspace.projectRole;
 
   return (
-    <div className="p-5 rounded-[12px] border border-[var(--accent-border)] bg-[var(--bg-surface)] flex flex-col gap-4">
+    <div className="p-5 rounded-lg border border-rule-strong bg-card flex flex-col gap-4">
       <PanelHeader
         icon={UserCircle2}
         title={`Tu espacio de trabajo · ${workspace.name}`}
@@ -58,33 +58,33 @@ export function ViewerWorkspaceCard({ workspace, onNavigatePortalTab }) {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <div className={ITEM}>
-          <p className="text-[11px] font-mono font-semibold text-[var(--text-secondary)] mb-1.5">Próximas historias</p>
+          <p className="text-xs font-mono font-semibold text-ink-2 mb-1.5">Próximas historias</p>
           {workspace.pendingStories.length === 0 ? (
-            <p className="text-[11px] text-[var(--text-muted)]">Sin historias pendientes para tu rol.</p>
+            <p className="text-xs text-muted">Sin historias pendientes para tu rol.</p>
           ) : (
             <ul className="flex flex-col gap-1">
               {workspace.pendingStories.map((st) => (
-                <li key={st.id} className="text-[11px] text-[var(--text-primary)] truncate">
-                  <span className="font-mono text-[var(--text-muted)]">{st.id}</span> {st.action || 'Sin acción descrita'}
-                  {st.status && <span className="text-[var(--text-muted)]"> · {st.status}</span>}
+                <li key={st.id} className="text-xs text-ink truncate">
+                  <span className="font-mono text-muted">{st.id}</span> {st.action || 'Sin acción descrita'}
+                  {st.status && <span className="text-muted"> · {st.status}</span>}
                 </li>
               ))}
             </ul>
           )}
         </div>
         <div className={ITEM}>
-          <p className="text-[11px] font-mono font-semibold text-[var(--text-secondary)] mb-1.5">
+          <p className="text-xs font-mono font-semibold text-ink-2 mb-1.5">
             Datos registrados que tu rol debería ver
           </p>
           {workspace.hiddenRelevantFields.length === 0 ? (
-            <p className="text-[11px] text-[var(--text-muted)]">Tus vistas ya muestran los datos importantes de tus áreas.</p>
+            <p className="text-xs text-muted">Tus vistas ya muestran los datos importantes de tus áreas.</p>
           ) : (
             <ul className="flex flex-col gap-1">
               {workspace.hiddenRelevantFields.map((f) => (
-                <li key={f.id} className="text-[11px] text-[var(--text-primary)] truncate">
+                <li key={f.id} className="text-xs text-ink truncate">
                   <code className="font-mono">{f.tableName}.{f.attribute}</code>
                   {f.suggestedInterface && (
-                    <span className="text-[var(--text-muted)]"> → {f.suggestedInterface.title}</span>
+                    <span className="text-muted"> → {f.suggestedInterface.title}</span>
                   )}
                 </li>
               ))}
@@ -94,7 +94,7 @@ export function ViewerWorkspaceCard({ workspace, onNavigatePortalTab }) {
             <button
               type="button"
               onClick={() => onNavigatePortalTab('interfaces')}
-              className="mt-2 text-[11px] font-semibold text-[var(--accent-text)] hover:underline cursor-pointer"
+              className="mt-2 text-xs font-semibold text-amber-text hover:underline cursor-pointer"
             >
               Agregar a tus interfaces →
             </button>
@@ -108,11 +108,11 @@ export function ViewerWorkspaceCard({ workspace, onNavigatePortalTab }) {
 function Stat({ label, value, hint, warn = false }) {
   return (
     <div className={ITEM}>
-      <span className="text-[11px] font-mono text-[var(--text-muted)] block">{label}</span>
-      <span className={`text-xl font-bold font-mono tabular-nums ${warn ? 'text-amber-400' : 'text-[var(--text-primary)]'}`}>
+      <span className="text-xs font-mono text-muted block">{label}</span>
+      <span className={`text-xl font-bold font-mono tabular-nums ${warn ? 'text-warn' : 'text-ink'}`}>
         {value}
       </span>
-      {hint && <span className="text-[11px] text-[var(--text-secondary)] block">{hint}</span>}
+      {hint && <span className="text-xs text-ink-2 block">{hint}</span>}
     </div>
   );
 }
@@ -147,7 +147,7 @@ export function TeamStaffingPanel({ staffing, teamMembers = [], onAssignMember, 
             <button
               type="button"
               onClick={() => onNavigatePortalTab('actors')}
-              className="text-xs font-semibold text-[var(--accent-text)] hover:underline cursor-pointer"
+              className="text-xs font-semibold text-amber-text hover:underline cursor-pointer"
             >
               Abrir Actores & Roles →
             </button>
@@ -160,7 +160,7 @@ export function TeamStaffingPanel({ staffing, teamMembers = [], onAssignMember, 
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
           <div className="flex flex-col gap-2">
-            <p className="text-[11px] font-mono font-semibold text-[var(--text-secondary)]">
+            <p className="text-xs font-mono font-semibold text-ink-2">
               Roles sin responsable ({staffing.unstaffedActors.length})
             </p>
             {staffing.unstaffedActors.slice(0, 8).map((a) => {
@@ -168,8 +168,8 @@ export function TeamStaffingPanel({ staffing, teamMembers = [], onAssignMember, 
               const member = teamMembers.find((m) => m.email === picked);
               return (
                 <div key={a.id} className={`${ITEM} flex flex-col gap-1.5`}>
-                  <span className="text-xs font-bold text-[var(--text-primary)] truncate">{a.name}</span>
-                  <span className="text-[10px] text-[var(--text-muted)]">
+                  <span className="text-xs font-bold text-ink truncate">{a.name}</span>
+                  <span className="text-xs text-muted">
                     {a.interfaceCount} vista(s) · {a.storyCount} historia(s)
                     {a.suggestedMember ? ` · sugerido: ${a.suggestedMember.name}` : ''}
                   </span>
@@ -179,7 +179,7 @@ export function TeamStaffingPanel({ staffing, teamMembers = [], onAssignMember, 
                         aria-label={`Asignar responsable a ${a.name}`}
                         value={picked}
                         onChange={(e) => setPickByActor((prev) => ({ ...prev, [a.id]: e.target.value }))}
-                        className="flex-1 min-w-0 rounded-[6px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] px-2 py-1 text-[11px] text-[var(--text-primary)]"
+                        className="flex-1 min-w-0 rounded-[4px] bg-card border border-rule px-2 py-1 text-xs text-ink"
                       >
                         <option value="">Elegir miembro…</option>
                         {teamMembers.map((m) => (
@@ -192,7 +192,7 @@ export function TeamStaffingPanel({ staffing, teamMembers = [], onAssignMember, 
                         type="button"
                         disabled={!member || busyId === a.id}
                         onClick={() => assign(a.id, member)}
-                        className="btn-accent inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                        className="btn-accent inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold cursor-pointer disabled:opacity-50"
                       >
                         <UserPlus size={12} />
                         <span>{busyId === a.id ? '...' : 'Asignar'}</span>
@@ -205,16 +205,16 @@ export function TeamStaffingPanel({ staffing, teamMembers = [], onAssignMember, 
           </div>
 
           <div className="flex flex-col gap-2">
-            <p className="text-[11px] font-mono font-semibold text-[var(--text-secondary)]">
+            <p className="text-xs font-mono font-semibold text-ink-2">
               Asignados a personas fuera del equipo ({staffing.staleAssignments.length})
             </p>
             {staffing.staleAssignments.length === 0 ? (
-              <p className="text-[11px] text-[var(--text-muted)]">Todas las asignaciones apuntan a miembros actuales.</p>
+              <p className="text-xs text-muted">Todas las asignaciones apuntan a miembros actuales.</p>
             ) : (
               staffing.staleAssignments.slice(0, 8).map((a) => (
-                <div key={a.id} className={`${ITEM} border-amber-500/35`}>
-                  <span className="text-xs font-bold text-[var(--text-primary)] block truncate">{a.name}</span>
-                  <span className="text-[10px] text-[var(--text-muted)] block truncate">
+                <div key={a.id} className={`${ITEM} border-warn/35`}>
+                  <span className="text-xs font-bold text-ink block truncate">{a.name}</span>
+                  <span className="text-xs text-muted block truncate">
                     {a.assignedWorkerName || a.assignedWorker} no es miembro del proyecto
                   </span>
                 </div>
@@ -223,16 +223,16 @@ export function TeamStaffingPanel({ staffing, teamMembers = [], onAssignMember, 
           </div>
 
           <div className="flex flex-col gap-2">
-            <p className="text-[11px] font-mono font-semibold text-[var(--text-secondary)]">
+            <p className="text-xs font-mono font-semibold text-ink-2">
               Miembros sin rol operativo ({staffing.membersWithoutRole.length})
             </p>
             {staffing.membersWithoutRole.length === 0 ? (
-              <p className="text-[11px] text-[var(--text-muted)]">Todos los miembros tienen un rol asignado.</p>
+              <p className="text-xs text-muted">Todos los miembros tienen un rol asignado.</p>
             ) : (
               staffing.membersWithoutRole.slice(0, 8).map((m) => (
                 <div key={`${m.id}-${m.email}`} className={ITEM}>
-                  <span className="text-xs font-bold text-[var(--text-primary)] block truncate">{m.name}</span>
-                  <span className="text-[10px] text-[var(--text-muted)] block truncate">
+                  <span className="text-xs font-bold text-ink block truncate">{m.name}</span>
+                  <span className="text-xs text-muted block truncate">
                     {m.projectRole ? `Acceso: ${m.projectRole}` : m.email} · sin ficha de actor asignada
                   </span>
                 </div>
@@ -260,20 +260,20 @@ export function ConsolidationGroupsPanel({ groups = [] }) {
           {groups.slice(0, 8).map((g) => (
             <div key={g.id} className={`${ITEM} flex flex-col gap-1.5`}>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-[var(--text-primary)]">{g.size} vistas · {g.avgSimilarityPct}% similitud</span>
+                <span className="text-xs font-bold text-ink">{g.size} vistas · {g.avgSimilarityPct}% similitud</span>
                 {g.sharedRoles.length > 0 && (
-                  <span className="text-[10px] font-mono text-[var(--text-muted)] truncate">{g.sharedRoles.join(', ')}</span>
+                  <span className="text-xs font-mono text-muted truncate">{g.sharedRoles.join(', ')}</span>
                 )}
               </div>
               <ul className="flex flex-col gap-0.5">
                 {g.views.map((v) => (
-                  <li key={v.id} className="text-[11px] text-[var(--text-secondary)] truncate">
+                  <li key={v.id} className="text-xs text-ink-2 truncate">
                     {String(v.id) === String(g.anchorView.id) ? '★ ' : '• '}
-                    {v.title} <span className="text-[var(--text-muted)]">({v.module})</span>
+                    {v.title} <span className="text-muted">({v.module})</span>
                   </li>
                 ))}
               </ul>
-              <p className="text-[11px] text-[var(--accent-text)]">{g.recommendation}</p>
+              <p className="text-xs text-amber-text">{g.recommendation}</p>
             </div>
           ))}
         </div>
@@ -291,12 +291,12 @@ export function RoleDataExposurePanel({ exposure = [] }) {
         subtitle="Cuántos campos registrados recibe cada rol a través de sus vistas. Un rol con vistas pero sin datos vinculados no puede trabajar con información real."
       />
       {exposure.length === 0 ? (
-        <p className="text-xs text-[var(--text-muted)]">Asigna roles a tus interfaces para medir qué datos ve cada uno.</p>
+        <p className="text-xs text-muted">Asigna roles a tus interfaces para medir qué datos ve cada uno.</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-[11px]">
+          <table className="w-full text-xs">
             <thead>
-              <tr className="text-left text-[var(--text-muted)] font-mono">
+              <tr className="text-left text-muted font-mono">
                 <th className="py-1.5 pr-3 font-semibold">Rol</th>
                 <th className="py-1.5 pr-3 font-semibold text-right">Vistas</th>
                 <th className="py-1.5 pr-3 font-semibold text-right">Tablas</th>
@@ -305,11 +305,11 @@ export function RoleDataExposurePanel({ exposure = [] }) {
             </thead>
             <tbody>
               {exposure.slice(0, 15).map((r) => (
-                <tr key={`${r.projectId}-${r.roleName}`} className="border-t border-[var(--border-subtle)]">
-                  <td className="py-1.5 pr-3 text-[var(--text-primary)] font-semibold">{r.roleName}</td>
+                <tr key={`${r.projectId}-${r.roleName}`} className="border-t border-rule">
+                  <td className="py-1.5 pr-3 text-ink font-semibold">{r.roleName}</td>
                   <td className="py-1.5 pr-3 text-right font-mono tabular-nums">{r.interfaceCount}</td>
                   <td className="py-1.5 pr-3 text-right font-mono tabular-nums">{r.tablesCount}</td>
-                  <td className={`py-1.5 text-right font-mono tabular-nums ${r.fieldsCount === 0 ? 'text-red-400 font-bold' : ''}`}>
+                  <td className={`py-1.5 text-right font-mono tabular-nums ${r.fieldsCount === 0 ? 'text-error font-bold' : ''}`}>
                     {r.fieldsCount === 0 ? 'Sin datos' : r.fieldsCount}
                   </td>
                 </tr>
@@ -347,17 +347,17 @@ export function RedundantTablesPanel({ findings = [], analyticalCount = 0, onDep
           {findings.slice(0, 12).map((f) => {
             const canRetire = f.safeToDeprecate || f.autoMigratable;
             return (
-              <div key={f.id} className={`${ITEM} flex flex-col gap-1.5 ${canRetire ? '' : 'border-amber-500/35'}`}>
+              <div key={f.id} className={`${ITEM} flex flex-col gap-1.5 ${canRetire ? '' : 'border-warn/35'}`}>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-[var(--text-primary)] truncate">
+                  <span className="text-xs font-bold text-ink truncate">
                     <code className="font-mono">{f.redundant.tableName}</code>
-                    <span className="text-[var(--text-muted)] font-normal"> → </span>
+                    <span className="text-muted font-normal"> → </span>
                     <code className="font-mono">{f.canonical.tableName}</code>
                   </span>
-                  <span className="font-mono text-[10px] text-[var(--text-muted)] shrink-0">confianza {f.confidence}</span>
+                  <span className="font-mono text-xs text-muted shrink-0">confianza {f.confidence}</span>
                 </div>
-                <p className="text-[11px] text-[var(--text-secondary)]">{f.reason}</p>
-                <p className="text-[11px] text-[var(--accent-text)]">
+                <p className="text-xs text-ink-2">{f.reason}</p>
+                <p className="text-xs text-amber-text">
                   {f.autoMigratable
                     ? `Se repuntarán ${f.fkRepoints.length} FK hacia ${f.canonical.tableName} y se retirará ${f.redundant.tableName}.`
                     : f.recommendation}
@@ -367,7 +367,7 @@ export function RedundantTablesPanel({ findings = [], analyticalCount = 0, onDep
                     type="button"
                     disabled={busyId === f.id}
                     onClick={() => run(f)}
-                    className="btn-accent self-start inline-flex items-center gap-1 px-3 py-1.5 text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                    className="btn-accent self-start inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold cursor-pointer disabled:opacity-50"
                   >
                     <span>{busyId === f.id ? 'Retirando...' : f.autoMigratable ? 'Repuntar FKs y retirar' : 'Marcar obsoleta'}</span>
                   </button>
@@ -402,7 +402,7 @@ export function SuggestedIndexesPanel({ indexes = [], onNotify }) {
             <button
               type="button"
               onClick={copyAll}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-text)] hover:underline cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-amber-text hover:underline cursor-pointer"
             >
               <Copy size={12} />
               <span>Copiar SQL</span>
@@ -415,9 +415,9 @@ export function SuggestedIndexesPanel({ indexes = [], onNotify }) {
       ) : (
         <div className="flex flex-col gap-1">
           {indexes.slice(0, 12).map((i) => (
-            <div key={i.id} className="flex flex-wrap items-baseline justify-between gap-2 text-[11px]">
-              <code className="font-mono text-[var(--text-primary)] truncate">{i.sql}</code>
-              <span className="text-[var(--text-muted)]">{i.reason}</span>
+            <div key={i.id} className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
+              <code className="font-mono text-ink truncate">{i.sql}</code>
+              <span className="text-muted">{i.reason}</span>
             </div>
           ))}
         </div>
@@ -439,7 +439,7 @@ export function RoleDashboardGapsPanel({ gaps = [], onNavigatePortalTab }) {
             <button
               type="button"
               onClick={() => onNavigatePortalTab('interfaces')}
-              className="text-xs font-semibold text-[var(--accent-text)] hover:underline cursor-pointer"
+              className="text-xs font-semibold text-amber-text hover:underline cursor-pointer"
             >
               Crear vista de panel →
             </button>
@@ -449,15 +449,15 @@ export function RoleDashboardGapsPanel({ gaps = [], onNavigatePortalTab }) {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {gaps.slice(0, 6).map((g) => (
           <div key={g.actorId} className={ITEM}>
-            <span className="text-xs font-bold text-[var(--text-primary)] block">{g.roleName}</span>
+            <span className="text-xs font-bold text-ink block">{g.roleName}</span>
             {g.suggestedKpis.length > 0 ? (
               <ul className="mt-1 flex flex-col gap-0.5">
                 {g.suggestedKpis.map((k) => (
-                  <li key={k} className="text-[11px] text-[var(--text-secondary)] truncate">• {k}</li>
+                  <li key={k} className="text-xs text-ink-2 truncate">• {k}</li>
                 ))}
               </ul>
             ) : (
-              <span className="text-[11px] text-[var(--text-muted)]">
+              <span className="text-xs text-muted">
                 Registra tablas con estados, montos o fechas para proponer KPIs.
               </span>
             )}

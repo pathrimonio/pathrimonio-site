@@ -12,12 +12,13 @@ import {
   parseCriteria,
   validateAgentTaskDraft
 } from '../../../lib/agentTasks/agentTaskModel';
+import Icon from '../../ui/Icon';
 
 const EMPTY_DRAFT = { title: '', instructions: '', criteriaText: '', priority: 'normal', targetAgent: 'claude-code', contextRefs: {} };
 
 const inputClass =
-  'w-full bg-surface-container-lowest border border-outline-variant rounded px-3 py-2 text-xs font-inter text-white placeholder:text-on-surface-variant/60 focus:outline-none focus:border-primary/60';
-const labelClass = 'text-[11px] font-space font-medium text-on-surface-variant';
+  'w-full bg-surface-container-lowest border border-outline-variant rounded px-3 py-2 text-xs font-inter text-ink placeholder:text-on-surface-variant/60 focus:outline-none focus:border-primary/60';
+const labelClass = 'text-xs font-space font-medium text-on-surface-variant';
 
 const inProject = (projectId) => (item) => !item.projectId || String(item.projectId) === String(projectId);
 
@@ -61,10 +62,10 @@ function ContextPicker({ workspace, projectId, contextRefs, onChange }) {
                       type="button"
                       onClick={() => toggle(item.id, false)}
                       title="Quitar del contexto"
-                      className="max-w-full inline-flex items-center gap-1 px-2 py-0.5 rounded bg-primary/10 border border-primary/30 text-[10px] font-mono text-primary hover:bg-primary/20"
+                      className="max-w-full inline-flex items-center gap-1 px-2 py-0.5 rounded bg-primary/10 border border-primary/30 text-xs font-mono text-primary hover:bg-primary/20"
                     >
                       <span className="truncate">{describeEntity(source, item).slice(0, 48)}</span>
-                      <span className="material-symbols-outlined text-[12px]">close</span>
+                      <Icon name="close" className="text-xs" />
                     </button>
                   ))}
               </div>
@@ -134,14 +135,14 @@ export default function AgentTaskComposer({ projects = [], defaultProjectId, wor
   };
 
   return (
-    <form onSubmit={handleSubmit} className="bg-surface-container-low border border-primary/35 rounded-lg p-4 flex flex-col gap-3.5 shadow-lg">
+    <form onSubmit={handleSubmit} className="bg-surface-container-low border border-primary/35 rounded-lg p-4 flex flex-col gap-3.5">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-space text-sm font-semibold text-white flex items-center gap-2">
-          <span className="material-symbols-outlined text-[18px] text-primary">send</span>
+        <h2 className="font-space text-sm font-semibold text-ink flex items-center gap-2">
+          <Icon name="send" className="text-[18px] text-primary" />
           Nueva tarea para un agente
         </h2>
-        <button type="button" onClick={onClose} className="text-on-surface-variant hover:text-white" aria-label="Cerrar formulario">
-          <span className="material-symbols-outlined text-[18px]">close</span>
+        <button type="button" onClick={onClose} className="text-on-surface-variant hover:text-ink" aria-label="Cerrar formulario">
+          <Icon name="close" className="text-[18px]" />
         </button>
       </div>
 
@@ -156,7 +157,7 @@ export default function AgentTaskComposer({ projects = [], defaultProjectId, wor
               </option>
             ))}
           </select>
-          {errors.projectId && <span className="text-[10px] text-rose-300">{errors.projectId}</span>}
+          {errors.projectId && <span className="text-xs text-error">{errors.projectId}</span>}
         </label>
         <label className="flex flex-col gap-1">
           <span className={labelClass}>Prioridad</span>
@@ -188,7 +189,7 @@ export default function AgentTaskComposer({ projects = [], defaultProjectId, wor
           placeholder="Ej: Agregar filtro por estado en el Buzón de Proyecto"
           className={inputClass}
         />
-        {errors.title && <span className="text-[10px] text-rose-300">{errors.title}</span>}
+        {errors.title && <span className="text-xs text-error">{errors.title}</span>}
       </label>
 
       <label className="flex flex-col gap-1">
@@ -200,7 +201,7 @@ export default function AgentTaskComposer({ projects = [], defaultProjectId, wor
           placeholder="Qué debe construir o corregir, dónde, restricciones y cómo verificarlo."
           className={`${inputClass} resize-y`}
         />
-        {errors.instructions && <span className="text-[10px] text-rose-300">{errors.instructions}</span>}
+        {errors.instructions && <span className="text-xs text-error">{errors.instructions}</span>}
       </label>
 
       <label className="flex flex-col gap-1">
@@ -239,13 +240,13 @@ export default function AgentTaskComposer({ projects = [], defaultProjectId, wor
             type="button"
             onClick={() => setShowPrompt((v) => !v)}
             aria-expanded={showPrompt}
-            className="self-start inline-flex items-center gap-1 text-[11px] font-space text-primary hover:underline"
+            className="self-start inline-flex items-center gap-1 text-xs font-space text-primary hover:underline"
           >
-            <span className="material-symbols-outlined text-[15px]">{showPrompt ? 'expand_less' : 'expand_more'}</span>
+            <Icon name={showPrompt ? 'expand_less' : 'expand_more'} className="text-[15px]" />
             {showPrompt ? 'Ocultar el prompt' : 'Ver el prompt que recibirá el agente'}
           </button>
           {showPrompt && (
-            <pre className="text-[11px] font-mono text-slate-300 bg-surface-container-lowest border border-outline-variant rounded p-2.5 max-h-72 overflow-auto whitespace-pre-wrap">
+            <pre className="text-xs font-mono text-ink bg-surface-container-lowest border border-outline-variant rounded p-2.5 max-h-72 overflow-auto whitespace-pre-wrap">
               {promptPreview}
             </pre>
           )}
@@ -253,15 +254,15 @@ export default function AgentTaskComposer({ projects = [], defaultProjectId, wor
       )}
 
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={onClose} className="px-3 py-1.5 rounded border border-outline-variant text-xs font-space text-on-surface-variant hover:text-white">
+        <button type="button" onClick={onClose} className="px-3 py-1.5 rounded border border-outline-variant text-xs font-space text-on-surface-variant hover:text-ink">
           Cancelar
         </button>
         <button
           type="submit"
           disabled={submitting}
-          className="px-3.5 py-1.5 rounded bg-primary hover:bg-primary/90 text-surface-container-lowest font-space text-xs font-bold flex items-center gap-1.5 disabled:opacity-60"
+          className="px-3.5 py-1.5 rounded bg-primary hover:bg-primary/90 text-amber-on font-space text-xs font-bold flex items-center gap-1.5 disabled:opacity-60"
         >
-          <span className="material-symbols-outlined text-[16px]">rocket_launch</span>
+          <Icon name="rocket_launch" className="text-[16px]" />
           {submitting ? 'Enviando…' : 'Enviar a la cola'}
         </button>
       </div>

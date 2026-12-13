@@ -2,6 +2,7 @@ import React from 'react';
 import confetti from 'canvas-confetti';
 import { generateTableDDL, generatePlantUML, generateFullProjectSQL } from '../../data/initialDataModels';
 import SectionInfoPopover from './SectionInfoPopover';
+import Icon from '../ui/Icon';
 
 export default function DataModelControlsBar({
   tables = [],
@@ -95,19 +96,19 @@ export default function DataModelControlsBar({
         {/* Top Title & Macro Meta */}
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-x-3.5 min-w-0">
-            <div className="w-10 h-10 rounded bg-primary/10 border border-primary/30 flex items-center justify-center text-primary font-space shrink-0 shadow-sm">
-              <span className="material-symbols-outlined text-[22px]">database</span>
+            <div className="w-10 h-10 rounded-[4px] bg-raised border border-rule flex items-center justify-center text-ink-2 font-space shrink-0">
+              <Icon name="database" className="text-[22px]" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-x-2 flex-wrap">
-                <h1 className="font-space text-base sm:text-lg text-white font-semibold tracking-tight truncate">
+                <h1 className="text-h2 text-ink truncate">
                   Modelado de Datos
                 </h1>
                 <SectionInfoPopover
                   title="Modelado de Datos"
                   description="Diccionario de datos: Definición de tablas, atributos, tipos, llaves foráneas y motores de persistencia."
                 />
-                <span className="px-2 py-0.5 rounded bg-surface-container border border-outline-variant text-primary font-space text-[11px] font-medium tracking-wide">
+                <span className="px-2 py-0.5 rounded bg-surface-container border border-outline-variant text-primary font-space text-xs font-medium tracking-wide">
                   {activeProject?.category || 'Arquitectura & Almacenamiento'}
                 </span>
               </div>
@@ -119,19 +120,19 @@ export default function DataModelControlsBar({
             <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-container border border-outline-variant text-xs font-space">
               <span className="w-2 h-2 rounded-full bg-primary"></span>
               <span className="text-on-surface-variant">Tablas:</span>
-              <span className="text-white font-bold">{totalTables}</span>
+              <span className="text-ink font-bold">{totalTables}</span>
             </div>
 
             <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-container border border-outline-variant text-xs font-space">
-              <span className="w-2 h-2 rounded-full bg-cyan-400"></span>
+              <span className="w-2 h-2 rounded-full bg-info"></span>
               <span className="text-on-surface-variant">Atributos:</span>
-              <span className="text-white font-bold">{totalAttributes}</span>
+              <span className="text-ink font-bold">{totalAttributes}</span>
             </div>
 
             <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-container border border-outline-variant text-xs font-space">
-              <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
+              <span className="w-2 h-2 rounded-full bg-ok"></span>
               <span className="text-on-surface-variant">Aprobadas:</span>
-              <span className="text-white font-bold">{approvalRate}%</span>
+              <span className="text-ink font-bold">{approvalRate}%</span>
             </div>
           </div>
         </div>
@@ -143,78 +144,77 @@ export default function DataModelControlsBar({
             {onOpenCreateModal && (
               <button
                 onClick={onOpenCreateModal}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-hover text-surface font-space font-bold text-xs transition-all shadow-md"
+                className="btn-accent h-9 px-3.5 text-ui"
                 title="Diseñar y registrar una nueva tabla o entidad"
               >
-                <span className="material-symbols-outlined text-[17px]">add_circle</span>
+                <Icon name="add_circle" className="text-[17px]" />
                 <span>Nueva Tabla</span>
               </button>
             )}
 
-            {/* Primary Action: Ver DER */}
             <button
               onClick={onOpenDERModal}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-hover text-surface font-space font-bold text-xs transition-colors shadow-md"
+              className="btn-secondary-ghost h-9 px-3.5 text-ui"
               title="Abrir vista interactiva del Diagrama Entidad-Relación (DER)"
             >
-              <span className="material-symbols-outlined text-[17px]">account_tree</span>
+              <Icon name="account_tree" className="text-[17px]" />
               <span>Ver DER (Diagrama Entidad-Relación)</span>
             </button>
 
             {/* Action: Ingresar Script .sql */}
             <button
               onClick={onOpenSQLModal}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high border border-primary/50 text-primary hover:text-white font-space font-bold text-xs transition-colors shadow-sm"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high border border-primary/50 text-primary hover:text-ink font-space font-bold text-xs transition-colors shadow-sm"
               title="Ingresar o cargar sentencias CREATE TABLE en script .sql"
             >
-              <span className="material-symbols-outlined text-[17px]">terminal</span>
+              <Icon name="terminal" className="text-[17px]" />
               <span>Ingresar Script .sql</span>
             </button>
 
             {/* Export .sql */}
             <button
               onClick={handleExportFullSQL}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-white transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-ink transition-colors"
               title="Descargar script DDL completo en archivo .sql"
             >
-              <span className="material-symbols-outlined text-emerald-400 text-[16px]">file_download</span>
+              <Icon name="file_download" className="text-ok text-[16px]" />
               <span>Exportar .sql</span>
             </button>
 
             {/* Export .puml */}
             <button
               onClick={handleExportPUML}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-white transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-ink transition-colors"
               title="Descargar especificación completa en archivo PlantUML (.puml)"
             >
-              <span className="material-symbols-outlined text-cyan-400 text-[16px]">download</span>
+              <Icon name="download" className="text-info text-[16px]" />
               <span>Exportar .puml</span>
             </button>
 
             {/* Export Data Dictionary JSON */}
             <button
               onClick={handleExportJSON}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-white transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-ink transition-colors"
               title="Descargar diccionario completo en JSON"
             >
-              <span className="material-symbols-outlined text-on-surface-variant text-[16px]">data_object</span>
+              <Icon name="data_object" className="text-on-surface-variant text-[16px]" />
               <span>JSON</span>
             </button>
 
             {/* Validate schema integrity */}
             <button
               onClick={handleCelebrateSchema}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-on-surface-variant hover:text-white transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-xs font-space text-on-surface-variant hover:text-ink transition-colors"
               title="Validar consistencia relacional"
             >
-              <span className="material-symbols-outlined text-emerald-400 text-[16px]">verified</span>
+              <Icon name="verified" className="text-ok text-[16px]" />
               <span>Validar</span>
             </button>
           </div>
 
           <div className="text-xs font-space text-on-surface-variant flex items-center gap-2">
-            <span className="material-symbols-outlined text-[15px] text-primary">storage</span>
-            <span>Motores activos: <strong className="text-white">{uniqueEngines}</strong></span>
+            <Icon name="storage" className="text-[15px] text-primary" />
+            <span>Motores activos: <strong className="text-ink">{uniqueEngines}</strong></span>
           </div>
         </div>
 

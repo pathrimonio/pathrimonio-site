@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import Icon from '../ui/Icon';
 
 /**
  * Combobox de módulos con CRUD.
@@ -116,21 +117,19 @@ export default function ModuleSelect({
         onClick={() => setOpen((prev) => !prev)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className="h-9 w-full px-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg text-xs font-jakarta text-white flex items-center justify-between gap-2 focus:border-primary focus:outline-none"
+        className="h-9 w-full px-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg text-xs font-jakarta text-ink flex items-center justify-between gap-2 focus:border-primary focus:outline-none"
       >
-        <span className={`truncate ${value ? 'text-white' : 'text-on-surface-variant'}`}>
+        <span className={`truncate ${value ? 'text-ink' : 'text-on-surface-variant'}`}>
           {value || 'Selecciona un módulo'}
         </span>
-        <span className="material-symbols-outlined text-[16px] text-on-surface-variant shrink-0">
-          {open ? 'expand_less' : 'expand_more'}
-        </span>
+        <Icon name={open ? 'expand_less' : 'expand_more'} className="text-[16px] text-on-surface-variant shrink-0" />
       </button>
 
       {open && (
-        <div className="absolute left-0 right-0 z-40 mt-1 rounded-xl border border-outline-variant bg-surface-container shadow-2xl overflow-hidden">
+        <div className="absolute left-0 right-0 z-40 mt-1 rounded-xl border border-outline-variant bg-surface-container overflow-hidden">
           <div className="max-h-60 overflow-y-auto py-1" role="listbox">
             {modules.length === 0 && (
-              <p className="px-3 py-2 text-[11px] italic text-on-surface-variant">
+              <p className="px-3 py-2 text-xs italic text-on-surface-variant">
                 Sin módulos registrados.
               </p>
             )}
@@ -150,7 +149,7 @@ export default function ModuleSelect({
                       value={draft}
                       onChange={(event) => setDraft(event.target.value)}
                       onKeyDown={handleKeyDown}
-                      className="h-7 min-w-0 flex-1 px-2 bg-surface-container-lowest border border-primary rounded-md text-xs font-jakarta text-white focus:outline-none"
+                      className="h-7 min-w-0 flex-1 px-2 bg-surface-container-lowest border border-primary rounded-md text-xs font-jakarta text-ink focus:outline-none"
                     />
                   ) : (
                     <button
@@ -163,7 +162,7 @@ export default function ModuleSelect({
                       }}
                       title={mod}
                       className={`min-w-0 flex-1 text-left truncate px-2 py-1.5 rounded-md text-xs font-jakarta transition-colors hover:bg-surface-container-high ${
-                        isSelected ? 'text-primary font-bold' : 'text-white'
+                        isSelected ? 'text-primary font-bold' : 'text-ink'
                       }`}
                     >
                       {mod}
@@ -176,18 +175,18 @@ export default function ModuleSelect({
                         <button
                           type="button"
                           onClick={commit}
-                          className="p-1 rounded text-emerald-400 hover:bg-surface-container-high transition-colors"
+                          className="p-1 rounded text-ok hover:bg-surface-container-high transition-colors"
                           title="Guardar nombre"
                         >
-                          <span className="material-symbols-outlined text-[15px]">check</span>
+                          <Icon name="check" className="text-[15px]" />
                         </button>
                         <button
                           type="button"
                           onClick={closeAndReset}
-                          className="p-1 rounded text-on-surface-variant hover:text-white hover:bg-surface-container-high transition-colors"
+                          className="p-1 rounded text-on-surface-variant hover:text-ink hover:bg-surface-container-high transition-colors"
                           title="Cancelar"
                         >
-                          <span className="material-symbols-outlined text-[15px]">close</span>
+                          <Icon name="close" className="text-[15px]" />
                         </button>
                       </>
                     ) : (
@@ -198,15 +197,15 @@ export default function ModuleSelect({
                           className="p-1 rounded text-on-surface-variant hover:text-primary hover:bg-surface-container-high transition-colors"
                           title="Editar módulo"
                         >
-                          <span className="material-symbols-outlined text-[15px]">edit</span>
+                          <Icon name="edit" className="text-[15px]" />
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDelete(mod)}
-                          className="p-1 rounded text-on-surface-variant hover:text-red-400 hover:bg-surface-container-high transition-colors"
+                          className="p-1 rounded text-on-surface-variant hover:text-error hover:bg-surface-container-high transition-colors"
                           title="Eliminar módulo de la base de datos"
                         >
-                          <span className="material-symbols-outlined text-[15px]">delete</span>
+                          <Icon name="delete" className="text-[15px]" />
                         </button>
                       </>
                     )}
@@ -226,31 +225,31 @@ export default function ModuleSelect({
                   onChange={(event) => setDraft(event.target.value)}
                   onKeyDown={handleKeyDown}
                   placeholder="Nombre del nuevo módulo"
-                  className="h-8 min-w-0 flex-1 px-2 bg-surface-container-lowest border border-primary rounded-md text-xs font-jakarta text-white placeholder:text-on-surface-variant/60 focus:outline-none"
+                  className="h-8 min-w-0 flex-1 px-2 bg-surface-container-lowest border border-primary rounded-md text-xs font-jakarta text-ink placeholder:text-on-surface-variant/60 focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={commit}
-                  className="h-8 px-2.5 rounded-md bg-primary text-on-primary font-space text-[11px] font-bold"
+                  className="h-8 px-2.5 rounded-md bg-primary text-on-primary font-space text-xs font-bold"
                 >
                   Agregar
                 </button>
                 <button
                   type="button"
                   onClick={closeAndReset}
-                  className="h-8 px-1.5 rounded-md text-on-surface-variant hover:text-white transition-colors"
+                  className="h-8 px-1.5 rounded-md text-on-surface-variant hover:text-ink transition-colors"
                   title="Cancelar"
                 >
-                  <span className="material-symbols-outlined text-[15px]">close</span>
+                  <Icon name="close" className="text-[15px]" />
                 </button>
               </div>
             ) : (
               <button
                 type="button"
                 onClick={startAdd}
-                className="w-full flex items-center gap-1.5 px-3 py-2 text-[11px] font-space text-primary hover:bg-surface-container-high transition-colors"
+                className="w-full flex items-center gap-1.5 px-3 py-2 text-xs font-space text-primary hover:bg-surface-container-high transition-colors"
               >
-                <span className="material-symbols-outlined text-[15px]">add</span>
+                <Icon name="add" className="text-[15px]" />
                 <span>Nuevo módulo</span>
               </button>
             )}

@@ -10,7 +10,7 @@ function Inline({ tokens }) {
         </code>
       );
     }
-    if (token.type === 'strong') return <strong key={idx} className="text-white font-semibold"><Inline tokens={token.children} /></strong>;
+    if (token.type === 'strong') return <strong key={idx} className="text-ink font-semibold"><Inline tokens={token.children} /></strong>;
     if (token.type === 'em') return <em key={idx}><Inline tokens={token.children} /></em>;
     if (token.type === 'link') {
       const external = /^https?:\/\//i.test(token.href);
@@ -42,13 +42,13 @@ export default function MarkdownDoc({ markdown }) {
   const blocks = useMemo(() => parseMarkdownBlocks(markdown), [markdown]);
 
   return (
-    <article className="font-jakarta text-[13px] leading-relaxed text-on-surface-variant max-w-3xl">
+    <article className="font-jakarta text-caption leading-relaxed text-on-surface-variant max-w-3xl">
       {blocks.map((block, idx) => {
         switch (block.type) {
           case 'heading': {
             const Tag = `h${Math.min(block.level, 4)}`;
             return (
-              <Tag key={idx} className={`font-space font-semibold text-white tracking-tight ${HEADING_CLASS[Math.min(block.level, 4)]}`}>
+              <Tag key={idx} className={`font-space font-semibold text-ink tracking-tight ${HEADING_CLASS[Math.min(block.level, 4)]}`}>
                 {text(block.text)}
               </Tag>
             );
@@ -58,17 +58,17 @@ export default function MarkdownDoc({ markdown }) {
           case 'code':
             return (
               <pre key={idx} className="my-3 p-3 rounded-lg bg-surface-container-lowest border border-outline-variant/70 overflow-x-auto">
-                <code className="font-mono text-[12px] text-on-surface whitespace-pre">{block.text}</code>
+                <code className="font-mono text-xs text-on-surface whitespace-pre">{block.text}</code>
               </pre>
             );
           case 'table':
             return (
               <div key={idx} className="my-3 overflow-x-auto rounded-lg border border-outline-variant/70">
-                <table className="w-full text-left text-[12px]">
+                <table className="w-full text-left text-xs">
                   <thead className="bg-surface-container-high">
                     <tr>
                       {block.header.map((cell, c) => (
-                        <th key={c} className="px-3 py-2 font-space font-semibold text-white border-b border-outline-variant/70">{text(cell)}</th>
+                        <th key={c} className="px-3 py-2 font-space font-semibold text-ink border-b border-outline-variant/70">{text(cell)}</th>
                       ))}
                     </tr>
                   </thead>

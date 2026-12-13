@@ -8,6 +8,7 @@ import {
 import { describeBlockReset, describeRecoveredBlock, formatLimaTime } from '../../lib/pathcom/usage';
 import { RATE_LIMIT_KIND_LABELS } from '../../lib/pathcom/rateLimits';
 import UserUsageTable from './apiUsage/UserUsageTable';
+import Icon from '../ui/Icon';
 
 function formatNumber(n = 0) {
   return new Intl.NumberFormat('es-PE').format(Number(n) || 0);
@@ -31,11 +32,11 @@ function formatTimeLima(iso) {
 function getProviderMeta(provider) {
   switch (provider) {
     case 'gemini':
-      return { name: 'Google Gemini', icon: 'auto_awesome', accent: 'text-amber-300 bg-amber-500/15 border-amber-500/35' };
+      return { name: 'Google Gemini', icon: 'auto_awesome', accent: 'text-warn bg-warn/15 border-warn/35' };
     case 'openai':
-      return { name: 'OpenAI', icon: 'bolt', accent: 'text-emerald-300 bg-emerald-500/15 border-emerald-500/35' };
+      return { name: 'OpenAI', icon: 'bolt', accent: 'text-ok bg-ok/15 border-ok/35' };
     case 'deepseek':
-      return { name: 'DeepSeek', icon: 'psychology', accent: 'text-sky-300 bg-sky-500/15 border-sky-500/35' };
+      return { name: 'DeepSeek', icon: 'psychology', accent: 'text-info bg-info/15 border-info/35' };
     default:
       return { name: provider || 'API', icon: 'api', accent: 'text-primary bg-primary/15 border-primary/35' };
   }
@@ -44,25 +45,25 @@ function getProviderMeta(provider) {
 function getStatusPill(healthStatus) {
   switch (healthStatus) {
     case 'healthy':
-      return { label: 'Conectada · Operativa', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35', dot: 'bg-emerald-400' };
+      return { label: 'Conectada · Operativa', cls: 'bg-ok/15 text-ok border-ok/35', dot: 'bg-ok' };
     case 'warning':
-      return { label: 'Alerta (>= 70% cuota)', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/35', dot: 'bg-amber-400' };
+      return { label: 'Alerta (>= 70% cuota)', cls: 'bg-warn/15 text-warn border-warn/35', dot: 'bg-amber' };
     case 'critical':
-      return { label: 'Crítico (>= 90% cuota)', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/35', dot: 'bg-rose-400' };
+      return { label: 'Crítico (>= 90% cuota)', cls: 'bg-error/15 text-error border-error/35', dot: 'bg-error' };
     case 'rate_limited':
-      return { label: 'Bloqueada por cuota (429)', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/40', dot: 'bg-rose-400' };
+      return { label: 'Bloqueada por cuota (429)', cls: 'bg-error/15 text-error border-error/40', dot: 'bg-error' };
     case 'recovered':
-      return { label: 'Operativa · hubo 429 hoy', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/35', dot: 'bg-amber-400' };
+      return { label: 'Operativa · hubo 429 hoy', cls: 'bg-warn/15 text-warn border-warn/35', dot: 'bg-amber' };
     case 'error':
-      return { label: 'Error de Proveedor', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/35', dot: 'bg-rose-400' };
+      return { label: 'Error de Proveedor', cls: 'bg-error/15 text-error border-error/35', dot: 'bg-error' };
     default:
       return { label: 'Sin Clave Conectada', cls: 'bg-surface-container-highest text-on-surface-variant border-outline-variant', dot: 'bg-outline' };
   }
 }
 
 function getProgressBarClass(pct = 0) {
-  if (pct >= 90) return 'bg-rose-500';
-  if (pct >= 70) return 'bg-amber-400';
+  if (pct >= 90) return 'bg-error';
+  if (pct >= 70) return 'bg-amber';
   return 'bg-primary';
 }
 
@@ -163,7 +164,7 @@ export default function AdminApiUsageView({ currentUser, onNotify }) {
   if (loading && !usageData) {
     return (
       <div className="p-8 rounded-xl bg-surface-container border border-outline-variant flex items-center justify-center gap-3 text-xs font-space text-on-surface-variant">
-        <span className="material-symbols-outlined animate-spin text-primary text-[20px]">progress_activity</span>
+        <Icon name="progress_activity" className="animate-spin text-primary text-[20px]" />
         <span>Cargando telemetría diaria de API y límites por clave conectada...</span>
       </div>
     );
@@ -178,8 +179,8 @@ export default function AdminApiUsageView({ currentUser, onNotify }) {
   return (
     <div className="flex flex-col gap-5">
       {usageData?.access_error && (
-        <div role="alert" className="px-4 py-3 rounded-xl border border-rose-500/40 bg-rose-500/10 text-xs font-jakarta text-rose-100 flex items-center gap-2">
-          <span className="material-symbols-outlined text-[18px] text-rose-300">lock</span>
+        <div role="alert" className="px-4 py-3 rounded-xl border border-error/40 bg-error/10 text-xs font-jakarta text-error flex items-center gap-2">
+          <Icon name="lock" className="text-[18px] text-error" />
           <span>
             {usageData.access_error} Lo que ves abajo es solo el registro local de este navegador, no el consumo del servidor.
           </span>
@@ -188,12 +189,12 @@ export default function AdminApiUsageView({ currentUser, onNotify }) {
       {/* Barra de Control y Contexto */}
       <div className="p-3.5 sm:p-4 rounded-2xl bg-surface-container-low border border-outline-variant flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5 text-xs">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container border border-outline-variant font-mono text-[11px] text-white">
-            <span className="material-symbols-outlined text-primary text-[15px]">calendar_today</span>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container border border-outline-variant font-mono text-xs text-ink">
+            <Icon name="calendar_today" className="text-primary text-[15px]" />
             <span>Corte diario: {usageData?.today_date || 'Hoy'} ({usageData?.timezone || 'America/Lima'})</span>
           </span>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container border border-outline-variant font-mono text-[11px] text-on-surface-variant">
-            <span className="material-symbols-outlined text-[14px] text-emerald-400">database</span>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container border border-outline-variant font-mono text-xs text-on-surface-variant">
+            <Icon name="database" className="text-sm text-ok" />
             <span>
               Almacén:{' '}
               {usageData?.storage_backend === 'supabase_table'
@@ -210,9 +211,9 @@ export default function AdminApiUsageView({ currentUser, onNotify }) {
             type="button"
             onClick={() => loadData()}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-outline-variant bg-surface-container text-xs font-space font-semibold text-white hover:border-primary/50 transition-colors cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-outline-variant bg-surface-container text-xs font-space font-semibold text-ink hover:border-primary/50 transition-colors cursor-pointer disabled:opacity-50"
           >
-            <span className={`material-symbols-outlined text-[16px] ${loading ? 'animate-spin' : ''}`}>refresh</span>
+            <Icon name="refresh" className={`text-[16px] ${loading ? 'animate-spin' : ''}`} />
             <span>Actualizar</span>
           </button>
 
@@ -220,11 +221,9 @@ export default function AdminApiUsageView({ currentUser, onNotify }) {
             type="button"
             onClick={handleProbeKeys}
             disabled={isProbing}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-primary text-on-primary hover:bg-[#e09419] text-xs font-space font-semibold transition-all shadow-xs cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-primary text-on-primary hover:bg-amber text-xs font-space font-semibold transition shadow-xs cursor-pointer disabled:opacity-50"
           >
-            <span className={`material-symbols-outlined text-[16px] ${isProbing ? 'animate-spin' : ''}`}>
-              {isProbing ? 'sync' : 'verified_user'}
-            </span>
+            <Icon name={isProbing ? 'sync' : 'verified_user'} className={`text-[16px] ${isProbing ? 'animate-spin' : ''}`} />
             <span>{isProbing ? 'Verificando claves...' : 'Probar Claves Conectadas'}</span>
           </button>
         </div>
@@ -233,12 +232,12 @@ export default function AdminApiUsageView({ currentUser, onNotify }) {
       {/* KPIs Globales del Día */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
         <div className="p-4 rounded-xl bg-surface-container border border-outline-variant flex flex-col gap-2">
-          <div className="flex items-center justify-between text-[11px] font-space text-on-surface-variant uppercase tracking-wider">
+          <div className="flex items-center justify-between text-xs font-space text-on-surface-variant uppercase tracking-wider">
             <span>Peticiones Hoy</span>
-            <span className="material-symbols-outlined text-primary text-[18px]">query_stats</span>
+            <Icon name="query_stats" className="text-primary text-[18px]" />
           </div>
           <div className="flex items-baseline justify-between gap-2">
-            <span className="font-space text-2xl font-bold text-white tabular-nums">
+            <span className="font-space text-2xl font-bold text-ink tabular-nums">
               {formatNumber(summary.requests_today)}
             </span>
             <span className="font-mono text-xs text-on-surface-variant">
@@ -247,22 +246,22 @@ export default function AdminApiUsageView({ currentUser, onNotify }) {
           </div>
           <div className="w-full h-1.5 rounded-full bg-surface-container-highest overflow-hidden">
             <div
-              className={`h-full rounded-full transition-all ${getProgressBarClass(summary.request_usage_pct)}`}
+              className={`h-full rounded-full transition-[width] ${getProgressBarClass(summary.request_usage_pct)}`}
               style={{ width: `${Math.min(100, Math.max(2, summary.request_usage_pct || 0))}%` }}
             />
           </div>
-          <span className="font-jakarta text-[11px] text-on-surface-variant">
-            Disponible hoy: <strong className="text-white">{formatNumber(Math.max(0, (summary.daily_request_limit_total || 0) - (summary.requests_today || 0)))} req</strong>
+          <span className="font-jakarta text-xs text-on-surface-variant">
+            Disponible hoy: <strong className="text-ink">{formatNumber(Math.max(0, (summary.daily_request_limit_total || 0) - (summary.requests_today || 0)))} req</strong>
           </span>
         </div>
 
         <div className="p-4 rounded-xl bg-surface-container border border-outline-variant flex flex-col gap-2">
-          <div className="flex items-center justify-between text-[11px] font-space text-on-surface-variant uppercase tracking-wider">
+          <div className="flex items-center justify-between text-xs font-space text-on-surface-variant uppercase tracking-wider">
             <span>Tokens Consumidos Hoy</span>
-            <span className="material-symbols-outlined text-amber-400 text-[18px]">token</span>
+            <Icon name="token" className="text-warn text-[18px]" />
           </div>
           <div className="flex items-baseline justify-between gap-2">
-            <span className="font-space text-2xl font-bold text-white tabular-nums">
+            <span className="font-space text-2xl font-bold text-ink tabular-nums">
               {formatNumber(summary.tokens_today)}
             </span>
             <span className="font-mono text-xs text-on-surface-variant">
@@ -271,49 +270,49 @@ export default function AdminApiUsageView({ currentUser, onNotify }) {
           </div>
           <div className="w-full h-1.5 rounded-full bg-surface-container-highest overflow-hidden">
             <div
-              className={`h-full rounded-full transition-all ${getProgressBarClass(summary.token_usage_pct)}`}
+              className={`h-full rounded-full transition-[width] ${getProgressBarClass(summary.token_usage_pct)}`}
               style={{ width: `${Math.min(100, Math.max(2, summary.token_usage_pct || 0))}%` }}
             />
           </div>
-          <span className="font-jakarta text-[11px] text-on-surface-variant">
-            Entrada: <strong className="text-white">{formatNumber(summary.prompt_tokens_today)}</strong> · Salida: <strong className="text-white">{formatNumber(summary.output_tokens_today)}</strong>
+          <span className="font-jakarta text-xs text-on-surface-variant">
+            Entrada: <strong className="text-ink">{formatNumber(summary.prompt_tokens_today)}</strong> · Salida: <strong className="text-ink">{formatNumber(summary.output_tokens_today)}</strong>
           </span>
         </div>
 
         <div className="p-4 rounded-xl bg-surface-container border border-outline-variant flex flex-col gap-2">
-          <div className="flex items-center justify-between text-[11px] font-space text-on-surface-variant uppercase tracking-wider">
+          <div className="flex items-center justify-between text-xs font-space text-on-surface-variant uppercase tracking-wider">
             <span>Claves Conectadas</span>
-            <span className="material-symbols-outlined text-emerald-400 text-[18px]">vpn_key</span>
+            <Icon name="vpn_key" className="text-ok text-[18px]" />
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="font-space text-2xl font-bold text-white tabular-nums">
+            <span className="font-space text-2xl font-bold text-ink tabular-nums">
               {summary.connected_keys_count || 0}
             </span>
             <span className="font-mono text-xs text-on-surface-variant">
               de {summary.total_keys_count || 0} ranuras detectadas
             </span>
           </div>
-          <span className="font-jakarta text-[11px] text-on-surface-variant mt-auto">
+          <span className="font-jakarta text-xs text-on-surface-variant mt-auto">
             Cero exposición de secretos: solo huellas enmascaradas en servidor y BYOK local.
           </span>
         </div>
 
         <div className="p-4 rounded-xl bg-surface-container border border-outline-variant flex flex-col gap-2">
-          <div className="flex items-center justify-between text-[11px] font-space text-on-surface-variant uppercase tracking-wider">
+          <div className="flex items-center justify-between text-xs font-space text-on-surface-variant uppercase tracking-wider">
             <span>Salud &amp; Latencia Media</span>
-            <span className="material-symbols-outlined text-sky-400 text-[18px]">speed</span>
+            <Icon name="speed" className="text-info text-[18px]" />
           </div>
           <div className="flex items-baseline justify-between gap-2">
-            <span className="font-space text-2xl font-bold text-white tabular-nums">
+            <span className="font-space text-2xl font-bold text-ink tabular-nums">
               {summary.success_rate_pct ?? 100}% OK
             </span>
             <span className="font-mono text-xs text-on-surface-variant">
               {summary.avg_latency_ms || 0} ms prom.
             </span>
           </div>
-          <span className="font-jakarta text-[11px] text-on-surface-variant mt-auto">
+          <span className="font-jakarta text-xs text-on-surface-variant mt-auto">
             Bloqueos por cuota (HTTP 429) hoy:{' '}
-            <strong className={summary.rate_limited_today > 0 ? 'text-rose-400' : 'text-emerald-400'}>
+            <strong className={summary.rate_limited_today > 0 ? 'text-error' : 'text-ok'}>
               {summary.rate_limited_today || 0}
             </strong>
           </span>
@@ -324,7 +323,7 @@ export default function AdminApiUsageView({ currentUser, onNotify }) {
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div>
-            <h2 className="font-space text-sm font-bold text-white">
+            <h2 className="font-space text-sm font-bold text-ink">
               Estado y Límites Diarios por Clave Conectada
             </h2>
             <p className="font-jakarta text-xs text-on-surface-variant">
@@ -349,16 +348,16 @@ export default function AdminApiUsageView({ currentUser, onNotify }) {
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-2.5 min-w-0">
                     <div className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 ${prov.accent}`}>
-                      <span className="material-symbols-outlined text-[19px]">{prov.icon}</span>
+                      <Icon name={prov.icon} className="text-[19px]" />
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-space text-sm font-bold text-white leading-snug">{k.label}</span>
-                        <span className="px-1.5 py-0.5 rounded bg-surface-container-highest border border-outline-variant font-mono text-[10px] text-on-surface-variant uppercase">
+                        <span className="font-space text-sm font-bold text-ink leading-snug">{k.label}</span>
+                        <span className="px-1.5 py-0.5 rounded bg-surface-container-highest border border-outline-variant font-mono text-xs text-on-surface-variant uppercase">
                           {k.scope === 'client_byok' ? 'BYOK Navegador' : 'Servidor Vercel'}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2 mt-0.5 font-mono text-[11px] text-on-surface-variant flex-wrap">
+                      <div className="flex items-center gap-2 mt-0.5 font-mono text-xs text-on-surface-variant flex-wrap">
                         <span>{prov.name}</span>
                         <span>·</span>
                         <span>
@@ -376,7 +375,7 @@ export default function AdminApiUsageView({ currentUser, onNotify }) {
                     </div>
                   </div>
 
-                  <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border font-space text-[10px] font-semibold shrink-0 ${pill.cls}`}>
+                  <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border font-space text-xs font-semibold shrink-0 ${pill.cls}`}>
                     <span className={`w-1.5 h-1.5 rounded-full ${pill.dot}`} />
                     <span>{pill.label}</span>
                   </span>
@@ -385,9 +384,9 @@ export default function AdminApiUsageView({ currentUser, onNotify }) {
                 {/* Barras de Límite Diario (Peticiones + Tokens + RPM) */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-lg bg-surface-container-low border border-outline-variant/60">
                   <div className="flex flex-col gap-1.5">
-                    <div className="flex items-center justify-between text-[11px]">
+                    <div className="flex items-center justify-between text-xs">
                       <span className="font-space text-on-surface-variant">Peticiones / día (tope configurado)</span>
-                      <span className="font-mono font-bold text-white">
+                      <span className="font-mono font-bold text-ink">
                         {formatNumber(usage.requests)} / {formatNumber(k.daily_request_limit)}
                       </span>
                     </div>
@@ -397,16 +396,16 @@ export default function AdminApiUsageView({ currentUser, onNotify }) {
                         style={{ width: `${Math.min(100, usage.requests > 0 ? Math.max(3, usage.request_pct) : 0)}%` }}
                       />
                     </div>
-                    <div className="flex items-center justify-between font-mono text-[10px] text-on-surface-variant">
+                    <div className="flex items-center justify-between font-mono text-xs text-on-surface-variant">
                       <span>Restante: {formatNumber(usage.remaining_requests)}</span>
                       <span>RPM actual: {usage.rpm_current || 0} / {k.rpm_limit}</span>
                     </div>
                   </div>
 
                   <div className="flex flex-col gap-1.5">
-                    <div className="flex items-center justify-between text-[11px]">
+                    <div className="flex items-center justify-between text-xs">
                       <span className="font-space text-on-surface-variant">Tokens / día (tope configurado)</span>
-                      <span className="font-mono font-bold text-white">
+                      <span className="font-mono font-bold text-ink">
                         {formatNumber(usage.total_tokens)} / {formatNumber(k.daily_token_limit)}
                       </span>
                     </div>
@@ -416,27 +415,27 @@ export default function AdminApiUsageView({ currentUser, onNotify }) {
                         style={{ width: `${Math.min(100, usage.total_tokens > 0 ? Math.max(3, usage.token_pct) : 0)}%` }}
                       />
                     </div>
-                    <div className="flex items-center justify-between font-mono text-[10px] text-on-surface-variant">
+                    <div className="flex items-center justify-between font-mono text-xs text-on-surface-variant">
                       <span>In: {formatNumber(usage.prompt_tokens)} · Out: {formatNumber(usage.output_tokens)}</span>
                       <span>Lat: {usage.avg_latency_ms || 0} ms</span>
                     </div>
                   </div>
-                  <div className="sm:col-span-2 flex flex-wrap items-center gap-x-4 gap-y-1 pt-2 border-t border-outline-variant/50 font-mono text-[10px] text-on-surface-variant">
-                    <span>Último minuto: <strong className="text-white">{usage.rpm_current || 0}</strong> / {k.rpm_limit} req</span>
-                    <span>Tokens último minuto: <strong className="text-white">{formatNumber(usage.tpm_current)}</strong></span>
+                  <div className="sm:col-span-2 flex flex-wrap items-center gap-x-4 gap-y-1 pt-2 border-t border-outline-variant/50 font-mono text-xs text-on-surface-variant">
+                    <span>Último minuto: <strong className="text-ink">{usage.rpm_current || 0}</strong> / {k.rpm_limit} req</span>
+                    <span>Tokens último minuto: <strong className="text-ink">{formatNumber(usage.tpm_current)}</strong></span>
                     <span>
                       Bloqueos 429 hoy:{' '}
-                      <strong className={usage.rate_limited_count ? 'text-rose-300' : 'text-emerald-400'}>{usage.rate_limited_count || 0}</strong>
+                      <strong className={usage.rate_limited_count ? 'text-error' : 'text-ok'}>{usage.rate_limited_count || 0}</strong>
                       {usage.requests ? ` de ${usage.requests} llamadas` : ''}
                     </span>
-                    <span>Otros errores: <strong className="text-white">{usage.error_count || 0}</strong></span>
+                    <span>Otros errores: <strong className="text-ink">{usage.error_count || 0}</strong></span>
                   </div>
                 </div>
 
                 {k.limits?.last_block && (
                   <div
-                    className={`px-3 py-2.5 rounded-lg border text-[11px] font-jakarta flex flex-col gap-1 ${
-                      k.limits.blocked_now ? 'bg-rose-500/10 border-rose-500/40 text-rose-100' : 'bg-amber-500/5 border-amber-500/30 text-on-surface'
+                    className={`px-3 py-2.5 rounded-lg border text-xs font-jakarta flex flex-col gap-1 ${
+                      k.limits.blocked_now ? 'bg-error/10 border-error/40 text-error' : 'bg-warn/5 border-warn/30 text-on-surface'
                     }`}
                   >
                     <span className="font-space font-semibold">
@@ -446,7 +445,7 @@ export default function AdminApiUsageView({ currentUser, onNotify }) {
                       {k.limits.last_block.message}
                       {k.limits.last_block.kind !== 'unknown' ? ` — límite de ${RATE_LIMIT_KIND_LABELS[k.limits.last_block.kind]} del proveedor, no el tope configurado aquí.` : '.'}
                     </span>
-                    <span className="font-mono text-[10px] text-on-surface-variant">
+                    <span className="font-mono text-xs text-on-surface-variant">
                       {k.limits.blocked_now ? describeBlockReset(k.limits.last_block) : describeRecoveredBlock(k.limits.last_block)}
                       {k.provider === 'gemini' && k.limits.last_block.kind === 'requests_per_day'
                         ? ` · Las cuotas diarias de Gemini se reinician a medianoche del Pacífico (${formatLimaTime(k.limits.last_block.resets_at)} en Lima).`
@@ -457,7 +456,7 @@ export default function AdminApiUsageView({ currentUser, onNotify }) {
 
                 {k.models_today?.length > 0 ? (
                   <div className="overflow-x-auto rounded-lg border border-outline-variant/60">
-                    <table className="w-full text-left font-mono text-[10px]">
+                    <table className="w-full text-left font-mono text-xs">
                       <thead className="bg-surface-container-low text-on-surface-variant uppercase">
                         <tr>
                           <th className="px-2.5 py-1.5">Modelo</th>
@@ -471,10 +470,10 @@ export default function AdminApiUsageView({ currentUser, onNotify }) {
                       <tbody className="divide-y divide-outline-variant/40 text-on-surface">
                         {k.models_today.map((m) => (
                           <tr key={m.model}>
-                            <td className="px-2.5 py-1.5 text-white whitespace-nowrap">{m.model}</td>
+                            <td className="px-2.5 py-1.5 text-ink whitespace-nowrap">{m.model}</td>
                             <td className="px-2 py-1.5 text-right">{m.requests}</td>
                             <td className="px-2 py-1.5 text-right">{formatNumber(m.tokens)}</td>
-                            <td className={`px-2 py-1.5 text-right ${m.rate_limited ? 'text-rose-300' : ''}`}>{m.rate_limited || 0}</td>
+                            <td className={`px-2 py-1.5 text-right ${m.rate_limited ? 'text-error' : ''}`}>{m.rate_limited || 0}</td>
                             <td className="px-2 py-1.5 text-right whitespace-nowrap">{m.rpm_current || 0} · {formatNumber(m.tpm_current)} tok</td>
                             <td className="px-2.5 py-1.5 text-on-surface-variant">
                               {m.observed_quota?.quota_value
@@ -492,11 +491,11 @@ export default function AdminApiUsageView({ currentUser, onNotify }) {
                   </div>
                 ) : null}
 
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div className="flex flex-wrap items-center gap-1.5">
                     {!k.models_today?.length &&
                       (k.configured_models || []).map((m) => (
-                        <span key={m} className="px-2 py-0.5 rounded bg-surface-container-low border border-outline-variant font-mono text-[10px] text-on-surface">
+                        <span key={m} className="px-2 py-0.5 rounded bg-surface-container-low border border-outline-variant font-mono text-xs text-on-surface">
                           {m}
                         </span>
                       ))}
@@ -505,22 +504,22 @@ export default function AdminApiUsageView({ currentUser, onNotify }) {
                   <button
                     type="button"
                     onClick={() => openEditQuota(k)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-outline-variant bg-surface-container-low hover:border-primary text-[11px] font-space font-semibold text-white transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-outline-variant bg-surface-container-low hover:border-primary text-xs font-space font-semibold text-ink transition-colors cursor-pointer"
                   >
-                    <span className="material-symbols-outlined text-[14px] text-primary">tune</span>
+                    <Icon name="tune" className="text-sm text-primary" />
                     <span>{isEditing ? 'Cerrar límite' : `Configurar límite (${String(k.tier || 'free').toUpperCase()})`}</span>
                   </button>
                 </div>
 
                 {/* Info de último probe o rate-limit upstream */}
                 {(k.probe || k.upstream_rate_limits) && (
-                  <div className="px-3 py-2 rounded-lg bg-surface-container-lowest border border-outline-variant/60 text-[11px] font-mono text-on-surface-variant flex flex-wrap items-center justify-between gap-2">
+                  <div className="px-3 py-2 rounded-lg bg-surface-container-lowest border border-outline-variant/60 text-xs font-mono text-on-surface-variant flex flex-wrap items-center justify-between gap-2">
                     <span>
                       {k.probe?.message || 'Cabeceras upstream detectadas'}
                       {k.probe?.latency_ms ? ` (${k.probe.latency_ms} ms)` : ''}
                     </span>
                     {k.upstream_rate_limits?.remaining_requests && (
-                      <span className="text-emerald-400">
+                      <span className="text-ok">
                         x-ratelimit-remaining: {k.upstream_rate_limits.remaining_requests}/{k.upstream_rate_limits.limit_requests || '?'} req
                       </span>
                     )}
@@ -537,7 +536,7 @@ export default function AdminApiUsageView({ currentUser, onNotify }) {
                     className="p-3.5 rounded-xl bg-surface-container-low border border-primary/40 flex flex-col gap-3"
                   >
                     <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <span className="font-space text-xs font-bold text-white">
+                      <span className="font-space text-xs font-bold text-ink">
                         Ajustar Límites de Cuota ({k.label})
                       </span>
                       <div className="flex items-center gap-1.5">
@@ -546,10 +545,10 @@ export default function AdminApiUsageView({ currentUser, onNotify }) {
                             key={tKey}
                             type="button"
                             onClick={() => handleApplyTierPreset(tKey)}
-                            className={`px-2 py-0.5 rounded font-mono text-[10px] border cursor-pointer ${
+                            className={`px-2 py-0.5 rounded font-mono text-xs border cursor-pointer ${
                               editDraft.tier === tKey
-                                ? 'bg-primary text-on-primary border-primary font-bold'
-                                : 'bg-surface-container border-outline-variant text-on-surface-variant hover:text-white'
+                                ? 'bg-ink text-ground font-semibold'
+                                : 'bg-surface-container border-outline-variant text-on-surface-variant hover:text-ink'
                             }`}
                           >
                             {tKey === 'free' ? 'Free Tier' : tKey === 'tier1' ? 'Tier 1 Pago' : 'Personalizado'}
@@ -559,27 +558,27 @@ export default function AdminApiUsageView({ currentUser, onNotify }) {
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      <label className="flex flex-col gap-1 text-[11px] font-space text-on-surface-variant">
+                      <label className="flex flex-col gap-1 text-xs font-space text-on-surface-variant">
                         <span>Peticiones / Día (RPD)</span>
                         <input
                           type="number"
                           min="1"
                           value={editDraft.daily_request_limit}
                           onChange={(e) => setEditDraft({ ...editDraft, tier: 'custom', daily_request_limit: Number(e.target.value) })}
-                          className="bg-surface-container-highest border border-outline-variant rounded-lg px-2.5 py-1.5 font-mono text-xs text-white focus:outline-none focus:border-primary"
+                          className="bg-surface-container-highest border border-outline-variant rounded-lg px-2.5 py-1.5 font-mono text-xs text-ink focus:outline-none focus:border-primary"
                         />
                       </label>
-                      <label className="flex flex-col gap-1 text-[11px] font-space text-on-surface-variant">
+                      <label className="flex flex-col gap-1 text-xs font-space text-on-surface-variant">
                         <span>Límite por Minuto (RPM)</span>
                         <input
                           type="number"
                           min="1"
                           value={editDraft.rpm_limit}
                           onChange={(e) => setEditDraft({ ...editDraft, tier: 'custom', rpm_limit: Number(e.target.value) })}
-                          className="bg-surface-container-highest border border-outline-variant rounded-lg px-2.5 py-1.5 font-mono text-xs text-white focus:outline-none focus:border-primary"
+                          className="bg-surface-container-highest border border-outline-variant rounded-lg px-2.5 py-1.5 font-mono text-xs text-ink focus:outline-none focus:border-primary"
                         />
                       </label>
-                      <label className="flex flex-col gap-1 text-[11px] font-space text-on-surface-variant">
+                      <label className="flex flex-col gap-1 text-xs font-space text-on-surface-variant">
                         <span>Tokens / Día (TPD)</span>
                         <input
                           type="number"
@@ -587,7 +586,7 @@ export default function AdminApiUsageView({ currentUser, onNotify }) {
                           step="1000"
                           value={editDraft.daily_token_limit}
                           onChange={(e) => setEditDraft({ ...editDraft, tier: 'custom', daily_token_limit: Number(e.target.value) })}
-                          className="bg-surface-container-highest border border-outline-variant rounded-lg px-2.5 py-1.5 font-mono text-xs text-white focus:outline-none focus:border-primary"
+                          className="bg-surface-container-highest border border-outline-variant rounded-lg px-2.5 py-1.5 font-mono text-xs text-ink focus:outline-none focus:border-primary"
                         />
                       </label>
                     </div>
@@ -596,14 +595,14 @@ export default function AdminApiUsageView({ currentUser, onNotify }) {
                       <button
                         type="button"
                         onClick={() => { setEditingKeyId(null); setEditDraft(null); }}
-                        className="px-3 py-1.5 rounded-lg border border-outline-variant text-xs font-space text-on-surface-variant hover:text-white cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg border border-outline-variant text-xs font-space text-on-surface-variant hover:text-ink cursor-pointer"
                       >
                         Cancelar
                       </button>
                       <button
                         type="submit"
                         disabled={savingQuota}
-                        className="px-3.5 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-space font-semibold hover:bg-[#e09419] cursor-pointer disabled:opacity-50"
+                        className="px-3.5 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-space font-semibold hover:bg-amber cursor-pointer disabled:opacity-50"
                       >
                         {savingQuota ? 'Guardando...' : 'Guardar Límite'}
                       </button>
@@ -623,25 +622,25 @@ export default function AdminApiUsageView({ currentUser, onNotify }) {
         {/* Serie 7 días */}
         <div className="p-4 rounded-xl bg-surface-container border border-outline-variant flex flex-col gap-3">
           <div className="flex items-center justify-between">
-            <h3 className="font-space text-sm font-bold text-white">Consumo Diario (7 Días)</h3>
-            <span className="font-mono text-[10px] text-on-surface-variant">America/Lima</span>
+            <h3 className="font-space text-sm font-bold text-ink">Consumo Diario (7 Días)</h3>
+            <span className="font-mono text-xs text-on-surface-variant">America/Lima</span>
           </div>
           <div className="flex flex-col gap-2.5">
             {dailySeries.map((day) => {
               const barWidth = day.requests > 0 ? Math.max(6, Math.round((day.requests / maxDayReqs) * 100)) : 0;
               const isToday = day.date === usageData?.today_date;
               return (
-                <div key={day.date} className="flex items-center gap-2.5 text-[11px]">
+                <div key={day.date} className="flex items-center gap-2.5 text-xs">
                   <span className={`font-mono w-20 shrink-0 ${isToday ? 'text-primary font-bold' : 'text-on-surface-variant'}`}>
                     {day.date.slice(5)}{isToday ? ' (Hoy)' : ''}
                   </span>
                   <div className="flex-1 h-2 rounded-full bg-surface-container-highest overflow-hidden">
                     <div
-                      className={`h-full rounded-full ${day.errors > 0 && day.success === 0 ? 'bg-rose-500' : 'bg-primary'}`}
+                      className={`h-full rounded-full ${day.errors > 0 && day.success === 0 ? 'bg-error' : 'bg-primary'}`}
                       style={{ width: `${barWidth}%` }}
                     />
                   </div>
-                  <span className="font-mono text-white w-14 text-right shrink-0">{day.requests} req</span>
+                  <span className="font-mono text-ink w-14 text-right shrink-0">{day.requests} req</span>
                   <span className="font-mono text-on-surface-variant w-16 text-right shrink-0">
                     {formatNumber(day.tokens)} tok
                   </span>
@@ -654,8 +653,8 @@ export default function AdminApiUsageView({ currentUser, onNotify }) {
         {/* Tabla Bitácora Reciente */}
         <div className="xl:col-span-2 rounded-xl bg-surface-container border border-outline-variant overflow-hidden flex flex-col">
           <div className="px-4 py-3 border-b border-outline-variant/80 bg-surface-container-low flex items-center justify-between">
-            <h3 className="font-space text-sm font-bold text-white">Bitácora Reciente de Consumo API</h3>
-            <span className="font-mono text-[11px] text-on-surface-variant">
+            <h3 className="font-space text-sm font-bold text-ink">Bitácora Reciente de Consumo API</h3>
+            <span className="font-mono text-xs text-on-surface-variant">
               Últimas {recentLogs.length} llamadas registradas
             </span>
           </div>
@@ -668,7 +667,7 @@ export default function AdminApiUsageView({ currentUser, onNotify }) {
             <div className="overflow-x-auto max-h-[340px]">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-outline-variant/70 bg-surface-container-low/60 text-[10px] font-space text-on-surface-variant uppercase tracking-wider">
+                  <tr className="border-b border-outline-variant/70 bg-surface-container-low/60 text-xs font-space text-on-surface-variant uppercase tracking-wider">
                     <th className="py-2.5 px-3">Hora</th>
                     <th className="py-2.5 px-3">Módulo / Clave</th>
                     <th className="py-2.5 px-3">Modelo</th>
@@ -680,38 +679,38 @@ export default function AdminApiUsageView({ currentUser, onNotify }) {
                 <tbody className="divide-y divide-outline-variant/40 text-xs font-jakarta">
                   {recentLogs.map((log) => (
                     <tr key={log.id || `${log.created_at}_${log.model}`} className="hover:bg-surface-container-low/40">
-                      <td className="py-2 px-3 font-mono text-[11px] text-on-surface-variant whitespace-nowrap">
+                      <td className="py-2 px-3 font-mono text-xs text-on-surface-variant whitespace-nowrap">
                         {log.usage_date?.slice(5)} {formatTimeLima(log.created_at)}
                       </td>
                       <td className="py-2 px-3">
                         <div className="flex flex-col">
-                          <span className="font-semibold text-white text-[11px] uppercase">{log.source_module}</span>
-                          <span className="font-mono text-[10px] text-on-surface-variant">
+                          <span className="font-semibold text-ink text-xs uppercase">{log.source_module}</span>
+                          <span className="font-mono text-xs text-on-surface-variant">
                             {log.key_fingerprint || log.key_id}
                           </span>
                         </div>
                       </td>
-                      <td className="py-2 px-3 font-mono text-[11px] text-white whitespace-nowrap">
+                      <td className="py-2 px-3 font-mono text-xs text-ink whitespace-nowrap">
                         {log.model}
                       </td>
                       <td className="py-2 px-3 whitespace-nowrap">
                         <span
                           title={log.error_message || ''}
-                          className={`inline-flex items-center px-2 py-0.5 rounded font-mono text-[10px] font-semibold border ${
+                          className={`inline-flex items-center px-2 py-0.5 rounded font-mono text-xs font-semibold border ${
                             log.success
-                              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+                              ? 'bg-ok/15 text-ok border-ok/35'
                               : log.http_status === 429
-                                ? 'bg-rose-500/15 text-rose-300 border-rose-500/40'
-                                : 'bg-amber-500/15 text-amber-300 border-amber-500/35'
+                                ? 'bg-error/15 text-error border-error/40'
+                                : 'bg-warn/15 text-warn border-warn/35'
                           }`}
                         >
                           HTTP {log.http_status || (log.success ? 200 : 500)}
                         </span>
                       </td>
-                      <td className="py-2 px-3 text-right font-mono text-[11px] text-white whitespace-nowrap">
+                      <td className="py-2 px-3 text-right font-mono text-xs text-ink whitespace-nowrap">
                         {formatNumber(log.total_tokens)}
                       </td>
-                      <td className="py-2 px-3 text-right font-mono text-[11px] text-on-surface-variant whitespace-nowrap">
+                      <td className="py-2 px-3 text-right font-mono text-xs text-on-surface-variant whitespace-nowrap">
                         {log.latency_ms ? `${log.latency_ms} ms` : '—'}
                       </td>
                     </tr>

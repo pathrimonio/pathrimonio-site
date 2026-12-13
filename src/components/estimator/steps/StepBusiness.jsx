@@ -34,10 +34,10 @@ export default function StepBusiness({ discovery, onUpdateDiscovery, onNext }) {
   return (
     <div className="animate-step-enter flex flex-col gap-6">
       <div>
-        <h3 className="text-xl font-bold text-[var(--text-primary)] mb-1">
+        <h3 className="text-xl font-bold text-ink mb-1">
           1. Contexto de tu Negocio
         </h3>
-        <p className="text-xs text-[var(--text-secondary)]">
+        <p className="text-xs text-ink-2">
           Indícanos tu rubro y situación actual para sugerirte la configuración ideal.
         </p>
       </div>
@@ -46,7 +46,7 @@ export default function StepBusiness({ discovery, onUpdateDiscovery, onNext }) {
       <div>
         <label
           htmlFor="est-company-name"
-          className="block text-xs font-medium text-[var(--text-primary)] mb-1.5"
+          className="block text-xs font-medium text-ink mb-1.5"
         >
           Nombre de tu empresa, cooperativa o colectivo (opcional)
         </label>
@@ -56,13 +56,13 @@ export default function StepBusiness({ discovery, onUpdateDiscovery, onNext }) {
           value={discovery.company_name}
           onChange={(e) => onUpdateDiscovery('company_name', e.target.value)}
           placeholder="Ej. Distribuidora Santa María SAC"
-          className="w-full bg-[var(--bg-page)] border border-[var(--border-strong)] focus:border-[var(--accent-primary)] focus:outline-hidden rounded-[6px] px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+          className="w-full bg-ground border border-rule-strong focus:border-ink focus:outline-hidden rounded-[4px] px-3.5 py-2.5 text-sm text-ink placeholder:text-muted"
         />
       </div>
 
       {/* Rubro: Grid compacto (2 col móvil, 3-4 col escritorio, ícono + nombre sin párrafos largos) */}
       <div>
-        <span className="block text-xs font-medium text-[var(--text-primary)] mb-2">
+        <span className="block text-xs font-medium text-ink mb-2">
           ¿Cuál es tu rubro principal?
         </span>
         <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5">
@@ -74,22 +74,22 @@ export default function StepBusiness({ discovery, onUpdateDiscovery, onNext }) {
                 key={ind.id}
                 type="button"
                 onClick={() => onUpdateDiscovery('industry', ind.id)}
-                className={`p-3 rounded-[8px] border text-left transition-all cursor-pointer flex items-center gap-2.5 ${
+                className={`p-3 rounded-[8px] border text-left transition cursor-pointer flex items-center gap-2.5 ${
                   isSelected
-                    ? 'bg-[var(--bg-subtle)] border-[var(--accent-primary)] ring-1 ring-[var(--accent-border)]'
-                    : 'bg-[var(--bg-page)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
+                    ? 'bg-raised border-ink ring-1 ring-rule-strong'
+                    : 'bg-ground border-rule hover:border-rule-strong'
                 }`}
               >
                 <div
-                  className={`w-7 h-7 rounded-[6px] flex items-center justify-center shrink-0 ${
+                  className={`w-7 h-7 rounded-[4px] flex items-center justify-center shrink-0 ${
                     isSelected
-                      ? 'bg-[var(--accent-primary)] text-[var(--accent-text-on-solid)]'
-                      : 'bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+                      ? 'bg-ink text-ground'
+                      : 'bg-card text-ink-2'
                   }`}
                 >
                   <IconComp size={15} strokeWidth={1.75} />
                 </div>
-                <span className="text-xs font-semibold text-[var(--text-primary)] leading-tight line-clamp-2">
+                <span className="text-xs font-semibold text-ink leading-tight line-clamp-2">
                   {ind.name}
                 </span>
               </button>
@@ -100,7 +100,7 @@ export default function StepBusiness({ discovery, onUpdateDiscovery, onNext }) {
 
       {/* Método actual: Chips seleccionables compactos */}
       <div>
-        <span className="block text-xs font-medium text-[var(--text-primary)] mb-2">
+        <span className="block text-xs font-medium text-ink mb-2">
           ¿Cómo registran la información hoy?
         </span>
         <div className="flex flex-wrap gap-2">
@@ -112,10 +112,10 @@ export default function StepBusiness({ discovery, onUpdateDiscovery, onNext }) {
                 type="button"
                 onClick={() => onUpdateDiscovery('current_method', method.id)}
                 title={method.desc}
-                className={`h-9 sm:h-10 px-3.5 rounded-[8px] border text-xs font-medium transition-all cursor-pointer inline-flex items-center gap-2 ${
+                className={`h-9 sm:h-10 px-3.5 rounded-[8px] border text-xs font-medium transition cursor-pointer inline-flex items-center gap-2 ${
                   isSelected
-                    ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-text-on-solid)] font-semibold shadow-xs'
-                    : 'bg-[var(--bg-page)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-strong)]'
+                    ? 'bg-ink border-ink text-ground font-semibold '
+                    : 'bg-ground border-rule text-ink hover:border-rule-strong'
                 }`}
               >
                 <span>{method.name}</span>
@@ -131,7 +131,7 @@ export default function StepBusiness({ discovery, onUpdateDiscovery, onNext }) {
               value={discovery.custom_method_detail}
               onChange={(e) => onUpdateDiscovery('custom_method_detail', e.target.value)}
               placeholder="Especifica tu herramienta o método actual..."
-              className="w-full bg-[var(--bg-page)] border border-[var(--accent-primary)] focus:outline-hidden rounded-[6px] px-3.5 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+              className="w-full bg-ground border border-ink focus:outline-hidden rounded-[4px] px-3.5 py-2 text-xs text-ink placeholder:text-muted"
             />
           </div>
         )}
@@ -139,7 +139,7 @@ export default function StepBusiness({ discovery, onUpdateDiscovery, onNext }) {
 
       {/* Cuello de botella: Chips seleccionables compactos */}
       <div>
-        <span className="block text-xs font-medium text-[var(--text-primary)] mb-2">
+        <span className="block text-xs font-medium text-ink mb-2">
           ¿Qué cuello de botella urge resolver primero?
         </span>
         <div className="flex flex-wrap gap-2">
@@ -151,10 +151,10 @@ export default function StepBusiness({ discovery, onUpdateDiscovery, onNext }) {
                 type="button"
                 onClick={() => onUpdateDiscovery('main_pain_point', pain.id)}
                 title={pain.desc}
-                className={`h-9 sm:h-10 px-3.5 rounded-[8px] border text-xs font-medium transition-all cursor-pointer inline-flex items-center gap-2 ${
+                className={`h-9 sm:h-10 px-3.5 rounded-[8px] border text-xs font-medium transition cursor-pointer inline-flex items-center gap-2 ${
                   isSelected
-                    ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-text-on-solid)] font-semibold shadow-xs'
-                    : 'bg-[var(--bg-page)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-strong)]'
+                    ? 'bg-ink border-ink text-ground font-semibold '
+                    : 'bg-ground border-rule text-ink hover:border-rule-strong'
                 }`}
               >
                 <span>{pain.name}</span>
@@ -170,14 +170,14 @@ export default function StepBusiness({ discovery, onUpdateDiscovery, onNext }) {
               value={discovery.custom_pain_detail}
               onChange={(e) => onUpdateDiscovery('custom_pain_detail', e.target.value)}
               placeholder="Describe el desafío principal de tu operación..."
-              className="w-full bg-[var(--bg-page)] border border-[var(--accent-primary)] focus:outline-hidden rounded-[6px] px-3.5 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+              className="w-full bg-ground border border-ink focus:outline-hidden rounded-[4px] px-3.5 py-2 text-xs text-ink placeholder:text-muted"
             />
           </div>
         )}
       </div>
 
       {/* Siguiente */}
-      <div className="pt-4 border-t border-[var(--border-subtle)] flex justify-end">
+      <div className="pt-4 border-t border-rule flex justify-end">
         <button
           type="button"
           onClick={onNext}

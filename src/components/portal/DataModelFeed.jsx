@@ -18,6 +18,7 @@ import {
   DATA_MODEL_ORIGINS,
   groupTablesByOrigin
 } from '../../utils/dataModelOrigin';
+import Icon from '../ui/Icon';
 
 export default function DataModelFeed({
   tables = [],
@@ -234,22 +235,19 @@ export default function DataModelFeed({
         
         {/* Search Bar (Adaptive Width) */}
         <div className="relative flex-1 min-w-[240px] sm:min-w-[260px] lg:min-w-[300px] w-full">
-          <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]">
-            search
-          </span>
+          <Icon name="search" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Buscar por tabla (ej. tb_metas, tb_ventas), atributo (ej. user_id), motor o regla..."
-            className="w-full bg-surface-container-highest border border-outline-variant rounded-xl pl-10 pr-9 py-2 text-xs font-jakarta text-white placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary transition-colors"
+            className="w-full bg-surface-container-highest border border-outline-variant rounded-xl pl-10 pr-9 py-2 text-xs font-jakarta text-ink placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary transition-colors"
           />
           {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-white"
-            >
-              <span className="material-symbols-outlined text-[16px]">close</span>
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-ink" aria-label="Limpiar búsqueda">
+              <Icon name="close" className="text-[16px]" />
             </button>
           )}
         </div>
@@ -260,14 +258,14 @@ export default function DataModelFeed({
             
             {/* Storage Engine Filter */}
             <div className="w-full min-w-0 sm:w-auto sm:min-w-[130px] flex items-center gap-1.5 bg-surface-container-highest px-2.5 sm:px-3 py-1.5 rounded-xl border border-outline-variant hover:border-outline focus-within:border-primary transition-colors overflow-hidden">
-              <span className="text-on-surface-variant font-medium text-[11px] shrink-0">Motor:</span>
+              <span className="text-on-surface-variant font-medium text-xs shrink-0">Motor:</span>
               <select
                 value={selectedStorage}
                 onChange={(e) => setSelectedStorage(e.target.value)}
-                className="w-full min-w-0 max-w-full bg-transparent text-white font-medium focus:outline-none cursor-pointer truncate text-xs"
+                className="w-full min-w-0 max-w-full bg-transparent text-ink font-medium focus:outline-none cursor-pointer truncate text-xs"
               >
                 {STORAGE_TARGET_OPTIONS.map(opt => (
-                  <option key={opt} value={opt} className="bg-surface-container-highest text-white">
+                  <option key={opt} value={opt} className="bg-surface-container-highest text-ink">
                     {opt}
                   </option>
                 ))}
@@ -276,14 +274,14 @@ export default function DataModelFeed({
 
             {/* Status Filter */}
             <div className="w-full min-w-0 sm:w-auto sm:min-w-[130px] flex items-center gap-1.5 bg-surface-container-highest px-2.5 sm:px-3 py-1.5 rounded-xl border border-outline-variant hover:border-outline focus-within:border-primary transition-colors overflow-hidden">
-              <span className="text-on-surface-variant font-medium text-[11px] shrink-0">Estado:</span>
+              <span className="text-on-surface-variant font-medium text-xs shrink-0">Estado:</span>
               <select
                 value={selectedStatus}
                 onChange={(e) => setSelectedStatus(e.target.value)}
-                className="w-full min-w-0 max-w-full bg-transparent text-white font-medium focus:outline-none cursor-pointer truncate text-xs"
+                className="w-full min-w-0 max-w-full bg-transparent text-ink font-medium focus:outline-none cursor-pointer truncate text-xs"
               >
                 {TABLE_STATUS_OPTIONS.map(st => (
-                  <option key={st} value={st} className="bg-surface-container-highest text-white">
+                  <option key={st} value={st} className="bg-surface-container-highest text-ink">
                     {st}
                   </option>
                 ))}
@@ -292,14 +290,14 @@ export default function DataModelFeed({
 
             {/* Module Filter */}
             <div className="col-span-2 sm:col-span-1 w-full min-w-0 sm:w-auto sm:min-w-[145px] flex items-center gap-1.5 bg-surface-container-highest px-2.5 sm:px-3 py-1.5 rounded-xl border border-outline-variant hover:border-outline focus-within:border-primary transition-colors overflow-hidden">
-              <span className="text-on-surface-variant font-medium text-[11px] shrink-0">Módulo:</span>
+              <span className="text-on-surface-variant font-medium text-xs shrink-0">Módulo:</span>
               <select
                 value={selectedModule}
                 onChange={(e) => setSelectedModule(e.target.value)}
-                className="w-full min-w-0 max-w-full bg-transparent text-white font-medium focus:outline-none cursor-pointer truncate text-xs"
+                className="w-full min-w-0 max-w-full bg-transparent text-ink font-medium focus:outline-none cursor-pointer truncate text-xs"
               >
                 {DATA_MODULE_OPTIONS.map(mod => (
-                  <option key={mod} value={mod} className="bg-surface-container-highest text-white">
+                  <option key={mod} value={mod} className="bg-surface-container-highest text-ink">
                     {mod}
                   </option>
                 ))}
@@ -311,26 +309,26 @@ export default function DataModelFeed({
           {/* Sort By & Nueva Tabla Button */}
           <div className="flex items-center gap-2 w-full sm:w-auto sm:ml-auto">
             <div className="flex-1 sm:flex-initial min-w-0 sm:min-w-[140px] flex items-center gap-1.5 bg-surface-container-highest px-2.5 sm:px-3 py-1.5 rounded-xl border border-outline-variant hover:border-outline focus-within:border-primary transition-colors overflow-hidden">
-              <span className="material-symbols-outlined text-on-surface-variant text-[16px] shrink-0">sort</span>
+              <Icon name="sort" className="text-on-surface-variant text-[16px] shrink-0" />
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
-                className="w-full min-w-0 max-w-full bg-transparent text-white font-medium focus:outline-none cursor-pointer truncate text-xs"
+                className="w-full min-w-0 max-w-full bg-transparent text-ink font-medium focus:outline-none cursor-pointer truncate text-xs"
               >
-                <option value="recent" className="bg-surface-container-highest text-white">Más Recientes</option>
-                <option value="name" className="bg-surface-container-highest text-white">Nombre de Tabla</option>
-                <option value="attributes" className="bg-surface-container-highest text-white">Nº de Atributos</option>
-                <option value="status" className="bg-surface-container-highest text-white">Estado Arquitectura</option>
+                <option value="recent" className="bg-surface-container-highest text-ink">Más Recientes</option>
+                <option value="name" className="bg-surface-container-highest text-ink">Nombre de Tabla</option>
+                <option value="attributes" className="bg-surface-container-highest text-ink">Nº de Atributos</option>
+                <option value="status" className="bg-surface-container-highest text-ink">Estado Arquitectura</option>
               </select>
             </div>
 
             {onOpenCreateModal && (
               <button
                 onClick={onOpenCreateModal}
-                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-primary hover:bg-[#e09419] text-on-primary font-space font-semibold text-xs transition-all shadow-sm whitespace-nowrap cursor-pointer active:scale-[0.98] shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-primary hover:bg-amber text-on-primary font-space font-semibold text-xs transition shadow-sm whitespace-nowrap cursor-pointer active:scale-[0.98] shrink-0"
                 title="Diseñar nueva tabla"
               >
-                <span className="material-symbols-outlined text-[16px]">add_circle</span>
+                <Icon name="add_circle" className="text-[16px]" />
                 <span>Nueva Tabla</span>
               </button>
             )}
@@ -342,22 +340,22 @@ export default function DataModelFeed({
       {/* ── Seccionado y Categorización por Origen ── */}
       <div className="bg-surface-container-low border border-outline-variant rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs font-space">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-semibold text-on-surface-variant mr-1 flex items-center gap-1">
-            <span className="material-symbols-outlined text-[15px] text-primary">category</span>
+          <span className="text-xs font-semibold text-on-surface-variant mr-1 flex items-center gap-1">
+            <Icon name="category" className="text-[15px] text-primary" />
             <span>Origen:</span>
           </span>
 
           <button
             type="button"
             onClick={() => setSelectedOrigin('Todos')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border text-[11px] transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border text-xs transition-colors cursor-pointer ${
               selectedOrigin === 'Todos'
-                ? 'bg-primary text-on-primary border-primary font-bold shadow-xs'
-                : 'bg-surface-container-highest border-outline-variant text-on-surface-variant hover:text-white'
+                ? 'bg-ink text-ground font-semibold'
+                : 'bg-surface-container-highest border-outline-variant text-on-surface-variant hover:text-ink'
             }`}
           >
             <span>Todos</span>
-            <span className="font-mono text-[10px] opacity-85">({originCounts.all})</span>
+            <span className="font-mono text-xs opacity-85">({originCounts.all})</span>
           </button>
 
           {['usuario', ...(originCounts.ia > 0 || selectedOrigin === 'ia' ? ['ia'] : []), 'formalia'].map((key) => {
@@ -370,15 +368,15 @@ export default function DataModelFeed({
                 type="button"
                 onClick={() => setSelectedOrigin(key)}
                 title={meta.description}
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border text-[11px] transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border text-xs transition-colors cursor-pointer ${
                   active
-                    ? 'bg-primary text-on-primary border-primary font-bold shadow-xs'
-                    : 'bg-surface-container-highest border-outline-variant text-on-surface-variant hover:text-white'
+                    ? 'bg-ink text-ground font-semibold'
+                    : 'bg-surface-container-highest border-outline-variant text-on-surface-variant hover:text-ink'
                 }`}
               >
                 <span className={`w-1.5 h-1.5 rounded-full ${active ? 'bg-on-primary' : meta.dotClass}`}></span>
                 <span>{meta.label}</span>
-                <span className="font-mono text-[10px] opacity-85">({count})</span>
+                <span className="font-mono text-xs opacity-85">({count})</span>
               </button>
             );
           })}
@@ -393,10 +391,10 @@ export default function DataModelFeed({
                 sortedTables.filter((t) => classifyDataModelOrigin(t).key === 'formalia')
               )
             }
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-300 text-[11px] font-medium cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-error/10 hover:bg-error/20 border border-error/30 text-error text-xs font-medium cursor-pointer"
             title="Limpiar entidades conceptuales generadas por FORMALIA Studio sin afectar tablas SQL de usuario"
           >
-            <span className="material-symbols-outlined text-[14px]">cleaning_services</span>
+            <Icon name="cleaning_services" className="text-sm" />
             <span>Limpiar conceptuales FORMALIA ({sortedTables.length})</span>
           </button>
         )}
@@ -405,16 +403,16 @@ export default function DataModelFeed({
       {/* ── Table Count, View Toggle & Filter Feedback ── */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-space px-1">
         <span className="text-on-surface-variant">
-          Mostrando <strong className="text-white">{sortedTables.length}</strong> de {tables.length} entidades de datos
+          Mostrando <strong className="text-ink">{sortedTables.length}</strong> de {tables.length} entidades de datos
         </span>
         <div className="flex items-center gap-2 ml-auto">
           {(selectedOrigin !== 'Todos' || selectedStorage !== 'Todos' || selectedStatus !== 'Todos' || selectedModule !== 'Todos' || searchQuery) && (
             <button
               type="button"
               onClick={handleClearAllFilters}
-              className="text-[11px] text-primary hover:underline flex items-center gap-1 font-semibold cursor-pointer"
+              className="text-xs text-primary hover:underline flex items-center gap-1 font-semibold cursor-pointer"
             >
-              <span className="material-symbols-outlined text-[13px]">filter_alt_off</span>
+              <Icon name="filter_alt_off" className="text-caption" />
               <span>Limpiar filtros</span>
             </button>
           )}
@@ -422,27 +420,27 @@ export default function DataModelFeed({
             <button
               type="button"
               onClick={() => setViewMode('board')}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                 viewMode === 'board'
-                  ? 'bg-primary text-on-primary font-bold shadow-xs'
-                  : 'text-on-surface-variant hover:text-white'
+                  ? 'bg-ink text-ground font-semibold'
+                  : 'text-on-surface-variant hover:text-ink'
               }`}
               title="Vista pizarra con tarjetas comprimidas (solo claves) y relaciones conectadas"
             >
-              <span className="material-symbols-outlined text-[14px]">hub</span>
+              <Icon name="hub" className="text-sm" />
               <span>Pizarra Relacional</span>
             </button>
             <button
               type="button"
               onClick={() => setViewMode('list')}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                 viewMode === 'list'
-                  ? 'bg-primary text-on-primary font-bold shadow-xs'
-                  : 'text-on-surface-variant hover:text-white'
+                  ? 'bg-ink text-ground font-semibold'
+                  : 'text-on-surface-variant hover:text-ink'
               }`}
               title="Vista lista detallada con todas las columnas"
             >
-              <span className="material-symbols-outlined text-[14px]">view_agenda</span>
+              <Icon name="view_agenda" className="text-sm" />
               <span>Lista Detallada</span>
             </button>
           </div>
@@ -462,12 +460,12 @@ export default function DataModelFeed({
         ) : (
           <div className="flex flex-col gap-3">
             {selectedListTables.length > 0 && (
-              <div className="bg-surface-container-low border border-primary/40 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs font-space sticky top-2 z-20 shadow-lg">
+              <div className="bg-surface-container-low border border-primary/40 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs font-space sticky top-2 z-20">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="px-2 py-0.5 rounded bg-primary/20 border border-primary/40 text-primary font-mono font-bold">
                     {selectedListTables.length} {selectedListTables.length === 1 ? 'tabla seleccionada' : 'tablas seleccionadas'}
                   </span>
-                  <span className="text-[11px] text-on-surface-variant hidden sm:inline">
+                  <span className="text-xs text-on-surface-variant hidden sm:inline">
                     Arrastra sobre el área para seleccionar varias tarjetas (Shift para sumar)
                   </span>
                 </div>
@@ -475,7 +473,7 @@ export default function DataModelFeed({
                   <button
                     type="button"
                     onClick={handleCopyBulkListDDL}
-                    className="px-2.5 py-1 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-white text-[11px] cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-ink text-xs cursor-pointer"
                   >
                     {copiedBulkList ? '¡DDL Copiado!' : `Copiar DDL (${selectedListTables.length})`}
                   </button>
@@ -483,7 +481,7 @@ export default function DataModelFeed({
                     <button
                       type="button"
                       onClick={handleApproveSelectedList}
-                      className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-[11px] cursor-pointer"
+                      className="px-2.5 py-1 rounded-lg bg-ok/15 hover:bg-ok/25 border border-ok/35 text-ok text-xs cursor-pointer"
                     >
                       Aprobar ({selectedListTables.length})
                     </button>
@@ -492,7 +490,7 @@ export default function DataModelFeed({
                     <button
                       type="button"
                       onClick={handleDeleteSelectedList}
-                      className="px-2.5 py-1 rounded-lg bg-surface-container hover:bg-red-500/20 border border-outline-variant text-red-300 text-[11px] cursor-pointer"
+                      className="px-2.5 py-1 rounded-lg bg-surface-container hover:bg-error/20 border border-outline-variant text-error text-xs cursor-pointer"
                     >
                       Eliminar ({selectedListTables.length})
                     </button>
@@ -500,10 +498,10 @@ export default function DataModelFeed({
                   <button
                     type="button"
                     onClick={() => setSelectedListIds([])}
-                    className="p-1 text-on-surface-variant hover:text-white cursor-pointer"
+                    className="p-1 text-on-surface-variant hover:text-ink cursor-pointer"
                     title="Limpiar selección"
                   >
-                    <span className="material-symbols-outlined text-[15px]">close</span>
+                    <Icon name="close" className="text-[15px]" />
                   </button>
                 </div>
               </div>
@@ -516,7 +514,7 @@ export default function DataModelFeed({
             >
               {marqueeVisual && (
                 <div
-                  className="pointer-events-none absolute z-30 rounded-lg border-2 border-primary bg-primary/15 shadow-[0_0_16px_rgba(245,166,35,0.25)]"
+                  className="pointer-events-none absolute z-30 rounded-lg border-2 border-primary bg-primary/15"
                   style={{
                     left: `${marqueeVisual.left}px`,
                     top: `${marqueeVisual.top}px`,
@@ -537,19 +535,17 @@ export default function DataModelFeed({
                         onClick={() => handleToggleCollapseOrigin(origin.key)}
                         className="flex items-center gap-2.5 text-left cursor-pointer"
                       >
-                        <span className="material-symbols-outlined text-[18px] text-white/90">
-                          {origin.icon}
-                        </span>
+                        <Icon name={origin.icon} className="text-[18px] text-ink" />
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="font-space text-xs sm:text-sm font-bold text-white">
+                            <span className="font-space text-xs sm:text-sm font-bold text-ink">
                               {origin.label}
                             </span>
-                            <span className={`px-2 py-0.5 rounded-full border text-[10px] font-mono font-semibold ${origin.badgeClass}`}>
+                            <span className={`px-2 py-0.5 rounded-full border text-xs font-mono font-semibold ${origin.badgeClass}`}>
                               {sectionTables.length} {sectionTables.length === 1 ? 'entidad' : 'entidades'}
                             </span>
                           </div>
-                          <p className="text-[11px] text-on-surface-variant hidden sm:block">
+                          <p className="text-xs text-on-surface-variant hidden sm:block">
                             {origin.description}
                           </p>
                         </div>
@@ -559,7 +555,7 @@ export default function DataModelFeed({
                         <button
                           type="button"
                           onClick={() => handleSelectSectionTables(sectionTables)}
-                          className="px-2.5 py-1 rounded-lg bg-surface-container-highest hover:bg-surface-container border border-outline-variant text-[11px] text-white cursor-pointer"
+                          className="px-2.5 py-1 rounded-lg bg-surface-container-highest hover:bg-surface-container border border-outline-variant text-xs text-ink cursor-pointer"
                         >
                           Seleccionar sección
                         </button>
@@ -567,7 +563,7 @@ export default function DataModelFeed({
                           <button
                             type="button"
                             onClick={() => handleDeleteSectionTables(origin.label, sectionTables)}
-                            className="px-2.5 py-1 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-[11px] text-red-300 cursor-pointer"
+                            className="px-2.5 py-1 rounded-lg bg-error/10 hover:bg-error/20 border border-error/30 text-xs text-error cursor-pointer"
                           >
                             Limpiar ({sectionTables.length})
                           </button>
@@ -575,12 +571,10 @@ export default function DataModelFeed({
                         <button
                           type="button"
                           onClick={() => handleToggleCollapseOrigin(origin.key)}
-                          className="p-1 rounded-lg text-on-surface-variant hover:text-white cursor-pointer"
+                          className="p-1 rounded-lg text-on-surface-variant hover:text-ink cursor-pointer"
                           title={isCollapsed ? 'Expandir sección' : 'Colapsar sección'}
                         >
-                          <span className="material-symbols-outlined text-[18px]">
-                            {isCollapsed ? 'expand_more' : 'expand_less'}
-                          </span>
+                          <Icon name={isCollapsed ? 'expand_more' : 'expand_less'} className="text-[18px]" />
                         </button>
                       </div>
                     </div>
@@ -611,9 +605,9 @@ export default function DataModelFeed({
       ) : (
         <div className="bg-surface-container-low border border-dashed border-outline-variant rounded-2xl p-12 text-center flex flex-col items-center gap-3">
           <div className="w-12 h-12 rounded-full bg-surface-container-highest flex items-center justify-center text-on-surface-variant">
-            <span className="material-symbols-outlined text-[28px]">search_off</span>
+            <Icon name="search_off" className="text-[28px]" />
           </div>
-          <h3 className="font-space text-base font-bold text-white">
+          <h3 className="font-space text-base font-bold text-ink">
             No se encontraron tablas con los filtros seleccionados
           </h3>
           <p className="font-jakarta text-xs text-on-surface-variant max-w-md">
@@ -625,9 +619,9 @@ export default function DataModelFeed({
             <button
               type="button"
               onClick={handleClearAllFilters}
-              className="mt-2 flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-surface font-space font-bold text-xs transition-colors shadow-sm"
+              className="mt-2 flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-amber-on font-space font-bold text-xs transition-colors shadow-sm"
             >
-              <span className="material-symbols-outlined text-[16px]">filter_alt_off</span>
+              <Icon name="filter_alt_off" className="text-[16px]" />
               <span>Mostrar Todas las Entidades ({tables.length})</span>
             </button>
           ) : (
@@ -635,9 +629,9 @@ export default function DataModelFeed({
               <button
                 type="button"
                 onClick={onOpenCreateModal}
-                className="mt-2 flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-surface font-space font-bold text-xs transition-colors shadow-sm"
+                className="mt-2 flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-amber-on font-space font-bold text-xs transition-colors shadow-sm"
               >
-                <span className="material-symbols-outlined text-[16px]">add_circle</span>
+                <Icon name="add_circle" className="text-[16px]" />
                 <span>Diseñar Primera Tabla</span>
               </button>
             )

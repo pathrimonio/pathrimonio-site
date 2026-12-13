@@ -35,26 +35,26 @@ function ScoreCard({ label, value, suffix = '%', hint, icon: Icon, active, onCli
   const num = Number(value || 0);
   const tone =
     num >= 80
-      ? 'text-emerald-400'
+      ? 'text-ok'
       : num >= 55
-        ? 'text-amber-400'
-        : 'text-red-400';
+        ? 'text-warn'
+        : 'text-error';
 
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`p-4 rounded-[12px] border text-left transition-all cursor-pointer flex flex-col justify-between gap-2 ${
+      className={`p-4 rounded-lg border text-left transition cursor-pointer flex flex-col justify-between gap-2 ${
         active
-          ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]'
-          : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]'
+          ? 'border-ink bg-raised'
+          : 'border-rule bg-card hover:border-rule-strong'
       }`}
     >
       <div className="flex items-center justify-between gap-2 w-full">
-        <span className="text-[11px] font-mono font-semibold text-[var(--text-secondary)]">
+        <span className="text-xs font-mono font-semibold text-ink-2">
           {label}
         </span>
-        <Icon size={15} className="text-[var(--accent-text)] shrink-0" />
+        <Icon size={15} className="text-amber-text shrink-0" />
       </div>
       <div className="flex items-baseline gap-1.5">
         <span className={`text-2xl font-bold font-mono tabular-nums ${tone}`}>
@@ -62,7 +62,7 @@ function ScoreCard({ label, value, suffix = '%', hint, icon: Icon, active, onCli
           {suffix}
         </span>
       </div>
-      <span className="text-[11px] text-[var(--text-muted)] leading-snug line-clamp-2">
+      <span className="text-xs text-muted leading-snug line-clamp-2">
         {hint}
       </span>
     </button>
@@ -114,12 +114,12 @@ export default function PathcomIntelligenceView({
 
   if (!actor?.authenticated) {
     return (
-      <div className="p-8 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-center flex flex-col items-center gap-3">
-        <Lock size={22} className="text-[var(--accent-text)]" />
-        <h3 className="text-base font-bold text-[var(--text-primary)]">
+      <div className="p-8 rounded-lg border border-rule bg-card text-center flex flex-col items-center gap-3">
+        <Lock size={22} className="text-amber-text" />
+        <h3 className="text-base font-bold text-ink">
           Inteligencia Operativa y Gobernanza SDD
         </h3>
-        <p className="text-xs text-[var(--text-secondary)] max-w-[54ch]">
+        <p className="text-xs text-ink-2 max-w-[54ch]">
           Inicia sesión para auditar roles, redundancias entre interfaces, cobertura de datos en pantallas, salud del modelado relacional y KPIs de negocio.
         </p>
         {onRequireAuth && (
@@ -137,7 +137,7 @@ export default function PathcomIntelligenceView({
 
   if (loading && !report) {
     return (
-      <div className="p-10 text-center text-xs font-mono text-[var(--text-secondary)]">
+      <div className="p-10 text-center text-xs font-mono text-ink-2">
         Analizando arquitectura, roles, vistas, datos e indicadores de negocio...
       </div>
     );
@@ -145,7 +145,7 @@ export default function PathcomIntelligenceView({
 
   if (!report) {
     return (
-      <div className="p-8 rounded-[12px] border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] text-center text-xs text-[var(--text-secondary)]">
+      <div className="p-8 rounded-lg border border-dashed border-rule-strong bg-card text-center text-xs text-ink-2">
         No se encontraron entidades cargadas para analizar en este alcance.
       </div>
     );
@@ -172,24 +172,24 @@ export default function PathcomIntelligenceView({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="p-4 sm:p-5 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="p-4 sm:p-5 rounded-lg border border-rule bg-card flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2 mb-1">
-            <span className="font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent-text)] border border-[var(--accent-border)]">
+            <span className="font-mono text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-raised text-amber-text border border-rule-strong">
               Diagnóstico Integral SDD + BI
             </span>
-            <span className="font-mono text-[11px] text-[var(--text-muted)]">
+            <span className="font-mono text-xs text-muted">
               {report.counts.actors} roles · {report.counts.interfaces} vistas · {report.counts.dataModels} tablas · {report.counts.stories} HUs
             </span>
           </div>
-          <h2 className="text-base sm:text-lg font-bold text-[var(--text-primary)]">
+          <h2 className="text-base sm:text-lg font-bold text-ink">
             Alcance analizado: {report.scopeLabel}
           </h2>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {!onProjectChange && (
-            <span className="text-[11px] text-[var(--text-muted)] max-w-[30ch]">
+            <span className="text-xs text-muted max-w-[30ch]">
               Cambia el alcance desde el selector «Proyecto Activo» del portal.
             </span>
           )}
@@ -198,7 +198,7 @@ export default function PathcomIntelligenceView({
               aria-label="Seleccionar proyecto a auditar"
               value={selectedProjectId}
               onChange={(e) => onProjectChange(e.target.value)}
-              className="rounded-[8px] bg-[var(--bg-page)] border border-[var(--border-strong)] px-3 py-2 text-xs text-[var(--text-primary)] font-medium"
+              className="rounded-[8px] bg-ground border border-rule-strong px-3 py-2 text-xs text-ink font-medium"
             >
               {isStaff && <option value="all">Todos los Proyectos ({projects.length})</option>}
               {projects.map((p) => (
@@ -213,7 +213,7 @@ export default function PathcomIntelligenceView({
             <button
               type="button"
               onClick={onRefresh}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-page)] text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-primary)] cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[8px] border border-rule-strong bg-ground text-xs font-semibold text-ink hover:border-ink cursor-pointer"
             >
               <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
               <span>Recalcular</span>
@@ -293,7 +293,7 @@ export default function PathcomIntelligenceView({
         />
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-[var(--border-subtle)] pb-3">
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-rule pb-3">
         {SUBTABS.map((t) => {
           const Icon = t.icon;
           const active = activePillar === t.id;
@@ -302,10 +302,10 @@ export default function PathcomIntelligenceView({
               key={t.id}
               type="button"
               onClick={() => setActivePillar(t.id)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[7px] text-xs font-semibold transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer ${
                 active
-                  ? 'bg-[var(--accent-primary)] text-[var(--accent-text-on-solid)]'
-                  : 'bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  ? 'bg-amber text-amber-on'
+                  : 'bg-card border border-rule text-ink-2 hover:text-ink'
               }`}
             >
               <Icon size={13} />

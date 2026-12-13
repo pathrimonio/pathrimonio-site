@@ -18,6 +18,7 @@ import RuleEditorModal from './RuleEditorModal';
 import RulesCatalog from './RulesCatalog';
 import TraceabilityPanel from './TraceabilityPanel';
 import { FLOW_STATUS_STYLE, ISSUE_STYLE, STEP_STYLE, inputClass } from './flowUi';
+import Icon from '../../ui/Icon';
 
 const SECTIONS = [
   { id: 'business', label: 'Procesos de negocio', icon: 'storefront' },
@@ -37,23 +38,23 @@ function StepDetail({ step, maps, onClose }) {
     <div className="rounded-xl border border-outline-variant bg-surface-container-low p-3 flex flex-col gap-2">
       <div className="flex items-center gap-2">
         <span className={`w-7 h-7 rounded-lg border flex items-center justify-center ${style.className}`}>
-          <span className="material-symbols-outlined text-[16px]">{style.icon}</span>
+          <Icon name={style.icon} className="text-[16px]" />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="font-space text-[10px] uppercase tracking-wider text-on-surface-variant">{STEP_TYPES[step.type].label}</div>
-          <div className="text-sm text-white font-semibold truncate">{step.label || 'Sin nombre'}</div>
+          <div className="font-space text-xs uppercase tracking-wider text-on-surface-variant">{STEP_TYPES[step.type].label}</div>
+          <div className="text-sm text-ink font-semibold truncate">{step.label || 'Sin nombre'}</div>
         </div>
-        <button type="button" onClick={onClose} className="p-1 text-on-surface-variant hover:text-white cursor-pointer" aria-label="Cerrar detalle">
-          <span className="material-symbols-outlined text-[17px]">close</span>
+        <button type="button" onClick={onClose} className="p-1 text-on-surface-variant hover:text-ink cursor-pointer" aria-label="Cerrar detalle">
+          <Icon name="close" className="text-[17px]" />
         </button>
       </div>
-      <dl className="grid grid-cols-[110px_1fr] gap-x-2 gap-y-1 text-[11px]">
+      <dl className="grid grid-cols-[110px_1fr] gap-x-2 gap-y-1 text-xs">
         <dt className="text-on-surface-variant">Actor</dt>
-        <dd className="text-white">{actor?.name || (step.actorId ? `${step.actorId} (no existe)` : step.type === 'system' ? 'El sistema' : '—')}</dd>
+        <dd className="text-ink">{actor?.name || (step.actorId ? `${step.actorId} (no existe)` : step.type === 'system' ? 'El sistema' : '—')}</dd>
         <dt className="text-on-surface-variant">Interfaz</dt>
-        <dd className="text-white">{iface ? `${iface.number || iface.id} · ${iface.title}` : step.interfaceId ? `${step.interfaceId} (no existe)` : '—'}</dd>
+        <dd className="text-ink">{iface ? `${iface.number || iface.id} · ${iface.title}` : step.interfaceId ? `${step.interfaceId} (no existe)` : '—'}</dd>
         <dt className="text-on-surface-variant">Tablas</dt>
-        <dd className="text-white">
+        <dd className="text-ink">
           {step.dataModelIds.length
             ? step.dataModelIds.map((id) => maps.dataModels.get(id)?.tableName || maps.dataModels.get(id)?.name || `${id} (no existe)`).join(', ')
             : '—'}
@@ -61,13 +62,13 @@ function StepDetail({ step, maps, onClose }) {
       </dl>
       {step.ruleIds.length > 0 && (
         <div className="flex flex-col gap-1.5">
-          <span className="font-space text-[10px] uppercase tracking-wider text-on-surface-variant">Reglas aplicadas</span>
+          <span className="font-space text-xs uppercase tracking-wider text-on-surface-variant">Reglas aplicadas</span>
           {step.ruleIds.map((id) => {
             const rule = maps.rules.get(id);
             return (
-              <div key={id} className="px-2 py-1.5 rounded-lg bg-surface-container-high text-[11px]">
+              <div key={id} className="px-2 py-1.5 rounded-lg bg-surface-container-high text-xs">
                 <span className="font-mono text-primary mr-1">{rule?.code || id}</span>
-                <span className="text-white">{rule?.name || 'Regla eliminada'}</span>
+                <span className="text-ink">{rule?.name || 'Regla eliminada'}</span>
                 {rule?.statement && <p className="text-on-surface-variant mt-0.5">{rule.statement}</p>}
               </div>
             );
@@ -239,12 +240,12 @@ export default function BusinessFlowsView({
       <section className="w-full bg-surface-container-lowest border-b border-outline-variant px-3 sm:px-4 lg:px-5 py-4 flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-x-3.5 min-w-0">
-            <div className="w-10 h-10 rounded bg-primary/10 border border-primary/30 flex items-center justify-center text-primary shrink-0">
-              <span className="material-symbols-outlined text-[22px]">schema</span>
+            <div className="w-10 h-10 rounded-[4px] bg-raised border border-rule flex items-center justify-center text-ink-2 shrink-0">
+              <Icon name="schema" className="text-[22px]" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-x-2 flex-wrap">
-                <h1 className="font-space text-base sm:text-lg text-white font-semibold tracking-tight truncate">Procesos y Flujos · {projectLabel}</h1>
+                <h1 className="text-h2 text-ink truncate">Procesos y Flujos · {projectLabel}</h1>
                 <SectionInfoPopover
                   title="Procesos de negocio, flujos de software y reglas"
                   description="El único lugar de procesos del proyecto: aquí llegan los que crea Pathcom desde el chat y los lienzos de Formalia. Modela cómo opera el negocio, cómo lo implementa el software y qué reglas se deben cumplir. Cada paso se enlaza con actores, interfaces, tablas y reglas para medir la trazabilidad."
@@ -258,20 +259,20 @@ export default function BusinessFlowsView({
           {canCreate && section !== 'formalia' && (
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => handleNewFlow('business')} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-semibold cursor-pointer">
-                <span className="material-symbols-outlined text-[16px]">add</span> Proceso de negocio
+                <Icon name="add" className="text-[16px]" /> Proceso de negocio
               </button>
-              <button type="button" onClick={() => handleNewFlow('software')} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-outline-variant text-xs text-white hover:border-primary cursor-pointer">
-                <span className="material-symbols-outlined text-[16px]">add</span> Flujo de software
+              <button type="button" onClick={() => handleNewFlow('software')} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-outline-variant text-xs text-ink hover:border-primary cursor-pointer">
+                <Icon name="add" className="text-[16px]" /> Flujo de software
               </button>
-              <button type="button" onClick={() => setEditingRule(createRule({ projectId: activeProjectId, rules, author }))} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-outline-variant text-xs text-white hover:border-primary cursor-pointer">
-                <span className="material-symbols-outlined text-[16px]">add</span> Regla
+              <button type="button" onClick={() => setEditingRule(createRule({ projectId: activeProjectId, rules, author }))} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-outline-variant text-xs text-ink hover:border-primary cursor-pointer">
+                <Icon name="add" className="text-[16px]" /> Regla
               </button>
             </div>
           )}
         </div>
 
         {source === 'local' && section !== 'formalia' && (
-          <div className="px-3 py-2 rounded-lg border border-amber-500/30 bg-amber-500/10 text-[11px] text-amber-200">
+          <div className="px-3 py-2 rounded-lg border border-warn/30 bg-warn/10 text-xs text-warn">
             {remoteError
               ? 'Los flujos se guardan solo en este navegador: falta aplicar la migración business_flows en Supabase.'
               : 'Modo local: los flujos se guardan en este navegador.'}
@@ -290,7 +291,7 @@ export default function BusinessFlowsView({
           />
         )}
         {isConsolidated && section !== 'formalia' && (
-          <div className="px-3 py-2 rounded-lg border border-outline-variant bg-surface-container text-[11px] text-on-surface-variant">
+          <div className="px-3 py-2 rounded-lg border border-outline-variant bg-surface-container text-xs text-on-surface-variant">
             Vista consolidada de solo lectura. Elige un proyecto en "Proyecto Activo" para crear o editar flujos y reglas.
           </div>
         )}
@@ -302,10 +303,10 @@ export default function BusinessFlowsView({
               type="button"
               onClick={() => setSection(s.id)}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
-                section === s.id ? 'bg-primary/15 border-primary/50 text-primary' : 'border-outline-variant text-on-surface-variant hover:text-white'
+                section === s.id ? 'bg-primary/15 border-primary/50 text-primary' : 'border-outline-variant text-on-surface-variant hover:text-ink'
               }`}
             >
-              <span className="material-symbols-outlined text-[16px]">{s.icon}</span>
+              <Icon name={s.icon} className="text-[16px]" />
               {s.label}
             </button>
           ))}
@@ -330,7 +331,7 @@ export default function BusinessFlowsView({
             <aside className="flex flex-col gap-2">
               <input className={inputClass} value={query} placeholder="Buscar flujo…" onChange={(e) => setQuery(e.target.value)} />
               {sectionFlows.length === 0 ? (
-                <div className="p-4 rounded-xl border border-dashed border-outline-variant text-[11px] text-on-surface-variant">
+                <div className="p-4 rounded-xl border border-dashed border-outline-variant text-xs text-on-surface-variant">
                   {section === 'business'
                     ? 'Sin procesos de negocio. Describe cómo opera el negocio: quién hace qué, qué decide y con qué resultado.'
                     : 'Sin flujos de software. Describe cómo el sistema implementa cada proceso: pantallas, tablas y reglas.'}
@@ -351,16 +352,16 @@ export default function BusinessFlowsView({
                       }`}
                     >
                       <div className="flex items-center gap-1.5">
-                        <span className="font-mono text-[11px] text-primary">{flow.code}</span>
-                        <span className={`px-1.5 rounded border text-[10px] ${FLOW_STATUS_STYLE[flow.status]}`}>{FLOW_STATUSES[flow.status]}</span>
+                        <span className="font-mono text-xs text-primary">{flow.code}</span>
+                        <span className={`px-1.5 rounded border text-xs ${FLOW_STATUS_STYLE[flow.status]}`}>{FLOW_STATUSES[flow.status]}</span>
                         {issues.length > 0 && (
-                          <span className="ml-auto font-mono text-[10px] text-amber-300" title="Observaciones">
+                          <span className="ml-auto font-mono text-xs text-warn" title="Observaciones">
                             ⚠ {issues.length}
                           </span>
                         )}
                       </div>
-                      <div className="text-xs text-white font-semibold mt-1 line-clamp-2">{flow.name || 'Sin nombre'}</div>
-                      <div className="text-[10px] text-on-surface-variant mt-0.5">
+                      <div className="text-xs text-ink font-semibold mt-1 line-clamp-2">{flow.name || 'Sin nombre'}</div>
+                      <div className="text-xs text-on-surface-variant mt-0.5">
                         {flow.module} · {flow.steps.length} pasos
                       </div>
                     </button>
@@ -376,43 +377,43 @@ export default function BusinessFlowsView({
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="font-mono text-xs text-primary">{selectedFlow.code}</span>
-                        <span className={`px-1.5 rounded border text-[10px] ${FLOW_STATUS_STYLE[selectedFlow.status]}`}>{FLOW_STATUSES[selectedFlow.status]}</span>
-                        <span className="px-1.5 rounded border border-outline-variant text-[10px] text-on-surface-variant">{selectedFlow.module}</span>
+                        <span className={`px-1.5 rounded border text-xs ${FLOW_STATUS_STYLE[selectedFlow.status]}`}>{FLOW_STATUSES[selectedFlow.status]}</span>
+                        <span className="px-1.5 rounded border border-outline-variant text-xs text-on-surface-variant">{selectedFlow.module}</span>
                       </div>
-                      <h2 className="font-space text-base text-white font-semibold mt-1">{selectedFlow.name}</h2>
+                      <h2 className="font-space text-base text-ink font-semibold mt-1">{selectedFlow.name}</h2>
                       {selectedFlow.objective && <p className="text-xs text-on-surface-variant mt-1">{selectedFlow.objective}</p>}
                     </div>
                     <div className="flex gap-1">
-                      <button type="button" onClick={() => handleCopyMermaid(selectedFlow)} className="p-1.5 rounded-lg text-on-surface-variant hover:text-white cursor-pointer" title="Copiar como Mermaid">
-                        <span className="material-symbols-outlined text-[18px]">content_copy</span>
+                      <button type="button" onClick={() => handleCopyMermaid(selectedFlow)} className="p-1.5 rounded-lg text-on-surface-variant hover:text-ink cursor-pointer" title="Copiar como Mermaid">
+                        <Icon name="content_copy" className="text-[18px]" />
                       </button>
                       {canEdit && !isConsolidated && (
                         <>
-                          <button type="button" onClick={() => handleDuplicateFlow(selectedFlow)} className="p-1.5 rounded-lg text-on-surface-variant hover:text-white cursor-pointer" title="Duplicar">
-                            <span className="material-symbols-outlined text-[18px]">file_copy</span>
+                          <button type="button" onClick={() => handleDuplicateFlow(selectedFlow)} className="p-1.5 rounded-lg text-on-surface-variant hover:text-ink cursor-pointer" title="Duplicar">
+                            <Icon name="file_copy" className="text-[18px]" />
                           </button>
-                          <button type="button" onClick={() => setEditingFlow(selectedFlow)} className="p-1.5 rounded-lg text-on-surface-variant hover:text-white cursor-pointer" title="Editar">
-                            <span className="material-symbols-outlined text-[18px]">edit</span>
+                          <button type="button" onClick={() => setEditingFlow(selectedFlow)} className="p-1.5 rounded-lg text-on-surface-variant hover:text-ink cursor-pointer" title="Editar">
+                            <Icon name="edit" className="text-[18px]" />
                           </button>
-                          <button type="button" onClick={() => handleDeleteFlow(selectedFlow)} className="p-1.5 rounded-lg text-on-surface-variant hover:text-red-300 cursor-pointer" title="Eliminar">
-                            <span className="material-symbols-outlined text-[18px]">delete</span>
+                          <button type="button" onClick={() => handleDeleteFlow(selectedFlow)} className="p-1.5 rounded-lg text-on-surface-variant hover:text-error cursor-pointer" title="Eliminar">
+                            <Icon name="delete" className="text-[18px]" />
                           </button>
                         </>
                       )}
                     </div>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-[11px]">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-xs">
                     <span className="text-on-surface-variant">
-                      Disparador: <span className="text-white">{selectedFlow.triggerEvent || '—'}</span>
+                      Disparador: <span className="text-ink">{selectedFlow.triggerEvent || '—'}</span>
                     </span>
                     <span className="text-on-surface-variant">
-                      Resultado: <span className="text-white">{selectedFlow.expectedOutcome || '—'}</span>
+                      Resultado: <span className="text-ink">{selectedFlow.expectedOutcome || '—'}</span>
                     </span>
                     <span className="text-on-surface-variant">
-                      Dueño: <span className="text-white">{maps.actors.get(selectedFlow.ownerActorId)?.name || '—'}</span>
+                      Dueño: <span className="text-ink">{maps.actors.get(selectedFlow.ownerActorId)?.name || '—'}</span>
                     </span>
                     <span className="text-on-surface-variant">
-                      Historias: <span className="text-white">{selectedFlow.linkedStoryIds.length}</span>
+                      Historias: <span className="text-ink">{selectedFlow.linkedStoryIds.length}</span>
                     </span>
                     {selectedFlow.kind === 'software' ? (
                       <span className="text-on-surface-variant sm:col-span-2">
@@ -422,7 +423,7 @@ export default function BusinessFlowsView({
                             {implementsFlow.code} · {implementsFlow.name}
                           </button>
                         ) : (
-                          <span className="text-amber-300">ningún proceso de negocio</span>
+                          <span className="text-warn">ningún proceso de negocio</span>
                         )}
                       </span>
                     ) : (
@@ -435,7 +436,7 @@ export default function BusinessFlowsView({
                             </button>
                           ))
                         ) : (
-                          <span className="text-amber-300">ningún flujo de software</span>
+                          <span className="text-warn">ningún flujo de software</span>
                         )}
                       </span>
                     )}
@@ -462,7 +463,7 @@ export default function BusinessFlowsView({
                         <button
                           type="button"
                           onClick={() => issue.stepId && setSelectedStepId(issue.stepId)}
-                          className={`w-full text-left px-2.5 py-1.5 rounded-lg border text-[11px] ${ISSUE_STYLE[issue.severity]} ${issue.stepId ? 'cursor-pointer' : 'cursor-default'}`}
+                          className={`w-full text-left px-2.5 py-1.5 rounded-lg border text-xs ${ISSUE_STYLE[issue.severity]} ${issue.stepId ? 'cursor-pointer' : 'cursor-default'}`}
                         >
                           {issue.message}
                         </button>

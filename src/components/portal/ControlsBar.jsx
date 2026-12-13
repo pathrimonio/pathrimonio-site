@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { exportStoriesToCSV, exportStoriesToJiraJSON } from '../../utils/exportUtils';
 import confetti from 'canvas-confetti';
 import SectionInfoPopover from './SectionInfoPopover';
+import Icon from '../ui/Icon';
 
 export default function ControlsBar({ 
   stories, 
@@ -62,21 +63,19 @@ export default function ControlsBar({
         {/* Top Title & Project Macro Meta */}
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-x-3.5 min-w-0">
-            <div className="w-10 h-10 rounded bg-primary/10 border border-primary/30 flex items-center justify-center text-primary font-space shrink-0">
-              <span className="material-symbols-outlined text-[22px] fill">
-                {activeProject?.icon || 'folder_special'}
-              </span>
+            <div className="w-10 h-10 rounded-[4px] bg-raised border border-rule flex items-center justify-center text-ink-2 font-space shrink-0">
+              <Icon name={activeProject?.icon || 'folder_special'} className="text-[22px] fill" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-x-2 flex-wrap">
-                <h1 className="font-space text-base sm:text-lg text-white font-semibold tracking-tight truncate">
+                <h1 className="text-h2 text-ink truncate">
                   Historias de Usuario
                 </h1>
                 <SectionInfoPopover
                   title="Historias de Usuario"
                   description={activeProject?.subtitle || activeProject?.description || 'Portal de requerimientos y desarrollo de software'}
                 />
-                <span className="px-2 py-0.5 rounded bg-surface-container border border-outline-variant text-primary font-space text-[11px] font-medium tracking-wide">
+                <span className="px-2 py-0.5 rounded bg-surface-container border border-outline-variant text-primary font-space text-xs font-medium tracking-wide">
                   {activeProject?.status || 'Sprint Planning'}
                 </span>
               </div>
@@ -89,48 +88,48 @@ export default function ControlsBar({
             <div className="flex items-center gap-x-2.5 bg-surface-container-low border border-outline-variant px-3 py-1.5 rounded">
               <div className="flex flex-col">
                 <div className="flex items-center justify-between gap-x-4">
-                  <span className="font-space text-[11px] text-on-surface-variant uppercase tracking-wider">
+                  <span className="font-space text-xs text-on-surface-variant uppercase tracking-wider">
                     Progreso
                   </span>
-                  <span className="font-space text-[11px] font-semibold text-primary font-mono">
+                  <span className="font-space text-xs font-semibold text-primary font-mono">
                     {approvedCount} / {totalCount} ({progressPercent}%)
                   </span>
                 </div>
                 <div className="w-28 sm:w-32 h-1.5 bg-surface-container-highest rounded-full overflow-hidden mt-1">
                   <div 
-                    className="h-full bg-primary rounded-full shadow-[0_0_8px_rgba(245,166,35,0.7)] transition-all duration-500" 
+                    className="h-full bg-primary rounded-full transition-[width] duration-500" 
                     style={{ width: `${progressPercent}%` }}
                   ></div>
                 </div>
               </div>
-              <span className="material-symbols-outlined text-primary text-[18px]">verified</span>
+              <Icon name="verified" className="text-primary text-[18px]" />
             </div>
 
             {/* Export Dropdown */}
             <div className="relative">
               <button 
                 onClick={() => setExportMenuOpen(!exportMenuOpen)}
-                className="h-8 px-3 rounded bg-surface-container-low border border-outline-variant text-white hover:bg-surface-container-high transition-colors font-space text-xs font-medium flex items-center gap-x-1.5"
+                className="h-8 px-3 rounded bg-surface-container-low border border-outline-variant text-ink hover:bg-surface-container-high transition-colors font-space text-xs font-medium flex items-center gap-x-1.5"
               >
-                <span className="material-symbols-outlined text-[16px] text-on-surface-variant">file_download</span>
+                <Icon name="file_download" className="text-[16px] text-on-surface-variant" />
                 <span>Exportar</span>
-                <span className="material-symbols-outlined text-[14px]">expand_more</span>
+                <Icon name="expand_more" className="text-sm" />
               </button>
 
               {exportMenuOpen && (
-                <div className="absolute right-0 mt-1 w-48 bg-surface-container-high border border-outline-variant rounded shadow-xl py-1 z-30">
+                <div className="absolute right-0 mt-1 w-48 bg-surface-container-high border border-outline-variant rounded py-1 z-30">
                   <button 
                     onClick={handleExportCSV}
-                    className="w-full px-3 py-2 text-left font-space text-xs text-white hover:bg-surface-container hover:text-primary flex items-center gap-2"
+                    className="w-full px-3 py-2 text-left font-space text-xs text-ink hover:bg-surface-container hover:text-primary flex items-center gap-2"
                   >
-                    <span className="material-symbols-outlined text-[16px]">table_view</span>
+                    <Icon name="table_view" className="text-[16px]" />
                     <span>Descargar CSV</span>
                   </button>
                   <button 
                     onClick={handleExportJira}
-                    className="w-full px-3 py-2 text-left font-space text-xs text-white hover:bg-surface-container hover:text-primary flex items-center gap-2"
+                    className="w-full px-3 py-2 text-left font-space text-xs text-ink hover:bg-surface-container hover:text-primary flex items-center gap-2"
                   >
-                    <span className="material-symbols-outlined text-[16px]">integration_instructions</span>
+                    <Icon name="integration_instructions" className="text-[16px]" />
                     <span>Descargar Jira JSON</span>
                   </button>
                 </div>
@@ -141,10 +140,10 @@ export default function ControlsBar({
             {onNavigateToActors && (
               <button 
                 onClick={onNavigateToActors}
-                className="h-8 px-3 rounded bg-surface-container-low border border-outline-variant hover:border-primary/50 text-white font-space text-xs font-medium flex items-center gap-1.5 transition-colors"
+                className="h-8 px-3 rounded bg-surface-container-low border border-outline-variant hover:border-primary/50 text-ink font-space text-xs font-medium flex items-center gap-1.5 transition-colors"
                 title="Gestionar roles y actores del negocio antes de crear historias"
               >
-                <span className="material-symbols-outlined text-[16px] text-primary">badge</span>
+                <Icon name="badge" className="text-[16px] text-primary" />
                 <span>Actores & Roles {actorsCount > 0 ? `(${actorsCount})` : ''}</span>
               </button>
             )}
@@ -153,9 +152,9 @@ export default function ControlsBar({
             {onOpenCreateModal && (
               <button 
                 onClick={onOpenCreateModal}
-                className="h-8 px-3.5 rounded bg-primary text-on-primary hover:bg-[#e09419] transition-all font-space text-xs font-semibold flex items-center gap-1.5 shadow-[0_0_12px_rgba(245,166,35,0.25)] active:scale-[0.98]"
+                className="btn-accent h-9 px-3.5 text-ui"
               >
-                <span className="material-symbols-outlined text-[16px]">add_circle</span>
+                <Icon name="add_circle" className="text-[18px]" />
                 <span>Crear Historia</span>
               </button>
             )}
@@ -163,9 +162,9 @@ export default function ControlsBar({
             {/* Submit All to Dev Team Button */}
             <button 
               onClick={handleSubmitAll}
-              className="h-8 px-3.5 rounded bg-primary text-on-primary hover:bg-[#e09419] transition-all font-space text-xs font-semibold flex items-center gap-x-1.5 shadow-[0_0_12px_rgba(245,166,35,0.25)] active:scale-[0.98]"
+              className="btn-secondary-ghost h-9 px-3.5 text-ui"
             >
-              <span className="material-symbols-outlined text-[16px]">send</span>
+              <Icon name="send" className="text-[18px]" />
               <span>Submit All to Dev</span>
             </button>
           </div>
@@ -181,15 +180,15 @@ export default function ControlsBar({
                 <button
                   key={m.id}
                   onClick={() => setActiveModule(m.id)}
-                  className={`px-3 py-1 rounded font-space text-xs whitespace-nowrap transition-all flex items-center gap-1.5 ${
+                  className={`px-3 py-1 rounded font-space text-xs whitespace-nowrap transition flex items-center gap-1.5 ${
                     isSelected
-                      ? 'bg-primary text-on-primary font-semibold shadow-[0_0_8px_rgba(245,166,35,0.3)]'
-                      : 'bg-surface-container-low border border-outline-variant hover:border-primary/40 text-on-surface-variant hover:text-white'
+                      ? 'bg-ink text-ground font-semibold font-semibold'
+                      : 'bg-surface-container-low border border-outline-variant hover:border-primary/40 text-on-surface-variant hover:text-ink'
                   }`}
                 >
                   <span>{m.label}</span>
-                  <span className={`px-1 rounded text-[10px] font-mono ${
-                    isSelected ? 'bg-black/20 text-black' : 'bg-surface-container-highest text-on-surface-variant'
+                  <span className={`px-1 rounded text-xs font-mono ${
+                    isSelected ? 'bg-ground text-ink' : 'bg-surface-container-highest text-on-surface-variant'
                   }`}>
                     {count}
                   </span>
@@ -198,8 +197,8 @@ export default function ControlsBar({
             })}
           </div>
 
-          <div className="hidden xl:flex items-center gap-x-2 text-on-surface-variant font-space text-[11px] shrink-0">
-            <span className="w-2 h-2 rounded-full bg-primary animate-pulse shadow-[0_0_6px_rgba(245,166,35,0.8)]"></span>
+          <div className="hidden xl:flex items-center gap-x-2 text-on-surface-variant font-space text-xs shrink-0">
+            <span className="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
             <span>Colaboración en tiempo real activa (5 analistas)</span>
           </div>
         </div>

@@ -28,7 +28,7 @@ export const PROJECT_ARCHITECTURES = {
         id: 'presentation',
         name: 'Capa 1: Presentación & UI',
         badge: 'UI/UX',
-        colorClass: 'text-amber-400 border-amber-500/30 bg-amber-500/10',
+        colorClass: 'text-amber-text border-warn/30 bg-warn/10',
         description: 'Vistas móviles en React Native, componentes de estado local, hooks y navegadores que reciben interacción táctil del usuario y delegan a casos de uso.',
         components: [
           {
@@ -63,7 +63,7 @@ export const PROJECT_ARCHITECTURES = {
         id: 'application',
         name: 'Capa 2: Aplicación & Casos de Uso',
         badge: 'USE CASES',
-        colorClass: 'text-sky-400 border-sky-500/30 bg-sky-500/10',
+        colorClass: 'text-info border-info/30 bg-info/10',
         description: 'Orquestación de la lógica de aplicación sin dependencia de librerías de UI ni de frameworks de base de datos. Implementa los casos de uso descritos en las Historias de Usuario.',
         components: [
           {
@@ -98,7 +98,7 @@ export const PROJECT_ARCHITECTURES = {
         id: 'domain',
         name: 'Capa 3: Dominio & Reglas Nucleares',
         badge: 'DOMAIN',
-        colorClass: 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10',
+        colorClass: 'text-ok border-ok/30 bg-ok/10',
         description: 'Entidades puras, objetos de valor y reglas invariantes del negocio Pathway. No importa nada de React, SQLite ni HTTP. 100% TypeScript puro y testeable.',
         components: [
           {
@@ -133,7 +133,7 @@ export const PROJECT_ARCHITECTURES = {
         id: 'infrastructure',
         name: 'Capa 4: Infraestructura & Adaptadores',
         badge: 'INFRA',
-        colorClass: 'text-purple-400 border-purple-500/30 bg-purple-500/10',
+        colorClass: 'text-line-magenta border-line-magenta/30 bg-line-magenta/10',
         description: 'Implementación concreta de puertos definidos en el dominio y aplicación: almacenamiento local SQLite, exportación a JSON y sincronización diferida.',
         components: [
           {
@@ -260,7 +260,7 @@ export const PROJECT_ARCHITECTURES = {
         id: 'presentation',
         name: 'Capa 1: Presentación & Interfaces Móvil/Web',
         badge: 'UI/UX',
-        colorClass: 'text-amber-400 border-amber-500/30 bg-amber-500/10',
+        colorClass: 'text-amber-text border-warn/30 bg-warn/10',
         description: 'Interfaces móviles para transportistas en ruta, panel web para coordinadores de despacho y visor de telemetría en tiempo real.',
         components: [
           {
@@ -294,7 +294,7 @@ export const PROJECT_ARCHITECTURES = {
         id: 'application',
         name: 'Capa 2: Aplicación, Casos de Uso & Agentes',
         badge: 'AGENTS / USE CASES',
-        colorClass: 'text-sky-400 border-sky-500/30 bg-sky-500/10',
+        colorClass: 'text-info border-info/30 bg-info/10',
         description: 'Orquestación de procesos de transporte, validación de guías OCR y coordinación inteligente de flota mediante agentes autónomos LangGraph.',
         components: [
           {
@@ -328,7 +328,7 @@ export const PROJECT_ARCHITECTURES = {
         id: 'domain',
         name: 'Capa 3: Dominio & Reglas Logísticas',
         badge: 'DOMAIN',
-        colorClass: 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10',
+        colorClass: 'text-ok border-ok/30 bg-ok/10',
         description: 'Reglas nucleares de transporte de carga pesada, cumplimiento normativo de descansos (SUTRAN) y validación de Guías de Remisión Electrónica.',
         components: [
           {
@@ -363,7 +363,7 @@ export const PROJECT_ARCHITECTURES = {
         id: 'infrastructure',
         name: 'Capa 4: Infraestructura & Adaptadores',
         badge: 'INFRA / ADAPTERS',
-        colorClass: 'text-purple-400 border-purple-500/30 bg-purple-500/10',
+        colorClass: 'text-line-magenta border-line-magenta/30 bg-line-magenta/10',
         description: 'Conectores a Supabase Realtime, motor OCR DeepSeek, telemetría GPS IoT y motor de flujo LangGraph.',
         components: [
           {
@@ -498,7 +498,7 @@ export const PROJECT_ARCHITECTURES = {
         id: 'presentation',
         name: 'Capa 1: Presentación & Consola de Desembolsos',
         badge: 'UI/UX',
-        colorClass: 'text-amber-400 border-amber-500/30 bg-amber-500/10',
+        colorClass: 'text-amber-text border-warn/30 bg-warn/10',
         description: 'Vistas de originación de crédito, consola de firma comunal multisig y panel de auditoría de impacto.',
         components: [
           {
@@ -515,7 +515,7 @@ export const PROJECT_ARCHITECTURES = {
         id: 'application',
         name: 'Capa 2: Aplicación & Servicios Transaccionales',
         badge: 'USE CASES',
-        colorClass: 'text-sky-400 border-sky-500/30 bg-sky-500/10',
+        colorClass: 'text-info border-info/30 bg-info/10',
         description: 'Coordinación de originación de créditos, verificación de quórum multisig y emisión de recibos firmados.',
         components: [
           {
@@ -533,7 +533,7 @@ export const PROJECT_ARCHITECTURES = {
         id: 'domain',
         name: 'Capa 3: Dominio & Invariantes Financieras',
         badge: 'DOMAIN',
-        colorClass: 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10',
+        colorClass: 'text-ok border-ok/30 bg-ok/10',
         description: 'Entidades financieras comunales, cálculo de interés no usurero y validación criptográfica de firmas.',
         components: [
           {
@@ -550,7 +550,7 @@ export const PROJECT_ARCHITECTURES = {
         id: 'infrastructure',
         name: 'Capa 4: Infraestructura & Criptografía',
         badge: 'INFRA',
-        colorClass: 'text-purple-400 border-purple-500/30 bg-purple-500/10',
+        colorClass: 'text-line-magenta border-line-magenta/30 bg-line-magenta/10',
         description: 'Bóveda encriptada SQLite local, generador de claves Ed25519 y módulo de replicación P2P.',
         components: [
           {
@@ -630,7 +630,7 @@ export const PROJECT_ARCHITECTURES = {
         id: 'presentation',
         name: 'Capa 1: Vistas Administrativas & Dashboards',
         badge: 'UI/UX',
-        colorClass: 'text-amber-400 border-amber-500/30 bg-amber-500/10',
+        colorClass: 'text-amber-text border-warn/30 bg-warn/10',
         description: 'Dashboards en tiempo real de ventas, inventario y monitor de stock crítico.',
         components: [
           {
@@ -647,7 +647,7 @@ export const PROJECT_ARCHITECTURES = {
         id: 'application',
         name: 'Capa 2: Aplicación & Procesos ERP',
         badge: 'USE CASES',
-        colorClass: 'text-sky-400 border-sky-500/30 bg-sky-500/10',
+        colorClass: 'text-info border-info/30 bg-info/10',
         description: 'Servicios de gestión de pedidos, conciliación de caja y disparo de alertas de reabastecimiento.',
         components: [
           {
@@ -664,7 +664,7 @@ export const PROJECT_ARCHITECTURES = {
         id: 'domain',
         name: 'Capa 3: Dominio & Reglas Comerciales',
         badge: 'DOMAIN',
-        colorClass: 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10',
+        colorClass: 'text-ok border-ok/30 bg-ok/10',
         description: 'Entidades de productos, pedidos, listas de precios y reglas de inventario mínimo.',
         components: [
           {
@@ -681,7 +681,7 @@ export const PROJECT_ARCHITECTURES = {
         id: 'infrastructure',
         name: 'Capa 4: Infraestructura & Persistencia',
         badge: 'INFRA',
-        colorClass: 'text-purple-400 border-purple-500/30 bg-purple-500/10',
+        colorClass: 'text-line-magenta border-line-magenta/30 bg-line-magenta/10',
         description: 'Persistencia en Supabase PostgreSQL y pasarela de alertas por correo y webhook.',
         components: [
           {

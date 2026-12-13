@@ -6,6 +6,7 @@ import {
 } from '../../data/initialActors';
 import ActorKindFields from './actors/ActorKindFields';
 import { normalizeActorKindFields } from '../../lib/actors/actorKinds';
+import Icon from '../ui/Icon';
 
 const AVATAR_OPTIONS = [
   { icon: 'person', label: 'Usuario / Persona' },
@@ -20,11 +21,11 @@ const AVATAR_OPTIONS = [
 ];
 
 const COLOR_OPTIONS = [
-  { id: 'emerald', label: 'Verde Esmeralda', bg: 'bg-emerald-500' },
-  { id: 'sky', label: 'Azul Cielo', bg: 'bg-sky-500' },
-  { id: 'purple', label: 'Púrpura', bg: 'bg-purple-500' },
-  { id: 'cyan', label: 'Cian Neón', bg: 'bg-cyan-500' },
-  { id: 'amber', label: 'Ámbar Cálido', bg: 'bg-amber-500' },
+  { id: 'emerald', label: 'Verde Esmeralda', bg: 'bg-ok' },
+  { id: 'sky', label: 'Azul Cielo', bg: 'bg-info' },
+  { id: 'purple', label: 'Púrpura', bg: 'bg-line-magenta' },
+  { id: 'cyan', label: 'Cian Neón', bg: 'bg-info' },
+  { id: 'amber', label: 'Ámbar Cálido', bg: 'bg-amber' },
   { id: 'primary', label: 'Dorado Pathrimonio', bg: 'bg-primary' }
 ];
 
@@ -205,31 +206,31 @@ export default function ActorBuilder({
 
   return (
     <div 
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-sm animate-fadeIn"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/80 animate-fadeIn"
       role="dialog"
       aria-modal="true"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose?.();
       }}
     >
-      <div className="relative w-full max-w-2xl bg-surface-container border border-outline-variant rounded-2xl shadow-2xl flex flex-col max-h-[92vh] overflow-hidden">
+      <div className="relative w-full max-w-2xl bg-surface-container border border-outline-variant rounded-2xl flex flex-col max-h-[92vh] overflow-hidden">
         
         {/* Sticky Header */}
         <div className="bg-surface-container-low shrink-0 border-b border-outline-variant/60 p-4 sm:p-5 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-primary/10 border border-primary/30 flex items-center justify-center text-primary font-space">
-              <span className="material-symbols-outlined text-[22px]">person_add</span>
+            <div className="w-9 h-9 rounded-[4px]-[4px] bg-raised border border-rule flex items-center justify-center text-ink-2 font-space">
+              <Icon name="person_add" className="text-[22px]" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="font-space text-sm sm:text-base text-white font-bold">
+                <h2 className="font-space text-sm sm:text-base text-ink font-bold">
                   Registrar Actor o Rol
                 </h2>
-                <span className="px-2 py-0.5 rounded bg-primary/10 border border-primary/30 text-primary font-space text-[10px] font-semibold uppercase tracking-wider">
+                <span className="px-2 py-0.5 rounded bg-primary/10 border border-primary/30 text-primary font-space text-xs font-semibold uppercase tracking-wider">
                   Requerimientos
                 </span>
               </div>
-              <p className="font-jakarta text-[11px] text-on-surface-variant">
+              <p className="font-jakarta text-xs text-on-surface-variant">
                 Establece quién actúa en el sistema, su alcance y permisos para mantener coherencia técnica.
               </p>
             </div>
@@ -237,10 +238,10 @@ export default function ActorBuilder({
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-white hover:bg-surface-container-highest transition-colors"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-ink hover:bg-surface-container-highest transition-colors"
             title="Cerrar modal (Esc)"
           >
-            <span className="material-symbols-outlined text-[18px]">close</span>
+            <Icon name="close" className="text-[18px]" />
           </button>
         </div>
 
@@ -265,33 +266,33 @@ export default function ActorBuilder({
 
             {/* Quick Presets */}
             <div className="flex flex-col gap-1.5 p-3 rounded-xl bg-surface-container-lowest border border-outline-variant/60">
-              <span className="font-space text-[11px] text-on-surface-variant font-medium">Plantillas rápidas:</span>
+              <span className="font-space text-xs text-on-surface-variant font-medium">Plantillas rápidas:</span>
               <div className="flex items-center gap-1.5 flex-wrap">
                 <button
                   type="button"
                   onClick={() => loadPreset('admin')}
-                  className="px-2.5 py-1 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-on-surface-variant hover:text-white font-space text-[11px] transition-colors"
+                  className="px-2.5 py-1 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-on-surface-variant hover:text-ink font-space text-xs transition-colors"
                 >
                   👑 Administrador
                 </button>
                 <button
                   type="button"
                   onClick={() => loadPreset('operator')}
-                  className="px-2.5 py-1 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-on-surface-variant hover:text-white font-space text-[11px] transition-colors"
+                  className="px-2.5 py-1 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-on-surface-variant hover:text-ink font-space text-xs transition-colors"
                 >
                   💳 Operador Ventas
                 </button>
                 <button
                   type="button"
                   onClick={() => loadPreset('inventory')}
-                  className="px-2.5 py-1 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-on-surface-variant hover:text-white font-space text-[11px] transition-colors"
+                  className="px-2.5 py-1 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-on-surface-variant hover:text-ink font-space text-xs transition-colors"
                 >
                   📦 Almacén / Stock
                 </button>
                 <button
                   type="button"
                   onClick={() => loadPreset('enduser')}
-                  className="px-2.5 py-1 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-on-surface-variant hover:text-white font-space text-[11px] transition-colors"
+                  className="px-2.5 py-1 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant text-on-surface-variant hover:text-ink font-space text-xs transition-colors"
                 >
                   📱 Usuario Final B2C
                 </button>
@@ -300,16 +301,16 @@ export default function ActorBuilder({
         
         {/* Nombre del Rol */}
         <div className="flex flex-col gap-1">
-          <label className="font-space text-xs text-white flex items-center justify-between">
+          <label className="font-space text-xs text-ink flex items-center justify-between">
             <span className="font-medium">{isRole ? 'Nombre del rol de usuario' : 'Nombre del actor del negocio'}</span>
-            <span className="text-on-surface-variant font-space text-[10px] uppercase">Requerido</span>
+            <span className="text-on-surface-variant font-space text-xs uppercase">Requerido</span>
           </label>
           <input
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder={isRole ? 'Ej: Administrador, Cajero, Supervisor de inventario...' : 'Ej: Vendedor, Cliente, Proveedor, Jefe de almacén...'}
-            className="w-full h-9 bg-surface-container-lowest border border-outline-variant rounded-xl px-3 font-jakarta text-xs text-white focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+            className="w-full h-9 bg-surface-container-lowest border border-outline-variant rounded-xl px-3 font-jakarta text-xs text-ink focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
             required
           />
         </div>
@@ -318,11 +319,11 @@ export default function ActorBuilder({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {/* Categoría */}
           <div className="flex flex-col gap-1">
-            <label className="font-space text-xs text-white font-medium">Categoría del Actor</label>
+            <label className="font-space text-xs text-ink font-medium">Categoría del Actor</label>
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="w-full h-9 bg-surface-container-lowest border border-outline-variant rounded-xl px-2.5 font-jakarta text-xs text-white focus:outline-none focus:border-primary"
+              className="w-full h-9 bg-surface-container-lowest border border-outline-variant rounded-xl px-2.5 font-jakarta text-xs text-ink focus:outline-none focus:border-primary"
             >
               {ACTOR_CATEGORY_OPTIONS.filter(c => c !== 'Todas').map((cat) => (
                 <option key={cat} value={cat}>{cat}</option>
@@ -333,11 +334,11 @@ export default function ActorBuilder({
           {/* Nivel de Permiso */}
           {isRole && (
           <div className="flex flex-col gap-1">
-            <label className="font-space text-xs text-white font-medium">Nivel de Permisos</label>
+            <label className="font-space text-xs text-ink font-medium">Nivel de Permisos</label>
             <select
               value={permissionLevel}
               onChange={(e) => setPermissionLevel(e.target.value)}
-              className="w-full h-9 bg-surface-container-lowest border border-outline-variant rounded-xl px-2.5 font-jakarta text-xs text-white focus:outline-none focus:border-primary"
+              className="w-full h-9 bg-surface-container-lowest border border-outline-variant rounded-xl px-2.5 font-jakarta text-xs text-ink focus:outline-none focus:border-primary"
             >
               {PERMISSION_LEVEL_OPTIONS.filter(p => p !== 'Todos').map((lvl) => (
                 <option key={lvl} value={lvl}>{lvl}</option>
@@ -351,21 +352,21 @@ export default function ActorBuilder({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {/* Avatar Icon */}
           <div className="flex flex-col gap-1.5">
-            <label className="font-space text-xs text-white font-medium">Ícono Identificador</label>
+            <label className="font-space text-xs text-ink font-medium">Ícono Identificador</label>
             <div className="flex items-center gap-1.5 flex-wrap">
               {AVATAR_OPTIONS.map((item) => (
                 <button
                   key={item.icon}
                   type="button"
                   onClick={() => setAvatarIcon(item.icon)}
-                  className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-all ${
+                  className={`w-8 h-8 rounded-lg border flex items-center justify-center transition ${
                     avatarIcon === item.icon
                       ? 'bg-primary/20 border-primary text-primary'
-                      : 'bg-surface-container-lowest border-outline-variant text-on-surface-variant hover:text-white'
+                      : 'bg-surface-container-lowest border-outline-variant text-on-surface-variant hover:text-ink'
                   }`}
                   title={item.label}
                 >
-                  <span className="material-symbols-outlined text-[18px]">{item.icon}</span>
+                  <Icon name={item.icon} className="text-[18px]" />
                 </button>
               ))}
             </div>
@@ -373,7 +374,7 @@ export default function ActorBuilder({
 
           {/* Color Tag */}
           <div className="flex flex-col gap-1.5">
-            <label className="font-space text-xs text-white font-medium">Color de Tarjeta</label>
+            <label className="font-space text-xs text-ink font-medium">Color de Tarjeta</label>
             <div className="flex items-center gap-2 pt-1">
               {COLOR_OPTIONS.map((col) => (
                 <button
@@ -381,7 +382,7 @@ export default function ActorBuilder({
                   type="button"
                   onClick={() => setColor(col.id)}
                   className={`w-6 h-6 rounded-full ${col.bg} transition-transform ${
-                    color === col.id ? 'ring-2 ring-white ring-offset-2 ring-offset-surface-container scale-110' : 'opacity-70 hover:opacity-100'
+                    color === col.id ? 'ring-2 ring-ink ring-offset-2 ring-offset-surface-container scale-110' : 'opacity-70 hover:opacity-100'
                   }`}
                   title={col.label}
                 />
@@ -392,25 +393,25 @@ export default function ActorBuilder({
 
         {/* Descripción de Responsabilidades */}
         <div className="flex flex-col gap-1">
-          <label className="font-space text-xs text-white flex items-center justify-between">
+          <label className="font-space text-xs text-ink flex items-center justify-between">
             <span className="font-medium">Descripción y Responsabilidades</span>
-            <span className="text-on-surface-variant font-space text-[10px] uppercase">Contexto de Negocio</span>
+            <span className="text-on-surface-variant font-space text-xs uppercase">Contexto de Negocio</span>
           </label>
           <textarea
             rows="3"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="¿Qué hace este actor en la empresa? ¿Qué decisiones toma? ¿Por qué necesita interactuar con el sistema?"
-            className="w-full bg-surface-container-lowest border border-outline-variant rounded-xl p-3 font-jakarta text-xs text-white focus:outline-none focus:border-primary resize-none"
+            className="w-full bg-surface-container-lowest border border-outline-variant rounded-xl p-3 font-jakarta text-xs text-ink focus:outline-none focus:border-primary resize-none"
             required
           />
         </div>
 
         {/* Áreas de Negocio con Permisos */}
         <div className="flex flex-col gap-2">
-          <label className="font-space text-xs text-white flex items-center justify-between">
+          <label className="font-space text-xs text-ink flex items-center justify-between">
             <span className="font-medium">{isRole ? 'Módulos del sistema con permiso' : 'Áreas de negocio en las que participa'}</span>
-            <span className="text-primary font-mono text-[10px]">{selectedAreas.length} seleccionadas</span>
+            <span className="text-primary font-mono text-xs">{selectedAreas.length} seleccionadas</span>
           </label>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-40 overflow-y-auto p-2 bg-surface-container-lowest border border-outline-variant rounded-xl">
             {SYSTEM_AREA_OPTIONS.map((area) => {
@@ -419,7 +420,7 @@ export default function ActorBuilder({
                 <label
                   key={area}
                   className={`flex items-center gap-2 p-1.5 rounded-lg cursor-pointer text-xs transition-colors ${
-                    checked ? 'bg-primary/10 text-white' : 'hover:bg-surface-container-high text-on-surface-variant'
+                    checked ? 'bg-primary/10 text-ink' : 'hover:bg-surface-container-high text-on-surface-variant'
                   }`}
                 >
                   <input
@@ -428,7 +429,7 @@ export default function ActorBuilder({
                     onChange={() => toggleArea(area)}
                     className="rounded border-outline-variant text-primary focus:ring-0"
                   />
-                  <span className="font-jakarta text-[11px] truncate">{area}</span>
+                  <span className="font-jakarta text-xs truncate">{area}</span>
                 </label>
               );
             })}
@@ -441,12 +442,12 @@ export default function ActorBuilder({
               value={newAreaInput}
               onChange={(e) => setNewAreaInput(e.target.value)}
               placeholder="Añadir otra área de negocio personalizada..."
-              className="flex-1 h-8 bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 font-jakarta text-xs text-white focus:outline-none focus:border-primary"
+              className="flex-1 h-8 bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 font-jakarta text-xs text-ink focus:outline-none focus:border-primary"
             />
             <button
               type="button"
               onClick={handleAddCustomArea}
-              className="h-8 px-3 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-white font-space text-xs transition-colors"
+              className="h-8 px-3 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-ink font-space text-xs transition-colors"
             >
               + Agregar
             </button>
@@ -456,12 +457,12 @@ export default function ActorBuilder({
         {/* Asignación de Colaborador / Trabajador (Para compartir enlace) */}
         <div className="p-3 bg-surface-container/60 border border-outline-variant/80 rounded-xl flex flex-col gap-2.5">
           <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-primary text-[18px]">share</span>
-            <span className="font-space text-xs font-semibold text-white">
+            <Icon name="share" className="text-primary text-[18px]" />
+            <span className="font-space text-xs font-semibold text-ink">
               Colaborador o Trabajador Asignado
             </span>
           </div>
-          <p className="font-jakarta text-[11px] text-on-surface-variant leading-relaxed">
+          <p className="font-jakarta text-xs text-on-surface-variant leading-relaxed">
             Asigna un trabajador para generarle un enlace directo y permitirle completar las Historias de Usuario que le corresponden a su rol.
           </p>
 
@@ -471,14 +472,14 @@ export default function ActorBuilder({
               value={assignedWorkerName}
               onChange={(e) => setAssignedWorkerName(e.target.value)}
               placeholder="Nombre (ej. Elena Morales)"
-              className="h-8 bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 font-jakarta text-xs text-white focus:outline-none focus:border-primary"
+              className="h-8 bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 font-jakarta text-xs text-ink focus:outline-none focus:border-primary"
             />
             <input
               type="email"
               value={assignedWorker}
               onChange={(e) => setAssignedWorker(e.target.value)}
               placeholder="Email (ej. elena@empresa.com)"
-              className="h-8 bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 font-jakarta text-xs text-white focus:outline-none focus:border-primary"
+              className="h-8 bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 font-jakarta text-xs text-ink focus:outline-none focus:border-primary"
             />
           </div>
         </div>
@@ -491,7 +492,7 @@ export default function ActorBuilder({
             onChange={(e) => setIsPrimaryRole(e.target.checked)}
             className="rounded border-outline-variant text-primary focus:ring-0"
           />
-          <span className="font-space text-xs text-white">Marcar como Rol Principal de este Proyecto</span>
+          <span className="font-space text-xs text-ink">Marcar como Rol Principal de este Proyecto</span>
         </label>
 
           </div>
@@ -501,15 +502,15 @@ export default function ActorBuilder({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant text-white font-space text-xs transition-colors"
+              className="px-4 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant text-ink font-space text-xs transition-colors"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-xl bg-primary hover:bg-primary/90 text-on-primary font-space text-xs font-bold uppercase tracking-wider flex items-center gap-2 shadow-lg hover:shadow-primary/20 transition-all duration-200"
+              className="px-5 py-2 rounded-xl bg-primary hover:bg-primary/90 text-on-primary font-space text-xs font-bold uppercase tracking-wider flex items-center gap-2 hover:shadow-primary/20 transition duration-200"
             >
-              <span className="material-symbols-outlined text-[18px]">check_circle</span>
+              <Icon name="check_circle" className="text-[18px]" />
               <span>{isRole ? 'Registrar rol de usuario' : 'Registrar actor del negocio'}</span>
             </button>
           </div>

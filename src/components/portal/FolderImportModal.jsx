@@ -5,14 +5,15 @@ import {
   formatBytes,
   summarizeTree
 } from '../../data/projectTree';
+import Icon from '../ui/Icon';
 
 function SummaryItem({ icon, label, value }) {
   return (
     <div className="flex items-center gap-2 p-2.5 rounded-xl bg-surface-container-lowest border border-outline-variant/60">
-      <span className="material-symbols-outlined text-[18px] text-primary">{icon}</span>
+      <Icon name={icon} className="text-[18px] text-primary" />
       <div className="min-w-0">
-        <p className="font-space text-[9px] uppercase tracking-wider text-on-surface-variant">{label}</p>
-        <p className="font-mono text-xs font-bold text-white truncate">{value}</p>
+        <p className="font-space text-xs uppercase tracking-wider text-on-surface-variant">{label}</p>
+        <p className="font-mono text-xs font-bold text-ink truncate">{value}</p>
       </div>
     </div>
   );
@@ -132,18 +133,18 @@ export default function FolderImportModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
       onClick={(event) => { if (event.target === event.currentTarget) onClose?.(); }}
     >
-      <div className="w-full max-w-3xl max-h-[92vh] flex flex-col bg-surface-container border border-outline-variant rounded-2xl shadow-2xl overflow-hidden">
+      <div className="w-full max-w-3xl max-h-[92vh] flex flex-col bg-surface-container border border-outline-variant rounded-2xl overflow-hidden">
         <div className="flex items-start justify-between gap-3 p-5 border-b border-outline-variant/60 bg-surface-container-lowest">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/30 flex items-center justify-center text-primary shrink-0">
-              <span className="material-symbols-outlined text-[22px]">create_new_folder</span>
+            <div className="w-10 h-10 rounded-[4px]-[4px] bg-raised border border-rule flex items-center justify-center text-ink-2 shrink-0">
+              <Icon name="create_new_folder" className="text-[22px]" />
             </div>
             <div className="min-w-0">
-              <h2 className="font-space text-sm font-bold text-white">Cargar Carpeta Raíz</h2>
-              <p className="font-jakarta text-[11px] text-on-surface-variant">
+              <h2 className="font-space text-sm font-bold text-ink">Cargar Carpeta Raíz</h2>
+              <p className="font-jakarta text-xs text-on-surface-variant">
                 Importá la estructura del repositorio sin subir el contenido de los archivos.
               </p>
             </div>
@@ -151,29 +152,29 @@ export default function FolderImportModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-on-surface-variant hover:text-white hover:bg-surface-container-high transition-colors"
+            className="p-1.5 rounded-lg text-on-surface-variant hover:text-ink hover:bg-surface-container-high transition-colors"
             title="Cerrar"
           >
-            <span className="material-symbols-outlined text-[20px]">close</span>
+            <Icon name="close" className="text-[20px]" />
           </button>
         </div>
 
         <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-4">
           <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3 items-end">
             <div className="flex flex-col gap-1">
-              <label className="font-space text-[10px] uppercase tracking-wider text-on-surface-variant">
+              <label className="font-space text-xs uppercase tracking-wider text-on-surface-variant">
                 Proyecto destino
               </label>
               <select
                 value={projectId}
                 onChange={(event) => setProjectId(event.target.value)}
-                className="h-10 bg-surface-container-lowest border border-outline-variant rounded-xl px-3 text-xs font-jakarta text-white focus:outline-none focus:border-primary"
+                className="h-10 bg-surface-container-lowest border border-outline-variant rounded-xl px-3 text-xs font-jakarta text-ink focus:outline-none focus:border-primary"
               >
                 {projects.length === 0 && (
                   <option value="">No hay proyectos disponibles</option>
                 )}
                 {projects.map((project) => (
-                  <option key={project.id} value={project.id} className="bg-surface-container-lowest text-white">
+                  <option key={project.id} value={project.id} className="bg-surface-container-lowest text-ink">
                     {project.name}
                   </option>
                 ))}
@@ -181,8 +182,8 @@ export default function FolderImportModal({
             </div>
 
             <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-surface-container-lowest border border-outline-variant/60">
-              <span className="material-symbols-outlined text-[16px] text-on-surface-variant">info</span>
-              <p className="font-jakarta text-[10px] text-on-surface-variant max-w-[280px]">
+              <Icon name="info" className="text-[16px] text-on-surface-variant" />
+              <p className="font-jakarta text-xs text-on-surface-variant max-w-[280px]">
                 Se guardan nombres, rutas, extensiones y tamaños. No se sube el contenido de los archivos.
               </p>
             </div>
@@ -190,10 +191,10 @@ export default function FolderImportModal({
 
           <div className="flex flex-col gap-3 p-4 rounded-xl bg-surface-container-lowest border border-dashed border-outline">
             <div className="flex items-start gap-3">
-              <span className="material-symbols-outlined text-[22px] text-primary mt-0.5">folder_open</span>
+              <Icon name="folder_open" className="text-[22px] text-primary mt-0.5" />
               <div>
-                <p className="font-space text-xs font-semibold text-white">Carpeta raíz del repositorio</p>
-                <p className="font-jakarta text-[11px] text-on-surface-variant mt-0.5">
+                <p className="font-space text-xs font-semibold text-ink">Carpeta raíz del repositorio</p>
+                <p className="font-jakarta text-xs text-on-surface-variant mt-0.5">
                   Seleccioná la carpeta que contiene el proyecto. El navegador lee la estructura local; no sube archivos.
                 </p>
               </div>
@@ -204,13 +205,13 @@ export default function FolderImportModal({
                 type="button"
                 onClick={handlePickFolder}
                 disabled={scanning}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-primary text-on-primary font-space text-[11px] font-bold hover:bg-primary/90 disabled:opacity-60 transition-colors"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-primary text-on-primary font-space text-xs font-bold hover:bg-primary/90 disabled:opacity-60 transition-colors"
               >
-                <span className="material-symbols-outlined text-[16px]">drive_folder_upload</span>
+                <Icon name="drive_folder_upload" className="text-[16px]" />
                 {scanning ? 'Leyendo carpeta...' : rootName ? 'Cambiar carpeta' : 'Seleccionar carpeta'}
               </button>
               {rootName && (
-                <span className="font-mono text-[10px] text-on-surface-variant truncate max-w-[240px]">
+                <span className="font-mono text-xs text-on-surface-variant truncate max-w-[240px]">
                   {rootName}
                 </span>
               )}
@@ -237,12 +238,12 @@ export default function FolderImportModal({
                 onChange={(event) => handleToggleIgnore(event.target.checked)}
                 className="mt-0.5 accent-primary"
               />
-              <span className="font-jakarta text-[11px] text-on-surface-variant">
+              <span className="font-jakarta text-xs text-on-surface-variant">
                 Omitir carpetas pesadas (node_modules, .git, dist, build, .next, coverage, vendor, etc.)
               </span>
             </label>
 
-            <p className="font-jakarta text-[10px] text-on-surface-variant/70">
+            <p className="font-jakarta text-xs text-on-surface-variant/70">
               Nota: el selector del navegador no incluye carpetas vacías. Si el árbol es muy grande, seleccioná una subcarpeta como raíz.
             </p>
           </div>
@@ -257,36 +258,36 @@ export default function FolderImportModal({
               </div>
 
               {truncated && (
-                <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30">
-                  <span className="material-symbols-outlined text-[18px] text-amber-300 mt-0.5">warning</span>
-                  <p className="font-jakarta text-[11px] text-amber-200">
+                <div className="flex items-start gap-2 p-3 rounded-xl bg-warn/10 border border-warn/30">
+                  <Icon name="warning" className="text-[18px] text-warn mt-0.5" />
+                  <p className="font-jakarta text-xs text-warn">
                     Se superó el límite de nodos permitido. Omití carpetas pesadas o seleccioná una subcarpeta más pequeña como raíz.
                   </p>
                 </div>
               )}
 
               <div className="flex flex-col gap-1">
-                <label className="font-space text-[10px] uppercase tracking-wider text-on-surface-variant">
+                <label className="font-space text-xs uppercase tracking-wider text-on-surface-variant">
                   Nombre de la raíz
                 </label>
                 <input
                   type="text"
                   value={rootName}
                   onChange={(event) => setRootName(event.target.value)}
-                  className="h-10 bg-surface-container-lowest border border-outline-variant rounded-xl px-3 text-xs font-mono text-white focus:outline-none focus:border-primary"
+                  className="h-10 bg-surface-container-lowest border border-outline-variant rounded-xl px-3 text-xs font-mono text-ink focus:outline-none focus:border-primary"
                   placeholder="Nombre de la carpeta raíz"
                 />
-                <p className="font-jakarta text-[10px] text-on-surface-variant/70">
+                <p className="font-jakarta text-xs text-on-surface-variant/70">
                   Si ya existe un árbol con este nombre en el proyecto, se reemplaza.
                 </p>
               </div>
 
               <div className="flex flex-col gap-1">
                 <div className="flex items-center justify-between">
-                  <label className="font-space text-[10px] uppercase tracking-wider text-on-surface-variant">
+                  <label className="font-space text-xs uppercase tracking-wider text-on-surface-variant">
                     Vista previa
                   </label>
-                  <span className="font-mono text-[10px] text-on-surface-variant">{nodes.length} nodos</span>
+                  <span className="font-mono text-xs text-on-surface-variant">{nodes.length} nodos</span>
                 </div>
                 <div className="max-h-52 overflow-y-auto p-2 rounded-xl bg-surface-container-lowest border border-outline-variant/60">
                   {previewNodes.map((node) => {
@@ -298,15 +299,13 @@ export default function FolderImportModal({
                         style={{ paddingLeft: `${Math.min(node.depth, 8) * 12}px` }}
                       >
                         {node.isDirectory ? (
-                          <span className="material-symbols-outlined text-[14px] text-primary shrink-0">folder</span>
+                          <Icon name="folder" className="text-sm text-primary shrink-0" />
                         ) : (
-                          <span className={`material-symbols-outlined text-[14px] shrink-0 ${visual.colorClass.split(' ')[0]}`}>
-                            {visual.icon}
-                          </span>
+                          <Icon name={visual.icon} className={`text-sm shrink-0 ${visual.colorClass.split(' ')[0]}`} />
                         )}
-                        <span className="font-mono text-[10px] text-white truncate">{node.name}</span>
+                        <span className="font-mono text-xs text-ink truncate">{node.name}</span>
                         {!node.isDirectory && (
-                          <span className="ml-auto font-mono text-[9px] text-on-surface-variant shrink-0">
+                          <span className="ml-auto font-mono text-xs text-on-surface-variant shrink-0">
                             {formatBytes(node.sizeBytes)}
                           </span>
                         )}
@@ -314,7 +313,7 @@ export default function FolderImportModal({
                     );
                   })}
                   {nodes.length > previewNodes.length && (
-                    <p className="pt-1 font-jakarta text-[10px] text-on-surface-variant">
+                    <p className="pt-1 font-jakarta text-xs text-on-surface-variant">
                       … y {nodes.length - previewNodes.length} nodos más.
                     </p>
                   )}
@@ -325,14 +324,14 @@ export default function FolderImportModal({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 p-4 border-t border-outline-variant/60 bg-surface-container-lowest">
-          <p className="font-jakarta text-[10px] text-on-surface-variant">
-            Proyecto: <span className="text-white font-semibold">{projects.find((project) => project.id === projectId)?.name || '—'}</span>
+          <p className="font-jakarta text-xs text-on-surface-variant">
+            Proyecto: <span className="text-ink font-semibold">{projects.find((project) => project.id === projectId)?.name || '—'}</span>
           </p>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="px-3 py-2 rounded-xl bg-surface-container-high border border-outline-variant text-on-surface-variant hover:text-white font-space text-[11px] font-bold transition-colors"
+              className="px-3 py-2 rounded-xl bg-surface-container-high border border-outline-variant text-on-surface-variant hover:text-ink font-space text-xs font-bold transition-colors"
             >
               Cancelar
             </button>
@@ -340,9 +339,9 @@ export default function FolderImportModal({
               type="button"
               onClick={handleImport}
               disabled={!canImport}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-primary text-on-primary font-space text-[11px] font-bold hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-primary text-on-primary font-space text-xs font-bold hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
-              <span className="material-symbols-outlined text-[16px]">upload</span>
+              <Icon name="upload" className="text-[16px]" />
               {importing ? 'Importando...' : `Importar ${summary.files} archivos`}
             </button>
           </div>

@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
+import Icon from '../ui/Icon';
 
 export default function InterfaceHotspotOverlay({
   children,
@@ -71,10 +72,10 @@ export default function InterfaceHotspotOverlay({
   const activeIsInt = activeHotspot && (activeHotspot.linkType === 'interface' || activeHotspot.linkType === 'both');
   const activeThemeBadge = activeHotspot
     ? (activeIsDb && activeIsInt
-        ? 'bg-amber-500 text-surface'
+        ? 'bg-amber text-amber-on'
         : activeIsInt
-        ? 'bg-cyan-500 text-surface'
-        : 'bg-emerald-500 text-surface')
+        ? 'bg-info text-surface'
+        : 'bg-ok text-surface')
     : '';
 
   // Smart floating popover position calculation
@@ -408,28 +409,26 @@ export default function InterfaceHotspotOverlay({
       {/* ── Control Bar for Interactive Hotspots ── */}
       <div className="flex flex-wrap items-center justify-between gap-2 p-2 bg-surface-container-highest/60 border border-outline-variant/80 rounded-xl text-xs font-space">
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-1.5 text-white font-bold">
-            <span className="material-symbols-outlined text-primary text-[17px]">ads_click</span>
+          <div className="flex items-center gap-1.5 text-ink font-bold">
+            <Icon name="ads_click" className="text-primary text-[17px]" />
             <span>Puntos Interactivos:</span>
           </div>
 
-          <span className="px-2 py-0.5 rounded-full bg-primary/20 text-primary border border-primary/30 font-mono text-[11px] font-bold">
+          <span className="px-2 py-0.5 rounded-full bg-primary/20 text-primary border border-primary/30 font-mono text-xs font-bold">
             {currentImageHotspots.length} {currentImageHotspots.length === 1 ? 'punto' : 'puntos'}
           </span>
 
           <button
             type="button"
             onClick={() => setShowHotspots(!showHotspots)}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] transition-colors cursor-pointer ${
+            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs transition-colors cursor-pointer ${
               showHotspots
-                ? 'bg-surface-container text-white border-outline-variant hover:border-primary'
-                : 'bg-surface-container-low text-on-surface-variant border-transparent hover:text-white'
+                ? 'bg-surface-container text-ink border-outline-variant hover:border-primary'
+                : 'bg-surface-container-low text-on-surface-variant border-transparent hover:text-ink'
             }`}
             title={showHotspots ? 'Ocultar puntos en la imagen' : 'Mostrar puntos en la imagen'}
           >
-            <span className="material-symbols-outlined text-[15px]">
-              {showHotspots ? 'visibility' : 'visibility_off'}
-            </span>
+            <Icon name={showHotspots ? 'visibility' : 'visibility_off'} className="text-[15px]" />
             <span>{showHotspots ? 'Visibles' : 'Ocultos'}</span>
           </button>
         </div>
@@ -440,42 +439,42 @@ export default function InterfaceHotspotOverlay({
             <button
               type="button"
               onClick={() => setEditorMode('interact')}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
                 editorMode === 'interact'
-                  ? 'bg-primary text-surface font-bold shadow-sm'
-                  : 'text-on-surface-variant hover:text-white'
+                  ? 'bg-primary text-amber-on font-bold shadow-sm'
+                  : 'text-on-surface-variant hover:text-ink'
               }`}
               title="Modo interactivo: explorar y probar clics"
             >
-              <span className="material-symbols-outlined text-[14px]">touch_app</span>
+              <Icon name="touch_app" className="text-sm" />
               <span>Probar / Ver</span>
             </button>
 
             <button
               type="button"
               onClick={() => setEditorMode('draw_box')}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
                 editorMode === 'draw_box'
-                  ? 'bg-primary text-surface font-bold shadow-sm'
-                  : 'text-on-surface-variant hover:text-white'
+                  ? 'bg-primary text-amber-on font-bold shadow-sm'
+                  : 'text-on-surface-variant hover:text-ink'
               }`}
               title="Seleccionar área: arrastra sobre la imagen para crear un recuadro interactivo"
             >
-              <span className="material-symbols-outlined text-[14px]">crop_free</span>
+              <Icon name="crop_free" className="text-sm" />
               <span>+ Seleccionar Área</span>
             </button>
 
             <button
               type="button"
               onClick={() => setEditorMode('point')}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
                 editorMode === 'point'
-                  ? 'bg-primary text-surface font-bold shadow-sm'
-                  : 'text-on-surface-variant hover:text-white'
+                  ? 'bg-primary text-amber-on font-bold shadow-sm'
+                  : 'text-on-surface-variant hover:text-ink'
               }`}
               title="Añadir punto pin: haz clic sobre la imagen para marcar un punto"
             >
-              <span className="material-symbols-outlined text-[14px]">location_on</span>
+              <Icon name="location_on" className="text-sm" />
               <span>+ Pin</span>
             </button>
           </div>
@@ -486,13 +485,13 @@ export default function InterfaceHotspotOverlay({
       {isEditable && editorMode === 'draw_box' && (
         <div className="p-2 px-3 rounded-lg bg-primary/10 border border-primary/30 flex items-center justify-between text-xs font-space text-primary animate-fadeIn">
           <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-[16px] animate-pulse">draw</span>
+            <Icon name="draw" className="text-[16px]" />
             <span><strong>Modo Selección de Área activo:</strong> Haz clic y arrastra sobre la imagen para marcar un elemento o botón.</span>
           </div>
           <button
             type="button"
             onClick={() => setEditorMode('interact')}
-            className="text-[11px] underline hover:text-white"
+            className="text-xs underline hover:text-ink"
           >
             Finalizar
           </button>
@@ -500,15 +499,15 @@ export default function InterfaceHotspotOverlay({
       )}
 
       {isEditable && editorMode === 'point' && (
-        <div className="p-2 px-3 rounded-lg bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-between text-xs font-space text-cyan-300 animate-fadeIn">
+        <div className="p-2 px-3 rounded-lg bg-info/10 border border-info/30 flex items-center justify-between text-xs font-space text-info animate-fadeIn">
           <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-[16px] animate-pulse">pin_drop</span>
+            <Icon name="pin_drop" className="text-[16px]" />
             <span><strong>Modo Pin activo:</strong> Haz clic en cualquier elemento de la interfaz para añadir un marcador directo.</span>
           </div>
           <button
             type="button"
             onClick={() => setEditorMode('interact')}
-            className="text-[11px] underline hover:text-white"
+            className="text-xs underline hover:text-ink"
           >
             Finalizar
           </button>
@@ -533,7 +532,7 @@ export default function InterfaceHotspotOverlay({
         {/* ── Active Drawing Selection Rectangle ── */}
         {isDrawing && currentBox && (
           <div
-            className="absolute border-2 border-primary bg-primary/25 rounded pointer-events-none shadow-[0_0_15px_rgba(245,166,35,0.4)] z-30 flex items-start justify-end p-1"
+            className="absolute border-2 border-primary bg-primary/25 rounded pointer-events-none z-30 flex items-start justify-end p-1"
             style={{
               left: `${currentBox.x}%`,
               top: `${currentBox.y}%`,
@@ -541,7 +540,7 @@ export default function InterfaceHotspotOverlay({
               height: `${currentBox.height}%`
             }}
           >
-            <span className="px-1.5 py-0.5 rounded bg-black/80 text-primary font-mono text-[9px] font-bold">
+            <span className="px-1.5 py-0.5 rounded bg-black/80 text-primary font-mono text-xs font-bold">
               {Math.round(currentBox.width)}% × {Math.round(currentBox.height)}%
             </span>
           </div>
@@ -556,16 +555,16 @@ export default function InterfaceHotspotOverlay({
 
           // Color themes
           const themeBorder = isDb && isInt 
-            ? 'border-amber-400 bg-amber-500/20 text-amber-300' 
+            ? 'border-warn bg-warn/20 text-warn' 
             : isInt 
-            ? 'border-cyan-400 bg-cyan-500/20 text-cyan-300' 
-            : 'border-emerald-400 bg-emerald-500/20 text-emerald-300';
+            ? 'border-info bg-info/20 text-info' 
+            : 'border-ok bg-ok/20 text-ok';
 
           const themeBadge = isDb && isInt 
-            ? 'bg-amber-500 text-surface' 
+            ? 'bg-amber text-amber-on' 
             : isInt 
-            ? 'bg-cyan-500 text-surface' 
-            : 'bg-emerald-500 text-surface';
+            ? 'bg-info text-surface' 
+            : 'bg-ok text-surface';
 
           return (
             <React.Fragment key={h.id}>
@@ -579,19 +578,17 @@ export default function InterfaceHotspotOverlay({
                     width: `${h.width}%`,
                     height: `${h.height}%`
                   }}
-                  className={`absolute z-20 rounded border-2 transition-all duration-200 cursor-pointer ${themeBorder} ${
+                  className={`absolute z-20 rounded border-2 transition duration-200 cursor-pointer ${themeBorder} ${
                     isActive 
-                      ? 'ring-4 ring-white/60 shadow-[0_0_20px_rgba(255,255,255,0.4)] scale-[1.01]' 
-                      : 'hover:scale-[1.008] hover:border-white shadow-md'
+                      ? 'ring-4 ring-ink/60  scale-[1.01]' 
+                      : 'hover:scale-[1.008] hover:border-ink shadow-md'
                   }`}
                   title={`${idx + 1}. ${h.title}`}
                 >
                   {/* Badge in top-left corner */}
-                  <div className={`absolute -top-3 -left-2 px-1.5 py-0.5 rounded-full font-mono text-[10px] font-bold flex items-center gap-0.5 shadow-md ${themeBadge}`}>
+                  <div className={`absolute -top-3 -left-2 px-1.5 py-0.5 rounded-full font-mono text-xs font-bold flex items-center gap-0.5 shadow-md ${themeBadge}`}>
                     <span>{idx + 1}</span>
-                    <span className="material-symbols-outlined text-[11px]">
-                      {isInt ? 'open_in_new' : 'database'}
-                    </span>
+                    <Icon name={isInt ? 'open_in_new' : 'database'} className="text-xs" />
                   </div>
                 </div>
               ) : (
@@ -604,11 +601,11 @@ export default function InterfaceHotspotOverlay({
                   }}
                   className="absolute z-20 -translate-x-1/2 -translate-y-1/2 cursor-pointer group"
                 >
-                  <div className={`relative w-7 h-7 rounded-full flex items-center justify-center font-mono text-[11px] font-bold shadow-xl transition-transform hover:scale-125 ${themeBadge} ${
-                    isActive ? 'ring-4 ring-white animate-bounce' : ''
+                  <div className={`relative w-7 h-7 rounded-full flex items-center justify-center font-mono text-xs font-bold  transition-transform hover:scale-125 ${themeBadge} ${
+                    isActive ? 'ring-4 ring-ink' : ''
                   }`}>
                     <span>{idx + 1}</span>
-                    <span className="absolute -inset-1 rounded-full border border-current animate-ping opacity-60 pointer-events-none"></span>
+                    <span className="absolute -inset-1 rounded-full border border-current motion-safe:animate-ping opacity-60 pointer-events-none"></span>
                   </div>
                 </div>
               )}
@@ -629,58 +626,58 @@ export default function InterfaceHotspotOverlay({
             width: `${popoverPosition.width}px`,
             maxHeight: 'calc(100vh - 24px)'
           }}
-          className="z-[99999] p-4 rounded-xl bg-surface-container border border-outline-variant shadow-[0_25px_60px_-10px_rgba(0,0,0,0.95)] text-xs font-space animate-fadeIn flex flex-col gap-3 overflow-y-auto"
+          className="z-[99999] p-4 rounded-xl bg-surface-container border border-outline-variant text-xs font-space animate-fadeIn flex flex-col gap-3 overflow-y-auto"
         >
           {/* Header */}
           <div className="flex items-start justify-between gap-2 border-b border-outline-variant/60 pb-2.5">
             <div className="flex items-center gap-2 min-w-0">
-              <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold font-mono shrink-0 shadow-sm ${activeThemeBadge}`}>
+              <span className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold font-mono shrink-0 shadow-sm ${activeThemeBadge}`}>
                 {activeHotspotIndex + 1}
               </span>
-              <strong className="text-white truncate font-bold text-xs">{activeHotspot.title}</strong>
+              <strong className="text-ink truncate font-bold text-xs">{activeHotspot.title}</strong>
             </div>
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); setActiveHotspotId(null); }}
-              className="text-on-surface-variant hover:text-white p-0.5 rounded hover:bg-surface-container-high transition-colors cursor-pointer"
+              className="text-on-surface-variant hover:text-ink p-0.5 rounded hover:bg-surface-container-high transition-colors cursor-pointer"
               title="Cerrar (Esc)"
             >
-              <span className="material-symbols-outlined text-[15px]">close</span>
+              <Icon name="close" className="text-[15px]" />
             </button>
           </div>
 
           {/* Target Details */}
           {activeHotspot.databaseLink && (
-            <div className="p-2.5 rounded-lg bg-surface-container-lowest border border-emerald-500/40 flex flex-col gap-1 shadow-sm">
-              <span className="text-[10px] uppercase font-bold text-emerald-400 flex items-center gap-1">
-                <span className="material-symbols-outlined text-[13px]">database</span>
+            <div className="p-2.5 rounded-lg bg-surface-container-lowest border border-ok/40 flex flex-col gap-1 shadow-sm">
+              <span className="text-xs uppercase font-bold text-ok flex items-center gap-1">
+                <Icon name="database" className="text-caption" />
                 <span>Campo de Base de Datos</span>
               </span>
-              <div className="font-mono text-white text-[11px] font-bold">
-                {activeHotspot.databaseLink.tableName}.<span className="text-emerald-300">{activeHotspot.databaseLink.attributeName}</span>
+              <div className="font-mono text-ink text-xs font-bold">
+                {activeHotspot.databaseLink.tableName}.<span className="text-ok">{activeHotspot.databaseLink.attributeName}</span>
               </div>
-              <div className="text-[10px] text-on-surface-variant flex items-center gap-2">
-                <span>Tipo: <strong className="text-white">{activeHotspot.databaseLink.attributeType}</strong></span>
+              <div className="text-xs text-on-surface-variant flex items-center gap-2">
+                <span>Tipo: <strong className="text-ink">{activeHotspot.databaseLink.attributeType}</strong></span>
                 {activeHotspot.databaseLink.isPrimary && (
-                  <span className="px-1 rounded bg-amber-500/20 text-amber-300 font-mono text-[9px]">PK</span>
+                  <span className="px-1 rounded bg-warn/20 text-warn font-mono text-xs">PK</span>
                 )}
                 {activeHotspot.databaseLink.foreignKey && (
-                  <span className="px-1 rounded bg-cyan-500/20 text-cyan-300 font-mono text-[9px]">FK</span>
+                  <span className="px-1 rounded bg-info/20 text-info font-mono text-xs">FK</span>
                 )}
               </div>
             </div>
           )}
 
           {activeHotspot.interfaceLink && (
-            <div className="p-2.5 rounded-lg bg-surface-container-lowest border border-cyan-500/40 flex flex-col gap-1.5 shadow-sm">
-              <span className="text-[10px] uppercase font-bold text-cyan-400 flex items-center gap-1">
-                <span className="material-symbols-outlined text-[13px]">open_in_new</span>
+            <div className="p-2.5 rounded-lg bg-surface-container-lowest border border-info/40 flex flex-col gap-1.5 shadow-sm">
+              <span className="text-xs uppercase font-bold text-info flex items-center gap-1">
+                <Icon name="open_in_new" className="text-caption" />
                 <span>Navegación de Pantalla</span>
               </span>
-              <div className="font-space text-white text-xs font-bold truncate">
+              <div className="font-space text-ink text-xs font-bold truncate">
                 {activeHotspot.interfaceLink.interfaceNumber ? `${activeHotspot.interfaceLink.interfaceNumber}. ` : ''}{activeHotspot.interfaceLink.interfaceTitle}
               </div>
-              <p className="font-jakarta text-[10px] text-on-surface-variant">
+              <p className="font-jakarta text-xs text-on-surface-variant">
                 {activeHotspot.interfaceLink.action || 'Al hacer clic'}
               </p>
 
@@ -691,17 +688,17 @@ export default function InterfaceHotspotOverlay({
                     const target = existingInterfaces.find(i => i.id === activeHotspot.interfaceLink.interfaceId);
                     if (target) onNavigateToInterface(target);
                   }}
-                  className="mt-1 flex items-center justify-center gap-1.5 w-full py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-surface font-space font-bold text-xs transition-colors shadow-sm cursor-pointer"
+                  className="mt-1 flex items-center justify-center gap-1.5 w-full py-1.5 rounded-lg bg-info hover:bg-info text-surface font-space font-bold text-xs transition-colors shadow-sm cursor-pointer"
                 >
                   <span>Navegar a esta Pantalla</span>
-                  <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
+                  <Icon name="arrow_forward" className="text-sm" />
                 </button>
               )}
             </div>
           )}
 
           {activeHotspot.description && (
-            <p className="font-jakarta text-[11px] text-on-surface-variant bg-surface-container-lowest p-2.5 rounded-lg border border-outline-variant/60">
+            <p className="font-jakarta text-xs text-on-surface-variant bg-surface-container-lowest p-2.5 rounded-lg border border-outline-variant/60">
               {activeHotspot.description}
             </p>
           )}
@@ -711,17 +708,17 @@ export default function InterfaceHotspotOverlay({
               <button
                 type="button"
                 onClick={(e) => openConfigForEdit(activeHotspot, e)}
-                className="flex items-center gap-1 text-[11px] text-primary hover:underline font-semibold"
+                className="flex items-center gap-1 text-xs text-primary hover:underline font-semibold"
               >
-                <span className="material-symbols-outlined text-[13px]">edit</span>
+                <Icon name="edit" className="text-caption" />
                 <span>Editar</span>
               </button>
               <button
                 type="button"
                 onClick={(e) => handleDeleteHotspot(activeHotspot.id, e)}
-                className="flex items-center gap-1 text-[11px] text-red-400 hover:underline font-semibold"
+                className="flex items-center gap-1 text-xs text-error hover:underline font-semibold"
               >
-                <span className="material-symbols-outlined text-[13px]">delete</span>
+                <Icon name="delete" className="text-caption" />
                 <span>Eliminar</span>
               </button>
             </div>
@@ -734,12 +731,12 @@ export default function InterfaceHotspotOverlay({
       {currentImageHotspots.length > 0 && (
         <div className="bg-surface-container-lowest/80 border border-outline-variant/80 rounded-xl p-3.5 flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-space text-xs font-bold text-white flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-primary text-[16px]">pin_invoke</span>
+            <span className="font-space text-xs font-bold text-ink flex items-center gap-1.5">
+              <Icon name="pin_invoke" className="text-primary text-[16px]" />
               <span>Puntos de Referencia e Interactividad Definidos</span>
             </span>
 
-            <span className="text-[11px] font-mono text-on-surface-variant">
+            <span className="text-xs font-mono text-on-surface-variant">
               {currentImageHotspots.filter(h => h.databaseLink).length} a BD • {currentImageHotspots.filter(h => h.interfaceLink).length} a Pantallas
             </span>
           </div>
@@ -751,29 +748,29 @@ export default function InterfaceHotspotOverlay({
                 <div
                   key={h.id}
                   onClick={() => setActiveHotspotId(prev => prev === h.id ? null : h.id)}
-                  className={`p-2.5 rounded-lg border transition-all cursor-pointer flex items-start justify-between gap-2 ${
+                  className={`p-2.5 rounded-lg border transition cursor-pointer flex items-start justify-between gap-2 ${
                     isSelected
-                      ? 'bg-primary/10 border-primary text-white shadow-sm'
-                      : 'bg-surface-container-highest/40 border-outline-variant/60 hover:border-primary/40 text-on-surface-variant hover:text-white'
+                      ? 'bg-primary/10 border-primary text-ink shadow-sm'
+                      : 'bg-surface-container-highest/40 border-outline-variant/60 hover:border-primary/40 text-on-surface-variant hover:text-ink'
                   }`}
                 >
                   <div className="flex items-start gap-2 min-w-0">
-                    <span className="w-5 h-5 rounded-full bg-surface-container border border-outline-variant flex items-center justify-center font-mono text-[10px] font-bold text-primary shrink-0 mt-0.5">
+                    <span className="w-5 h-5 rounded-full bg-surface-container border border-outline-variant flex items-center justify-center font-mono text-xs font-bold text-primary shrink-0 mt-0.5">
                       {idx + 1}
                     </span>
                     <div className="flex flex-col min-w-0">
-                      <span className="font-space text-xs font-bold text-white truncate">{h.title}</span>
+                      <span className="font-space text-xs font-bold text-ink truncate">{h.title}</span>
                       
                       {h.databaseLink && (
-                        <span className="font-mono text-[10px] text-emerald-400 truncate flex items-center gap-0.5 mt-0.5">
-                          <span className="material-symbols-outlined text-[12px]">database</span>
+                        <span className="font-mono text-xs text-ok truncate flex items-center gap-0.5 mt-0.5">
+                          <Icon name="database" className="text-xs" />
                           <span>{h.databaseLink.tableName}.{h.databaseLink.attributeName}</span>
                         </span>
                       )}
 
                       {h.interfaceLink && (
-                        <span className="font-space text-[10px] text-cyan-300 truncate flex items-center gap-0.5 mt-0.5">
-                          <span className="material-symbols-outlined text-[12px]">open_in_new</span>
+                        <span className="font-space text-xs text-info truncate flex items-center gap-0.5 mt-0.5">
+                          <Icon name="open_in_new" className="text-xs" />
                           <span>{h.interfaceLink.interfaceTitle}</span>
                         </span>
                       )}
@@ -788,15 +785,15 @@ export default function InterfaceHotspotOverlay({
                         className="p-1 rounded text-on-surface-variant hover:text-primary transition-colors"
                         title="Editar punto"
                       >
-                        <span className="material-symbols-outlined text-[14px]">edit</span>
+                        <Icon name="edit" className="text-sm" />
                       </button>
                       <button
                         type="button"
                         onClick={(e) => handleDeleteHotspot(h.id, e)}
-                        className="p-1 rounded text-on-surface-variant hover:text-red-400 transition-colors"
+                        className="p-1 rounded text-on-surface-variant hover:text-error transition-colors"
                         title="Eliminar punto"
                       >
-                        <span className="material-symbols-outlined text-[14px]">delete</span>
+                        <Icon name="delete" className="text-sm" />
                       </button>
                     </div>
                   )}
@@ -809,22 +806,22 @@ export default function InterfaceHotspotOverlay({
 
       {/* ── Modal: Configurar Punto de Referencia ── */}
       {isConfigModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 animate-fadeIn">
           <div 
-            className="w-full max-w-lg bg-surface-container-low border border-outline-variant rounded-2xl p-5 shadow-2xl flex flex-col gap-4 text-xs font-space max-h-[90vh] overflow-y-auto"
+            className="w-full max-w-lg bg-surface-container-low border border-outline-variant rounded-2xl p-5 flex flex-col gap-4 text-xs font-space max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
             <div className="flex items-center justify-between border-b border-outline-variant/60 pb-3">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/30 flex items-center justify-center text-primary font-bold">
-                  <span className="material-symbols-outlined text-[18px]">ads_click</span>
+                  <Icon name="ads_click" className="text-[18px]" />
                 </div>
                 <div>
-                  <h3 className="font-space text-sm font-bold text-white">
+                  <h3 className="font-space text-sm font-bold text-ink">
                     {editingHotspot ? 'Editar Punto de Referencia' : 'Nuevo Punto de Referencia'}
                   </h3>
-                  <p className="font-jakarta text-[11px] text-on-surface-variant">
+                  <p className="font-jakarta text-xs text-on-surface-variant">
                     Asigna un campo de la base de datos o una pantalla de destino
                   </p>
                 </div>
@@ -833,16 +830,15 @@ export default function InterfaceHotspotOverlay({
               <button
                 type="button"
                 onClick={() => setIsConfigModalOpen(false)}
-                className="p-1 rounded-lg text-on-surface-variant hover:text-white"
-              >
-                <span className="material-symbols-outlined text-[18px]">close</span>
+                className="p-1 rounded-lg text-on-surface-variant hover:text-ink" aria-label="Cerrar">
+                <Icon name="close" className="text-[18px]" />
               </button>
             </div>
 
             <form onSubmit={handleSaveHotspot} className="flex flex-col gap-4">
               {/* Título / Nombre */}
               <div className="flex flex-col gap-1.5">
-                <label className="text-white font-bold uppercase text-[11px] tracking-wider flex items-center gap-1">
+                <label className="text-ink font-bold uppercase text-xs tracking-wider flex items-center gap-1">
                   <span>Título / Elemento en Pantalla:</span>
                   <span className="text-primary">*</span>
                 </label>
@@ -852,70 +848,70 @@ export default function InterfaceHotspotOverlay({
                   value={formData.title}
                   onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                   placeholder="Ej. Botón Iniciar Sesión, Campo Correo, Tarjeta de Resumen..."
-                  className="w-full h-9 px-3 bg-surface-container border border-outline-variant rounded-lg font-space text-xs text-white focus:outline-none focus:border-primary placeholder:text-on-surface-variant/50"
+                  className="w-full h-9 px-3 bg-surface-container border border-outline-variant rounded-lg font-space text-xs text-ink focus:outline-none focus:border-primary placeholder:text-on-surface-variant/50"
                   autoFocus
                 />
               </div>
 
               {/* Selector de Tipo de Enlace */}
               <div className="flex flex-col gap-1.5">
-                <label className="text-white font-bold uppercase text-[11px] tracking-wider">
+                <label className="text-ink font-bold uppercase text-xs tracking-wider">
                   ¿A qué corresponde este punto de referencia?
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   <button
                     type="button"
                     onClick={() => setFormData({ ...formData, linkType: 'database' })}
-                    className={`p-2.5 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${
+                    className={`p-2.5 rounded-xl border flex flex-col items-center justify-center gap-1 transition cursor-pointer ${
                       formData.linkType === 'database'
-                        ? 'bg-emerald-500/15 border-emerald-500 text-emerald-300 font-bold shadow-sm'
-                        : 'bg-surface-container border-outline-variant/60 text-on-surface-variant hover:text-white'
+                        ? 'bg-ok/15 border-ok text-ok font-bold shadow-sm'
+                        : 'bg-surface-container border-outline-variant/60 text-on-surface-variant hover:text-ink'
                     }`}
                   >
-                    <span className="material-symbols-outlined text-[18px]">database</span>
-                    <span className="text-[11px]">Campo BD</span>
+                    <Icon name="database" className="text-[18px]" />
+                    <span className="text-xs">Campo BD</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setFormData({ ...formData, linkType: 'interface' })}
-                    className={`p-2.5 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${
+                    className={`p-2.5 rounded-xl border flex flex-col items-center justify-center gap-1 transition cursor-pointer ${
                       formData.linkType === 'interface'
-                        ? 'bg-cyan-500/15 border-cyan-500 text-cyan-300 font-bold shadow-sm'
-                        : 'bg-surface-container border-outline-variant/60 text-on-surface-variant hover:text-white'
+                        ? 'bg-info/15 border-info text-info font-bold shadow-sm'
+                        : 'bg-surface-container border-outline-variant/60 text-on-surface-variant hover:text-ink'
                     }`}
                   >
-                    <span className="material-symbols-outlined text-[18px]">open_in_new</span>
-                    <span className="text-[11px]">Otra Pantalla</span>
+                    <Icon name="open_in_new" className="text-[18px]" />
+                    <span className="text-xs">Otra Pantalla</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setFormData({ ...formData, linkType: 'both' })}
-                    className={`p-2.5 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${
+                    className={`p-2.5 rounded-xl border flex flex-col items-center justify-center gap-1 transition cursor-pointer ${
                       formData.linkType === 'both'
-                        ? 'bg-amber-500/15 border-amber-500 text-amber-300 font-bold shadow-sm'
-                        : 'bg-surface-container border-outline-variant/60 text-on-surface-variant hover:text-white'
+                        ? 'bg-warn/15 border-warn text-warn font-bold shadow-sm'
+                        : 'bg-surface-container border-outline-variant/60 text-on-surface-variant hover:text-ink'
                     }`}
                   >
-                    <span className="material-symbols-outlined text-[18px]">device_hub</span>
-                    <span className="text-[11px]">Ambos (BD + UI)</span>
+                    <Icon name="device_hub" className="text-[18px]" />
+                    <span className="text-xs">Ambos (BD + UI)</span>
                   </button>
                 </div>
               </div>
 
               {/* SECCIÓN 1: ASIGNACIÓN DE CAMPO BD */}
               {(formData.linkType === 'database' || formData.linkType === 'both') && (
-                <div className="p-3.5 rounded-xl bg-emerald-500/5 border border-emerald-500/30 flex flex-col gap-3">
-                  <div className="flex items-center gap-1.5 text-emerald-400 font-bold">
-                    <span className="material-symbols-outlined text-[16px]">database</span>
+                <div className="p-3.5 rounded-xl bg-ok/5 border border-ok/30 flex flex-col gap-3">
+                  <div className="flex items-center gap-1.5 text-ok font-bold">
+                    <Icon name="database" className="text-[16px]" />
                     <span>Vincular a Campo de la Base de Datos</span>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {/* Tabla */}
                     <div className="flex flex-col gap-1">
-                      <label className="text-on-surface-variant text-[10px] uppercase font-bold">Tabla / Entidad:</label>
+                      <label className="text-on-surface-variant text-xs uppercase font-bold">Tabla / Entidad:</label>
                       <select
                         value={formData.selectedTableId}
                         onChange={(e) => {
@@ -927,10 +923,10 @@ export default function InterfaceHotspotOverlay({
                             selectedAttributeName: t?.attributes?.[0]?.name || ''
                           });
                         }}
-                        className="h-8 px-2 bg-surface-container border border-outline-variant rounded text-xs font-mono text-white focus:outline-none focus:border-emerald-500"
+                        className="h-8 px-2 bg-surface-container border border-outline-variant rounded text-xs font-mono text-ink focus:outline-none focus:border-ok"
                       >
                         {dataModels.map(t => (
-                          <option key={t.id} value={t.id} className="bg-surface-container text-white">
+                          <option key={t.id} value={t.id} className="bg-surface-container text-ink">
                             {t.tableName} ({t.name})
                           </option>
                         ))}
@@ -939,14 +935,14 @@ export default function InterfaceHotspotOverlay({
 
                     {/* Atributo / Campo */}
                     <div className="flex flex-col gap-1">
-                      <label className="text-on-surface-variant text-[10px] uppercase font-bold">Columna / Atributo:</label>
+                      <label className="text-on-surface-variant text-xs uppercase font-bold">Columna / Atributo:</label>
                       <select
                         value={formData.selectedAttributeName}
                         onChange={(e) => setFormData({ ...formData, selectedAttributeName: e.target.value })}
-                        className="h-8 px-2 bg-surface-container border border-outline-variant rounded text-xs font-mono text-white focus:outline-none focus:border-emerald-500"
+                        className="h-8 px-2 bg-surface-container border border-outline-variant rounded text-xs font-mono text-ink focus:outline-none focus:border-ok"
                       >
                         {tableAttributes.map(a => (
-                          <option key={a.name} value={a.name} className="bg-surface-container text-white">
+                          <option key={a.name} value={a.name} className="bg-surface-container text-ink">
                             {a.name} ({a.type}) {a.isPrimary ? '· PK' : ''} {a.foreignKey ? '· FK' : ''}
                           </option>
                         ))}
@@ -955,10 +951,10 @@ export default function InterfaceHotspotOverlay({
                   </div>
 
                   {selectedTableObj && (
-                    <div className="flex items-center gap-2 text-[10px] text-on-surface-variant font-mono">
-                      <span>Motor: <strong className="text-white">{selectedTableObj.storageTarget?.includes('SQLite') ? 'SQLite Móvil' : 'PostgreSQL'}</strong></span>
+                    <div className="flex items-center gap-2 text-xs text-on-surface-variant font-mono">
+                      <span>Motor: <strong className="text-ink">{selectedTableObj.storageTarget?.includes('SQLite') ? 'SQLite Móvil' : 'PostgreSQL'}</strong></span>
                       <span>•</span>
-                      <span>Módulo del Software: <strong className="text-white">{selectedTableObj.module}</strong></span>
+                      <span>Módulo del Software: <strong className="text-ink">{selectedTableObj.module}</strong></span>
                     </div>
                   )}
                 </div>
@@ -966,23 +962,23 @@ export default function InterfaceHotspotOverlay({
 
               {/* SECCIÓN 2: ASIGNACIÓN DE PANTALLA DESTINO */}
               {(formData.linkType === 'interface' || formData.linkType === 'both') && (
-                <div className="p-3.5 rounded-xl bg-cyan-500/5 border border-cyan-500/30 flex flex-col gap-3">
-                  <div className="flex items-center gap-1.5 text-cyan-400 font-bold">
-                    <span className="material-symbols-outlined text-[16px]">open_in_new</span>
+                <div className="p-3.5 rounded-xl bg-info/5 border border-info/30 flex flex-col gap-3">
+                  <div className="flex items-center gap-1.5 text-info font-bold">
+                    <Icon name="open_in_new" className="text-[16px]" />
                     <span>Vincular a Otra Pantalla / Flujo UI</span>
                   </div>
 
                   <div className="flex flex-col gap-1">
-                    <label className="text-on-surface-variant text-[10px] uppercase font-bold">Pantalla a la que lleva:</label>
+                    <label className="text-on-surface-variant text-xs uppercase font-bold">Pantalla a la que lleva:</label>
                     <select
                       value={formData.selectedInterfaceId}
                       onChange={(e) => setFormData({ ...formData, selectedInterfaceId: e.target.value })}
-                      className="h-8 px-2 bg-surface-container border border-outline-variant rounded text-xs font-space text-white focus:outline-none focus:border-cyan-500"
+                      className="h-8 px-2 bg-surface-container border border-outline-variant rounded text-xs font-space text-ink focus:outline-none focus:border-info"
                     >
                       {existingInterfaces
                         .filter(i => i.id !== currentInterfaceId)
                         .map(i => (
-                          <option key={i.id} value={i.id} className="bg-surface-container text-white">
+                          <option key={i.id} value={i.id} className="bg-surface-container text-ink">
                             {i.number ? `${i.number}. ` : ''}{i.title} ({i.module})
                           </option>
                         ))}
@@ -990,13 +986,13 @@ export default function InterfaceHotspotOverlay({
                   </div>
 
                   <div className="flex flex-col gap-1">
-                    <label className="text-on-surface-variant text-[10px] uppercase font-bold">Acción / Disparador:</label>
+                    <label className="text-on-surface-variant text-xs uppercase font-bold">Acción / Disparador:</label>
                     <input
                       type="text"
                       value={formData.actionTrigger}
                       onChange={(e) => setFormData({ ...formData, actionTrigger: e.target.value })}
                       placeholder="Ej. Clic abre modal, Redirige tras enviar formulario..."
-                      className="h-8 px-2.5 bg-surface-container border border-outline-variant rounded text-xs font-jakarta text-white focus:outline-none focus:border-cyan-500"
+                      className="h-8 px-2.5 bg-surface-container border border-outline-variant rounded text-xs font-jakarta text-ink focus:outline-none focus:border-info"
                     />
                   </div>
                 </div>
@@ -1004,7 +1000,7 @@ export default function InterfaceHotspotOverlay({
 
               {/* Descripción / Comportamiento UX */}
               <div className="flex flex-col gap-1.5">
-                <label className="text-on-surface-variant text-[11px] font-bold uppercase tracking-wider">
+                <label className="text-on-surface-variant text-xs font-bold uppercase tracking-wider">
                   Detalles o Reglas de Comportamiento (Opcional):
                 </label>
                 <textarea
@@ -1012,7 +1008,7 @@ export default function InterfaceHotspotOverlay({
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   placeholder="Ej. Valida formato de email antes de enviar; si falla muestra toast en rojo..."
-                  className="p-2.5 bg-surface-container border border-outline-variant rounded-lg font-jakarta text-xs text-white focus:outline-none focus:border-primary resize-none placeholder:text-on-surface-variant/50"
+                  className="p-2.5 bg-surface-container border border-outline-variant rounded-lg font-jakarta text-xs text-ink focus:outline-none focus:border-primary resize-none placeholder:text-on-surface-variant/50"
                 />
               </div>
 
@@ -1022,9 +1018,9 @@ export default function InterfaceHotspotOverlay({
                   <button
                     type="button"
                     onClick={(e) => handleDeleteHotspot(formData.id, e)}
-                    className="flex items-center gap-1 text-red-400 hover:text-red-300 font-semibold"
+                    className="flex items-center gap-1 text-error hover:text-error font-semibold"
                   >
-                    <span className="material-symbols-outlined text-[15px]">delete</span>
+                    <Icon name="delete" className="text-[15px]" />
                     <span>Eliminar</span>
                   </button>
                 ) : <div></div>}
@@ -1033,15 +1029,15 @@ export default function InterfaceHotspotOverlay({
                   <button
                     type="button"
                     onClick={() => setIsConfigModalOpen(false)}
-                    className="px-3 py-1.5 rounded-lg bg-surface-container text-white hover:bg-surface-container-high transition-colors"
+                    className="px-3 py-1.5 rounded-lg bg-surface-container text-ink hover:bg-surface-container-high transition-colors"
                   >
                     Cancelar
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-1.5 rounded-lg bg-primary hover:bg-primary-hover text-surface font-bold shadow-md transition-colors flex items-center gap-1"
+                    className="px-4 py-1.5 rounded-lg bg-primary hover:bg-primary-hover text-amber-on font-bold shadow-md transition-colors flex items-center gap-1"
                   >
-                    <span className="material-symbols-outlined text-[16px]">save</span>
+                    <Icon name="save" className="text-[16px]" />
                     <span>Guardar Punto</span>
                   </button>
                 </div>

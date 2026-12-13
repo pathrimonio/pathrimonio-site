@@ -8,6 +8,7 @@ import {
 import { fetchSystemAuditLogs } from '../../services/platformService';
 import { supabase, isSupabaseConfigured } from '../../lib/supabase';
 import SectionInfoPopover from './SectionInfoPopover';
+import Icon from '../ui/Icon';
 
 export default function ProjectsManagementView({
   currentUser,
@@ -176,8 +177,8 @@ export default function ProjectsManagementView({
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-jakarta text-xl font-bold text-white flex items-center gap-2">
-            <span className="material-symbols-outlined text-primary">deployed_code_update</span>
+          <h2 className="font-jakarta text-xl font-bold text-ink flex items-center gap-2">
+            <Icon name="deployed_code_update" className="text-primary" />
             Manejo de Proyectos &amp; Control de Versiones
             <SectionInfoPopover
               title="Versión Implementada vs Estado en Supabase"
@@ -195,14 +196,12 @@ export default function ProjectsManagementView({
             onClick={handleToggleAutoSync}
             className={`px-3 py-2 rounded-xl border text-xs font-space font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
               autoSyncOn
-                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                : 'bg-surface-container border-outline-variant text-on-surface-variant hover:text-white'
+                ? 'bg-ok/15 border-ok/40 text-ok'
+                : 'bg-surface-container border-outline-variant text-on-surface-variant hover:text-ink'
             }`}
             title="Sincroniza automáticamente catálogos ya registrados en BD cuando se despliega una versión nueva en código"
           >
-            <span className="material-symbols-outlined text-[16px]">
-              {autoSyncOn ? 'sync' : 'sync_disabled'}
-            </span>
+            <Icon name={autoSyncOn ? 'sync' : 'sync_disabled'} className="text-[16px]" />
             <span>Auto-Sync: {autoSyncOn ? 'Activo' : 'Manual'}</span>
           </button>
 
@@ -211,11 +210,9 @@ export default function ProjectsManagementView({
               type="button"
               disabled={syncingAll}
               onClick={handleSyncAll}
-              className="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-200 text-xs font-space font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="px-3.5 py-2 rounded-xl bg-warn/20 hover:bg-warn/30 border border-warn/50 text-warn text-xs font-space font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
-              <span className={`material-symbols-outlined text-[16px] ${syncingAll ? 'animate-spin' : ''}`}>
-                sync
-              </span>
+              <Icon name="sync" className={`text-[16px] ${syncingAll ? 'animate-spin' : ''}`} />
               <span>{syncingAll ? 'Sincronizando...' : `Sincronizar Pendientes (${stats.catalogSyncable})`}</span>
             </button>
           )}
@@ -224,9 +221,9 @@ export default function ProjectsManagementView({
             <button
               type="button"
               onClick={onOpenNewProjectModal}
-              className="px-3.5 py-2 rounded-xl bg-primary text-[#18181b] hover:brightness-110 text-xs font-space font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-primary text-amber-on hover:brightness-110 text-xs font-space font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <span className="material-symbols-outlined text-[16px]">add_circle</span>
+              <Icon name="add_circle" className="text-[16px]" />
               <span>Nuevo Proyecto</span>
             </button>
           )}
@@ -236,39 +233,37 @@ export default function ProjectsManagementView({
       {/* KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="p-4 rounded-2xl bg-surface-container-low border border-outline-variant">
-          <div className="text-[11px] font-mono text-on-surface-variant uppercase">Total Proyectos</div>
-          <div className="text-2xl font-bold font-mono text-white mt-1">{stats.total}</div>
-          <div className="text-[11px] text-on-surface-variant mt-0.5">Catálogo SDD + Clientes Web</div>
+          <div className="text-xs font-mono text-on-surface-variant uppercase">Total Proyectos</div>
+          <div className="text-2xl font-bold font-mono text-ink mt-1">{stats.total}</div>
+          <div className="text-xs text-on-surface-variant mt-0.5">Catálogo SDD + Clientes Web</div>
         </div>
-        <div className="p-4 rounded-2xl bg-surface-container-low border border-emerald-500/35">
-          <div className="text-[11px] font-mono text-emerald-300 uppercase">Actualizados</div>
-          <div className="text-2xl font-bold font-mono text-emerald-300 mt-1">{stats.upToDate}</div>
-          <div className="text-[11px] text-on-surface-variant mt-0.5">Paridad 100% con implementación</div>
+        <div className="p-4 rounded-2xl bg-surface-container-low border border-ok/35">
+          <div className="text-xs font-mono text-ok uppercase">Actualizados</div>
+          <div className="text-2xl font-bold font-mono text-ok mt-1">{stats.upToDate}</div>
+          <div className="text-xs text-on-surface-variant mt-0.5">Paridad 100% con implementación</div>
         </div>
-        <div className="p-4 rounded-2xl bg-surface-container-low border border-amber-500/35">
-          <div className="text-[11px] font-mono text-amber-300 uppercase">Desactualizados / Diffs</div>
-          <div className="text-2xl font-bold font-mono text-amber-300 mt-1">{stats.outdated}</div>
-          <div className="text-[11px] text-on-surface-variant mt-0.5">Requieren sync o revisión</div>
+        <div className="p-4 rounded-2xl bg-surface-container-low border border-warn/35">
+          <div className="text-xs font-mono text-warn uppercase">Desactualizados / Diffs</div>
+          <div className="text-2xl font-bold font-mono text-warn mt-1">{stats.outdated}</div>
+          <div className="text-xs text-on-surface-variant mt-0.5">Requieren sync o revisión</div>
         </div>
         <div className="p-4 rounded-2xl bg-surface-container-low border border-outline-variant">
-          <div className="text-[11px] font-mono text-on-surface-variant uppercase">Solo en Código (Sin BD)</div>
-          <div className="text-2xl font-bold font-mono text-white mt-1">{stats.uninitialized}</div>
-          <div className="text-[11px] text-on-surface-variant mt-0.5">Listos para inicializar en Supabase</div>
+          <div className="text-xs font-mono text-on-surface-variant uppercase">Solo en Código (Sin BD)</div>
+          <div className="text-2xl font-bold font-mono text-ink mt-1">{stats.uninitialized}</div>
+          <div className="text-xs text-on-surface-variant mt-0.5">Listos para inicializar en Supabase</div>
         </div>
       </div>
 
       {/* Buscador y Filtros */}
       <div className="p-3.5 rounded-2xl bg-surface-container-low border border-outline-variant flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-[220px]">
-          <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]">
-            search
-          </span>
+          <Icon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Buscar proyecto por ID, nombre, cliente, versión o propietario..."
-            className="w-full bg-surface-container-highest border border-outline-variant rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary"
+            className="w-full bg-surface-container-highest border border-outline-variant rounded-xl pl-9 pr-3 py-2 text-xs text-ink placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary"
           />
         </div>
 
@@ -284,10 +279,10 @@ export default function ProjectsManagementView({
               key={tab.id}
               type="button"
               onClick={() => setFilterMode(tab.id)}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-space font-semibold transition-colors cursor-pointer ${
+              className={`px-2.5 py-1 rounded-lg text-xs font-space font-semibold transition-colors cursor-pointer ${
                 filterMode === tab.id
-                  ? 'bg-primary text-[#18181b]'
-                  : 'text-on-surface-variant hover:text-white'
+                  ? 'bg-primary text-amber-on'
+                  : 'text-on-surface-variant hover:text-ink'
               }`}
             >
               {tab.label}
@@ -309,10 +304,10 @@ export default function ProjectsManagementView({
             const isEditing = editingProjId === rep.id;
             const statusStyle =
               rep.statusCode === 'up_to_date'
-                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                ? 'bg-ok/15 text-ok border-ok/40'
                 : rep.statusCode === 'uninitialized'
-                  ? 'bg-sky-500/15 text-sky-300 border-sky-500/40'
-                  : 'bg-amber-500/15 text-amber-300 border-amber-500/40';
+                  ? 'bg-info/15 text-info border-info/40'
+                  : 'bg-warn/15 text-warn border-warn/40';
 
             const statusIcon =
               rep.statusCode === 'up_to_date'
@@ -330,24 +325,22 @@ export default function ProjectsManagementView({
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex items-start gap-3 min-w-0">
                     <div className="w-10 h-10 rounded-xl bg-primary/15 border border-primary/35 flex items-center justify-center text-primary shrink-0">
-                      <span className="material-symbols-outlined text-[20px]">
-                        {p.icon || 'deployed_code'}
-                      </span>
+                      <Icon name={p.icon || 'deployed_code'} className="text-[20px]" />
                     </div>
 
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-sm sm:text-base font-bold text-white truncate">
+                        <h3 className="text-sm sm:text-base font-bold text-ink truncate">
                           {p.name || rep.id}
                         </h3>
-                        <span className="px-2 py-0.5 rounded bg-surface-container-highest border border-outline-variant font-mono text-[10px] text-primary">
+                        <span className="px-2 py-0.5 rounded bg-surface-container-highest border border-outline-variant font-mono text-xs text-primary">
                           {rep.id}
                         </span>
                         <span
-                          className={`px-2 py-0.5 rounded-full border text-[10px] font-mono font-semibold ${
+                          className={`px-2 py-0.5 rounded-full border text-xs font-mono font-semibold ${
                             rep.isCatalogProject
-                              ? 'bg-purple-500/15 text-purple-300 border-purple-500/35'
-                              : 'bg-cyan-500/15 text-cyan-300 border-cyan-500/35'
+                              ? 'bg-line-magenta/15 text-line-magenta border-line-magenta/35'
+                              : 'bg-info/15 text-info border-info/35'
                           }`}
                         >
                           {rep.isCatalogProject ? 'Catálogo SDD' : 'Cliente Web'}
@@ -355,7 +348,7 @@ export default function ProjectsManagementView({
                       </div>
 
                       <p className="text-xs text-on-surface-variant mt-0.5">
-                        {p.client || 'Pathrimonio'} · Estado: <strong className="text-white">{p.status || 'Activo'}</strong>
+                        {p.client || 'Pathrimonio'} · Estado: <strong className="text-ink">{p.status || 'Activo'}</strong>
                         {p.owner_email ? ` · Dueño: ${p.owner_email}` : ''}
                       </p>
                     </div>
@@ -363,7 +356,7 @@ export default function ProjectsManagementView({
 
                   <div className="flex flex-wrap items-center gap-2">
                     <span className={`px-3 py-1 rounded-full border text-xs font-mono font-bold inline-flex items-center gap-1.5 ${statusStyle}`}>
-                      <span className="material-symbols-outlined text-[15px]">{statusIcon}</span>
+                      <Icon name={statusIcon} className="text-[15px]" />
                       <span>{rep.statusLabel}</span>
                     </span>
                   </div>
@@ -372,11 +365,11 @@ export default function ProjectsManagementView({
                 {/* Comparativa de Versiones + Contadores 1:1 */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 text-xs">
                   <div className="p-2.5 rounded-xl bg-surface-container border border-outline-variant">
-                    <div className="text-[10px] font-mono text-on-surface-variant">Versión en BD</div>
-                    <div className="font-mono font-bold text-white mt-0.5">{rep.dbVersion}</div>
+                    <div className="text-xs font-mono text-on-surface-variant">Versión en BD</div>
+                    <div className="font-mono font-bold text-ink mt-0.5">{rep.dbVersion}</div>
                   </div>
                   <div className="p-2.5 rounded-xl bg-surface-container border border-outline-variant">
-                    <div className="text-[10px] font-mono text-on-surface-variant">
+                    <div className="text-xs font-mono text-on-surface-variant">
                       {rep.isCatalogProject ? 'Versión Código' : 'Baseline'}
                     </div>
                     <div className="font-mono font-bold text-primary mt-0.5">{rep.codeVersion}</div>
@@ -396,18 +389,18 @@ export default function ProjectsManagementView({
                         key={metric.key}
                         className={`p-2.5 rounded-xl border ${
                           hasDelta
-                            ? 'bg-amber-500/10 border-amber-500/40'
+                            ? 'bg-warn/10 border-warn/40'
                             : 'bg-surface-container border-outline-variant'
                         }`}
                       >
-                        <div className="text-[10px] font-mono text-on-surface-variant">{metric.label}</div>
-                        <div className="font-mono font-bold text-white mt-0.5 flex items-center justify-between gap-1">
+                        <div className="text-xs font-mono text-on-surface-variant">{metric.label}</div>
+                        <div className="font-mono font-bold text-ink mt-0.5 flex items-center justify-between gap-1">
                           <span>
                             {m.db}
                             {rep.isCatalogProject ? ` / ${m.code}` : ''}
                           </span>
                           {hasDelta && (
-                            <span className="text-[10px] text-amber-300">
+                            <span className="text-xs text-warn">
                               {m.missing > 0 ? `+${m.missing}` : `~${m.outdated}`}
                             </span>
                           )}
@@ -421,36 +414,36 @@ export default function ProjectsManagementView({
                 {isEditing && (
                   <div className="p-3 rounded-xl bg-surface-container border border-primary/40 flex flex-wrap items-end gap-3">
                     <div className="space-y-1">
-                      <label className="text-[10px] font-mono text-on-surface-variant uppercase">Versión en BD</label>
+                      <label className="text-xs font-mono text-on-surface-variant uppercase">Versión en BD</label>
                       <input
                         type="text"
                         value={editVersion}
                         onChange={(e) => setEditVersion(e.target.value)}
                         placeholder="v1.2.0"
-                        className="h-8 px-2.5 rounded-lg bg-surface-container-highest border border-outline-variant text-xs font-mono text-white focus:outline-none focus:border-primary"
+                        className="h-8 px-2.5 rounded-lg bg-surface-container-highest border border-outline-variant text-xs font-mono text-ink focus:outline-none focus:border-primary"
                       />
                     </div>
                     <div className="space-y-1 flex-1 min-w-[200px]">
-                      <label className="text-[10px] font-mono text-on-surface-variant uppercase">Estado del Software</label>
+                      <label className="text-xs font-mono text-on-surface-variant uppercase">Estado del Software</label>
                       <input
                         type="text"
                         value={editStatus}
                         onChange={(e) => setEditStatus(e.target.value)}
                         placeholder="En Producción (v1.2)"
-                        className="w-full h-8 px-2.5 rounded-lg bg-surface-container-highest border border-outline-variant text-xs text-white focus:outline-none focus:border-primary"
+                        className="w-full h-8 px-2.5 rounded-lg bg-surface-container-highest border border-outline-variant text-xs text-ink focus:outline-none focus:border-primary"
                       />
                     </div>
                     <button
                       type="button"
                       onClick={() => handleSaveMeta(rep)}
-                      className="h-8 px-3 rounded-lg bg-primary text-[#18181b] text-xs font-bold cursor-pointer"
+                      className="h-8 px-3 rounded-lg bg-primary text-amber-on text-xs font-bold cursor-pointer"
                     >
                       Guardar Metadata
                     </button>
                     <button
                       type="button"
                       onClick={() => setEditingProjId(null)}
-                      className="h-8 px-3 rounded-lg border border-outline-variant text-xs text-on-surface-variant hover:text-white cursor-pointer"
+                      className="h-8 px-3 rounded-lg border border-outline-variant text-xs text-on-surface-variant hover:text-ink cursor-pointer"
                     >
                       Cancelar
                     </button>
@@ -461,17 +454,17 @@ export default function ProjectsManagementView({
                 {isExpanded && (
                   <div className="p-3.5 rounded-xl bg-surface-container border border-outline-variant/80 space-y-3">
                     <div className="space-y-1.5">
-                      <div className="text-[11px] font-mono font-bold text-primary">
+                      <div className="text-xs font-mono font-bold text-primary">
                         Detalle de Verificación ({rep.diffDetails.length} diferencia(s))
                       </div>
                       {rep.diffDetails.length === 0 ? (
-                        <p className="text-xs text-emerald-300">
+                        <p className="text-xs text-ok">
                           Todos los artefactos del proyecto coinciden con la última versión implementada ({rep.codeVersion}).
                         </p>
                       ) : (
                         <ul className="space-y-1 text-xs text-on-surface-variant list-disc list-inside max-h-48 overflow-y-auto">
                           {rep.diffDetails.map((d, idx) => (
-                            <li key={idx} className="font-mono text-[11px]">
+                            <li key={idx} className="font-mono text-xs">
                               {d}
                             </li>
                           ))}
@@ -480,11 +473,11 @@ export default function ProjectsManagementView({
                     </div>
 
                     <div className="pt-2.5 border-t border-outline-variant/60 space-y-1.5">
-                      <div className="text-[11px] font-mono font-bold text-sky-300 flex items-center justify-between gap-2">
+                      <div className="text-xs font-mono font-bold text-info flex items-center justify-between gap-2">
                         <span>Actividad Reciente de Agentes &amp; MCP ({(logsByProject.get(rep.id) || []).length})</span>
                       </div>
                       {(logsByProject.get(rep.id) || []).length === 0 ? (
-                        <p className="text-[11px] text-on-surface-variant">
+                        <p className="text-xs text-on-surface-variant">
                           Sin registros de agentes IA / MCP todavía para este proyecto.
                         </p>
                       ) : (
@@ -492,15 +485,15 @@ export default function ProjectsManagementView({
                           {(logsByProject.get(rep.id) || []).slice(0, 12).map((log) => (
                             <li
                               key={log.id}
-                              className="p-2 rounded-lg bg-surface-container-low border border-outline-variant/70 flex flex-wrap items-center justify-between gap-2 text-[11px]"
+                              className="p-2 rounded-lg bg-surface-container-low border border-outline-variant/70 flex flex-wrap items-center justify-between gap-2 text-xs"
                             >
                               <div className="min-w-0 flex items-center gap-2">
-                                <span className="px-1.5 py-0.5 rounded bg-primary/15 text-primary font-mono text-[10px] shrink-0">
+                                <span className="px-1.5 py-0.5 rounded bg-primary/15 text-primary font-mono text-xs shrink-0">
                                   {log.action_type}
                                 </span>
-                                <span className="text-white truncate">{log.summary}</span>
+                                <span className="text-ink truncate">{log.summary}</span>
                               </div>
-                              <span className="font-mono text-[10px] text-on-surface-variant shrink-0">
+                              <span className="font-mono text-xs text-on-surface-variant shrink-0">
                                 {new Date(log.created_at).toLocaleString('es-PE')}
                               </span>
                             </li>
@@ -530,7 +523,7 @@ export default function ProjectsManagementView({
                               onSelectProject?.(rep.id);
                               onNavigateTab?.(nav.tab);
                             }}
-                            className="px-2.5 py-1 rounded-lg bg-surface-container border border-outline-variant hover:border-primary text-[11px] font-space text-white cursor-pointer"
+                            className="px-2.5 py-1 rounded-lg bg-surface-container border border-outline-variant hover:border-primary text-xs font-space text-ink cursor-pointer"
                           >
                             {nav.label}
                           </button>
@@ -543,7 +536,7 @@ export default function ProjectsManagementView({
                     <button
                       type="button"
                       onClick={() => setExpandedProjectId(isExpanded ? null : rep.id)}
-                      className="px-2.5 py-1.5 rounded-xl bg-surface-container border border-outline-variant text-[11px] text-on-surface-variant hover:text-white cursor-pointer"
+                      className="px-2.5 py-1.5 rounded-xl bg-surface-container border border-outline-variant text-xs text-on-surface-variant hover:text-ink cursor-pointer"
                     >
                       {isExpanded
                         ? 'Ocultar detalle'
@@ -554,7 +547,7 @@ export default function ProjectsManagementView({
                       <button
                         type="button"
                         onClick={() => startEditingMeta(rep)}
-                        className="px-2.5 py-1.5 rounded-xl bg-surface-container border border-outline-variant hover:border-primary text-[11px] text-white cursor-pointer"
+                        className="px-2.5 py-1.5 rounded-xl bg-surface-container border border-outline-variant hover:border-primary text-xs text-ink cursor-pointer"
                       >
                         Editar Versión
                       </button>
@@ -567,13 +560,11 @@ export default function ProjectsManagementView({
                         onClick={() => handleSyncSingle(rep.id)}
                         className={`px-3 py-1.5 rounded-xl text-xs font-space font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
                           rep.needsSync
-                            ? 'bg-primary text-[#18181b] hover:brightness-110'
-                            : 'bg-surface-container border border-outline-variant hover:border-primary text-white'
+                            ? 'bg-primary text-amber-on hover:brightness-110'
+                            : 'bg-surface-container border border-outline-variant hover:border-primary text-ink'
                         }`}
                       >
-                        <span className={`material-symbols-outlined text-[15px] ${syncingId === rep.id ? 'animate-spin' : ''}`}>
-                          sync
-                        </span>
+                        <Icon name="sync" className={`text-[15px] ${syncingId === rep.id ? 'animate-spin' : ''}`} />
                         <span>
                           {syncingId === rep.id
                             ? 'Sincronizando...'

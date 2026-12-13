@@ -1,5 +1,7 @@
 import React from 'react';
+import { Bell, Menu, UserPlus } from 'lucide-react';
 import UserMenu from './UserMenu';
+import Icon from '../ui/Icon';
 
 export default function Header({ 
   onToggleSidebar, 
@@ -23,50 +25,35 @@ export default function Header({
     .join('');
 
   return (
-    <header className="fixed top-0 left-0 lg:left-[var(--portal-left,16rem)] right-0 xl:right-[var(--portal-right,0px)] transition-[left,right] duration-300 h-14 bg-surface-container-lowest/90 backdrop-blur-md z-30 border-b border-outline-variant px-3 sm:px-4 lg:px-5 flex items-center justify-between gap-4">
-      
-      {/* Left: Hamburger & Breadcrumb */}
+    <header className="fixed top-0 left-0 lg:left-[var(--portal-left,16rem)] right-0 xl:right-[var(--portal-right,0px)] transition-[left,right] duration-[var(--t-base)] ease-out h-14 bg-ground z-30 border-b border-rule px-3 sm:px-4 lg:px-6 flex items-center justify-between gap-4">
       <div className="flex items-center gap-x-3 min-w-0">
-        <button 
-          onClick={onToggleSidebar}
-          className="lg:hidden p-1.5 rounded text-on-surface-variant hover:text-white hover:bg-surface-container"
-        >
-          <span className="material-symbols-outlined text-[20px]">menu</span>
+        <button type="button" onClick={onToggleSidebar} aria-label="Abrir menú del portal" className="btn-ghost lg:hidden h-10 w-10 p-0">
+          <Menu size={20} aria-hidden="true" />
         </button>
 
-        <div className="flex items-center gap-x-2 text-on-surface-variant font-jakarta text-xs truncate">
-          <span className="text-white font-space font-semibold hidden sm:inline">Pathrimonio</span>
-          <span className="text-outline-variant font-mono hidden sm:inline">/</span>
-          <span className="text-primary font-space font-semibold truncate flex items-center gap-1">
-            <span className="material-symbols-outlined text-[15px]">{activeProject?.icon || 'apps'}</span>
-            <span>{activeProject?.name || 'Portal Core'}</span>
+        <nav aria-label="Ubicación" className="flex items-center gap-x-2 text-ui min-w-0">
+          <span className="text-ink-2 hidden sm:inline">Pathrimonio</span>
+          <span className="text-muted hidden sm:inline" aria-hidden="true">/</span>
+          <span className="text-ink font-semibold truncate flex items-center gap-1.5">
+            <Icon name={activeProject?.icon || 'apps'} className="text-[16px] text-ink-2" />
+            <span className="truncate">{activeProject?.name || 'Portal Core'}</span>
           </span>
-        </div>
+        </nav>
 
-        <div className="hidden md:block h-4 w-px bg-outline-variant"></div>
-
-        <div className="hidden md:flex items-center gap-x-1.5 px-2 py-0.5 rounded bg-surface-container border border-outline-variant text-on-surface font-space text-[11px]">
-          <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
-          <span className="font-medium text-white truncate max-w-[160px]">
-            {activeProject?.status || 'Sprint Activo'}
-          </span>
-        </div>
+        <span className="hidden md:inline-flex code-chip max-w-[180px] truncate">
+          {activeProject?.status || 'Sprint Activo'}
+        </span>
       </div>
 
-      {/* Right: Collabs & User Menu */}
-      <div className="flex items-center gap-x-3">
-        {/* Collaborators avatars (project team, excluding the logged-in user) */}
+      <div className="flex items-center gap-x-2">
         {(collaborators.length > 0 || onInvite) && (
           <div className="hidden sm:flex items-center gap-1.5">
             {collaborators.length > 0 && (
-              <div
-                className="flex items-center -space-x-1.5"
-                title={`Equipo de ${activeProject?.shortName || activeProject?.name || 'Pathrimonio'}`}
-              >
+              <div className="flex items-center -space-x-1.5" title={`Equipo de ${activeProject?.shortName || activeProject?.name || 'Pathrimonio'}`}>
                 {visibleCollaborators.map((member) => (
                   <div
                     key={member.id || member.email}
-                    className={`w-6 h-6 rounded-full border border-outline-variant flex items-center justify-center font-space text-[10px] font-semibold text-white ${member.color || 'bg-blue-500'}`}
+                    className="w-7 h-7 rounded-full border-2 border-ground bg-raised flex items-center justify-center text-xs font-semibold text-ink"
                     title={`${member.name}${member.role ? ` · ${member.role}` : ''}`}
                   >
                     {member.avatar || initialsOf(member.name)}
@@ -74,7 +61,7 @@ export default function Header({
                 ))}
                 {hiddenCollaborators.length > 0 && (
                   <div
-                    className="w-6 h-6 rounded-full bg-primary/20 border border-primary/40 flex items-center justify-center font-space text-[10px] font-bold text-primary"
+                    className="w-7 h-7 rounded-full border-2 border-ground bg-raised flex items-center justify-center text-xs font-semibold text-ink-2 tabular-nums"
                     title={hiddenCollaborators.map((member) => member.name).join(', ')}
                   >
                     +{hiddenCollaborators.length}
@@ -87,25 +74,22 @@ export default function Header({
               <button
                 type="button"
                 onClick={onInvite}
-                className="w-6 h-6 rounded-full border border-dashed border-outline-variant text-on-surface-variant hover:text-primary hover:border-primary flex items-center justify-center transition-colors"
+                aria-label={collaborators.length > 0 ? 'Gestionar usuarios del proyecto' : 'Invitar usuario al proyecto'}
+                className="w-8 h-8 rounded-full border border-dashed border-rule-strong text-ink-2 hover:text-ink hover:border-ink flex items-center justify-center transition-colors"
                 title={collaborators.length > 0 ? 'Gestionar usuarios del proyecto' : 'Invitar usuario al proyecto'}
               >
-                <span className="material-symbols-outlined text-[14px]">person_add</span>
+                <UserPlus size={15} aria-hidden="true" />
               </button>
             )}
           </div>
         )}
 
-        {/* Notification bell */}
-        <button className="relative p-1.5 rounded text-on-surface-variant hover:text-white hover:bg-surface-container-low transition-colors">
-          <span className="material-symbols-outlined text-[20px]">notifications</span>
-          <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-primary shadow-[0_0_6px_rgba(245,166,35,0.7)]"></span>
+        <button type="button" aria-label="Notificaciones" title="Notificaciones" className="btn-ghost h-10 w-10 p-0">
+          <Bell size={18} aria-hidden="true" />
         </button>
 
-        {/* User Menu with Dropdown */}
         {user && <UserMenu user={user} onLogout={onLogout} />}
       </div>
-
     </header>
   );
 }
