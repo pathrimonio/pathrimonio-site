@@ -17,10 +17,11 @@ function routePath(index, y) {
 }
 
 /**
- * Plano de la portada: una línea por rol. Elegir un rol (clic, foco o cursor) ilumina su
+ * Plano de roles: una línea por rol. Elegir un rol (clic, foco o cursor) ilumina su
  * recorrido y muestra lo que ve ese rol en su pantalla. Sin JS el plano se ve completo.
  */
-export default function RoleRouteMap() {
+export default function RoleRouteMap({ surface = 'card' }) {
+  const surfaceClass = surface === 'ground' ? 'bg-ground' : 'bg-card';
   const [selected, setSelected] = useState('caja');
   const [hovered, setHovered] = useState(null);
   const active = hovered || selected;
@@ -42,7 +43,7 @@ export default function RoleRouteMap() {
               onFocus={() => setHovered(item.id)}
               onBlur={() => setHovered(null)}
               className={`inline-flex h-10 max-sm:h-11 items-center gap-2 rounded-[4px] border px-3 text-ui font-semibold transition-colors duration-[var(--t-quick)] ${
-                pressed ? 'border-ink bg-ink text-ground' : 'border-rule-strong bg-card text-ink hover:bg-raised'
+                pressed ? 'border-ink bg-ink text-ground' : `border-rule-strong ${surfaceClass} text-ink hover:bg-raised`
               }`}
             >
               <span className="h-2.5 w-2.5 rounded-full" style={{ background: lineColor(item.line) }} aria-hidden="true" />
@@ -52,7 +53,7 @@ export default function RoleRouteMap() {
         })}
       </div>
 
-      <figure className="relative rounded-lg border border-rule bg-card p-3 sm:p-5">
+      <figure className={`relative rounded-lg border border-rule ${surfaceClass} p-3 sm:p-5`}>
         <svg viewBox="0 36 560 324" className="w-full h-auto" role="img" aria-labelledby="role-map-title">
           <title id="role-map-title">
             Plano de una PYME: el pedido se reparte en cuatro líneas, una por rol (Gerencia, Caja, Almacén y Despacho), cada una con sus paradas.

@@ -1,7 +1,6 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { FORMALIA_ENABLED } from '../../config/siteConfig';
 import { ArrowRight, CheckCircle2, ShieldCheck, Layers, Sparkles } from 'lucide-react';
-import RoleRouteMap from './RoleRouteMap';
 
 const GUARANTEES = [
   { icon: Layers, text: 'Pantallas y permisos por rol' },
@@ -9,7 +8,59 @@ const GUARANTEES = [
   { icon: ShieldCheck, text: 'Eres dueño total de tus registros' }
 ];
 
-export default function Hero({ onNavigate }) {
+const REST_TILT = { x: 4, y: -6 };
+
+function HeroArrowRender({ theme }) {
+  const stageRef = useRef(null);
+  const isDark = theme !== 'light';
+
+  const setTilt = (x, y, active) => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    stage.style.setProperty('--tilt-x', `${x}deg`);
+    stage.style.setProperty('--tilt-y', `${y}deg`);
+    stage.dataset.active = active ? 'true' : 'false';
+  };
+
+  const handlePointerMove = (e) => {
+    if (e.pointerType !== 'mouse' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const normX = (e.clientX - rect.left) / rect.width - 0.5;
+    const normY = (e.clientY - rect.top) / rect.height - 0.5;
+    setTilt((-normY * 14 + 2).toFixed(2), (normX * 16 - 3).toFixed(2), true);
+  };
+
+  return (
+    <div
+      onPointerMove={handlePointerMove}
+      onPointerLeave={() => setTilt(REST_TILT.x, REST_TILT.y, false)}
+      ref={stageRef}
+      data-active="false"
+      className="hero-arrow relative mx-auto w-full max-w-[300px] sm:max-w-[420px] lg:max-w-[560px] aspect-square select-none [perspective:1200px]"
+      style={{ '--tilt-x': `${REST_TILT.x}deg`, '--tilt-y': `${REST_TILT.y}deg` }}
+    >
+      <div aria-hidden="true" className="hero-arrow-grid pointer-events-none absolute inset-[6%] rounded-[36px]" />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-[14%] rounded-full bg-amber/15 blur-3xl"
+      />
+      <div className="hero-arrow-stage relative h-full w-full">
+        <img
+          src={isDark ? '/assets/images/hero-render-dark.png' : '/assets/images/hero-render-light.png'}
+          alt="Flecha tridimensional de Pathrimonio que sube en escalones"
+          width="1200"
+          height="1200"
+          fetchPriority="high"
+          className={`h-full w-full object-contain pointer-events-none ${
+            isDark ? 'drop-shadow-[0_32px_52px_rgba(0,0,0,0.5)]' : 'drop-shadow-[0_28px_42px_rgba(24,25,28,0.2)]'
+          }`}
+        />
+      </div>
+    </div>
+  );
+}
+
+export default function Hero({ onNavigate, theme = 'dark' }) {
   return (
     <section className="relative w-full border-b border-rule bg-ground">
       <div className="site-container py-12 sm:py-16 lg:py-24">
@@ -61,7 +112,7 @@ export default function Hero({ onNavigate }) {
           </div>
 
           <div className="lg:col-span-7 hero-3d-enter">
-            <RoleRouteMap />
+            <HeroArrowRender theme={theme} />
           </div>
         </div>
       </div>

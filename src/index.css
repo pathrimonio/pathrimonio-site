@@ -624,6 +624,29 @@ textarea.field {
   animation: none;
 }
 
+.hero-arrow-grid {
+  --grid-line: rgb(var(--ink-rgb) / 0.24);
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 34px 34px;
+  -webkit-mask-image: radial-gradient(closest-side, rgb(0 0 0 / 0.95) 36%, transparent 94%);
+  mask-image: radial-gradient(closest-side, rgb(0 0 0 / 0.95) 36%, transparent 94%);
+  transform: rotateX(calc(58deg + var(--tilt-x) * 0.35)) rotateZ(calc(-18deg + var(--tilt-y) * 0.25)) translateZ(-65px);
+  transition: transform 500ms var(--ease-out);
+}
+
+.hero-arrow-stage {
+  transform-style: preserve-3d;
+  transform: rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
+  transition: transform 500ms var(--ease-out);
+}
+
+.hero-arrow[data-active='true'] .hero-arrow-stage {
+  transform: rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) scale(1.03);
+  transition-duration: 150ms;
+}
+
 .tab-panel-enter {
   animation: panelCrossBlur var(--t-base) var(--ease-out) both;
 }
