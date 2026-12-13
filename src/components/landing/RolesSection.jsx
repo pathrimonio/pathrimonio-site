@@ -3,25 +3,29 @@ import { FORMALIA_ENABLED } from '../../config/siteConfig';
 import { ArrowRight, Lock, Check, Sparkles } from 'lucide-react';
 import { CORE_ROLES } from './rolesData';
 import { lineColor } from '../ui/lines';
+import RoleRouteMap from './RoleRouteMap';
 
 export default function RolesSection({ onNavigate }) {
   return (
     <section id="roles" className="w-full scroll-mt-16 py-20 lg:py-24 bg-card border-b border-rule">
       <div className="site-container">
-        <div className="grid gap-6 lg:grid-cols-12 lg:items-end mb-12">
-          <div className="lg:col-span-7">
+        <div className="grid gap-10 lg:grid-cols-12 lg:gap-12 lg:items-center mb-14">
+          <div className="lg:col-span-5">
             <h2 className="text-[clamp(1.875rem,3vw,2.5rem)] font-bold leading-[1.1] tracking-[-0.02em] text-ink mb-4 max-w-[22ch]">
               Cada rol con su propia vista, permisos claros y auditoría real.
             </h2>
-            <p className="text-body text-ink-2 max-w-[60ch]">
+            <p className="text-body text-ink-2 max-w-[60ch] mb-6">
               A diferencia de un software genérico donde todos entran con la misma cuenta, aquí nadie comparte contraseñas ni ve información ajena a su área. Pagas{' '}
               <strong className="font-semibold text-ink">$1 USD al día por rol activo</strong> con trazabilidad completa de cada movimiento.
             </p>
+            <p className="inline-flex items-center gap-2 text-ui font-semibold text-ink">
+              <Lock size={16} strokeWidth={2} aria-hidden="true" />
+              Cero contraseñas compartidas entre colaboradores
+            </p>
           </div>
-          <p className="lg:col-span-5 lg:justify-self-end inline-flex items-center gap-2 text-ui font-semibold text-ink">
-            <Lock size={16} strokeWidth={2} aria-hidden="true" />
-            Cero contraseñas compartidas entre colaboradores
-          </p>
+          <div className="lg:col-span-7">
+            <RoleRouteMap surface="ground" />
+          </div>
         </div>
 
         <ol className="relative border-t border-rule">
