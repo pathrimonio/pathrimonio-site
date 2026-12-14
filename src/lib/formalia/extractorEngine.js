@@ -1446,6 +1446,101 @@ async function callOpenAiCompatibleConversational({ config, userMessage, current
   }
 }
 
+// Claude Haiku (de pago, solo servidor). El SDK se carga al vuelo porque este motor también corre en el navegador.
+const loadAnthropicSdk = () => import('../ai/anthropicConfig.js');
+
+function buildAnthropicTurnMessages(conversationHistory, userMessage, currentGraph, turnCount, relatedContext) {
+  const merged = [];
+  for (const m of (conversationHistory || []).slice(-12)) {
+    if (!m || !m.content) continue;
+    const role = m.role === 'assistant' ? 'assistant' : 'user';
+    const text = String(m.content);
+    if (merged.length && merged[merged.length - 1].role === role) merged[merged.length - 1].content += `\n\n${text}`;
+    else merged.push({ role, content: text });
+  }
+  while (merged.length && merged[0].role !== 'user') merged.shift();
+  const current = `${buildRelatedContextBlock(relatedContext)}[ESTADO ACTUAL DEL GRAFO — Turno ${turnCount}/15]\n${JSON.stringify(currentGraph)}\n\n[MENSAJE ACTUAL DEL USUARIO]\n${userMessage}\n\nResponde solo con el objeto JSON del contrato, sin texto ni markdown alrededor.`;
+  if (merged.length && merged[merged.length - 1].role === 'user') merged[merged.length - 1].content += `\n\n${current}`;
+  else merged.push({ role: 'user', content: current });
+  return merged;
+}
+
+export function parseJsonObjectText(rawText = '') {
+  const clean = String(rawText).replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+  try {
+    return JSON.parse(clean);
+  } catch {
+    const start = clean.indexOf('{');
+    const end = clean.lastIndexOf('}');
+    if (start >= 0 && end > start) return JSON.parse(clean.slice(start, end + 1));
+    throw new Error('Claude no devolvió un JSON válido');
+  }
+}
+
+async function callAnthropicConversational({ userMessage, currentGraph, turnCount, conversationHistory, relatedContext = '', loadSdk = loadAnthropicSdk }) {
+  const sdk = await loadSdk();
+  const apiKey = sdk.readAnthropicKey();
+  const model = sdk.getAnthropicModel();
+  const keyFingerprint = maskApiFingerprint(apiKey);
+  const baseLog = {
+    key_id: 'server_anthropic',
+    key_label: 'Anthropic Claude API (Servidor Formalia)',
+    key_fingerprint: keyFingerprint,
+    provider: 'anthropic',
+    model,
+    source_module: 'formalia',
+    scope: 'server'
+  };
+  const t0 = Date.now();
+  try {
+    const client = sdk.createAnthropicClient({ apiKey, timeoutMs: 20000, maxRetries: 1 });
+    const response = await client.messages.create({
+      model,
+      max_tokens: 4000,
+      system: [{ type: 'text', text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
+      messages: buildAnthropicTurnMessages(conversationHistory, userMessage, currentGraph, turnCount, relatedContext),
+      output_config: { effort: sdk.getAnthropicEffort() }
+    });
+    const latencyMs = Date.now() - t0;
+    const usage = sdk.readAnthropicUsage(response.usage);
+    const usageLog = { prompt_tokens: usage.prompt, output_tokens: usage.output, total_tokens: usage.total, latency_ms: latencyMs };
+    if (response.stop_reason === 'refusal') {
+      const error = new Error('Claude rechazó el turno');
+      error.attemptLogs = [{ ...baseLog, ...usageLog, http_status: 200, success: false, error_message: 'refusal' }];
+      throw error;
+    }
+    let parsed;
+    try {
+      parsed = sanitizeExtractorPayload(parseJsonObjectText(sdk.textFromAnthropicContent(response.content)), currentGraph);
+    } catch (err) {
+      const error = new Error(err?.message || 'Respuesta de Claude ilegible');
+      error.attemptLogs = [{ ...baseLog, ...usageLog, http_status: 200, success: false, error_message: error.message }];
+      throw error;
+    }
+    return {
+      ...parsed,
+      engine_source: 'anthropic_llm',
+      llm_model: model,
+      attempt_logs: [{ ...baseLog, ...usageLog, http_status: 200, success: true }]
+    };
+  } catch (err) {
+    if (Array.isArray(err?.attemptLogs)) throw err;
+    const described = sdk.describeAnthropicError(err);
+    const error = new Error(described.errorBody?.error || err?.message || 'Error invocando Claude');
+    error.attemptLogs = [{
+      ...baseLog,
+      http_status: described.status || 500,
+      success: false,
+      prompt_tokens: 0,
+      output_tokens: 0,
+      total_tokens: 0,
+      latency_ms: Date.now() - t0,
+      error_message: error.message
+    }];
+    throw error;
+  }
+}
+
 // ── Orquestador Principal (LLM Conversacional + Fallback Inteligente) ────────
 
 export async function extractProcessTurn({
@@ -1453,22 +1548,42 @@ export async function extractProcessTurn({
   currentGraph,
   turnCount = 1,
   conversationHistory = [],
-  relatedContext = ''
+  relatedContext = '',
+  anthropicAllowed = false,
+  deps = {}
 }) {
   const attemptLogs = [];
+  const turnArgs = { userMessage, currentGraph, turnCount, conversationHistory, relatedContext };
+  const geminiFirst = readServerEnv('PATHRIMONIO_AI_PROVIDER').toLowerCase() === 'gemini';
+
+  const tryAnthropic = async () => {
+    if (!anthropicAllowed) return null;
+    try {
+      const res = await callAnthropicConversational({ ...turnArgs, ...(deps.loadAnthropicSdk ? { loadSdk: deps.loadAnthropicSdk } : {}) });
+      return { ...res, attempt_logs: [...attemptLogs, ...(res.attempt_logs || [])] };
+    } catch (err) {
+      if (Array.isArray(err?.attemptLogs)) attemptLogs.push(...err.attemptLogs);
+      if (typeof console !== 'undefined') {
+        console.warn('[FORMALIA] Fallo en Claude, intentando respaldo:', err?.message || err);
+      }
+      return null;
+    }
+  };
+
+  if (!geminiFirst) {
+    const res = await tryAnthropic();
+    if (res) return res;
+  }
+
   const geminiKey = getGeminiApiKey();
 
   if (geminiKey) {
     try {
       const res = await callGeminiConversational({
         apiKey: geminiKey,
-        userMessage,
-        currentGraph,
-        turnCount,
-        conversationHistory,
-        relatedContext
+        ...turnArgs
       });
-      return res;
+      return { ...res, attempt_logs: [...attemptLogs, ...(res.attempt_logs || [])] };
     } catch (err) {
       if (Array.isArray(err?.attemptLogs)) attemptLogs.push(...err.attemptLogs);
       if (typeof console !== 'undefined') {
@@ -1477,16 +1592,17 @@ export async function extractProcessTurn({
     }
   }
 
+  if (geminiFirst) {
+    const res = await tryAnthropic();
+    if (res) return res;
+  }
+
   const openAiConfig = getOpenAiCompatibleConfig();
   if (openAiConfig) {
     try {
       const res = await callOpenAiCompatibleConversational({
         config: openAiConfig,
-        userMessage,
-        currentGraph,
-        turnCount,
-        conversationHistory,
-        relatedContext
+        ...turnArgs
       });
       return {
         ...res,

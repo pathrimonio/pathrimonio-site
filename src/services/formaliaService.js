@@ -501,7 +501,7 @@ export async function sendFormaliaMessage({
     err.status = apiRes.status;
     err.quota = apiRes.quota || null;
     err.reset_at = apiRes.reset_at || null;
-    if (apiRes.status === 429 || apiRes.code === 'AI_QUOTA_EXCEEDED' || apiRes.status === 400) {
+    if ([400, 401, 403, 429].includes(apiRes.status) || apiRes.code === 'AI_QUOTA_EXCEEDED') {
       throw err;
     }
   }

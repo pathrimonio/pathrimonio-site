@@ -15,16 +15,16 @@ const DEFAULT_ARCHIFY_SOURCES = {
     'F:/SMATAD/arquitectura_implementacion.html',
     'F:/SMATAD/.archify',
     'F:/SMATAD/smatad-rn-prototype/.archify',
-    'public/archify/smatad-arquitectura-implementacion.html'
+    'private/archify/smatad-arquitectura-implementacion.html'
   ],
   pathway: [
     'F:/Pathway/arquitectura_implementacion.html',
     'F:/Pathway/.archify',
-    'public/archify/pathway-architecture.html'
+    'private/archify/pathway-architecture.html'
   ],
-  'core-hub': ['public/archify/core-hub-architecture.html'],
-  'portal-admin': ['public/archify/portal-admin-architecture.html'],
-  'pathrimonio-site': ['public/archify/pathrimonio-site-architecture.html']
+  'core-hub': ['private/archify/core-hub-architecture.html'],
+  'portal-admin': ['private/archify/portal-admin-architecture.html'],
+  'pathrimonio-site': ['private/archify/pathrimonio-site-architecture.html']
 };
 
 function slugifyName(input) {
@@ -36,7 +36,7 @@ function slugifyName(input) {
 }
 
 function dirnameCandidateDir(entryPath, rootDir) {
-  const abs = entryPath.startsWith('public/') ? resolve(rootDir, entryPath) : resolve(entryPath);
+  const abs = (entryPath.startsWith('public/') || entryPath.startsWith('private/')) ? resolve(rootDir, entryPath) : resolve(entryPath);
   if (existsSync(abs) && statSync(abs).isDirectory()) return abs;
   return resolve(abs, '..');
 }
@@ -169,7 +169,7 @@ function archifyLocalDevPlugin() {
 
           if (!customHtmlPath && !customRepoPath) {
             for (const candidatePath of DEFAULT_ARCHIFY_SOURCES[projectId] || []) {
-              const abs = candidatePath.startsWith('public/')
+              const abs = (candidatePath.startsWith('public/') || candidatePath.startsWith('private/'))
                 ? resolve(server.config.root, candidatePath)
                 : candidatePath;
               collectHtmlFiles(abs, 0, []).forEach((f) => htmlSet.add(f));

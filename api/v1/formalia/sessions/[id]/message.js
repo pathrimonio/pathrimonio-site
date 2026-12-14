@@ -11,11 +11,16 @@ import {
   getAiQuotaStatus,
   recordAiQuotaTurn
 } from '../../../../_lib/store.js';
+import { canUseFormaliaSession, rejectForeignSession, requireSignedInActor } from '../../../../_lib/formaliaAuth.js';
+import { isFormaliaAnthropicAllowed } from '../../../../_lib/formaliaAi.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
+
+  const actor = await requireSignedInActor(req, res);
+  if (!actor) return;
 
   const { id } = req.query;
   const ip = getClientIp(req);
@@ -38,22 +43,22 @@ export default async function handler(req, res) {
     };
   }
 
-  if (body.account_link && (body.account_link.saved_to_account || body.account_link.user_email || body.account_link.user_id || body.account_link.workspace_id)) {
-    if (body.account_link.user_id) session.user_id = body.account_link.user_id;
-    if (body.account_link.user_email) session.user_email = body.account_link.user_email;
-    if (body.account_link.user_name) session.user_name = body.account_link.user_name;
-    if (body.account_link.workspace_id) session.workspace_id = body.account_link.workspace_id;
-    if (body.account_link.workspace_name) session.workspace_name = body.account_link.workspace_name;
-    if (body.account_link.project_id !== undefined) session.project_id = body.account_link.project_id;
-    if (body.account_link.canvas_title) session.canvas_title = body.account_link.canvas_title;
-    if (body.account_link.saved_to_account || body.account_link.user_id || body.account_link.user_email) {
-      session.saved_to_account = true;
-    }
-  }
+  if (!canUseFormaliaSession(actor, session)) return rejectForeignSession(res);
 
-  const effectiveUserId = body.account_link?.user_id || session.user_id || null;
-  const effectiveUserEmail = body.account_link?.user_email || session.user_email || null;
-  const effectiveUserRole = body.account_link?.user_role || body.user_role || session.user_role || null;
+  // La cuenta sale del token; del navegador solo se aceptan datos del lienzo (espacio, proyecto, título).
+  const link = body.account_link || {};
+  if (actor.userId) session.user_id = session.user_id || actor.userId;
+  if (actor.userEmail) session.user_email = session.user_email || actor.userEmail;
+  if (!session.user_name && actor.userName) session.user_name = actor.userName;
+  if (link.workspace_id) session.workspace_id = link.workspace_id;
+  if (link.workspace_name) session.workspace_name = link.workspace_name;
+  if (link.project_id !== undefined) session.project_id = link.project_id;
+  if (link.canvas_title) session.canvas_title = link.canvas_title;
+  session.saved_to_account = true;
+
+  const effectiveUserId = actor.userId || null;
+  const effectiveUserEmail = actor.userEmail || null;
+  const effectiveUserRole = actor.roleCode || null;
 
   // Validación estricta de cuota de IA ANTES de invocar el LLM (5 anon / 15 user / 45 socio)
   const quotaBefore = await getAiQuotaStatus({
@@ -90,7 +95,8 @@ export default async function handler(req, res) {
     currentGraph: baseGraph,
     turnCount: nextTurn,
     conversationHistory,
-    relatedContext: formatRelatedProcessContext(body.related_context)
+    relatedContext: formatRelatedProcessContext(body.related_context),
+    anthropicAllowed: await isFormaliaAnthropicAllowed(actor)
   });
 
   let updatedGraph = applyGraphPatches(baseGraph, extraction.graph_patch);

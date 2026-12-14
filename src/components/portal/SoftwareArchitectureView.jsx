@@ -12,6 +12,22 @@ import {
   analyzeArchitectureWithAi
 } from '../../services/archiflyAiService';
 import Icon from '../ui/Icon';
+import { supabase } from '../../lib/supabase';
+
+// Los diagramas empaquetados ya no son públicos: se piden a la API con el token de la sesión.
+async function fetchArchifyApi(params = '') {
+  let token = null;
+  try {
+    const { data } = await supabase.auth.getSession();
+    token = data?.session?.access_token || null;
+  } catch (_) {
+    token = null;
+  }
+  if (!token) return null;
+  const res = await fetch(`/api/v1/pathcom/archify${params}`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!res.ok) return null;
+  return res.json();
+}
 
 function formatArtifactBytes(bytes = 0) {
   const n = Number(bytes) || 0;
@@ -136,6 +152,7 @@ export default function SoftwareArchitectureView({
 
   // Archify HTML Viewer state
   const [staticManifest, setStaticManifest] = useState([]);
+  const [privateHtmlByKey, setPrivateHtmlByKey] = useState({});
   const [localSyncedArtifacts, setLocalSyncedArtifacts] = useState([]);
   const [selectedArtifactSlug, setSelectedArtifactSlug] = useState('');
   const [archifyTheme, setArchifyTheme] = useState(() => {
@@ -165,13 +182,12 @@ export default function SoftwareArchitectureView({
     return () => observer.disconnect();
   }, []);
 
-  // Load static Archify manifest fallback from /archify/manifest.json
+  // Diagramas empaquetados en el servidor (solo con sesión iniciada y acceso al proyecto)
   useEffect(() => {
     let cancelled = false;
-    fetch('/archify/manifest.json')
-      .then((res) => (res.ok ? res.json() : []))
-      .then((items) => {
-        if (!cancelled && Array.isArray(items)) setStaticManifest(items);
+    fetchArchifyApi()
+      .then((data) => {
+        if (!cancelled && Array.isArray(data?.artifacts)) setStaticManifest(data.artifacts);
       })
       .catch(() => {});
     return () => { cancelled = true; };
@@ -183,8 +199,10 @@ export default function SoftwareArchitectureView({
 
     for (const item of staticManifest) {
       if (item.projectId !== effectiveProjectId) continue;
+      const privateHtml = privateHtmlByKey[`${item.projectId}/${item.slug}`];
       bySlug.set(item.slug, {
         ...item,
+        ...(privateHtml ? { htmlContent: privateHtml } : {}),
         sourceOrigin: 'static-bundle'
       });
     }
@@ -215,7 +233,7 @@ export default function SoftwareArchitectureView({
       if (aPrimary !== bPrimary) return aPrimary ? -1 : 1;
       return String(a.title || '').localeCompare(String(b.title || ''));
     });
-  }, [staticManifest, architectureArtifacts, localSyncedArtifacts, effectiveProjectId]);
+  }, [staticManifest, privateHtmlByKey, architectureArtifacts, localSyncedArtifacts, effectiveProjectId]);
 
   useEffect(() => {
     if (projectArchArtifacts.length === 0) {
@@ -231,6 +249,22 @@ export default function SoftwareArchitectureView({
   const selectedArtifact = useMemo(() => {
     return projectArchArtifacts.find((a) => a.slug === selectedArtifactSlug) || projectArchArtifacts[0] || null;
   }, [projectArchArtifacts, selectedArtifactSlug]);
+
+  // Un diagrama empaquetado sin HTML todavía se descarga una vez, con la sesión, y queda en memoria.
+  useEffect(() => {
+    if (!selectedArtifact || selectedArtifact.htmlContent || !selectedArtifact.privateFile) return undefined;
+    const key = `${selectedArtifact.projectId}/${selectedArtifact.slug}`;
+    if (privateHtmlByKey[key] === false) return undefined;
+    let cancelled = false;
+    fetchArchifyApi(`?project_id=${encodeURIComponent(selectedArtifact.projectId)}&slug=${encodeURIComponent(selectedArtifact.slug)}`)
+      .then((data) => {
+        if (!cancelled) setPrivateHtmlByKey((prev) => ({ ...prev, [key]: data?.html_content || false }));
+      })
+      .catch(() => {
+        if (!cancelled) setPrivateHtmlByKey((prev) => ({ ...prev, [key]: false }));
+      });
+    return () => { cancelled = true; };
+  }, [selectedArtifact, privateHtmlByKey]);
 
   // AI Configuration State
   const [aiConfig, setAiConfig] = useState(() => loadArchiflyAiConfig());
@@ -536,20 +570,16 @@ export default function SoftwareArchitectureView({
       setTimeout(() => URL.revokeObjectURL(url), 60000);
       return;
     }
-    if (selectedArtifact.publicUrl) {
-      window.open(`${selectedArtifact.publicUrl}?theme=${archifyTheme}`, '_blank', 'noopener,noreferrer');
-    }
   };
 
   const handleDownloadArtifactHtml = async () => {
     if (!selectedArtifact) return;
     try {
-      let html = selectedArtifact.htmlContent;
-      if (!html && selectedArtifact.publicUrl) {
-        const res = await fetch(selectedArtifact.publicUrl);
-        html = await res.text();
+      const html = selectedArtifact.htmlContent;
+      if (!html) {
+        onNotify?.('El diagrama todavía se está cargando.');
+        return;
       }
-      if (!html) return;
       const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -1173,12 +1203,11 @@ export default function SoftwareArchitectureView({
                     sandbox="allow-scripts allow-same-origin allow-downloads allow-popups"
                   />
                 ) : (
-                  <iframe
-                    key={`${effectiveProjectId}-${selectedArtifact.slug}-static-${archifyTheme}-${archifyEmbedMode}`}
-                    title={selectedArtifact.title}
-                    src={`${selectedArtifact.publicUrl}?theme=${archifyTheme}${archifyEmbedMode ? '&embed=1' : ''}`}
-                    className="w-full h-full border-0 block"
-                  />
+                  <div className="w-full h-full flex items-center justify-center text-sm text-on-surface-variant">
+                    {privateHtmlByKey[`${selectedArtifact.projectId}/${selectedArtifact.slug}`] === false
+                      ? 'No se pudo cargar el diagrama. Revisa que tu sesión siga activa.'
+                      : 'Cargando el diagrama…'}
+                  </div>
                 )}
               </div>
             ) : (

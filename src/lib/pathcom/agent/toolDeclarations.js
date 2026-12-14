@@ -394,3 +394,9 @@ export const OPENAI_TOOLS = GEMINI_FUNCTION_DECLARATIONS.map((decl) => ({
     parameters: convertSchemaTypesToLowercase(decl.parameters)
   }
 }));
+
+export const ANTHROPIC_TOOLS = GEMINI_FUNCTION_DECLARATIONS.map((decl) => ({
+  name: decl.name,
+  description: decl.description,
+  input_schema: convertSchemaTypesToLowercase(decl.parameters)
+}));

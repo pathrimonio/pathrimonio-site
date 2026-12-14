@@ -8,10 +8,13 @@ import { executePathcomTool } from '../../src/lib/pathcom/toolExecutor.js';
 import { validateInboxPayload } from '../../src/lib/projectInbox.js';
 import {
   getServerPathcomRepo,
+  getSupabaseServerClient,
   loadPathcomFeatureFlags,
   resolveServerActor
 } from '../_lib/pathcomStore.js';
-import { getApiUsageSummary, getClientIp, hashClientIp, recordApiUsageEvent } from '../_lib/store.js';
+import { canReadArchifyProject, findArchifyEntry, listReadableArchifyEntries, readArchifyHtml, readArchifyManifest } from '../_lib/archifyFiles.js';
+import { countApiUsageEventsToday, getApiUsageSummary, getClientIp, hashClientIp, recordApiUsageEvent } from '../_lib/store.js';
+import { readAnthropicKey, readPositiveIntEnv } from '../../src/lib/ai/anthropicConfig.js';
 import { handleMemoryTool } from '../../src/lib/pathcom/memoryTool.js';
 import { assessToolCall, listDecisions, saveDecision } from '../../src/lib/pathcom/risk/riskGate.js';
 import { buildDecisionRecord } from '../../src/lib/pathcom/risk/changeRisk.js';
@@ -38,6 +41,7 @@ function resolveRouteAction(req) {
   if (/\/market\/paths$/.test(cleanUrl)) return 'market_list';
   if (/\/project-inbox$/.test(cleanUrl)) return 'project_inbox';
   if (/\/intelligence$/.test(cleanUrl)) return 'intelligence';
+  if (/\/archify$/.test(cleanUrl)) return 'archify';
   return 'market_list';
 }
 
@@ -51,6 +55,20 @@ function parseJsonBody(req) {
     }
   }
   return req.body;
+}
+
+// Claude es de pago: por defecto solo responde a quien inició sesión y con un tope diario de llamadas para
+// todo el portal. Al pasar el tope, Pathcom sigue con Gemini o con el router determinista.
+export async function isAnthropicAllowedForTurn(actor) {
+  if (!readAnthropicKey()) return false;
+  if (!actor?.authenticated && process.env.PATHCOM_ANTHROPIC_GUESTS !== '1') return false;
+  const limit = readPositiveIntEnv('ANTHROPIC_DAILY_CALL_LIMIT', 300);
+  if (limit === 0) return false;
+  try {
+    return (await countApiUsageEventsToday({ provider: 'anthropic' })) < limit;
+  } catch {
+    return false;
+  }
 }
 
 export default async function handler(req, res) {
@@ -93,6 +111,7 @@ export default async function handler(req, res) {
       clientTimezone,
       history,
       contextProjectId,
+      anthropicAllowed: await isAnthropicAllowedForTurn(actor),
       contextProject: contextProjectId
         ? {
             id: String(contextProjectId),
@@ -420,6 +439,27 @@ export default async function handler(req, res) {
     const doc = readRepoDoc(root, requested);
     if (!doc) return res.status(404).json({ error: 'Ese documento no está en docs/.' });
     return res.status(200).json({ project_id: 'pathrimonio-site', doc });
+  }
+
+  // GET /api/v1/pathcom/archify[?project_id=x&slug=y]: diagramas de arquitectura empaquetados en private/archify.
+  // Ya no son públicos: lista y HTML solo para quien inició sesión y puede leer el proyecto.
+  if (action === 'archify') {
+    if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
+    res.setHeader('Cache-Control', 'no-store');
+    if (!actor.authenticated) return res.status(401).json({ error: 'Inicia sesión para ver los diagramas de arquitectura.', code: 'AUTH_REQUIRED' });
+    const sb = getSupabaseServerClient();
+    const projectId = req.query?.project_id ? String(req.query.project_id) : null;
+    const slug = req.query?.slug ? String(req.query.slug) : null;
+    if (!projectId || !slug) {
+      return res.status(200).json({ artifacts: await listReadableArchifyEntries(actor, sb) });
+    }
+    if (!(await canReadArchifyProject(actor, projectId, sb))) {
+      return res.status(403).json({ error: 'No tienes acceso a la arquitectura de este proyecto.', code: 'RBAC_FORBIDDEN' });
+    }
+    const entry = findArchifyEntry(readArchifyManifest(), projectId, slug);
+    const html = entry ? readArchifyHtml(entry) : null;
+    if (!html) return res.status(404).json({ error: 'Ese diagrama no está disponible.' });
+    return res.status(200).json({ project_id: projectId, slug, html_content: html });
   }
 
   // GET /api/v1/pathcom/usage

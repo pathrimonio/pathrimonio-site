@@ -9,7 +9,7 @@ import { MEMORY_SEARCH_LIMIT, searchMemoriesInList, upsertMemoryInList } from '.
 import { filterDecisions, toDecisionRow, upsertDecisionInList } from '../../src/lib/pathcom/risk/decisionStore.js';
 import { getSession, listFormaliaSessionsArchive, saveSession } from './store.js';
 
-function getSupabaseServerClient() {
+export function getSupabaseServerClient() {
   const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY;
   if (!url || !key) return null;

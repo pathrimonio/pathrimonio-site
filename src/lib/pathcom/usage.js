@@ -1,5 +1,11 @@
+import { getPreferredAiProvider } from '../ai/aiProvider.js';
+
 // Mismo orden que la cadena de proveedores de agentEngine: la primera clave conectada es la que responde a Pathcom.
-const PATHCOM_KEY_ORDER = ['server_gemini', 'server_openai', 'server_deepseek'];
+function pathcomKeyOrder() {
+  return getPreferredAiProvider() === 'gemini'
+    ? ['server_gemini', 'server_anthropic', 'server_openai', 'server_deepseek']
+    : ['server_anthropic', 'server_gemini', 'server_openai', 'server_deepseek'];
+}
 
 export function sumTurnUsage(attemptLogs = []) {
   const logs = Array.isArray(attemptLogs) ? attemptLogs : [];
@@ -24,9 +30,10 @@ export function sumTurnUsage(attemptLogs = []) {
 
 // Solo se exponen contadores y límites: nunca huellas de clave ni nombres de variables de entorno.
 export function summarizePathcomUsage(apiUsageSummary) {
+  const order = pathcomKeyOrder();
   const keys = (apiUsageSummary?.keys || [])
-    .filter((k) => k.connected && k.scope === 'server' && PATHCOM_KEY_ORDER.includes(k.key_id))
-    .sort((a, b) => PATHCOM_KEY_ORDER.indexOf(a.key_id) - PATHCOM_KEY_ORDER.indexOf(b.key_id))
+    .filter((k) => k.connected && k.scope === 'server' && order.includes(k.key_id))
+    .sort((a, b) => order.indexOf(a.key_id) - order.indexOf(b.key_id))
     .map((k) => ({
       key_id: k.key_id,
       provider: k.provider,

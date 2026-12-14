@@ -4,8 +4,19 @@ import { parseDeterministicIntent } from './agent/intentRouter.js';
 import { compactToolResultForLlm, finalizeReplyText, summarizeToolExecutions } from './agent/replyFormatters.js';
 import { buildSystemPrompt } from './agent/systemPrompt.js';
 import { MEMORY_CONTEXT_LIMIT, buildMemoryContextBlock } from './memory.js';
-import { GEMINI_FUNCTION_DECLARATIONS, OPENAI_TOOLS } from './agent/toolDeclarations.js';
+import { ANTHROPIC_TOOLS, GEMINI_FUNCTION_DECLARATIONS, OPENAI_TOOLS } from './agent/toolDeclarations.js';
 import { describeRateLimit, parseProviderRateLimit, readOpenAiRateHeaders } from './rateLimits.js';
+import {
+  getAnthropicEffort,
+  getAnthropicModel,
+  getPreferredAiProvider,
+  readAnthropicKey,
+  readAnthropicUsage,
+  textFromAnthropicContent
+} from '../ai/aiProvider.js';
+
+// El SDK de Anthropic se carga solo cuando hay que llamar a Claude: este módulo también llega al navegador.
+const loadAnthropicSdk = () => import('../ai/anthropicConfig.js');
 
 const MAX_TOOL_HOPS = 3;
 // Explorar código (buscar, ubicar, leer) o modelar procesos (consultar, crear reglas, crear PN y FS) encadena
@@ -22,8 +33,19 @@ function getServerEnv(name) {
     : '';
 }
 
-function getAiProviderChain() {
+/**
+ * Orden de proveedores del turno. Claude (Haiku) va primero salvo PATHRIMONIO_AI_PROVIDER=gemini, y solo si quien
+ * llama lo permite: la API decide si el actor y el tope diario de gasto lo admiten.
+ */
+export function getAiProviderChain({ anthropicAllowed = true } = {}) {
   const providers = [];
+
+  const anthropicKey = anthropicAllowed ? readAnthropicKey() : '';
+  const anthropic = anthropicKey
+    ? { provider: 'anthropic', apiKey: anthropicKey, model: getAnthropicModel(), effort: getAnthropicEffort() }
+    : null;
+  const geminiFirst = getPreferredAiProvider() === 'gemini';
+  if (anthropic && !geminiFirst) providers.push(anthropic);
 
   const geminiKey =
     getServerEnv('GEMINI_API_KEY') ||
@@ -54,6 +76,9 @@ function getAiProviderChain() {
     });
   }
 
+  if (anthropic && geminiFirst) {
+    providers.splice(providers.findIndex((p) => p.provider === 'gemini') + 1, 0, anthropic);
+  }
   return providers;
 }
 
@@ -62,10 +87,13 @@ function maskApiKey(key) {
 }
 
 function buildAttemptLog({ creds, model, httpStatus, latencyMs, usage = null, errorMessage = null, rateLimitInfo = null }) {
-  const isGemini = creds.provider === 'gemini';
+  const labels = {
+    gemini: 'Google Gemini API (Servidor Pathcom)',
+    anthropic: 'Anthropic Claude API (Servidor Pathcom)'
+  };
   return {
     key_id: `server_${creds.provider}`,
-    key_label: isGemini ? 'Google Gemini API (Servidor Pathcom)' : `${creds.provider.toUpperCase()} API (Servidor Pathcom)`,
+    key_label: labels[creds.provider] || `${creds.provider.toUpperCase()} API (Servidor Pathcom)`,
     key_fingerprint: maskApiKey(creds.apiKey),
     provider: creds.provider,
     model,
@@ -435,6 +463,85 @@ async function runOpenAiCompatibleToolTurn({ message, actor, repo, featureFlags,
   return { ok: false, attempt_logs: attemptLogs };
 }
 
+function buildAnthropicMessages({ history, message }) {
+  const recent = (Array.isArray(history) ? history.slice(-8) : [])
+    .filter((m) => m && m.content)
+    .map((m) => ({ role: m.sender === 'user' || m.role === 'user' ? 'user' : 'assistant', content: String(m.content) }));
+  while (recent.length && recent[0].role !== 'user') recent.shift();
+  const last = recent[recent.length - 1];
+  if (!last || last.role !== 'user' || last.content.trim() !== message.trim()) {
+    recent.push({ role: 'user', content: message });
+  }
+  return recent;
+}
+
+// Turno con Claude (por defecto Haiku 5.5). Las respuestas del modelo se reenvían completas en cada salto:
+// los bloques de razonamiento deben volver sin cambios junto a las llamadas a herramientas.
+async function runAnthropicToolTurn({ message, actor, repo, featureFlags, clientTimezone, history, creds, contextProjectId = null, contextProject = null, memoryContext = '' }) {
+  const attemptLogs = [];
+  const model = creds.model;
+  const { createAnthropicClient, describeAnthropicError } = await loadAnthropicSdk();
+  const client = createAnthropicClient({ apiKey: creds.apiKey, timeoutMs: 20000, maxRetries: 1 });
+  const systemText = buildSystemPrompt(actor, clientTimezone, contextProjectId, contextProject, memoryContext, repo?.localRepos?.projects?.() || null);
+  const messages = buildAnthropicMessages({ history, message });
+  const toolExecutions = [];
+  const finish = (replyText) =>
+    buildTurnResult({ replyText, toolExecutions, engineSource: 'anthropic_tool_calling', model, attemptLogs });
+
+  for (let hop = 0; hop < maxToolHops(repo, toolExecutions); hop++) {
+    const t0 = Date.now();
+    let response;
+    try {
+      response = await client.messages.create({
+        model,
+        max_tokens: 4096,
+        // Herramientas y sistema son estables dentro del turno: la caché abarata los saltos siguientes.
+        system: [{ type: 'text', text: systemText, cache_control: { type: 'ephemeral' } }],
+        tools: ANTHROPIC_TOOLS,
+        messages,
+        output_config: { effort: creds.effort || 'low' }
+      });
+    } catch (err) {
+      attemptLogs.push(buildFailedAttemptLog({ creds, model, res: describeAnthropicError(err), latencyMs: Date.now() - t0 }));
+      break;
+    }
+
+    attemptLogs.push(
+      buildAttemptLog({ creds, model, httpStatus: 200, latencyMs: Date.now() - t0, usage: readAnthropicUsage(response.usage) })
+    );
+
+    if (response.stop_reason === 'refusal') break;
+
+    const toolUses = (response.content || []).filter((b) => b.type === 'tool_use');
+    if (toolUses.length > 0) {
+      messages.push({ role: 'assistant', content: response.content });
+      const results = [];
+      for (const call of toolUses) {
+        const execResult = await runLlmToolCall({ toolName: call.name, rawArgs: call.input, actor, repo, featureFlags, clientTimezone, contextProjectId });
+        toolExecutions.push(execResult);
+        results.push({ type: 'tool_result', tool_use_id: call.id, content: JSON.stringify(compactToolResultForLlm(execResult)) });
+      }
+      messages.push({ role: 'user', content: results });
+      continue;
+    }
+
+    if (hop === 0) {
+      const execResult = await runDeterministicTool({ message, clientTimezone, actor, repo, featureFlags, contextProjectId });
+      if (isActionableDeterministicResult(execResult)) {
+        toolExecutions.push(execResult);
+        return finish(summarizeToolExecutions(toolExecutions, actor));
+      }
+    }
+
+    return finish(finalizeReplyText(textFromAnthropicContent(response.content), toolExecutions, actor));
+  }
+
+  if (toolExecutions.some(isMutatingExecution)) {
+    return finish(summarizeToolExecutions(toolExecutions, actor));
+  }
+  return { ok: false, attempt_logs: attemptLogs };
+}
+
 // La memoria enriquece el turno pero nunca debe impedirlo: sin tabla o sin sesión se responde igual.
 async function loadMemoryContext({ repo, actor, contextProjectId }) {
   if (!actor?.userId || typeof repo?.listMemories !== 'function') return '';
@@ -462,18 +569,18 @@ export async function runPathcomAgentTurn({
   clientTimezone = 'America/Lima',
   history = [],
   contextProjectId = null,
-  contextProject = null
+  contextProject = null,
+  anthropicAllowed = true
 }) {
   const cleanMsg = String(message || '').trim();
   const attemptLogs = [];
   const memoryContext = await loadMemoryContext({ repo, actor, contextProjectId });
   const turnArgs = { message: cleanMsg, actor, repo, featureFlags, clientTimezone, history, contextProjectId, contextProject, memoryContext };
 
-  for (const creds of getAiProviderChain()) {
-    const llmResult =
-      creds.provider === 'gemini'
-        ? await runGeminiToolTurn({ ...turnArgs, creds })
-        : await runOpenAiCompatibleToolTurn({ ...turnArgs, creds });
+  for (const creds of getAiProviderChain({ anthropicAllowed })) {
+    const runTurn =
+      creds.provider === 'anthropic' ? runAnthropicToolTurn : creds.provider === 'gemini' ? runGeminiToolTurn : runOpenAiCompatibleToolTurn;
+    const llmResult = await runTurn({ ...turnArgs, creds });
 
     attemptLogs.push(...(llmResult.attempt_logs || []));
     if (llmResult.ok) {
