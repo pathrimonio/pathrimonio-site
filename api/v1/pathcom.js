@@ -11,7 +11,8 @@ import {
   loadPathcomFeatureFlags,
   resolveServerActor
 } from '../_lib/pathcomStore.js';
-import { getApiUsageSummary, getClientIp, hashClientIp, recordApiUsageEvent } from '../_lib/store.js';
+import { countApiUsageEventsToday, getApiUsageSummary, getClientIp, hashClientIp, recordApiUsageEvent } from '../_lib/store.js';
+import { readAnthropicKey, readPositiveIntEnv } from '../../src/lib/ai/anthropicConfig.js';
 import { handleMemoryTool } from '../../src/lib/pathcom/memoryTool.js';
 import { assessToolCall, listDecisions, saveDecision } from '../../src/lib/pathcom/risk/riskGate.js';
 import { buildDecisionRecord } from '../../src/lib/pathcom/risk/changeRisk.js';
@@ -51,6 +52,20 @@ function parseJsonBody(req) {
     }
   }
   return req.body;
+}
+
+// Claude es de pago: por defecto solo responde a quien inició sesión y con un tope diario de llamadas para
+// todo el portal. Al pasar el tope, Pathcom sigue con Gemini o con el router determinista.
+export async function isAnthropicAllowedForTurn(actor) {
+  if (!readAnthropicKey()) return false;
+  if (!actor?.authenticated && process.env.PATHCOM_ANTHROPIC_GUESTS !== '1') return false;
+  const limit = readPositiveIntEnv('ANTHROPIC_DAILY_CALL_LIMIT', 300);
+  if (limit === 0) return false;
+  try {
+    return (await countApiUsageEventsToday({ provider: 'anthropic' })) < limit;
+  } catch {
+    return false;
+  }
 }
 
 export default async function handler(req, res) {
@@ -93,6 +108,7 @@ export default async function handler(req, res) {
       clientTimezone,
       history,
       contextProjectId,
+      anthropicAllowed: await isAnthropicAllowedForTurn(actor),
       contextProject: contextProjectId
         ? {
             id: String(contextProjectId),

@@ -2,7 +2,8 @@
   "cleanUrls": true,
   "functions": {
     "api/v1/pathcom.js": { "includeFiles": "docs/**" },
-    "api/mcp.js": { "maxDuration": 60 }
+    "api/mcp.js": { "maxDuration": 60 },
+    "api/v1/github-webhook.js": { "maxDuration": 60 }
   },
   "trailingSlash": false,
   "headers": [

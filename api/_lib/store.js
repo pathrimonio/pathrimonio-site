@@ -19,6 +19,7 @@ import {
   summarizeKeyLimits,
   summarizeUsersUsage
 } from '../../src/lib/apiUsage/usageBreakdown.js';
+import { createAnthropicClient, describeAnthropicError } from '../../src/lib/ai/anthropicConfig.js';
 
 export {
   ANON_SESSION_AI_LIMIT,
@@ -523,6 +524,18 @@ const memoryApiKeyQuotas = new Map();
 const memoryProbeResults = new Map();
 
 export const DEFAULT_KEY_QUOTA_PROFILES = {
+  server_anthropic: {
+    key_id: 'server_anthropic',
+    provider: 'anthropic',
+    label: 'Anthropic Claude API (Servidor Pathcom y bitácora)',
+    env_names: ['ANTHROPIC_API_KEY'],
+    scope: 'server',
+    tier: 'tier1',
+    daily_request_limit: 300,
+    rpm_limit: 50,
+    daily_token_limit: 3000000,
+    notes: 'Claude Haiku 5.5 de pago (US$ 0.10 por millón de tokens de entrada y US$ 0.50 de salida). El tope diario real lo fija ANTHROPIC_DAILY_CALL_LIMIT.'
+  },
   server_gemini: {
     key_id: 'server_gemini',
     provider: 'gemini',
@@ -591,6 +604,7 @@ function readServerSecret(names = []) {
 }
 
 export function inspectServerKeysStatus() {
+  const anthropicMatch = readServerSecret(['ANTHROPIC_API_KEY']);
   const geminiMatch = readServerSecret([
     'GEMINI_API_KEY',
     'GOOGLE_API_KEY',
@@ -601,6 +615,13 @@ export function inspectServerKeysStatus() {
   const deepseekMatch = readServerSecret(['DEEPSEEK_API_KEY']);
 
   return [
+    {
+      ...DEFAULT_KEY_QUOTA_PROFILES.server_anthropic,
+      connected: Boolean(anthropicMatch.value),
+      active_env_var: anthropicMatch.envVar,
+      key_fingerprint: maskSecretKey(anthropicMatch.value),
+      configured_models: [process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5']
+    },
     {
       ...DEFAULT_KEY_QUOTA_PROFILES.server_gemini,
       connected: Boolean(geminiMatch.value),
@@ -727,6 +748,25 @@ export async function recordApiUsageEvent(event) {
   return row;
 }
 
+/** Llamadas registradas hoy (hora de Lima) para un proveedor; sirve de tope de gasto entre instancias. */
+export async function countApiUsageEventsToday({ provider, sourceModule = null } = {}) {
+  const today = getPeruDateString();
+  const matches = (row) =>
+    row.usage_date === today && row.provider === provider && (!sourceModule || row.source_module === sourceModule);
+  const sb = getSupabaseServerClient();
+  if (sb) {
+    try {
+      let q = sb.from('api_usage_logs').select('id', { count: 'exact', head: true }).eq('usage_date', today).eq('provider', provider);
+      if (sourceModule) q = q.eq('source_module', sourceModule);
+      const { count, error } = await q;
+      if (!error && typeof count === 'number') return count;
+    } catch (_) {}
+    const ledger = await readTelemetryLedgerFallback(sb);
+    if (ledger) return (ledger.logs || []).filter(matches).length;
+  }
+  return memoryApiUsageLogs.filter(matches).length;
+}
+
 export async function updateApiKeyQuotaLimit(patch) {
   if (!patch || !patch.key_id) {
     throw new Error('key_id es obligatorio para actualizar límites.');
@@ -796,7 +836,34 @@ export async function probeConnectedServerKeys() {
 
     const t0 = Date.now();
     try {
-      if (k.provider === 'gemini') {
+      if (k.provider === 'anthropic') {
+        try {
+          const page = await createAnthropicClient({ apiKey: secret, timeoutMs: 8000, maxRetries: 0 }).models.list({ limit: 20 });
+          const availableModels = (page.data || []).map((m) => m.id);
+          results[k.key_id] = {
+            key_id: k.key_id,
+            status: 'active',
+            http_status: 200,
+            healthy: true,
+            latency_ms: Date.now() - t0,
+            checked_at: probedAt,
+            available_models_count: availableModels.length,
+            available_models: availableModels.slice(0, 10),
+            message: 'Clave de Anthropic válida'
+          };
+        } catch (err) {
+          const failure = describeAnthropicError(err);
+          results[k.key_id] = {
+            key_id: k.key_id,
+            status: failure.status === 429 ? 'rate_limited' : 'error',
+            http_status: failure.status,
+            healthy: false,
+            latency_ms: Date.now() - t0,
+            checked_at: probedAt,
+            message: failure.errorBody?.error?.message || `HTTP ${failure.status}`
+          };
+        }
+      } else if (k.provider === 'gemini') {
         const res = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(secret)}`
         );
