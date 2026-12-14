@@ -6,25 +6,33 @@ import {
 import {
   saveSession,
   getClientIp,
-  checkIpSessionQuota,
   getAiQuotaStatus,
+  getSession,
   claimAnonymousSessionToAccount,
   checkUserWorkspaceCaps,
   ANON_SESSION_AI_LIMIT,
   AUTH_USER_DAILY_AI_LIMIT,
   getAiDailyLimitForRole
 } from '../../_lib/store.js';
+import { canUseFormaliaSession, rejectForeignSession, requireSignedInActor } from '../../_lib/formaliaAuth.js';
 
 export default async function handler(req, res) {
   const action = req.query?.action || req.body?.action || null;
   const ip = getClientIp(req);
 
+  // FORMALIA ya no está abierta al público: cuota, lienzos nuevos y reclamos piden sesión iniciada.
+  const actor = await requireSignedInActor(req, res);
+  if (!actor) return;
+  const userId = actor.userId || null;
+  const userEmail = actor.userEmail || null;
+  const userRole = actor.roleCode || null;
+
   // GET /api/v1/formalia/quota (rewritten to ?action=quota)
   if (req.method === 'GET' && action === 'quota') {
     const quota = await getAiQuotaStatus({
-      userId: req.query?.user_id || null,
-      userEmail: req.query?.user_email || null,
-      userRole: req.query?.user_role || null,
+      userId,
+      userEmail,
+      userRole,
       ip,
       sessionId: req.query?.session_id || null
     });
@@ -39,11 +47,14 @@ export default async function handler(req, res) {
 
   // POST /api/v1/formalia/sessions/claim (rewritten to ?action=claim)
   if (action === 'claim') {
+    const targetId = body.anonymous_session_id || body.fallback_session?.session_id || null;
+    const target = targetId ? await getSession(targetId) : null;
+    if (!canUseFormaliaSession(actor, target)) return rejectForeignSession(res);
     const result = await claimAnonymousSessionToAccount({
       anonymousSessionId: body.anonymous_session_id,
-      userId: body.user_id || null,
-      userEmail: body.user_email || null,
-      userName: body.user_name || null,
+      userId,
+      userEmail,
+      userName: actor.userName || null,
       workspaceId: body.workspace_id || null,
       workspaceName: body.workspace_name || null,
       projectId: body.project_id || null,
@@ -53,9 +64,9 @@ export default async function handler(req, res) {
       return res.status(400).json(result);
     }
     const quota = await getAiQuotaStatus({
-      userId: body.user_id || null,
-      userEmail: body.user_email || null,
-      userRole: body.user_role || null,
+      userId,
+      userEmail,
+      userRole,
       ip,
       sessionId: result.session?.session_id
     });
@@ -63,20 +74,13 @@ export default async function handler(req, res) {
   }
 
   // POST /api/v1/formalia/sessions (Crear nuevo lienzo / sesión)
-  const isAuthenticated = Boolean(body.user_id || body.user_email);
+  const isAuthenticated = true;
 
-  if (!isAuthenticated) {
-    const quota = checkIpSessionQuota(ip);
-    if (!quota.allowed) {
-      return res.status(429).json({
-        error: 'Límite temporal de sesiones alcanzado. Intenta nuevamente más tarde.'
-      });
-    }
-  } else {
+  {
     const caps = await checkUserWorkspaceCaps({
-      userId: body.user_id || null,
-      userEmail: body.user_email || null,
-      userRole: body.user_role || null,
+      userId,
+      userEmail,
+      userRole,
       workspaceId: body.workspace_id || null,
       projectId: body.project_id || null,
       creatingNewWorkspace: Boolean(body.creating_new_workspace)
@@ -123,10 +127,10 @@ export default async function handler(req, res) {
     messages: [greeting],
     turns_count: 0,
     completeness_score: initialGraph.completeness_score,
-    ...(body.user_id ? { user_id: body.user_id } : {}),
-    ...(body.user_email ? { user_email: body.user_email } : {}),
-    ...(body.user_name ? { user_name: body.user_name } : {}),
-    ...(isAuthenticated || body.saved_to_account ? { saved_to_account: true } : {}),
+    ...(userId ? { user_id: userId } : {}),
+    ...(userEmail ? { user_email: userEmail } : {}),
+    ...(actor.userName ? { user_name: actor.userName } : {}),
+    saved_to_account: true,
     ...(workspaceMeta || {}),
     process_name:
       workspaceMeta?.canvas_title && workspaceMeta.canvas_title !== 'Lienzo principal'
@@ -136,9 +140,9 @@ export default async function handler(req, res) {
   });
 
   const quotaStatus = await getAiQuotaStatus({
-    userId: body.user_id || null,
-    userEmail: body.user_email || null,
-    userRole: body.user_role || null,
+    userId,
+    userEmail,
+    userRole,
     ip,
     sessionId: record.session_id
   });
@@ -152,7 +156,7 @@ export default async function handler(req, res) {
     project_id: record.project_id || null,
     canvas_title: record.canvas_title || null,
     turns_count: record.turns_count,
-    max_turns: quotaStatus?.daily_limit || getAiDailyLimitForRole(body.user_role, isAuthenticated),
+    max_turns: quotaStatus?.daily_limit || getAiDailyLimitForRole(userRole, isAuthenticated),
     quota: quotaStatus
   });
 }

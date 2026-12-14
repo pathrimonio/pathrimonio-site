@@ -11,8 +11,13 @@ import {
   generateBlueprintStories,
   generateBlueprintLayout
 } from '../../src/lib/formalia/blueprintGenerator.js';
+import { requireSignedInActor } from '../_lib/formaliaAuth.js';
+import { isPathcomStaffRole } from '../../src/lib/pathcom/rbacPolicy.js';
 
 export default async function handler(req, res) {
+  // Los planos web de FORMALIA ya no están abiertos al público.
+  const actor = await requireSignedInActor(req, res);
+  if (!actor) return;
   const ip = getClientIp(req);
   const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
   const workspaceId = req.query?.id || body.workspace_id || 'ws_general';
@@ -38,15 +43,15 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const userId = body.user_id || null;
-  const userEmail = body.user_email || null;
-  const userRole = body.user_role || null;
+  const userId = actor.userId || null;
+  const userEmail = actor.userEmail || null;
+  const userRole = actor.roleCode || null;
   const useAi = body.use_ai !== false;
 
   // Resolver lienzos del Workspace (desde payload o archive del servidor)
   let canvases = Array.isArray(body.canvases) ? body.canvases : [];
   if (canvases.length === 0) {
-    const archived = await listFormaliaSessionsArchive({ userId, userEmail, mineOnly: false });
+    const archived = await listFormaliaSessionsArchive({ userId, userEmail, mineOnly: !isPathcomStaffRole(actor.roleCode) });
     canvases = archived.filter((s) => s.workspace_id === workspaceId);
     if (Array.isArray(body.canvas_ids) && body.canvas_ids.length > 0) {
       const idSet = new Set(body.canvas_ids);

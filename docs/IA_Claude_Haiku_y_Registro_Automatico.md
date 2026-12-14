@@ -45,3 +45,12 @@ Un reenvío del mismo PR no duplica la entrada: el id es `AUD-GH-<org>-<repo>-<n
 Haiku 5.5 cuesta US$ 0.10 por millón de tokens de entrada y US$ 0.50 por millón de salida. Un PR resumido
 usa unos 5 000 a 15 000 tokens de entrada y 300 de salida: menos de US$ 0.002. El costo de cada registro
 queda en `metadata.ai_cost_usd` y el uso diario en el panel de consumo de API.
+
+## FORMALIA y Archify con sesión iniciada
+
+- Todas las rutas de FORMALIA (`/api/v1/formalia/*` y `/api/v1/workspaces/*`) piden sesión iniciada. La cuenta sale del token de Supabase; ya no se acepta `user_id` ni `user_email` enviados por el navegador. Un lienzo solo lo abre su dueño o el equipo del portal.
+- El chat de FORMALIA responde con Claude Haiku cuando hay `ANTHROPIC_API_KEY`, la persona inició sesión y no se pasó `ANTHROPIC_DAILY_CALL_LIMIT` (el mismo tope que PATHcom). Si no, sigue con Gemini y luego con el motor local. `FORMALIA_ANTHROPIC=0` la deja en Gemini; `PATHRIMONIO_AI_PROVIDER=gemini` pone Gemini primero en todo.
+- Los planos web de FORMALIA (historias y maquetas) siguen con Gemini.
+- Los diagramas de Archify ya no están en `public/`: viven en `private/archify` y se piden a `GET /api/v1/pathcom/archify` con sesión. Solo los ve el dueño o un miembro del proyecto, o el equipo del portal.
+- La migración `20261214000100_archify_private.sql` quita la lectura anónima de `project_architecture_artifacts` en Supabase.
+- El análisis con IA de Archify sigue usando la clave que cada persona escribe en su navegador; no gasta claves del servidor.

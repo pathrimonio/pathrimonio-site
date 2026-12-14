@@ -2296,7 +2296,7 @@ export const PATHRIMONIO_SITE_FILES = [
       'Diagrama interactivo showcase de la arquitectura de Pathrimonio Site compilado y validado con archify 3.3.0.',
     tags: ['Archify', 'Diagrama Interactivo', 'HTML', 'Showcase'],
     linkedEntity: 'US-PS-06 / INT-PS-07',
-    downloadUrl: '/archify/pathrimonio-site-architecture.html',
+    downloadUrl: null,
     contentPreview: '<!DOCTYPE html><html lang="es"><meta name="generator" content="archify 3.3.0">...'
   },
   {

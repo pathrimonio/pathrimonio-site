@@ -1,15 +1,22 @@
 import { graphToPlantUML, mapProcessToQuoteConfig } from '../../../../../src/lib/formalia/compilers.js';
 import { getSession, saveArtifactVersion } from '../../../../_lib/store.js';
+import { canUseFormaliaSession, rejectForeignSession, requireSignedInActor } from '../../../../_lib/formaliaAuth.js';
 
 export default async function handler(req, res) {
+  // Exportar, cotizar y guardar archivos de un lienzo pide sesión iniciada y ser su dueño (o del equipo).
+  const actor = await requireSignedInActor(req, res);
+  if (!actor) return;
+
   const { id, action, format = 'json' } = req.query;
+  const ownedSession = await getSession(id);
+  if (!canUseFormaliaSession(actor, ownedSession)) return rejectForeignSession(res);
 
   // GET /api/v1/formalia/sessions/:id/export (rewritten to ?action=export)
   if (action === 'export') {
     if (req.method !== 'GET') {
       return res.status(405).json({ error: 'Method not allowed' });
     }
-    const session = await getSession(id);
+    const session = ownedSession;
     if (!session || !session.process_graph) {
       return res.status(404).json({ error: 'Sesión FORMALIA no encontrada' });
     }
@@ -28,7 +35,7 @@ export default async function handler(req, res) {
       return res.status(405).json({ error: 'Method not allowed' });
     }
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
-    const session = await getSession(id);
+    const session = ownedSession;
     const graph = body.process_graph || session?.process_graph;
     if (!graph) {
       return res.status(404).json({ error: 'No se encontró grafo de proceso para precargar la cotización.' });
@@ -37,7 +44,7 @@ export default async function handler(req, res) {
   }
 
   if (req.method === 'GET') {
-    const session = await getSession(id);
+    const session = ownedSession;
     if (!session) {
       return res.status(404).json({ error: 'Sesión FORMALIA no encontrada' });
     }
