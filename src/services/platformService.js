@@ -5,7 +5,6 @@ import { compileProcessToPortalBundle, generateEngineeringHandoff } from '../lib
 
 const DAILY_USAGE_LOCAL_KEY = 'pathrimonio_daily_usage_v1';
 const SETTINGS_LOCAL_KEY = 'pathrimonio_platform_settings_v1';
-const WORKSPACES_LOCAL_KEY = 'pathrimonio_formalia_workspaces_v1';
 const IMPL_LOCAL_KEY = 'pathrimonio_implementation_requests_v1';
 const REFERRALS_LOCAL_KEY = 'pathrimonio_referrals_v1';
 const REDEMPTIONS_LOCAL_KEY = 'pathrimonio_credit_redemptions_v1';
@@ -196,7 +195,7 @@ export async function savePlatformSetting(key, value, actorUser) {
   return value;
 }
 
-// ── 2. Cuotas Diarias de IA (5 / 15 / 45 / Ilimitado) y Workspaces ───────────
+// ── 2. Cuotas Diarias de IA (5 / 15 / 45 / Ilimitado) ─────────────────────────
 
 export async function getFormaliaQuotaStatus(user, currentSessionTurns = 0) {
   const roleCode = normalizeRoleCode(user);
@@ -293,79 +292,6 @@ export async function consumeFormaliaTurn(user) {
   }
 
   return nextCount;
-}
-
-export async function fetchUserWorkspaces(user) {
-  if (!user?.email) return [];
-  const cleanEmail = String(user.email).trim().toLowerCase();
-  const allLocal = safeReadJson(WORKSPACES_LOCAL_KEY, []);
-  let list = allLocal.filter((w) => String(w.user_email || '').toLowerCase() === cleanEmail);
-
-  if (isSupabaseConfigured && supabase) {
-    try {
-      const { data, error } = await supabase
-        .from('formalia_workspaces')
-        .select('*')
-        .ilike('user_email', cleanEmail)
-        .order('updated_at', { ascending: false });
-      if (!error && Array.isArray(data)) {
-        const merged = new Map();
-        data.forEach((w) => merged.set(w.id, w));
-        list.forEach((w) => { if (!merged.has(w.id)) merged.set(w.id, w); });
-        list = Array.from(merged.values());
-      }
-    } catch (_) {}
-  }
-
-  if (list.length === 0) {
-    const defaultWs = {
-      id: `WS-${Date.now().toString().slice(-6)}`,
-      user_id: user.id || null,
-      user_email: cleanEmail,
-      name: user.organization || 'Mi Workspace Principal',
-      industry: 'logistica_transporte',
-      project_id: user.initialProject || null,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString()
-    };
-    list = [defaultWs];
-    safeWriteJson(WORKSPACES_LOCAL_KEY, [defaultWs, ...allLocal.filter((w) => w.id !== defaultWs.id)]);
-    if (isSupabaseConfigured && supabase) {
-      try { await supabase.from('formalia_workspaces').upsert(defaultWs); } catch (_) {}
-    }
-  }
-
-  return list;
-}
-
-export async function createUserWorkspace({ user, name, industry = 'otro_sector' }) {
-  if (!user?.email) throw new Error('Inicia sesión para crear Workspaces permanentes.');
-  const policy = getRoleQuotaPolicy(user);
-  const existing = await fetchUserWorkspaces(user);
-  if (existing.length >= policy.maxWorkspaces) {
-    throw new Error(`Alcanzaste el límite de ${policy.maxWorkspaces} Workspaces para tu perfil ${policy.label}.`);
-  }
-
-  const cleanEmail = String(user.email).trim().toLowerCase();
-  const ws = {
-    id: `WS-${Date.now().toString().slice(-6)}`,
-    user_id: user.id || null,
-    user_email: cleanEmail,
-    name: String(name || 'Nuevo Workspace').trim(),
-    industry,
-    project_id: null,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString()
-  };
-
-  const allLocal = safeReadJson(WORKSPACES_LOCAL_KEY, []);
-  safeWriteJson(WORKSPACES_LOCAL_KEY, [ws, ...allLocal]);
-
-  if (isSupabaseConfigured && supabase) {
-    try { await supabase.from('formalia_workspaces').upsert(ws); } catch (_) {}
-  }
-
-  return ws;
 }
 
 // ── 3. "Implementar en solución web" & Tracking / Diffs / Revisión Técnica ───
