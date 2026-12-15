@@ -110,6 +110,7 @@ export function normalizeFlow(flow = {}) {
     linkedStoryIds: asArray(flow.linkedStoryIds).map(String),
     steps: (Array.isArray(flow.steps) ? flow.steps : []).map(normalizeStep),
     author: flow.author || null,
+    version: Number.isInteger(flow.version) && flow.version > 0 ? flow.version : 1,
     createdAt: flow.createdAt || null,
     updatedAt: flow.updatedAt || null
   };

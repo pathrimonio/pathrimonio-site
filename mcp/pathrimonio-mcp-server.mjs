@@ -49,6 +49,7 @@ import {
 } from './workQueues.mjs';
 
 import { createToolRegistry, installTools } from './toolRegistry.mjs';
+import { buildFlowVersionRow, buildProjectAnalysisRow } from './projectAnalysisPayload.mjs';
 
 export const SERVER_NAME = 'pathrimonio-files';
 export const SERVER_VERSION = '1.7.0';
@@ -2825,6 +2826,205 @@ for (const [toolName, section, title, description] of SECTION_TOOLS) {
     }
   );
 }
+
+// Análisis del proyecto y versiones de procesos: tablas privadas, se leen solo con acceso al proyecto.
+const analysisFindingSchema = z.object({
+  id: z.string().optional().describe('Código del hallazgo (ej. H-01); si falta se numera'),
+  area: z.string().optional().describe('Parte del producto (ej. Entrar al portal)'),
+  kind: z.enum(['falla', 'hueco', 'confuso', 'riesgo']).optional(),
+  severity: z.enum(['critica', 'alta', 'media', 'baja']).optional(),
+  priority: z.enum(['P0', 'P1', 'P2', 'P3']).optional(),
+  title: z.string().min(1),
+  detail: z.string().max(4000).optional(),
+  evidence: z.string().max(2000).optional().describe('Dónde se ve: archivo y línea, consulta o página'),
+  recommendation: z.string().max(2000).optional(),
+  flow_codes: z.array(z.string()).optional().describe('Procesos afectados (PN-###, FS-###)')
+});
+
+async function resolveAnalysisId(supabase, projectId, { analysis_id, analysis_code }) {
+  if (!analysis_id && !analysis_code) return null;
+  const row = await findProjectRowByIdOrCode(supabase, 'project_analyses', { projectId, id: analysis_id, code: analysis_code, label: 'El análisis' });
+  if (!row) throw new Error(`El análisis ${analysis_id || analysis_code} no existe en "${projectId}".`);
+  return row.id;
+}
+
+server.registerTool(
+  'upsert_project_analysis',
+  {
+    title: 'Crear o actualizar un análisis del proyecto (AN)',
+    description: 'Guarda un análisis en public.project_analyses (código AN-###) con su conclusión y hallazgos: qué falla, qué falta, qué confunde y qué es riesgoso, con gravedad, prioridad, evidencia y qué hacer. Solo lo ven el equipo y los miembros del proyecto. Busca por id o código; si no se da código numera el siguiente. Los campos omitidos se conservan; "findings" se reemplaza completo si se envía. Registra el cambio en la bitácora.',
+    inputSchema: {
+      project_id: z.string().min(1),
+      id: z.string().optional(),
+      code: z.string().optional().describe('AN-001, AN-002…'),
+      title: z.string().optional().describe('Obligatorio al crear'),
+      scope: z.string().max(4000).optional().describe('Qué se revisó'),
+      summary: z.string().max(8000).optional().describe('Conclusión en lenguaje simple'),
+      status: z.enum(['draft', 'published', 'archived']).optional(),
+      findings: z.array(analysisFindingSchema).max(300).optional(),
+      author: z.string().optional()
+    }
+  },
+  async (input) => {
+    try {
+      const { supabase } = await getSupabaseClient();
+      const projectId = input.project_id;
+      await assertProjectExists(supabase, projectId);
+      const existing = await findProjectRowByIdOrCode(supabase, 'project_analyses', { projectId, id: input.id, code: input.code, label: 'El análisis' });
+      let siblings = [];
+      if (!existing && !input.code) {
+        const { data, error } = await supabase.from('project_analyses').select('code').eq('project_id', projectId);
+        if (error) throw error;
+        siblings = data || [];
+      }
+      const { row, analysis } = buildProjectAnalysisRow({ input, existing, siblings });
+      const { data: saved, error } = await supabase.from('project_analyses').upsert(row, { onConflict: 'id' }).select('*').single();
+      if (error) throw error;
+      await safeAppendProjectAuditLog(supabase, {
+        projectId,
+        actionType: 'mcp_project_analysis_upsert',
+        targetId: projectId,
+        summary: `${existing ? 'Actualizó' : 'Registró'} el análisis ${saved.code} «${saved.title}» (${analysis.findings.length} hallazgos).`,
+        metadata: { project_id: projectId, analysis_id: saved.id, code: saved.code, findings_count: analysis.findings.length, status: saved.status }
+      });
+      return okResult({ analysis: redactRow(saved, { includeContent: true }), created: !existing });
+    } catch (error) {
+      return errResult(error);
+    }
+  }
+);
+
+server.registerTool(
+  'propose_business_flow_version',
+  {
+    title: 'Proponer una versión nueva de un proceso (PN/FS)',
+    description: 'Guarda en public.business_flow_versions una versión propuesta de un proceso o flujo sin tocar la vigente: queda para comparar y la adopta o descarta una persona desde el portal. Si flow_id/flow_code no existe, propone un proceso nuevo (name, kind y steps obligatorios). Los campos omitidos se copian de la versión vigente; "steps" la reemplaza si se envía. change_summary es obligatorio. Puede enlazarse a un análisis (analysis_id o analysis_code).',
+    inputSchema: {
+      project_id: z.string().min(1),
+      flow_id: z.string().optional(),
+      flow_code: z.string().optional().describe('PN-### o FS-###'),
+      kind: z.enum(['business', 'software']).optional().describe('Solo para un proceso nuevo'),
+      change_summary: z.string().min(1).max(2000).describe('Qué cambia y por qué'),
+      analysis_id: z.string().optional(),
+      analysis_code: z.string().optional().describe('AN-###'),
+      name: z.string().optional(),
+      objective: z.string().optional(),
+      module: z.string().optional(),
+      trigger_event: z.string().optional(),
+      expected_outcome: z.string().optional(),
+      owner_actor_id: z.string().nullable().optional(),
+      status: z.enum(['draft', 'validated', 'implemented', 'obsolete']).optional().describe('Estado que tendrá el proceso al adoptarse'),
+      implements_flow_id: z.string().nullable().optional(),
+      linked_story_ids: z.array(z.string()).optional(),
+      steps: z.array(flowStepSchema).optional(),
+      author: z.string().optional()
+    }
+  },
+  async (input) => {
+    try {
+      const { supabase } = await getSupabaseClient();
+      const projectId = input.project_id;
+      await assertProjectExists(supabase, projectId);
+      const currentFlowRow = await findProjectRowByIdOrCode(supabase, 'business_flows', { projectId, id: input.flow_id, code: input.flow_code, label: 'El flujo' });
+      const analysisId = await resolveAnalysisId(supabase, projectId, input);
+      const [{ data: versionRows, error: vErr }, { data: flowCodes, error: fErr }] = await Promise.all([
+        supabase.from('business_flow_versions').select('*').eq('project_id', projectId),
+        supabase.from('business_flows').select('code, kind').eq('project_id', projectId)
+      ]);
+      if (vErr) throw vErr;
+      if (fErr) throw fErr;
+      const siblingCodes = [...(flowCodes || []), ...(versionRows || []).map((v) => ({ code: v.flow_code, kind: v.kind }))];
+      const { row, version, issues, isNewFlow } = buildFlowVersionRow({ input, currentFlowRow, versionRows: versionRows || [], siblingCodes, analysisId });
+      const unknownReferences = await findMissingReferences(supabase, projectId, flowReferenceIds(version));
+      const { data: saved, error } = await supabase.from('business_flow_versions').insert(row).select('*').single();
+      if (error) throw error;
+      await safeAppendProjectAuditLog(supabase, {
+        projectId,
+        actionType: 'mcp_business_flow_version_proposed',
+        targetId: projectId,
+        summary: `Propuso la versión ${saved.version_number} de ${saved.flow_code} «${saved.name}»${isNewFlow ? ' (proceso nuevo)' : ''}. La vigente no cambió.`,
+        metadata: { project_id: projectId, version_id: saved.id, flow_id: saved.flow_id, flow_code: saved.flow_code, version_number: saved.version_number, analysis_id: saved.analysis_id }
+      });
+      return okResult({ version: redactRow(saved, { includeContent: true }), is_new_flow: isNewFlow, issues, unknown_references: unknownReferences });
+    } catch (error) {
+      return errResult(error);
+    }
+  }
+);
+
+server.registerTool(
+  'list_project_analyses',
+  {
+    title: 'Listar análisis del proyecto',
+    description: 'Análisis del proyecto (AN-###) con su conclusión y, si se pide, sus hallazgos. Solo lectura; omite correos.',
+    inputSchema: {
+      project_id: z.string().min(1),
+      code: z.string().optional().describe('Solo este análisis'),
+      include_findings: z.boolean().optional().default(true),
+      limit: z.number().int().min(1).max(200).optional().default(50)
+    }
+  },
+  async ({ project_id, code, include_findings = true, limit = 50 }) => {
+    try {
+      const { supabase } = await getSupabaseClient();
+      let query = supabase.from('project_analyses').select('*').eq('project_id', project_id).order('created_at', { ascending: false }).limit(limit);
+      if (code) query = query.eq('code', code);
+      const { data, error } = await query;
+      if (error) throw error;
+      const items = (data || []).map((row) => {
+        const out = redactRow(row, { includeContent: true });
+        const findings = Array.isArray(row.findings) ? row.findings : [];
+        if (!include_findings) delete out.findings;
+        return { ...out, findings_count: findings.length };
+      });
+      return okResult({ projectId: project_id, count: items.length, items });
+    } catch (error) {
+      return errResult(error);
+    }
+  }
+);
+
+server.registerTool(
+  'list_business_flow_versions',
+  {
+    title: 'Listar versiones de procesos',
+    description: 'Versiones de procesos y flujos del proyecto: propuestas, vigentes, reemplazadas y descartadas, con su resumen de cambio y el análisis que las originó. Solo lectura; omite correos.',
+    inputSchema: {
+      project_id: z.string().min(1),
+      flow_code: z.string().optional(),
+      status: z.enum(['proposed', 'adopted', 'superseded', 'rejected']).optional(),
+      include_content: z.boolean().optional().default(false).describe('Incluir los pasos de cada versión'),
+      limit: z.number().int().min(1).max(500).optional().default(100)
+    }
+  },
+  async ({ project_id, flow_code, status, include_content = false, limit = 100 }) => {
+    try {
+      const { supabase } = await getSupabaseClient();
+      let query = supabase
+        .from('business_flow_versions')
+        .select('*')
+        .eq('project_id', project_id)
+        .order('flow_code')
+        .order('version_number', { ascending: false })
+        .limit(limit);
+      if (flow_code) query = query.eq('flow_code', flow_code);
+      if (status) query = query.eq('status', status);
+      const { data, error } = await query;
+      if (error) throw error;
+      const items = (data || []).map((row) => {
+        const out = redactRow(row, { includeContent: true });
+        if (!include_content) {
+          delete out.steps;
+          out.steps_count = Array.isArray(row.steps) ? row.steps.length : 0;
+        }
+        return out;
+      });
+      return okResult({ projectId: project_id, count: items.length, items });
+    } catch (error) {
+      return errResult(error);
+    }
+  }
+);
 
 // Borrado de requisitos: sin confirm solo muestra la vista previa; con confirm borra y deja copia en la bitácora.
 const DELETE_TOOL_TEXT = {

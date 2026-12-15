@@ -10,6 +10,12 @@ import {
   validateFlow
 } from '../../../lib/flows/flowModel';
 import { analyzeFlows } from '../../../lib/flows/flowAnalysis';
+import { VERSION_STATUSES, buildProposal, versionsOfFlow } from '../../../lib/flows/flowVersions';
+import { createAnalysis } from '../../../lib/analysis/projectAnalysis';
+import AnalysisEditorModal from './AnalysisEditorModal';
+import FlowVersionCompare, { VERSION_STATUS_STYLE } from './FlowVersionCompare';
+import ProjectAnalysisPanel from './ProjectAnalysisPanel';
+import useProjectAnalyses from './useProjectAnalyses';
 import SectionInfoPopover from '../SectionInfoPopover';
 import FlowDiagram from './FlowDiagram';
 import FlowEditorModal from './FlowEditorModal';
@@ -25,6 +31,7 @@ const SECTIONS = [
   { id: 'software', label: 'Flujos de software', icon: 'account_tree' },
   { id: 'rules', label: 'Reglas de negocio', icon: 'gavel' },
   { id: 'trace', label: 'Trazabilidad', icon: 'hub' },
+  { id: 'analysis', label: 'Análisis del proyecto', icon: 'fact_check' },
   { id: 'formalia', label: 'Formalia', icon: 'auto_awesome' }
 ];
 
@@ -99,10 +106,16 @@ export default function BusinessFlowsView({
   const [editingFlow, setEditingFlow] = useState(null);
   const [editingRule, setEditingRule] = useState(null);
   const [query, setQuery] = useState('');
+  const [proposalFor, setProposalFor] = useState(null);
+  const [savingProposal, setSavingProposal] = useState(false);
+  const [editingAnalysis, setEditingAnalysis] = useState(null);
+  const [comparingVersionId, setComparingVersionId] = useState(null);
 
   const isConsolidated = activeProjectId === 'all';
   const projectLabel = isConsolidated ? 'Todos los proyectos' : activeProject?.shortName || activeProject?.name || activeProjectId;
   const author = currentUser?.email || currentUser?.name || null;
+  const analysesApi = useProjectAnalyses(isConsolidated ? null : activeProjectId);
+  const { analyses, versions } = analysesApi;
 
   const maps = useMemo(
     () => ({
@@ -189,12 +202,61 @@ export default function BusinessFlowsView({
 
   const handleNewFlow = (kind) => setEditingFlow(createFlow({ projectId: activeProjectId, kind, flows, author }));
 
-  const handleSaveFlow = (flow) => {
+  const handleSaveFlow = (flow, proposalMeta) => {
+    if (proposalMeta) {
+      handleSaveProposal(flow, proposalMeta);
+      return;
+    }
     const saved = saveFlow(flow);
     setEditingFlow(null);
     openFlow(saved);
     onNotify?.(`${FLOW_KINDS[saved.kind].label} ${saved.code} guardado.`);
   };
+
+  const openProposal = (baseFlow, { isNew = false, analysisId = null } = {}) => {
+    const currentFlow = isNew ? null : flows.find((f) => f.id === baseFlow.id) || null;
+    const draft = buildProposal({ proposedFlow: baseFlow, currentFlow, versions, author });
+    setProposalFor({ versionNumber: draft.versionNumber, analyses, analysisId });
+    setEditingFlow(normalizeFlow({ ...baseFlow, author }));
+  };
+
+  const handleSaveProposal = async (flow, { changeSummary, analysisId }) => {
+    const currentFlow = flows.find((f) => f.id === flow.id) || null;
+    setSavingProposal(true);
+    try {
+      const saved = await analysesApi.proposeVersion(
+        buildProposal({ proposedFlow: flow, currentFlow, versions, analysisId, changeSummary, author })
+      );
+      setEditingFlow(null);
+      setProposalFor(null);
+      setComparingVersionId(saved.id);
+      onNotify?.(`Propuesta ${saved.versionNumber} de ${saved.flowCode} guardada. La versión vigente no cambió.`);
+    } catch (error) {
+      onNotify?.(`No se guardó la propuesta: ${error?.message || error}`);
+    } finally {
+      setSavingProposal(false);
+    }
+  };
+
+  const handleSaveAnalysis = async (analysis) => {
+    const saved = await analysesApi.saveAnalysis(analysis);
+    setEditingAnalysis(null);
+    onNotify?.(`Análisis ${saved.code} guardado.`);
+  };
+
+  const handleDeleteAnalysis = async (analysis) => {
+    if (!window.confirm(`¿Eliminar el análisis ${analysis.code} "${analysis.title}"? Las versiones propuestas se conservan.`)) return;
+    try {
+      await analysesApi.removeAnalysis(analysis.id);
+      onNotify?.(`Análisis ${analysis.code} eliminado.`);
+    } catch (error) {
+      onNotify?.(`No se eliminó: ${error?.message || error}`);
+    }
+  };
+
+  const comparingVersion = versions.find((v) => v.id === comparingVersionId) || null;
+  const comparingCurrent = comparingVersion ? flows.find((f) => f.id === comparingVersion.flowId) || null : null;
+  const selectedVersions = selectedFlow ? versionsOfFlow(versions, selectedFlow) : [];
 
   const handleDeleteFlow = (flow) => {
     const dependants = flows.filter((f) => f.implementsFlowId === flow.id);
@@ -234,6 +296,7 @@ export default function BusinessFlowsView({
   const implementedBy = selectedFlow ? flows.filter((f) => f.implementsFlowId === selectedFlow.id) : [];
   const implementsFlow = selectedFlow?.implementsFlowId ? flows.find((f) => f.id === selectedFlow.implementsFlowId) : null;
   const canCreate = canEdit && !isConsolidated;
+  const showFlowTools = section !== 'formalia' && section !== 'analysis';
 
   return (
     <div className="w-full flex flex-col">
@@ -256,7 +319,7 @@ export default function BusinessFlowsView({
               </p>
             </div>
           </div>
-          {canCreate && section !== 'formalia' && (
+          {canCreate && showFlowTools && (
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => handleNewFlow('business')} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-semibold cursor-pointer">
                 <Icon name="add" className="text-[16px]" /> Proceso de negocio
@@ -271,14 +334,14 @@ export default function BusinessFlowsView({
           )}
         </div>
 
-        {source === 'local' && section !== 'formalia' && (
+        {source === 'local' && showFlowTools && (
           <div className="px-3 py-2 rounded-lg border border-warn/30 bg-warn/10 text-xs text-warn">
             {remoteError
               ? 'Los flujos se guardan solo en este navegador: falta aplicar la migración business_flows en Supabase.'
               : 'Modo local: los flujos se guardan en este navegador.'}
           </div>
         )}
-        {canCreate && section !== 'formalia' && (
+        {canCreate && showFlowTools && (
           <FormaliaImportPanel
             projectId={activeProjectId}
             currentUser={currentUser}
@@ -320,6 +383,22 @@ export default function BusinessFlowsView({
               La vista de Formalia no está disponible.
             </div>
           )
+        ) : section === 'analysis' ? (
+          <ProjectAnalysisPanel
+            api={analysesApi}
+            flows={flows}
+            canEdit={canCreate}
+            onNewAnalysis={() => setEditingAnalysis(createAnalysis({ projectId: activeProjectId, analyses, author }))}
+            onEditAnalysis={setEditingAnalysis}
+            onDeleteAnalysis={handleDeleteAnalysis}
+            onCompareVersion={(v) => setComparingVersionId(v.id)}
+            onProposeNewFlow={(kind) =>
+              openProposal(
+                createFlow({ projectId: activeProjectId, kind, flows: [...flows, ...versions.map((v) => ({ kind: v.kind, code: v.flowCode }))], author }),
+                { isNew: true }
+              )
+            }
+          />
         ) : loading ? (
           <div className="p-10 text-center text-xs font-space text-on-surface-variant">Cargando procesos y reglas…</div>
         ) : section === 'rules' ? (
@@ -389,6 +468,11 @@ export default function BusinessFlowsView({
                       </button>
                       {canEdit && !isConsolidated && (
                         <>
+                          {analysesApi.enabled && (
+                            <button type="button" onClick={() => openProposal(selectedFlow)} className="p-1.5 rounded-lg text-on-surface-variant hover:text-primary cursor-pointer" title="Proponer nueva versión">
+                              <Icon name="difference" className="text-[18px]" />
+                            </button>
+                          )}
                           <button type="button" onClick={() => handleDuplicateFlow(selectedFlow)} className="p-1.5 rounded-lg text-on-surface-variant hover:text-ink cursor-pointer" title="Duplicar">
                             <Icon name="file_copy" className="text-[18px]" />
                           </button>
@@ -443,6 +527,31 @@ export default function BusinessFlowsView({
                   </div>
                 </div>
 
+                {analysesApi.enabled && (
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                    <span className="text-on-surface-variant">Versiones:</span>
+                    <span className="px-1.5 rounded border border-ok/40 text-ok">v{selectedFlow.version} · vigente</span>
+                    {selectedVersions
+                      .filter((v) => !(v.status === 'adopted' && v.versionNumber === selectedFlow.version))
+                      .map((v) => (
+                        <button
+                          key={v.id}
+                          type="button"
+                          onClick={() => setComparingVersionId(v.id)}
+                          className={`px-1.5 rounded border cursor-pointer hover:brightness-125 ${VERSION_STATUS_STYLE[v.status]}`}
+                          title={v.changeSummary || 'Comparar con la vigente'}
+                        >
+                          v{v.versionNumber} · {VERSION_STATUSES[v.status]}
+                        </button>
+                      ))}
+                    {canEdit && !isConsolidated && (
+                      <button type="button" onClick={() => openProposal(selectedFlow)} className="inline-flex items-center gap-0.5 px-1.5 rounded border border-dashed border-primary/50 text-primary cursor-pointer">
+                        <Icon name="add" className="text-sm" /> Proponer versión
+                      </button>
+                    )}
+                  </div>
+                )}
+
                 <div className="relative w-full h-[480px] rounded-2xl border border-outline-variant bg-surface-container-lowest overflow-hidden">
                   <FlowDiagram
                     flow={selectedFlow}
@@ -482,7 +591,41 @@ export default function BusinessFlowsView({
       </div>
 
       {editingFlow && (
-        <FlowEditorModal initialFlow={editingFlow} flows={flows} options={options} modules={modules} onSave={handleSaveFlow} onClose={() => setEditingFlow(null)} />
+        <FlowEditorModal
+          initialFlow={editingFlow}
+          flows={flows}
+          options={options}
+          modules={modules}
+          proposal={proposalFor}
+          saving={savingProposal}
+          onSave={handleSaveFlow}
+          onClose={() => {
+            setEditingFlow(null);
+            setProposalFor(null);
+          }}
+        />
+      )}
+      {editingAnalysis && <AnalysisEditorModal initialAnalysis={editingAnalysis} onSave={handleSaveAnalysis} onClose={() => setEditingAnalysis(null)} />}
+      {comparingVersion && (
+        <FlowVersionCompare
+          version={comparingVersion}
+          currentFlow={comparingCurrent}
+          maps={maps}
+          flowsById={byIdMap(flows)}
+          analysis={analyses.find((a) => a.id === comparingVersion.analysisId) || null}
+          canDecide={canCreate}
+          onAdopt={async () => {
+            const adopted = await analysesApi.adoptVersion(comparingVersion.id);
+            setComparingVersionId(null);
+            onNotify?.(`${adopted.code} ahora está en su versión ${adopted.version}. La anterior quedó en el historial.`);
+          }}
+          onReject={async () => {
+            await analysesApi.rejectVersion(comparingVersion.id);
+            setComparingVersionId(null);
+            onNotify?.(`Propuesta ${comparingVersion.versionNumber} de ${comparingVersion.flowCode} descartada.`);
+          }}
+          onClose={() => setComparingVersionId(null)}
+        />
       )}
       {editingRule && <RuleEditorModal initialRule={editingRule} options={options} onSave={handleSaveRule} onClose={() => setEditingRule(null)} />}
     </div>
