@@ -14,6 +14,7 @@ export const flowFromRow = (row) => ({
   linkedStoryIds: row.linked_story_ids || [],
   steps: Array.isArray(row.steps) ? row.steps : [],
   author: row.author,
+  version: row.version,
   createdAt: row.created_at,
   updatedAt: row.updated_at
 });
@@ -37,6 +38,7 @@ export const ruleFromRow = (row) => ({
 
 const orNull = (value) => (value === undefined || value === '' ? null : value);
 
+// Sin columna version: solo la cambia adopt_business_flow_version al adoptar una propuesta.
 export const flowToRow = (flow) => ({
   id: flow.id,
   project_id: flow.projectId,

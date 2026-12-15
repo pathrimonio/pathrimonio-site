@@ -1,5 +1,7 @@
 import { requireSupabase } from './supabase.js';
 import { flowFromRow, flowToRow, ruleFromRow, ruleToRow } from './flows/flowRows.js';
+import { versionFromRow, versionToRow } from './flows/flowVersions.js';
+import { analysisFromRow, analysisToRow } from './analysis/projectAnalysis.js';
 
 // ── Helpers ───────────────────────────────────────────────────
 const check = ({ data, error }) => {
@@ -934,4 +936,59 @@ export async function saveBusinessRule(rule) {
 export async function deleteBusinessRule(id) {
   const db = requireSupabase();
   check(await db.from('business_rules').delete().eq('id', id));
+}
+
+// ── Análisis del proyecto y versiones de procesos ─────────────
+export async function fetchProjectAnalysesAndVersions(projectId) {
+  const db = requireSupabase();
+  const [analyses, versions] = await Promise.all([
+    db.from('project_analyses').select('*').eq('project_id', projectId).order('created_at', { ascending: false }),
+    db.from('business_flow_versions').select('*').eq('project_id', projectId).order('version_number', { ascending: false })
+  ]);
+  return {
+    analyses: check(analyses).map(analysisFromRow),
+    versions: check(versions).map(versionFromRow)
+  };
+}
+
+export async function saveProjectAnalysis(analysis) {
+  const db = requireSupabase();
+  const { data, error } = await db.from('project_analyses').upsert(analysisToRow(analysis), { onConflict: 'id' }).select().single();
+  if (error) throw error;
+  return analysisFromRow(data);
+}
+
+export async function deleteProjectAnalysis(id) {
+  const db = requireSupabase();
+  const { data, error } = await db.from('project_analyses').delete().eq('id', id).select('id');
+  if (error) throw error;
+  if (!data?.length) throw new Error('No se borró: el análisis no existe o no tienes permiso.');
+}
+
+export async function saveFlowVersion(version) {
+  const db = requireSupabase();
+  const { data, error } = await db.from('business_flow_versions').insert(versionToRow(version)).select().single();
+  if (error) throw error;
+  return versionFromRow(data);
+}
+
+export async function rejectFlowVersion(id) {
+  const db = requireSupabase();
+  const { data, error } = await db
+    .from('business_flow_versions')
+    .update({ status: 'rejected', decided_at: new Date().toISOString() })
+    .eq('id', id)
+    .eq('status', 'proposed')
+    .select()
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('No se pudo descartar: la propuesta ya no está pendiente o no tienes permiso.');
+  return versionFromRow(data);
+}
+
+export async function adoptFlowVersion(id) {
+  const db = requireSupabase();
+  const { data, error } = await db.rpc('adopt_business_flow_version', { p_version_id: id });
+  if (error) throw error;
+  return flowFromRow(data);
 }

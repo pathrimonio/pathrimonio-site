@@ -151,8 +151,11 @@ function StepEditor({ step, index, steps, options, issues, onChange, onRemove })
   );
 }
 
-export default function FlowEditorModal({ initialFlow, flows, options, modules, onSave, onClose }) {
+// Con `proposal` el modal no edita el proceso vigente: arma una versión propuesta para comparar y adoptar después.
+export default function FlowEditorModal({ initialFlow, flows, options, modules, onSave, onClose, proposal = null, saving = false }) {
   const [flow, setFlow] = useState(() => normalizeFlow(initialFlow));
+  const [changeSummary, setChangeSummary] = useState(proposal?.changeSummary || '');
+  const [analysisId, setAnalysisId] = useState(proposal?.analysisId || '');
   const update = (patch) => setFlow((prev) => ({ ...prev, ...patch }));
   const issues = useMemo(() => validateFlow(flow), [flow]);
   const issuesByStep = useMemo(() => {
@@ -186,7 +189,8 @@ export default function FlowEditorModal({ initialFlow, flows, options, modules, 
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!flow.name.trim()) return;
-    onSave(flow);
+    if (proposal && !changeSummary.trim()) return;
+    onSave(flow, proposal ? { changeSummary: changeSummary.trim(), analysisId: analysisId || null } : undefined);
   };
 
   return (
@@ -201,7 +205,11 @@ export default function FlowEditorModal({ initialFlow, flows, options, modules, 
             <h2 className="font-space text-sm text-ink font-semibold truncate">
               {FLOW_KINDS[flow.kind].label} · <span className="font-mono text-primary">{flow.code}</span>
             </h2>
-            <p className="text-xs text-on-surface-variant">Define los pasos; el diagrama se genera solo.</p>
+            <p className="text-xs text-on-surface-variant">
+              {proposal
+                ? `Propuesta de versión ${proposal.versionNumber}: la vigente no cambia hasta que alguien la adopte.`
+                : 'Define los pasos; el diagrama se genera solo.'}
+            </p>
           </div>
           <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-on-surface-variant hover:text-ink cursor-pointer" aria-label="Cerrar">
             <Icon name="close" />
@@ -209,6 +217,29 @@ export default function FlowEditorModal({ initialFlow, flows, options, modules, 
         </div>
 
         <div className="p-5 overflow-y-auto flex flex-col gap-4">
+          {proposal && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl border border-primary/40 bg-primary/5">
+              <Field label="Qué cambia y por qué *" className="sm:col-span-2">
+                <textarea
+                  className={`${inputClass} min-h-[52px]`}
+                  value={changeSummary}
+                  required
+                  placeholder="Ej. Pedir el proyecto antes de crear la historia, para que no caiga en otro proyecto."
+                  onChange={(e) => setChangeSummary(e.target.value)}
+                />
+              </Field>
+              <Field label="Análisis que la origina" className="sm:col-span-2">
+                <select className={inputClass} value={analysisId} onChange={(e) => setAnalysisId(e.target.value)}>
+                  <option value="">Ninguno</option>
+                  {(proposal.analyses || []).map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.code} · {a.title}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Nombre *" className="sm:col-span-2">
               <input
@@ -334,10 +365,10 @@ export default function FlowEditorModal({ initialFlow, flows, options, modules, 
             </button>
             <button
               type="submit"
-              disabled={!flow.name.trim()}
+              disabled={!flow.name.trim() || saving || (proposal && !changeSummary.trim())}
               className="px-3 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-semibold disabled:opacity-40 cursor-pointer"
             >
-              Guardar flujo
+              {saving ? 'Guardando…' : proposal ? 'Guardar propuesta' : 'Guardar flujo'}
             </button>
           </div>
         </div>
