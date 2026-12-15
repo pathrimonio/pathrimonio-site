@@ -192,6 +192,20 @@ export async function getSession(sessionId) {
   return null;
 }
 
+// workspaces.project_id y formalia_sessions.project_id tienen llave foránea a projects
+// (20261216000200). El navegador puede mandar un proyecto que aún no existe, como el cli-… de una
+// solicitud de implementación: se guarda sin proyecto en vez de perder la fila entera.
+export async function resolveStoredProjectId(sb, projectId) {
+  if (!projectId) return null;
+  try {
+    const { data, error } = await sb.from('projects').select('id').eq('id', projectId).maybeSingle();
+    if (error) return projectId;
+    return data ? projectId : null;
+  } catch (_) {
+    return projectId;
+  }
+}
+
 export async function saveSession(record) {
   const ws = resolveWorkspaceFields(record);
   const syncedGraph = record.process_graph ? { ...record.process_graph } : null;
@@ -233,7 +247,8 @@ export async function saveSession(record) {
     if (normalizedRecord.user_name !== undefined) payload.user_name = normalizedRecord.user_name || null;
     if (ws.workspace_id) payload.workspace_id = ws.workspace_id;
     if (ws.workspace_name) payload.workspace_name = ws.workspace_name;
-    if (ws.project_id) payload.project_id = ws.project_id;
+    const storedProjectId = await resolveStoredProjectId(sb, ws.project_id);
+    if (storedProjectId) payload.project_id = storedProjectId;
     if (ws.canvas_title) payload.canvas_title = ws.canvas_title;
     if (normalizedRecord.saved_to_account !== undefined) {
       payload.saved_to_account = Boolean(normalizedRecord.saved_to_account);
@@ -284,7 +299,7 @@ export async function saveSession(record) {
             owner_email: normalizedRecord.user_email || null,
             name: ws.workspace_name || 'Mi Negocio / General',
             industry: syncedGraph?.business_context?.industry || 'otro_sector',
-            project_id: ws.project_id || null,
+            project_id: storedProjectId,
             updated_at: new Date().toISOString()
           });
           await sb.from('canvases').upsert({

@@ -54,7 +54,6 @@ const TABLES = {
   ],
   project_inbox_items: [{ id: 'IN-1', project_id: 'demo', type: 'report', title: 'Falla', severity: 'high', status: 'open', reporter_name: 'Ana', reporter_email: 'ana@x.pe' }],
   workspaces: [{ id: 'ws_proj_demo', name: 'Demo', project_id: 'demo', owner_email: 'dueno@x.pe' }],
-  formalia_workspaces: [],
   canvases: [{ id: 'FIA-1', workspace_id: 'ws_proj_demo', title: 'Diseño', process_graph_json: { nodes: [{ id: 'n1', data: { label: 'Redactar' } }, { id: 'n2', label: 'Publicar' }], edges: [{ source: 'n1', target: 'n2' }] } }],
   formalia_sessions: [],
   web_blueprints: [],

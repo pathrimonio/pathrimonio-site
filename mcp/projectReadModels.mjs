@@ -239,11 +239,8 @@ export function buildSectionLoaders(supabase, projectId, { limit = 200, includeC
     formalia: async () => {
       const wsDefault = projectWorkspaceId(projectId);
       const wsFilter = `project_id.eq.${projectId.replace(/,/g, '')},id.eq.${wsDefault}`;
-      const [ws, fws] = await Promise.all([
-        run(supabase.from('workspaces').select('*').or(wsFilter)).catch(() => ({ data: [] })),
-        run(supabase.from('formalia_workspaces').select('*').or(wsFilter)).catch(() => ({ data: [] }))
-      ]);
-      const workspaceRows = [...(ws.data || []), ...(fws.data || [])];
+      const ws = await run(supabase.from('workspaces').select('*').or(wsFilter)).catch(() => ({ data: [] }));
+      const workspaceRows = ws.data || [];
       const workspaceIds = [...new Set([wsDefault, ...workspaceRows.map((w) => w.id)])];
 
       const [canvases, sessions, blueprints] = await Promise.all([
@@ -252,11 +249,8 @@ export function buildSectionLoaders(supabase, projectId, { limit = 200, includeC
         run(supabase.from('web_blueprints').select('*').in('workspace_id', workspaceIds)).catch(() => ({ data: [] }))
       ]);
 
-      const seen = new Set();
       return {
-        workspaces: workspaceRows
-          .filter((w) => (seen.has(w.id) ? false : seen.add(w.id)))
-          .map((w) => redactRow(w)),
+        workspaces: workspaceRows.map((w) => redactRow(w)),
         canvases: (canvases.data || []).map((c) => ({
           ...redactRow(c, { includeContent }),
           graph_summary: summarizeProcessGraph(c.process_graph_json)
