@@ -73,7 +73,7 @@ export async function resolveRemoteActor({ supabase, token, allowedClientIds = [
       supabase
         .from('projects')
         .select('id')
-        .or(`owner_user_id.eq.${quote(portalRow.id)},owner_email.eq.${quote(email)},client.eq.${quote(email)}`)
+        .or(`owner_user_id.eq.${quote(portalRow.id)},owner_email.eq.${quote(email)}`)
     ]);
     if (memberError) throw new Error(`No se pudieron leer tus proyectos: ${memberError.message}`);
     if (ownedError) throw new Error(`No se pudieron leer tus proyectos: ${ownedError.message}`);

@@ -852,6 +852,60 @@ export async function removeProjectMember(id) {
   check(await db.from('project_members').delete().eq('id', id));
 }
 
+export async function fetchProjectMembers() {
+  const db = requireSupabase();
+  return check(await db.from('project_members').select('*').order('created_at')).map(mapProjectMember);
+}
+
+// portal_users solo entrega la fila propia fuera del equipo: los nombres de los demás miembros vienen de project_people.
+export async function fetchProjectPeople(projectId) {
+  const db = requireSupabase();
+  const rows = check(await db.rpc('project_people', { target_project_id: projectId }));
+  return (rows || []).map((row) => ({
+    membershipId: row.membership_id,
+    userId: row.user_id,
+    name: row.name,
+    email: row.email || '',
+    role: row.role,
+    createdAt: row.created_at
+  }));
+}
+
+// Sin permiso para administrar miembros, RLS devuelve una lista vacía en vez de un error.
+export async function fetchProjectInvitations(projectId) {
+  const db = requireSupabase();
+  const rows = check(
+    await db
+      .from('project_invitations')
+      .select('id, email, role, created_at')
+      .eq('project_id', projectId)
+      .is('accepted_at', null)
+      .order('created_at')
+  );
+  return (rows || []).map((row) => ({ id: row.id, email: row.email, role: row.role, createdAt: row.created_at }));
+}
+
+export async function inviteProjectMember({ projectId, email, role }) {
+  const db = requireSupabase();
+  return check(
+    await db.rpc('invite_project_member', {
+      target_project_id: projectId,
+      invite_email: email,
+      invite_role: role
+    })
+  );
+}
+
+export async function cancelProjectInvitation(id) {
+  const db = requireSupabase();
+  check(await db.from('project_invitations').delete().eq('id', id));
+}
+
+export async function fetchPublicProjectDirectory() {
+  const db = requireSupabase();
+  return check(await db.rpc('public_project_directory')) || [];
+}
+
 // ── Archify interactive HTML artifacts ────────────────────────
 function mapArchitectureArtifact(row) {
   return {
