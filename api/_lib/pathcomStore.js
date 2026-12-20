@@ -819,23 +819,36 @@ const storyRowsFromDrafts = ({ ids, projectId, stories, author }) =>
 const criteriaRowsFromDrafts = ({ ids, stories }) =>
   stories.flatMap((s, i) => s.criteria.map((text, position) => ({ story_id: ids[i], id: String(position + 1), text, checked: false, position })));
 
+// Mismas reglas que can_edit_project en la base: este cliente usa service_role y RLS no lo frena.
+const PROJECT_EDIT_ROLES = new Set(['owner', 'editor', 'developer']);
+
+async function isProjectEditor(sb, actor, projectId) {
+  if (!projectId || !actor?.userId) return false;
+  const [{ data: member, error: memberError }, { data: proj, error: projError }] = await Promise.all([
+    sb.from('project_members').select('role').eq('project_id', projectId).eq('user_id', actor.userId).maybeSingle(),
+    sb.from('projects').select('owner_email, owner_user_id').eq('id', projectId).maybeSingle()
+  ]);
+  if (memberError || projError) return false;
+  if (PROJECT_EDIT_ROLES.has(member?.role)) return true;
+  const email = String(actor?.userEmail || '').trim().toLowerCase();
+  return Boolean(
+    (email && String(proj?.owner_email || '').trim().toLowerCase() === email)
+    || (proj?.owner_user_id && proj.owner_user_id === actor.userId)
+  );
+}
+
 async function canEditProjectModel(sb, actor, projectId) {
   if (isPathcomStaffRole(actor?.roleCode) || !actor?.userId) return true;
   try {
-    const [{ data: member }, { data: proj }] = await Promise.all([
-      sb.from('project_members').select('project_id').eq('project_id', projectId).eq('user_id', actor.userId).maybeSingle(),
-      sb.from('projects').select('id, client').eq('id', projectId).maybeSingle()
-    ]);
-    const email = String(actor?.userEmail || '').toLowerCase();
-    return Boolean(member) || (email && String(proj?.client || '').toLowerCase() === email);
+    return await isProjectEditor(sb, actor, projectId);
   } catch {
-    return true;
+    return false;
   }
 }
 
 async function upsertProjectModelRow(sb, { table, row, actor, fallback, label }) {
   if (!(await canEditProjectModel(sb, actor, row.project_id))) {
-    return { rbac_denied: true, error: `Solo puedes editar ${label} en proyectos donde eres miembro o propietario.` };
+    return { rbac_denied: true, error: `Solo puedes editar ${label} en proyectos donde eres dueño, editor o desarrollador.` };
   }
   const saved = await fallback();
   const { error } = await sb.from(table).upsert(row, { onConflict: 'id' });
@@ -1729,24 +1742,8 @@ export function getServerPathcomRepo({ accessToken = null } = {}) {
 
     async upsertActorRecord(actorPayload, actor) {
       const isStaff = isPathcomStaffRole(actor?.roleCode);
-      if (!isStaff && actor?.userId) {
-        try {
-          const { data: member } = await sb
-            .from('project_members')
-            .select('project_id')
-            .eq('project_id', actorPayload.projectId)
-            .eq('user_id', actor.userId)
-            .maybeSingle();
-          const { data: proj } = await sb
-            .from('projects')
-            .select('id, client')
-            .eq('id', actorPayload.projectId)
-            .maybeSingle();
-          const cleanEmail = actor?.userEmail ? String(actor.userEmail).toLowerCase() : '';
-          if (!member && String(proj?.client || '').toLowerCase() !== cleanEmail) {
-            return { rbac_denied: true, error: 'Solo puedes gestionar roles en proyectos donde eres miembro o propietario.' };
-          }
-        } catch (_) {}
+      if (!isStaff && actor?.userId && !(await canEditProjectModel(sb, actor, actorPayload.projectId))) {
+        return { rbac_denied: true, error: 'Solo puedes gestionar roles en proyectos donde eres dueño, editor o desarrollador.' };
       }
 
       const memSaved = await fallbackMemoryRepo.upsertActorRecord(actorPayload);
@@ -1793,13 +1790,7 @@ export function getServerPathcomRepo({ accessToken = null } = {}) {
         if (iface) {
           const isStaff = isPathcomStaffRole(actor?.roleCode);
           if (!isStaff && actor?.userId) {
-            const { data: member } = await sb
-              .from('project_members')
-              .select('project_id')
-              .eq('project_id', iface.project_id)
-              .eq('user_id', actor.userId)
-              .maybeSingle();
-            if (!member) {
+            if (!(await canEditProjectModel(sb, actor, iface.project_id))) {
               return { rbac_denied: true, error: 'No tienes acceso de edición sobre esta interfaz.' };
             }
           }

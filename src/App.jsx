@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { INITIAL_STORIES } from './data/initialStories';
 import { INITIAL_INTERFACES, INTERFACE_MODULE_OPTIONS } from './data/initialInterfaces';
 import { INITIAL_PROJECTS } from './data/initialProjects';
@@ -32,8 +32,12 @@ import {
   addInterfaceModule,
   renameInterfaceModule,
   deleteInterfaceModule,
-  addProjectMember,
   removeProjectMember,
+  fetchProjectMembers,
+  fetchProjectPeople,
+  fetchProjectInvitations,
+  inviteProjectMember,
+  cancelProjectInvitation,
   fetchProjectArchitectureArtifacts,
   upsertProjectArchitectureArtifact,
   upsertPortalUserRecord,
@@ -102,6 +106,7 @@ import { fetchPublishedSiteProjects } from './services/pathcomService';
 import { WORKSPACE_CHANGED_EVENT } from './lib/pathcom/workspaceChanges';
 import { splitInterfaceLinks } from './lib/dataModelInterfaceLinks';
 import { rememberArchitectureView, resolveRetiredTab, rememberStoryView } from './lib/portal/portalNavigation';
+import { findProjectRole, isProjectOwner, withProjectRoleTabs } from './lib/portal/projectRoles';
 import { rememberActivityView } from './lib/portal/activityFeed';
 import AdminUsersView from './components/portal/AdminUsersView';
 import ImplementationTrackerView from './components/portal/ImplementationTrackerView';
@@ -510,6 +515,21 @@ function AppContent({ initialPath = '/' }) {
   const [isTreeFileModalOpen, setIsTreeFileModalOpen] = useState(false);
   const [isInviteMemberModalOpen, setIsInviteMemberModalOpen] = useState(false);
 
+  // Rol del usuario dentro del proyecto activo (owner/developer/editor/viewer); suma pestañas al rol global.
+  const activeProjectRole = useMemo(() => {
+    const email = String(currentUser?.email || '').trim().toLowerCase();
+    const portalUserId = email
+      ? (portalUsers || []).find((user) => String(user.email || '').toLowerCase() === email)?.id
+      : null;
+    return findProjectRole({ projectMembers, projectId: activeProjectId, portalUserId, authUserId: currentUser?.id });
+  }, [currentUser?.email, currentUser?.id, portalUsers, projectMembers, activeProjectId]);
+
+  const isPortalTabAllowed = useCallback(
+    (tab) => isTabAllowedForRole(currentUser?.role || 'Usuario Registrado', tab, roleDefinitions)
+      || withProjectRoleTabs([], activeProjectRole).includes(tab),
+    [currentUser?.role, roleDefinitions, activeProjectRole]
+  );
+
   // ── Contact modal (landing)
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
 
@@ -736,14 +756,13 @@ function AppContent({ initialPath = '/' }) {
   useEffect(() => {
     if (currentView === 'portal' && currentUser && !resolveRetiredTab(activePortalTab)) {
       const userRole = currentUser.role || 'Usuario Registrado';
-      const isAllowed = isTabAllowedForRole(userRole, activePortalTab, roleDefinitions);
-      if (!isAllowed) {
+      if (!isPortalTabAllowed(activePortalTab)) {
         const allowed = getRoleDefinition(userRole, roleDefinitions)?.allowedTabs || ['actors', 'stories', 'interfaces', 'formalia', 'implementationStatus'];
         const fallbackTab = allowed.includes('actors') ? 'actors' : (allowed.includes('stories') ? 'stories' : allowed[0]);
         setActivePortalTab(fallbackTab);
       }
     }
-  }, [currentView, currentUser, activePortalTab, roleDefinitions]);
+  }, [currentView, currentUser, activePortalTab, roleDefinitions, isPortalTabAllowed]);
 
   // Cargar settings globales (Landing pricing-config, Impacto Comunitario y proyectos Pathcom CMS)
   useEffect(() => {
@@ -832,7 +851,7 @@ function AppContent({ initialPath = '/' }) {
     setTimeout(() => setToastMessage(prev => prev === msg ? null : prev), durationMs);
   };
 
-  // ── Supabase: hydrate workspace once on mount (anon read)
+  // ── Supabase: hydrate workspace al cargar y al entrar o salir (RLS solo entrega los proyectos propios o del equipo)
   useEffect(() => {
     if (!supabase) {
       setWorkspaceReady(true);
@@ -870,7 +889,7 @@ function AppContent({ initialPath = '/' }) {
       });
 
     return () => { cancelled = true; };
-  }, []);
+  }, [currentUser?.email]);
 
   // ── Supabase: load the project file tree & abstract records + subscribe to MCP Realtime updates
   useEffect(() => {
@@ -1475,43 +1494,64 @@ function AppContent({ initialPath = '/' }) {
     notify('Sesión cerrada correctamente. Hasta pronto.');
   };
 
-  // ── Project members (real portal users with access)
-  const handleAddProjectMember = async ({ userId, role }) => {
-    const projectId = activeProjectId === 'all' ? null : activeProjectId;
-    if (!projectId) {
-      notify('Seleccioná un proyecto específico para invitar usuarios.');
+  // ── Project members: invitaciones por correo y roles por proyecto (RLS decide quién puede).
+  const refreshProjectMembers = async () => {
+    try {
+      setProjectMembers(await fetchProjectMembers());
+    } catch (error) {
+      console.error('[Supabase] fetchProjectMembers', error);
+    }
+  };
+
+  const handleLoadProjectPeople = useCallback(async (projectId) => {
+    const [people, invitations] = await Promise.all([
+      fetchProjectPeople(projectId),
+      fetchProjectInvitations(projectId)
+    ]);
+    return { people, invitations };
+  }, []);
+
+  const handleInviteProjectMember = async ({ email, role }) => {
+    const projectId = activeProject?.id;
+    if (!projectId || projectId === 'all' || projectId === 'personal-draft') {
+      notify('Elige un proyecto concreto para invitar personas.');
       return false;
     }
-
     try {
-      const member = await addProjectMember({
-        projectId,
-        userId,
-        role,
-        invitedBy: currentPortalUser?.id || null
-      });
-      setProjectMembers((prev) => [...prev, member]);
-      notify('Usuario agregado al proyecto.');
+      const result = await inviteProjectMember({ projectId, email, role });
+      await refreshProjectMembers();
+      notify(result?.status === 'invited'
+        ? `Invitación guardada: ${email} entrará al proyecto cuando cree su cuenta.`
+        : `${email} ya tiene acceso al proyecto.`);
       return true;
     } catch (error) {
-      console.error('[Supabase] addProjectMember', error);
-      notify(`No se pudo agregar el usuario: ${error.message}`);
+      console.error('[Supabase] inviteProjectMember', error);
+      notify(`No se pudo invitar a ${email}: ${error.message}`);
       return false;
     }
   };
 
   const handleRemoveProjectMember = async (membershipId) => {
-    const previous = projectMembers;
-    setProjectMembers((prev) => prev.filter((member) => member.id !== membershipId));
-
     try {
       await removeProjectMember(membershipId);
-      notify('Usuario quitado del proyecto.');
+      await refreshProjectMembers();
+      notify('Acceso quitado.');
       return true;
     } catch (error) {
       console.error('[Supabase] removeProjectMember', error);
-      setProjectMembers(previous);
-      notify(`No se pudo quitar el usuario: ${error.message}`);
+      notify(`No se pudo quitar el acceso: ${error.message}`);
+      return false;
+    }
+  };
+
+  const handleCancelProjectInvitation = async (invitationId) => {
+    try {
+      await cancelProjectInvitation(invitationId);
+      notify('Invitación cancelada.');
+      return true;
+    } catch (error) {
+      console.error('[Supabase] cancelProjectInvitation', error);
+      notify(`No se pudo cancelar la invitación: ${error.message}`);
       return false;
     }
   };
@@ -1893,6 +1933,11 @@ function AppContent({ initialPath = '/' }) {
         icon: 'rocket_launch',
         category: 'Solución Web'
       });
+
+  const canManageActiveProjectMembers = Boolean(currentUser)
+    && Boolean(activeProject?.id)
+    && !['all', 'personal-draft'].includes(activeProject.id)
+    && (isStaffUser || isProjectOwner({ project: activeProject, email: currentUser?.email, projectRole: activeProjectRole }));
 
   const effectiveScopedProjectId = (!isStaffUser && visibleProjects.length === 0)
     ? '__none__'
@@ -2958,6 +3003,7 @@ function AppContent({ initialPath = '/' }) {
             roleDefinitions={roleDefinitions}
             outdatedProjectsCount={outdatedProjectsCount}
             implementationRequestCount={implementationRequests.length}
+            projectRole={activeProjectRole}
             collapsed={portalLayout.menuCollapsed}
             onToggleCollapsed={() => portalLayout.setMenuCollapsed(!portalLayout.menuCollapsed)}
           />
@@ -2969,11 +3015,11 @@ function AppContent({ initialPath = '/' }) {
               onLogout={handleLogout}
               activeProject={activeProject}
               projectUsers={projectUsers}
-              onInvite={activeProjectId !== 'all' && isActionAllowedForRole(currentUser?.role, 'canManageUsers', roleDefinitions) ? () => setIsInviteMemberModalOpen(true) : undefined}
+              onInvite={canManageActiveProjectMembers ? () => setIsInviteMemberModalOpen(true) : undefined}
             />
 
             <main className="w-full pt-14 flex-1 min-w-0">
-              {!isTabAllowedForRole(currentUser?.role, activePortalTab, roleDefinitions) ? (
+              {!isPortalTabAllowed(activePortalTab) ? (
                 <div className="flex flex-col items-center justify-center py-20 px-4 text-center max-w-lg mx-auto gap-4">
                   <div className="w-14 h-14 rounded-full bg-warn/10 border border-warn/30 flex items-center justify-center text-amber-text">
                     <Icon name="lock" className="text-[28px]" />
@@ -3052,7 +3098,7 @@ function AppContent({ initialPath = '/' }) {
                         activeTab={actorSectionTab}
                         onTabChange={setActorSectionTab}
                         projectUsers={projectUsers}
-                        onManageUsers={activeProjectId !== 'all' && isActionAllowedForRole(currentUser?.role, 'canManageUsers', roleDefinitions) ? () => setIsInviteMemberModalOpen(true) : undefined}
+                        onManageUsers={canManageActiveProjectMembers ? () => setIsInviteMemberModalOpen(true) : undefined}
                       />
                       <div className="w-full px-3 sm:px-4 lg:px-5 py-4 sm:py-5">
                         <div className="w-full flex flex-col gap-y-4">
@@ -3572,14 +3618,15 @@ function AppContent({ initialPath = '/' }) {
           />
 
           <InviteProjectMemberModal
-            isOpen={isInviteMemberModalOpen}
+            isOpen={isInviteMemberModalOpen && canManageActiveProjectMembers}
             onClose={() => setIsInviteMemberModalOpen(false)}
             project={activeProject}
-            portalUsers={portalUsers}
-            projectUsers={projectUsers}
             currentUser={currentUser}
-            onAdd={handleAddProjectMember}
+            knownEmails={isStaffUser ? (portalUsers || []).map((user) => user.email).filter(Boolean) : []}
+            onLoad={handleLoadProjectPeople}
+            onInvite={handleInviteProjectMember}
             onRemove={handleRemoveProjectMember}
+            onCancelInvitation={handleCancelProjectInvitation}
           />
         </div>
       )}

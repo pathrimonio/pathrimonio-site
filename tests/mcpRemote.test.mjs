@@ -154,8 +154,24 @@ test('la política deja todo al staff y limita a los demás a sus proyectos', ()
   assert.equal(authorizeToolCall(member, 'upsert_story', { project_id: 'crearticulo' }).ok, true);
   assert.equal(authorizeToolCall(member, 'upsert_story', { project_id: 'propio' }).ok, true);
   assert.match(authorizeToolCall(member, 'list_stories', { project_id: 'ajeno' }).reason, /No eres miembro/);
-  assert.match(authorizeToolCall(member, 'claim_agent_task', { task_id: 'T-1' }).reason, /rol de equipo/);
+  assert.match(authorizeToolCall(member, 'claim_agent_task', { task_id: 'T-1' }).reason, /equipo o de quien es desarrollador/);
   assert.equal(authorizeToolCall(member, 'list_projects', {}).ok, true);
+});
+
+test('el desarrollador de un proyecto edita y maneja sus tareas para agentes, solo en ese proyecto', () => {
+  const developer = {
+    email: 'dev@externo.com',
+    isStaff: false,
+    memberships: new Map([['sihay', 'developer'], ['pathway', 'viewer']]),
+    ownedProjectIds: new Set()
+  };
+  assert.equal(authorizeToolCall(developer, 'upsert_story', { project_id: 'sihay' }).ok, true);
+  assert.equal(authorizeToolCall(developer, 'list_agent_tasks', { project_id: 'sihay' }).ok, true);
+  assert.equal(authorizeToolCall(developer, 'create_agent_task', { project_id: 'sihay' }).ok, true);
+  assert.equal(authorizeToolCall(developer, 'claim_agent_task', { task_id: 'T-1' }).ok, true);
+  assert.match(authorizeToolCall(developer, 'list_agent_tasks', { project_id: 'pathway' }).reason, /desarrollador de "pathway"/);
+  assert.match(authorizeToolCall(developer, 'upsert_story', { project_id: 'pathway' }).reason, /propietario o editor/);
+  assert.match(authorizeToolCall(member, 'list_agent_tasks', { project_id: 'crearticulo' }).reason, /desarrollador de "crearticulo"/);
 });
 
 test('el conector remoto rechaza herramientas y argumentos que leen el disco local, también para el staff', () => {

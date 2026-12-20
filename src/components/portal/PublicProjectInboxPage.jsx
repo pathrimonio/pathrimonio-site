@@ -11,6 +11,7 @@ import {
   upvoteProjectInboxItem
 } from '../../services/projectInboxService';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase';
+import { fetchPublicProjectDirectory } from '../../lib/supabaseData';
 import Icon from '../ui/Icon';
 
 export default function PublicProjectInboxPage({
@@ -47,12 +48,11 @@ export default function PublicProjectInboxPage({
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return;
     let active = true;
-    supabase
-      .from('projects')
-      .select('id, name, short_name, subtitle, description, status, version')
-      .order('name')
-      .then(({ data, error }) => {
-        if (active && !error && Array.isArray(data)) {
+    // Sin sesión, projects no se lee: el directorio público solo entrega nombre y descripción.
+    fetchPublicProjectDirectory()
+      .catch(() => [])
+      .then((data) => {
+        if (active && Array.isArray(data)) {
           setRemoteProjects(
             data.map((row) => ({
               id: row.id,

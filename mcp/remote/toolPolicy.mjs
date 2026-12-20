@@ -14,7 +14,16 @@ export const LOCAL_PATH_ARGUMENTS = ['local_file_path', 'html_file_path', 'repo_
 // Lecturas que no apuntan a un proyecto: list_projects se filtra por acceso y render_puml no toca datos.
 const READS_WITHOUT_PROJECT = new Set(['list_projects', 'render_puml']);
 
-export const WRITE_MEMBER_ROLES = new Set(['owner', 'editor']);
+export const WRITE_MEMBER_ROLES = new Set(['owner', 'editor', 'developer']);
+
+// Negocio: las tareas para agentes son trabajo de desarrollo; fuera del equipo solo las toma el rol "developer".
+export const AGENT_TASK_TOOLS = new Set(['list_agent_tasks', 'claim_agent_task', 'complete_agent_task', 'create_agent_task']);
+export const AGENT_TASK_MEMBER_ROLES = new Set(['developer']);
+
+function hasAgentTaskRole(actor, projectId) {
+  if (projectId) return AGENT_TASK_MEMBER_ROLES.has(actor.memberships.get(projectId));
+  return [...actor.memberships.values()].some((role) => AGENT_TASK_MEMBER_ROLES.has(role));
+}
 
 export function isRemoteAvailable(toolName) {
   return !REMOTE_UNAVAILABLE_TOOLS.has(toolName);
@@ -48,6 +57,16 @@ export function authorizeToolCall(actor, toolName, args = {}) {
   if (actor.isStaff) return { ok: true };
 
   const projectId = typeof args.project_id === 'string' ? args.project_id.trim() : '';
+  // Sin project_id (claim/complete por task_id) RLS deja ver y cambiar solo las tareas de sus proyectos.
+  if (AGENT_TASK_TOOLS.has(toolName)) {
+    if (hasAgentTaskRole(actor, projectId)) return { ok: true };
+    return {
+      ok: false,
+      reason: projectId
+        ? `Solo el equipo o quien es desarrollador de "${projectId}" maneja sus tareas para agentes.`
+        : 'Las tareas para agentes son del equipo o de quien es desarrollador en algún proyecto.'
+    };
+  }
   const read = isReadTool(toolName);
   if (!projectId) {
     if (read && READS_WITHOUT_PROJECT.has(toolName)) return { ok: true };

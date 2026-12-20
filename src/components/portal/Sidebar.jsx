@@ -4,6 +4,7 @@ import ProjectSelector from './ProjectSelector';
 import { NAV_GROUP_LINES, lineColor } from '../ui/lines';
 import { dropDormantTabs, groupNavItems, readOpenNavGroups, rememberOpenNavGroups } from '../../lib/portal/portalNavigation';
 import { getRoleDefinition, normalizeRoleCode } from '../../auth/permissionsConfig';
+import { withProjectRoleTabs } from '../../lib/portal/projectRoles';
 import { MENU_WIDTH, useMediaQuery } from './usePortalLayout';
 import { FORMALIA_ENABLED } from '../../config/siteConfig';
 import Icon from '../ui/Icon';
@@ -22,6 +23,7 @@ export default function Sidebar({
   roleDefinitions,
   outdatedProjectsCount = 0,
   implementationRequestCount = 0,
+  projectRole = null,
   collapsed = false,
   onToggleCollapsed
 }) {
@@ -67,7 +69,10 @@ export default function Sidebar({
   const userRole = currentUser?.role || 'Usuario Registrado';
   const roleCode = normalizeRoleCode(userRole);
   const roleConfig = getRoleDefinition(userRole, roleDefinitions);
-  const allowedTabs = roleConfig?.allowedTabs || ['actors', 'stories', 'interfaces', 'formalia', 'implementationStatus'];
+  const allowedTabs = withProjectRoleTabs(
+    roleConfig?.allowedTabs || ['actors', 'stories', 'interfaces', 'formalia', 'implementationStatus'],
+    projectRole
+  );
 
   const navItems = dropDormantTabs(
     allNavItems.filter((item) => allowedTabs.includes(item.id)),
