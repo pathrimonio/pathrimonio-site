@@ -52,7 +52,7 @@ as $$
       )
       or coalesce(public.project_member_role(target_project_id), '') = 'owner'
     );
-$;
+$$;
 
 create or replace function public.can_edit_project(target_project_id text)
 returns boolean

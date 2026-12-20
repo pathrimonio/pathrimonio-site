@@ -63,3 +63,13 @@ test('la migración cierra la lectura pública, quita al editor la gestión de m
   assert.match(sql, /grant execute on function public\.public_project_directory\(\) to anon, authenticated/);
   assert.match(sql, /revoke all on function public\.invite_project_member\(text, text, text\) from public, anon/);
 });
+
+test('cada cuerpo de función de la migración abre y cierra sus comillas $$', () => {
+  const sql = fs.readFileSync(new URL('../supabase/migrations/20261219000100_colaboradores_por_proyecto.sql', import.meta.url), 'utf8');
+  const withoutComments = sql.replace(/--.*$/gm, '');
+  assert.equal((withoutComments.match(/\$\$/g) || []).length % 2, 0, 'hay un $$ sin pareja');
+  assert.doesNotMatch(withoutComments, /(^|[^$])\$;/m, 'hay un cierre "$;" que debería ser "$$;"');
+  const functions = withoutComments.match(/create or replace function/g) || [];
+  const bodies = withoutComments.match(/as \$\$[\s\S]*?\$\$;/g) || [];
+  assert.equal(bodies.length, functions.length);
+});
