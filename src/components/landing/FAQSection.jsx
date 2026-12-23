@@ -19,12 +19,12 @@ export default function FAQSection() {
               Respuestas directas sin letra chica.
             </h2>
             <p className="text-body text-ink-2 mb-8 max-w-[44ch]">
-              Resolvemos las dudas clave antes de empezar: clientes activos, roles temporales, permanencia y propiedad de tu información.
+              Quiénes somos, cómo proponer una iniciativa y las dudas más comunes sobre el software a medida.
             </p>
-            <p className="text-ui text-ink-2 mb-3">Elige cómo prefieres comenzar sin compromiso:</p>
+            <p className="text-ui text-ink-2 mb-3">¿Quieres hacer algo por tu comunidad?</p>
             <div className="flex flex-wrap items-center gap-2.5">
-              <a href="#cotizador" className="btn-accent group h-11 px-5 text-ui">
-                <span>Cotizar mi sistema</span>
+              <a href="#comunidad" className="btn-accent group h-11 px-5 text-ui">
+                <span>Proponer una iniciativa</span>
                 <ArrowRight size={16} strokeWidth={2} className="transition-transform duration-[var(--t-quick)] group-hover:translate-x-[3px]" aria-hidden="true" />
               </a>
               {FORMALIA_ENABLED && (

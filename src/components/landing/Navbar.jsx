@@ -13,11 +13,11 @@ export default function Navbar({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const navLinks = [
-    { name: 'Roles', href: isSubpage ? '/#roles' : '#roles' },
+    { name: 'Iniciativas', href: isSubpage ? '/#iniciativas' : '#iniciativas' },
+    { name: 'Comunidad', href: isSubpage ? '/#comunidad' : '#comunidad' },
+    { name: 'Software a medida', href: isSubpage ? '/#roles' : '#roles' },
     ...(FORMALIA_ENABLED ? [{ name: 'Formalia', href: isSubpage ? '/formalia' : '#formalia-demo' }] : []),
     { name: 'Pathcom', href: '/pathcom' },
-    { name: 'Socios', href: isSubpage ? '/#socios' : '#socios' },
-    { name: 'Cotizador', href: isSubpage ? '/#cotizador' : '#cotizador' },
     { name: 'FAQ', href: isSubpage ? '/#faq' : '#faq' },
   ];
 
@@ -66,13 +66,13 @@ export default function Navbar({
         </a>
 
         {/* Desktop Nav Links */}
-        <nav aria-label="Secciones" className="hidden lg:flex items-center gap-6">
+        <nav aria-label="Secciones" className="hidden xl:flex items-center gap-6">
           {navLinks.map((link) => (
             <a
               key={link.name}
               href={link.href}
               onClick={handleNavClick(link.href)}
-              className="nav-link-draw text-ui font-semibold text-ink-2 hover:text-ink transition-colors"
+              className="nav-link-draw whitespace-nowrap text-ui font-semibold text-ink-2 hover:text-ink transition-colors"
             >
               {link.name}
             </a>
@@ -98,21 +98,21 @@ export default function Navbar({
 
           <button
             onClick={onOpenPortal}
-            className="btn-secondary-ghost h-9 px-3.5 text-ui"
+            className="btn-secondary-ghost h-9 px-3.5 text-ui whitespace-nowrap"
           >
             Portal Operativo
           </button>
           <a
-            href={isSubpage ? '/#cotizador' : '#cotizador'}
-            onClick={handleNavClick(isSubpage ? '/#cotizador' : '#cotizador')}
-            className="btn-accent group h-9 px-3.5 text-ui"
+            href={isSubpage ? '/#comunidad' : '#comunidad'}
+            onClick={handleNavClick(isSubpage ? '/#comunidad' : '#comunidad')}
+            className="btn-accent group h-9 px-3.5 text-ui whitespace-nowrap"
           >
-            <span>Cotizar mi sistema</span>
+            <span>Proponer iniciativa</span>
             <ArrowRight size={16} strokeWidth={2} className="transition-transform duration-[var(--t-quick)] group-hover:translate-x-[3px]" aria-hidden="true" />
           </a>
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="btn-ghost h-9 w-9 p-0 lg:hidden"
+            className="btn-ghost h-9 w-9 p-0 xl:hidden"
             aria-label={mobileMenuOpen ? 'Cerrar menú' : 'Abrir menú'}
             aria-expanded={mobileMenuOpen}
           >
@@ -147,7 +147,7 @@ export default function Navbar({
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="lg:hidden border-t border-rule bg-ground px-4 pb-5 pt-2 flex flex-col">
+        <div className="xl:hidden border-t border-rule bg-ground px-4 pb-5 pt-2 flex flex-col">
           {navLinks.map((link) => (
             <a
               key={link.name}
@@ -192,11 +192,11 @@ export default function Navbar({
               Crear Cuenta Colaborador
             </button>
             <a
-              href={isSubpage ? '/#cotizador' : '#cotizador'}
-              onClick={handleNavClick(isSubpage ? '/#cotizador' : '#cotizador')}
+              href={isSubpage ? '/#comunidad' : '#comunidad'}
+              onClick={handleNavClick(isSubpage ? '/#comunidad' : '#comunidad')}
               className="btn-accent w-full h-12 text-body sm:hidden"
             >
-              Cotizar mi sistema
+              Proponer iniciativa
             </a>
           </div>
         </div>

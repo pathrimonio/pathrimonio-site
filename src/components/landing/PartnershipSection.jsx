@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Check, X, ArrowRight, GraduationCap, Trophy, Route, ExternalLink } from 'lucide-react';
+import { PATHWAY_PLAY_URL } from './initiativesData';
 
 export default function PartnershipSection({
   pricingConfig = null,
@@ -159,7 +160,7 @@ export default function PartnershipSection({
             <p className="flex items-center gap-2 text-caption font-semibold text-ink-2">
               <Route size={16} strokeWidth={2} aria-hidden="true" />
               <a
-                href="https://play.google.com/store/apps/details?id=com.pathrimonio.pathway"
+                href={PATHWAY_PLAY_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 text-amber-text underline"

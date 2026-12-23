@@ -70,9 +70,9 @@ export const LEGAL_ROUTES = [
 
 export const HOME_SEO = {
   path: '/',
-  metaTitle: 'Pathrimonio — Software a Medida para la Economía Real',
+  metaTitle: 'Pathrimonio - Desarrollo comunitario',
   metaDescription:
-    'Software operativo a medida desde $1 USD/día por rol. Arquitectura offline-first SQLite, mapeo de procesos y soberanía total de datos para PYMEs.',
+    'Compañía que busca el crecimiento comunitario aportando desarrollo de software. Conoce Pathway, para tus metas personales, y SiHay, para los negocios y eventos de tu zona.',
   ogImage: `${SITE_URL}/assets/images/icono_202609011609.jpg`
 };
 
