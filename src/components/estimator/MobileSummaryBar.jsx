@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ChevronUp, ChevronDown } from 'lucide-react';
 import EstimatorSummary from './EstimatorSummary';
 
@@ -9,9 +9,19 @@ export default function MobileSummaryBar({
   summaryProps
 }) {
   const { tarifaSocio } = summaryProps;
+  const rootRef = useRef(null);
+  const [estimatorInView, setEstimatorInView] = useState(false);
+
+  useEffect(() => {
+    const section = rootRef.current?.closest('section');
+    if (!section || typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver(([entry]) => setEstimatorInView(entry.isIntersecting), { rootMargin: '-30% 0px -30% 0px' });
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, []);
 
   return (
-    <div className="lg:hidden">
+    <div ref={rootRef} className="lg:hidden">
       {isOpen && (
         <div className="fixed inset-0 z-50 flex flex-col justify-end">
           <div aria-hidden="true" onClick={onClose} className="absolute inset-0 bg-black/55" />
@@ -21,7 +31,7 @@ export default function MobileSummaryBar({
         </div>
       )}
 
-      <div className="fixed bottom-0 inset-x-0 z-40 bg-card border-t border-rule-strong px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div hidden={!estimatorInView && !isOpen} className="fixed bottom-0 inset-x-0 z-40 bg-card border-t border-rule-strong px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="flex items-center justify-between gap-3 max-w-2xl mx-auto">
           <div className="min-w-0">
             <div className="flex items-center gap-2">

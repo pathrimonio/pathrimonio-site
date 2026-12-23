@@ -2,6 +2,7 @@ import React from 'react';
 import { ExternalLink, SlidersHorizontal, BookOpenCheck, MessageSquare } from 'lucide-react';
 import { useConsent } from '../../context/ConsentContext';
 import { LEGAL_ENTITY } from '../../config/siteConfig';
+import { PATHWAY_PLAY_URL } from './initiativesData';
 
 const linkClass = 'text-[#b9bbbe] hover:text-[#f2f1ee] underline-offset-4 hover:underline';
 
@@ -25,7 +26,7 @@ export default function Footer({ onNavigate }) {
               <span className="font-bold text-[1.0625rem]">Pathrimonio Company</span>
             </div>
             <p className="text-ui text-[#b9bbbe] max-w-[44ch]">
-              Software a medida estructurado por roles para ordenar negocios reales y fortalecer el desarrollo comunitario.
+              Desarrollamos software para el crecimiento de las personas y sus comunidades.
             </p>
           </div>
 
@@ -37,12 +38,17 @@ export default function Footer({ onNavigate }) {
               Buzón de Sugerencias
             </a>
             <a
-              href="https://play.google.com/store/apps/details?id=com.pathrimonio.pathway"
+              href={PATHWAY_PLAY_URL}
               target="_blank"
               rel="noopener noreferrer"
               className={`${linkClass} inline-flex items-center gap-1.5`}
             >
               Pathway App (Google Play)
+              <ExternalLink size={14} strokeWidth={2} aria-hidden="true" />
+              <span className="sr-only">(abre en otra pestaña)</span>
+            </a>
+            <a href="https://sihay.pathrimonio.site/" target="_blank" rel="noopener noreferrer" className={`${linkClass} inline-flex items-center gap-1.5`}>
+              SiHay
               <ExternalLink size={14} strokeWidth={2} aria-hidden="true" />
               <span className="sr-only">(abre en otra pestaña)</span>
             </a>

@@ -49,6 +49,8 @@ import {
 // Landing Components (Minimalist Modern SDD)
 import Navbar from './components/landing/Navbar';
 import Hero from './components/landing/Hero';
+import InitiativesSection from './components/landing/InitiativesSection';
+import CommunitySection from './components/landing/CommunitySection';
 import RolesSection from './components/landing/RolesSection';
 import FormalIAShowcaseSection from './components/landing/FormalIAShowcaseSection';
 import PartnershipSection from './components/landing/PartnershipSection';
@@ -2820,14 +2822,11 @@ function AppContent({ initialPath = '/' }) {
           />
 
           <main className="w-full">
-            {/* Bloque 1: Hero — Propuesta directa y doble puerta de entrada */}
-            <Hero
-              onOpenPortal={() => navigateToPortal('login')}
-              onNavigate={navigateToPath}
-              theme={theme}
-            />
+            <Hero theme={theme} />
+            <InitiativesSection />
+            <CommunitySection />
 
-            {/* Bloque 2: El diferenciador — Control por roles */}
+            {/* Software a medida: oferta comercial, en segundo plano respecto a las iniciativas */}
             <RolesSection onNavigate={navigateToPath} />
 
             {/* Bloque 3: FormalIA — Demostración de autoridad (Antes / Después) */}
