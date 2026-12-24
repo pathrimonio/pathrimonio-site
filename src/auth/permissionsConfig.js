@@ -11,6 +11,7 @@ export const SYSTEM_MODULES = [
   { id: 'formalia', label: 'FORMALIA (Flujos → HUs)', icon: 'auto_awesome', badge: 'IA', desc: 'Workspaces, lienzos permanentes, chats y solución web' },
   { id: 'pathcom', label: 'Pathcom & Market', icon: 'route', badge: 'OPS', desc: 'Consola Pathcom, registros cronológicos, Pathrimonio Market y aprobaciones' },
   { id: 'activity', label: 'Actividad', icon: 'timeline', badge: 'FEED', desc: 'Buzón de reportes y sugerencias, avances con hora y bitácora de agentes/MCP por proyecto' },
+  { id: 'plans', label: 'Planes', icon: 'checklist', badge: 'PLAN', desc: 'Planes de desarrollo con los once puntos, revisión y aprobación de una persona administradora antes de programar' },
   { id: 'agentTasks', label: 'Tareas para Agentes', icon: 'smart_toy', badge: 'AGENT', desc: 'Despacho de tareas con contexto SDD y riesgo a los agentes de desarrollo (Claude Code vía MCP)' },
   { id: 'complaints', label: 'Reclamos', icon: 'gavel', badge: 'LR', desc: 'Hojas del Libro de Reclamaciones, su plazo de 15 días hábiles y la respuesta dada (solo Administrador)' },
   { id: 'implementationStatus', label: 'Estado de Solicitud & Diff', icon: 'fact_check', badge: 'SOL', desc: 'Seguimiento de revisión, pago, desarrollo y cambios post-envío' },
@@ -111,7 +112,7 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     badgeColor: 'bg-primary/20 text-primary border-primary/40',
     avatarBg: 'bg-primary',
     allowedTabs: [
-      'actors', 'stories', 'interfaces', 'flows', 'formalia', 'pathcom', 'activity', 'agentTasks', 'complaints', 'implementationStatus',
+      'actors', 'stories', 'interfaces', 'flows', 'formalia', 'pathcom', 'activity', 'plans', 'agentTasks', 'complaints', 'implementationStatus',
       'partnerPanel', 'presalesReview', 'projectsManager', 'architecture', 'dataModel', 'files', 'settings'
     ],
     actions: {
@@ -143,7 +144,7 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     badgeColor: 'bg-info/20 text-info border-info/40',
     avatarBg: 'bg-info',
     allowedTabs: [
-      'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'flows', 'formalia', 'pathcom', 'activity', 'agentTasks',
+      'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'flows', 'formalia', 'pathcom', 'activity', 'plans', 'agentTasks',
       'architecture', 'dataModel', 'files'
     ],
     actions: {
@@ -230,7 +231,7 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     badgeColor: 'bg-line-magenta/20 text-line-magenta border-line-magenta/40',
     avatarBg: 'bg-line-magenta',
     allowedTabs: [
-      'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'flows', 'formalia', 'pathcom', 'activity', 'agentTasks',
+      'presalesReview', 'projectsManager', 'actors', 'stories', 'interfaces', 'flows', 'formalia', 'pathcom', 'activity', 'plans', 'agentTasks',
       'architecture', 'dataModel', 'files'
     ],
     actions: {
@@ -368,7 +369,7 @@ export function getRoleDefinition(role, roleDefinitions) {
 
 // Las definiciones guardadas reemplazan allowedTabs por completo: sin esto, un módulo nuevo nunca
 // aparecería a quien ya personalizó roles. seenTabs distingue "módulo nuevo" de "módulo quitado a propósito".
-const MODULES_ADDED_AFTER_SEEN_TRACKING = ['flows', 'agentTasks', 'complaints'];
+const MODULES_ADDED_AFTER_SEEN_TRACKING = ['flows', 'agentTasks', 'complaints', 'plans'];
 const SYSTEM_MODULE_IDS = new Set(SYSTEM_MODULES.map((m) => m.id));
 // El Buzón pasó a ser parte de Actividad: quien tenía (o había quitado) el Buzón conserva esa decisión.
 const MERGED_TABS = { inbox: 'activity' };

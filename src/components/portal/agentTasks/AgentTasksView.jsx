@@ -4,6 +4,8 @@ import { RiskLevelBadge } from '../../pathcom/risk/RiskAssessmentCard';
 import AgentTaskComposer from './AgentTaskComposer';
 import TaskQualityReview from './TaskQualityReview';
 import useAgentTasks from './useAgentTasks';
+import usePlans from '../plans/usePlans';
+import { taskPlanNotice } from '../../../lib/plans/planView';
 import {
   AGENT_TARGETS,
   AGENT_TASK_PRIORITIES,
@@ -101,7 +103,26 @@ function ConnectPanel({ projectId, onNotify }) {
   );
 }
 
-function TaskRow({ task, projectLabel, onCancel, onRequeue, onReview, onNotify }) {
+function PlanLink({ notice, onOpenPlan }) {
+  const label = notice.title ? `${notice.planId} · ${notice.title}` : notice.planId;
+  return (
+    <div className={`rounded border px-2.5 py-2 text-xs font-inter flex flex-col gap-1 ${notice.blocked ? 'border-warn/40 bg-warn/5' : 'border-outline-variant'}`}>
+      <span className="text-ink">
+        Plan:{' '}
+        {onOpenPlan ? (
+          <button type="button" onClick={() => onOpenPlan(notice.planId)} className="font-mono text-primary hover:underline break-words text-left">
+            {label}
+          </button>
+        ) : (
+          <span className="font-mono">{label}</span>
+        )}
+      </span>
+      {notice.blocked && <span className="text-warn">{notice.message}</span>}
+    </div>
+  );
+}
+
+function TaskRow({ task, projectLabel, planNotice, onOpenPlan, onCancel, onRequeue, onReview, onNotify }) {
   const [open, setOpen] = useState(false);
   const files = task.result_files || [];
   const reviewState = taskReviewState(task);
@@ -124,6 +145,9 @@ function TaskRow({ task, projectLabel, onCancel, onRequeue, onReview, onNotify }
               </span>
             )}
             {task.risk_level && <RiskLevelBadge level={task.risk_level} score={task.risk_score} />}
+            {planNotice?.blocked && task.status === 'queued' && (
+              <span className="px-1.5 py-0.5 rounded border text-xs font-mono uppercase bg-warn/10 border-warn/40 text-warn">Plan sin aprobar</span>
+            )}
             <span className="font-space text-xs font-semibold text-ink truncate">{task.title}</span>
           </div>
           <span className="text-xs font-mono text-on-surface-variant">
@@ -136,6 +160,7 @@ function TaskRow({ task, projectLabel, onCancel, onRequeue, onReview, onNotify }
       </button>
       {open && (
         <div className="px-3 pb-3 pl-9 flex flex-col gap-2.5">
+          {planNotice && <PlanLink notice={task.status === 'queued' ? planNotice : { ...planNotice, blocked: false }} onOpenPlan={onOpenPlan} />}
           {task.result_summary && (
             <div className={`rounded border p-2.5 ${task.status === 'failed' ? 'border-error/30 bg-error/5' : 'border-ok/30 bg-ok/5'}`}>
               <p className="text-xs font-inter text-ink">
@@ -190,9 +215,20 @@ function TaskRow({ task, projectLabel, onCancel, onRequeue, onReview, onNotify }
   );
 }
 
-export default function AgentTasksView({ activeProject, activeProjectId, projects = [], workspace = {}, currentUser, canDispatch = false, onNotify }) {
+export default function AgentTasksView({
+  activeProject,
+  activeProjectId,
+  projects = [],
+  workspace = {},
+  currentUser,
+  canDispatch = false,
+  onOpenPlan,
+  onNotify
+}) {
   const scopeId = activeProjectId || 'all';
   const { tasks, loading, error, source, create, cancel, requeue, review } = useAgentTasks(scopeId);
+  // Los planes los lee solo el equipo (RLS); sin permiso la cola se ve igual, sin el enlace al plan.
+  const { plans } = usePlans(scopeId, { enabled: canDispatch });
   const [filter, setFilter] = useState('open');
   const [composerOpen, setComposerOpen] = useState(false);
   const [showConnect, setShowConnect] = useState(false);
@@ -363,6 +399,8 @@ export default function AgentTasksView({ activeProject, activeProjectId, project
                 key={task.id}
                 task={task}
                 projectLabel={projectLabel(task.project_id)}
+                planNotice={taskPlanNotice(task, plans)}
+                onOpenPlan={onOpenPlan}
                 onCancel={canDispatch ? handleCancel : null}
                 onRequeue={canDispatch ? handleRequeue : null}
                 onReview={canDispatch ? handleReview : null}

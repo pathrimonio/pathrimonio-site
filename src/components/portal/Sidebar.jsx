@@ -60,6 +60,7 @@ export default function Sidebar({
     ...(FORMALIA_ENABLED ? [{ id: 'formalia', label: 'FORMALIA (Flujos → HUs)', icon: 'auto_awesome' }] : []),
     { id: 'pathcom', label: 'Pathcom & Market', icon: 'route' },
     { id: 'activity', label: 'Actividad', icon: 'timeline' },
+    { id: 'plans', label: 'Planes', icon: 'checklist' },
     { id: 'agentTasks', label: 'Tareas para Agentes', icon: 'smart_toy' },
     {
       id: 'complaints',

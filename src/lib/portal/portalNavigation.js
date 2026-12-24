@@ -1,5 +1,5 @@
 export const NAV_GROUPS = [
-  { id: 'work', label: 'Trabajo', items: ['pathcom', 'agentTasks', 'activity', 'complaints'] },
+  { id: 'work', label: 'Trabajo', items: ['pathcom', 'plans', 'agentTasks', 'activity', 'complaints'] },
   { id: 'spec', label: 'Especificación', items: ['flows', 'stories', 'interfaces', 'actors', 'dataModel', 'formalia'] },
   { id: 'code', label: 'Código', items: ['files', 'architecture'] },
   { id: 'clients', label: 'Comercial', items: ['implementationStatus', 'presalesReview', 'partnerPanel'], collapsible: true },

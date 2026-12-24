@@ -38,5 +38,6 @@ export { default as CollaboratorPresalesView } from './CollaboratorPresalesView'
 export { default as ProjectsManagementView } from './ProjectsManagementView';
 export { default as ActivityView } from './activity/ActivityView';
 export { default as AgentTasksView } from './agentTasks/AgentTasksView';
+export { default as DevelopmentPlansView } from './plans/DevelopmentPlansView';
 export { default as BusinessFlowsView } from './flows/BusinessFlowsView';
 export { default as ComplaintsView } from './complaints/ComplaintsView';

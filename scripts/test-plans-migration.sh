@@ -17,15 +17,22 @@ quiet() { PGOPTIONS='-c client_min_messages=warning' run "$@"; }
 quiet -f "$ROOT/supabase/tests/supabase_local_stub.sql"
 quiet -f "$ROOT/supabase/migrations/20261206000100_agent_tasks.sql"
 for i in 1 2; do
-  echo "Aplicando la migración de planes (vez $i)"
+  echo "Aplicando las migraciones de planes (vez $i)"
   quiet -f "$ROOT/supabase/migrations/20261224001000_development_plans.sql"
+  quiet -f "$ROOT/supabase/migrations/20261224004000_development_plan_review_comments.sql"
 done
 run -o /dev/null -f "$ROOT/supabase/tests/development_plans.test.sql"
+run -o /dev/null -f "$ROOT/supabase/tests/development_plan_review_comments.test.sql"
 
 echo "Revirtiendo y volviendo a aplicar"
+quiet -f "$ROOT/supabase/rollbacks/20261224004000_development_plan_review_comments.down.sql"
+if [ -n "$(run -tA -c "select 1 from information_schema.tables where table_name = 'development_plan_comments'")" ]; then
+  echo "development_plan_comments sigue existiendo"; exit 1
+fi
 quiet -f "$ROOT/supabase/rollbacks/20261224001000_development_plans.down.sql"
 if [ -n "$(run -tA -c "select 1 from information_schema.columns where table_name = 'agent_tasks' and column_name = 'plan_id'")" ]; then
   echo "plan_id sigue en agent_tasks"; exit 1
 fi
 quiet -f "$ROOT/supabase/migrations/20261224001000_development_plans.sql"
+quiet -f "$ROOT/supabase/migrations/20261224004000_development_plan_review_comments.sql"
 echo "Migración, pruebas, reversión y nueva aplicación: bien"
