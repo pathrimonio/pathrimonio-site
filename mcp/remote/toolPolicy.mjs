@@ -20,6 +20,10 @@ export const WRITE_MEMBER_ROLES = new Set(['owner', 'editor', 'developer']);
 export const AGENT_TASK_TOOLS = new Set(['list_agent_tasks', 'claim_agent_task', 'complete_agent_task', 'create_agent_task']);
 export const AGENT_TASK_MEMBER_ROLES = new Set(['developer']);
 
+// Negocio: los planes los preparan colaboradores y los aprueban administradores (SDD de agentes, decisiones);
+// la tabla solo la lee el equipo, así que fuera de él no hay nada que mostrar ni preparar.
+export const PLAN_TOOLS = new Set(['create_plan', 'update_plan', 'list_plans', 'get_plan', 'submit_plan_for_review', 'create_tasks_from_plan']);
+
 function hasAgentTaskRole(actor, projectId) {
   if (projectId) return AGENT_TASK_MEMBER_ROLES.has(actor.memberships.get(projectId));
   return [...actor.memberships.values()].some((role) => AGENT_TASK_MEMBER_ROLES.has(role));
@@ -55,6 +59,10 @@ export function authorizeToolCall(actor, toolName, args = {}) {
     return { ok: false, reason: `El conector remoto no lee rutas locales (${localArgs.join(', ')}). Envía el contenido directamente o usa el MCP local.` };
   }
   if (actor.isStaff) return { ok: true };
+
+  if (PLAN_TOOLS.has(toolName)) {
+    return { ok: false, reason: 'Los planes de desarrollo son del equipo de PATHrimonio (colaboradores y administradores).' };
+  }
 
   const projectId = typeof args.project_id === 'string' ? args.project_id.trim() : '';
   // Sin project_id (claim/complete por task_id) RLS deja ver y cambiar solo las tareas de sus proyectos.

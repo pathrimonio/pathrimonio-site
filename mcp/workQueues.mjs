@@ -6,6 +6,7 @@ import {
   validateAgentTaskDraft
 } from '../src/lib/agentTasks/agentTaskModel.js';
 import { buildResultDetails, checkClosingEvidence, describeGates, agentGates, taskQualityGates } from '../src/lib/agentTasks/qualityGates.js';
+import { taskBlockedByPlanMessage } from '../src/lib/plans/planModel.js';
 
 export const AGENT_TASK_PRIORITY_KEYS = Object.keys(AGENT_TASK_PRIORITIES);
 export const AGENT_TARGET_KEYS = Object.keys(AGENT_TARGETS);
@@ -91,7 +92,7 @@ export async function loadTaskWorkspace(supabase, projectId) {
  * Encola una tarea con el mismo prompt, riesgo y forma de registro que el compositor del portal.
  * Si el riesgo pide confirmación, no se crea hasta que la persona lo confirme (risk_confirmed: true).
  */
-export async function createAgentTask(supabase, { input, audit = async () => null, now = new Date() }) {
+export async function createAgentTask(supabase, { input, planId = null, audit = async () => null, now = new Date() }) {
   const draft = {
     projectId: input.project_id,
     title: String(input.title || '').trim(),
@@ -138,6 +139,8 @@ export async function createAgentTask(supabase, { input, audit = async () => nul
     riskConfirmed: risk.requires_confirmation,
     now
   });
+  // plan_id llega solo desde create_tasks_from_plan, que ya comprobó que el plan está aprobado.
+  if (planId) record.plan_id = planId;
 
   const { data: saved, error } = await supabase.from('agent_tasks').insert(record).select('*').single();
   if (error) throw error;
@@ -147,7 +150,14 @@ export async function createAgentTask(supabase, { input, audit = async () => nul
     actionType: 'mcp_agent_task_create',
     targetId: project.id,
     summary: `Encoló ${saved.id} · ${saved.title} (prioridad ${AGENT_TASK_PRIORITIES[saved.priority] || saved.priority}, riesgo ${risk.level_label || 'sin evaluar'}).`,
-    metadata: { project_id: project.id, task_id: saved.id, priority: saved.priority, target_agent: saved.target_agent, risk_level: saved.risk_level }
+    metadata: {
+      project_id: project.id,
+      task_id: saved.id,
+      priority: saved.priority,
+      target_agent: saved.target_agent,
+      risk_level: saved.risk_level,
+      ...(planId ? { plan_id: planId } : {})
+    }
   });
 
   return { created: true, task: saved, risk, unknown_references: unknownReferences, audit_log_id: auditRow?.id || null };
@@ -170,6 +180,15 @@ export async function completeAgentTask(
   if (!task) throw new Error(`No existe la tarea ${taskId}.`);
   if (!['queued', 'in_progress'].includes(task.status)) {
     throw new Error(`La tarea ${taskId} ya está cerrada (estado: ${task.status}).`);
+  }
+  if (!['done', 'failed'].includes(outcome)) throw new Error(`Desenlace no válido: ${outcome}. Usa done o failed.`);
+  // Una tarea en cola también se puede cerrar sin tomarla: sin esto, cerrar sería una forma de
+  // trabajar una tarea cuyo plan nadie aprobó (regla 1 del SDD de agentes).
+  if (task.plan_id) {
+    const { data: plan, error: planErr } = await supabase.from('development_plans').select('id, status').eq('id', task.plan_id).maybeSingle();
+    if (planErr) throw planErr;
+    const blocked = plan ? taskBlockedByPlanMessage(taskId, plan) : '';
+    if (blocked) throw new Error(blocked);
   }
 
   const check = checkClosingEvidence(task, evidence, outcome);

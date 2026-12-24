@@ -35,8 +35,18 @@ El servidor MCP **nunca sube el cuerpo ni la lógica interna** de los archivos:
 | **`delete_actor`**, **`delete_story`**, **`delete_data_model`**, **`delete_business_flow`**, **`delete_business_rule`** | Borran un requisito del proyecto. Sin `confirm` solo muestran la vista previa y quién lo referencia; con `confirm` igual al id (o al código / `table_name`) lo borran y guardan una copia en la bitácora. |
 | **`create_agent_task`** | Encola una tarea en **Tareas para Agentes** con el mismo prompt y evaluación de riesgo del portal. Si el riesgo pide confirmación, no la crea hasta recibir `risk_confirmed: true`. Exige al menos un criterio de aceptación. |
 | **`complete_agent_task`** | Cierra una tarea. Con `outcome: done` exige en `evidence` un elemento por puerta de calidad (`gate`, `status`, `detail`) y la deja **Por revisar** en el portal. Ver `docs/Calidad_Desarrollo_Portal.md`. |
+| **`create_plan`**, **`update_plan`** | Preparan y completan un plan de desarrollo en borrador con los once puntos de la sección 5 de `docs/SDD_Desarrollo_con_Agentes_y_Claude_Duet.md`. `update_plan` combina los puntos enviados con lo guardado y nunca cambia el estado: si el plan estaba aprobado, crea una versión nueva y lo devuelve a revisión. |
+| **`list_plans`**, **`get_plan`** | Consultan planes: estado, puntos que faltan, versiones y avance de sus tareas enlazadas. |
+| **`submit_plan_for_review`** | Envía un borrador completo a revisión. Si está incompleto, responde qué puntos faltan y lo deja en borrador. |
+| **`create_tasks_from_plan`** | Crea las tareas de un plan **aprobado**, enlazadas con `plan_id` y con el mismo prompt, riesgo y puertas de calidad que `create_agent_task`. Rechaza planes sin aprobar. |
 | **`update_inbox_item_status`** | Cambia el estado de un reporte o sugerencia del buzón (`open`, `in_review`, `planned`, `resolved`, `dismissed`) y opcionalmente guarda la respuesta del equipo. |
 | **`update_implementation_request_status`** | Avanza una solicitud de implementación (`enviada` … `entregada`) y agrega la entrada a su historial, igual que el portal. |
+
+### Planes de desarrollo: el MCP no aprueba
+
+Ninguna herramienta aprueba un plan, ni con un estado en `update_plan` ni con `risk_confirmed`. El conector remoto actúa con la cuenta de la persona, así que ofrecerlo permitiría que un agente aprobara en su nombre; una persona administradora aprueba o devuelve el plan desde el portal. `tests/mcpDevelopmentPlans.test.mjs` recorre todas las herramientas registradas, en local y por el conector remoto, para comprobarlo.
+
+`claim_agent_task` y `complete_agent_task` rechazan una tarea cuyo plan no está aprobado o en curso, con un mensaje que dice qué hacer; la base de datos también bloquea tomarla. En el conector remoto, las herramientas de planes son solo del equipo (colaboradores y administradores).
 
 ---
 

@@ -51,12 +51,23 @@ import {
   updateInboxItemStatus
 } from './workQueues.mjs';
 import { AGENT_GATE_IDS, EVIDENCE_STATUSES } from '../src/lib/agentTasks/qualityGates.js';
+import {
+  PLAN_STATUS_IDS,
+  createPlan,
+  createTasksFromPlan,
+  getPlan,
+  listPlans,
+  planBlockForTask,
+  submitPlanForReview,
+  updatePlan
+} from './developmentPlans.mjs';
+import { RISK_LEVELS } from '../src/lib/plans/planModel.js';
 
 import { createToolRegistry, installTools } from './toolRegistry.mjs';
 import { buildFlowVersionRow, buildProjectAnalysisRow } from './projectAnalysisPayload.mjs';
 
 export const SERVER_NAME = 'pathrimonio-files';
-export const SERVER_VERSION = '1.8.0';
+export const SERVER_VERSION = '1.9.0';
 
 const okResult = (payload) => ({
   content: [{ type: 'text', text: JSON.stringify({ ok: true, ...payload }, null, 2) }]
@@ -2610,6 +2621,9 @@ server.registerTool(
   async ({ task_id, agent_name }) => {
     try {
       const { supabase } = await getSupabaseClient();
+      // La base también lo bloquea; esto solo da el mensaje claro antes de intentar el cambio.
+      const blocked = await planBlockForTask(supabase, task_id);
+      if (blocked) throw new Error(blocked);
       const { data: claimed, error } = await supabase
         .from('agent_tasks')
         .update({ status: 'in_progress', claimed_by: agent_name, claimed_at: new Date().toISOString() })
@@ -2668,6 +2682,179 @@ server.registerTool(
         ...result,
         ...(outcome === 'done' ? { next_step: 'Queda «Por revisar»: una persona la aprueba o pide cambios en el portal.' } : {})
       });
+    } catch (error) {
+      return errResult(error);
+    }
+  }
+);
+
+// Planes de desarrollo (sección 7 del SDD de agentes). Ninguna herramienta aprueba un plan:
+// eso lo hace solo una persona administradora desde el portal (regla 2).
+const planTextList = z.array(z.string());
+const planContentSchema = z.object({
+  problem: z.object({ statement: z.string().optional(), affected: z.string().optional() }).optional(),
+  expected_result: z.object({ statement: z.string().optional(), measure: z.string().optional() }).optional(),
+  scope: z.object({ includes: z.string().optional(), excludes: z.string().optional() }).optional(),
+  context: z.object({
+    storyIds: planTextList.optional(),
+    interfaceIds: planTextList.optional(),
+    dataModelIds: planTextList.optional(),
+    flowIds: planTextList.optional(),
+    ruleIds: planTextList.optional(),
+    notes: z.string().optional().describe('Úsala para decir que lo que toca es nuevo')
+  }).optional(),
+  acceptance_criteria: planTextList.optional(),
+  technical_decision: z.object({ chosen: z.string().optional(), discarded: z.string().optional(), reason: z.string().optional() }).optional(),
+  risks: z.object({ level: z.enum(RISK_LEVELS).optional(), summary: z.string().optional() }).optional(),
+  data_security: z.object({ detail: z.string().optional(), not_applicable: z.boolean().optional() }).optional(),
+  tests: planTextList.optional(),
+  release: z.object({ deploy: z.string().optional(), rollback: z.string().optional() }).optional(),
+  open_questions: z.array(z.object({ question: z.string(), answer: z.string().optional() })).optional()
+}).describe('Los once puntos del plan. Solo envía los que cambian: cada punto con campos se combina con lo guardado; las listas se reemplazan.');
+
+const planAudit = (supabase, agentName) => (entry) =>
+  safeAppendProjectAuditLog(supabase, { ...entry, actorEmail: agentName || undefined });
+
+server.registerTool(
+  'create_plan',
+  {
+    title: 'Preparar un plan de desarrollo',
+    description: 'Crea un plan en borrador con su título y los puntos que ya se conozcan. Después complétalo con update_plan y envíalo con submit_plan_for_review. Los planes los aprueba una persona en el portal, nunca el agente.',
+    inputSchema: {
+      project_id: z.string().min(1),
+      title: z.string().min(1),
+      content: planContentSchema.optional(),
+      agent_name: z.string().optional()
+    }
+  },
+  async ({ project_id, title, content = {}, agent_name }) => {
+    try {
+      const { supabase } = await getSupabaseClient();
+      return okResult(await createPlan(supabase, { projectId: project_id, title, content, agentName: agent_name, audit: planAudit(supabase, agent_name) }));
+    } catch (error) {
+      return errResult(error);
+    }
+  }
+);
+
+server.registerTool(
+  'update_plan',
+  {
+    title: 'Completar un plan de desarrollo',
+    description: 'Cambia el título o los puntos de un plan. No cambia su estado: si el plan estaba aprobado, el cambio crea una versión nueva y lo devuelve a revisión.',
+    inputSchema: {
+      plan_id: z.string().min(1),
+      project_id: z.string().optional().describe('Proyecto del plan, para comprobar permisos en el conector remoto'),
+      title: z.string().optional(),
+      content: planContentSchema.optional(),
+      agent_name: z.string().optional()
+    }
+  },
+  async ({ plan_id, title, content, agent_name }) => {
+    try {
+      const { supabase } = await getSupabaseClient();
+      return okResult(await updatePlan(supabase, { planId: plan_id, title, content, agentName: agent_name, audit: planAudit(supabase, agent_name) }));
+    } catch (error) {
+      return errResult(error);
+    }
+  }
+);
+
+server.registerTool(
+  'list_plans',
+  {
+    title: 'Listar planes de desarrollo',
+    description: 'Lista los planes con su estado, los puntos que les faltan y cuántas de sus tareas están en cola, en curso o cerradas.',
+    inputSchema: {
+      project_id: z.string().optional(),
+      status: z.enum([...PLAN_STATUS_IDS, 'all']).optional().default('all'),
+      limit: z.number().int().min(1).max(50).optional().default(20)
+    }
+  },
+  async ({ project_id, status = 'all', limit = 20 }) => {
+    try {
+      const { supabase } = await getSupabaseClient();
+      const plans = await listPlans(supabase, { projectId: project_id, status, limit });
+      return okResult({ count: plans.length, plans });
+    } catch (error) {
+      return errResult(error);
+    }
+  }
+);
+
+server.registerTool(
+  'get_plan',
+  {
+    title: 'Leer un plan de desarrollo',
+    description: 'Devuelve un plan completo: sus puntos, qué le falta, sus versiones y el avance de cada tarea enlazada.',
+    inputSchema: {
+      plan_id: z.string().min(1),
+      project_id: z.string().optional()
+    }
+  },
+  async ({ plan_id }) => {
+    try {
+      const { supabase } = await getSupabaseClient();
+      return okResult(await getPlan(supabase, { planId: plan_id }));
+    } catch (error) {
+      return errResult(error);
+    }
+  }
+);
+
+server.registerTool(
+  'submit_plan_for_review',
+  {
+    title: 'Enviar un plan a revisión',
+    description: 'Pasa un borrador completo a revisión para que una persona administradora lo apruebe o lo devuelva desde el portal. Si le faltan puntos, responde cuáles y lo deja en borrador.',
+    inputSchema: {
+      plan_id: z.string().min(1),
+      project_id: z.string().optional(),
+      agent_name: z.string().optional()
+    }
+  },
+  async ({ plan_id, agent_name }) => {
+    try {
+      const { supabase } = await getSupabaseClient();
+      return okResult(await submitPlanForReview(supabase, { planId: plan_id, agentName: agent_name, audit: planAudit(supabase, agent_name) }));
+    } catch (error) {
+      return errResult(error);
+    }
+  }
+);
+
+server.registerTool(
+  'create_tasks_from_plan',
+  {
+    title: 'Crear las tareas de un plan aprobado',
+    description: 'Divide un plan aprobado en tareas para agentes, enlazadas al plan, con el mismo prompt, riesgo y puertas de calidad que create_agent_task. Rechaza planes sin aprobar. Si el riesgo de una tarea pide confirmación, no la crea hasta recibir risk_confirmed: true de la persona.',
+    inputSchema: {
+      plan_id: z.string().min(1),
+      project_id: z.string().optional(),
+      tasks: z.array(z.object({
+        title: z.string().min(1),
+        instructions: z.string().min(1),
+        problem: z.string().optional().describe('Si falta, se usa el problema del plan'),
+        acceptance_criteria: z.array(z.string()).min(1),
+        context_refs: z.object({
+          story_ids: z.array(z.string()).optional(),
+          interface_ids: z.array(z.string()).optional(),
+          data_model_ids: z.array(z.string()).optional(),
+          flow_ids: z.array(z.string()).optional(),
+          rule_ids: z.array(z.string()).optional(),
+          actor_ids: z.array(z.string()).optional()
+        }).optional().describe('Si falta, se usa el contexto del plan'),
+        priority: z.enum(AGENT_TASK_PRIORITY_KEYS).optional(),
+        target_agent: z.enum(AGENT_TARGET_KEYS).optional(),
+        risk_confirmed: z.boolean().optional()
+      })).min(1),
+      agent_name: z.string().optional()
+    }
+  },
+  async ({ plan_id, tasks, agent_name }) => {
+    try {
+      const { supabase } = await getSupabaseClient();
+      return okResult(await createTasksFromPlan(supabase, { planId: plan_id, tasks, agentName: agent_name, audit: planAudit(supabase, agent_name) }));
     } catch (error) {
       return errResult(error);
     }
