@@ -31,6 +31,7 @@ export default function RiskAssessmentCard({ assessment, maxRisks = 6, showHeade
   const risks = assessment.risks || [];
   const impact = assessment.impact || {};
   const impactParts = IMPACT_NOUNS.map(([key, one, many]) => [(impact[key] || []).length, one, many]).filter(([n]) => n > 0);
+  const noImpactText = assessment.targetFound === false ? 'Impacto sin evaluar' : 'Sin dependencias detectadas';
 
   return (
     <div className="flex flex-col gap-2 text-xs">
@@ -47,7 +48,7 @@ export default function RiskAssessmentCard({ assessment, maxRisks = 6, showHeade
             </span>
           ) : null}
           <span className="text-xs text-muted">
-            {impactParts.length ? `Impacta ${impactParts.map(([n, one, many]) => `${n} ${n === 1 ? one : many}`).join(' · ')}` : 'Sin dependencias detectadas'}
+            {impactParts.length ? `Impacta ${impactParts.map(([n, one, many]) => `${n} ${n === 1 ? one : many}`).join(' · ')}` : noImpactText}
           </span>
         </div>
       )}
