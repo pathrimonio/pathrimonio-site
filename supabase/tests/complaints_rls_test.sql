@@ -43,6 +43,11 @@ begin
   exception when insufficient_privilege then null;
   end;
   begin
+    truncate public.complaints;
+    raise exception 'un visitante pudo vaciar la tabla';
+  exception when insufficient_privilege then null;
+  end;
+  begin
     insert into public.complaints (complaint_code, record_type, consumer_name, document_number, email, detail, consumer_request, privacy_policy_accepted, status)
     values ('LR-PRUEBA-0002', 'Queja', 'Otro Inventado', '11111111', 'otro@ejemplo.test', 'x', 'y', true, 'respondido');
     raise exception 'el formulario público pudo crear una hoja ya respondida';
@@ -75,6 +80,11 @@ begin
     begin
       delete from public.complaints;
       raise exception '% pudo borrar', v_email;
+    exception when insufficient_privilege then null;
+    end;
+    begin
+      truncate public.complaints;
+      raise exception '% pudo vaciar la tabla', v_email;
     exception when insufficient_privilege then null;
     end;
     perform set_config('role', 'postgres', true);

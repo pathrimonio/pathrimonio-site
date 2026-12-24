@@ -15,7 +15,8 @@
 --     disparador complaints_guard_update rechaza el cambio.
 --   * El formulario público solo puede crear hojas en "registrado" y sin
 --     respuesta. La API en Vercel usa la llave de servicio y ya envía eso.
---   * Nadie puede borrar hojas desde el cliente.
+--   * Nadie puede borrar ni vaciar la tabla desde el cliente (TRUNCATE no pasa
+--     por las reglas de fila, así que se quita el permiso).
 --
 -- Se puede ejecutar varias veces: cada paso comprueba o reemplaza lo anterior.
 --
@@ -29,6 +30,7 @@
 --   alter table public.complaints drop constraint if exists complaints_response_check;
 --   alter table public.complaints drop constraint if exists complaints_status_check;
 --   grant update, delete on public.complaints to anon, authenticated;
+--   -- TRUNCATE no se devuelve: vaciaba la tabla saltándose las reglas.
 --   -- Borra las respuestas guardadas; solo si se quiere volver del todo atrás:
 --   alter table public.complaints
 --     drop column if exists responded_by_email,
@@ -112,7 +114,7 @@ create trigger complaints_guard_update
   before update on public.complaints
   for each row execute function public.complaints_guard_update();
 
-revoke update, delete on public.complaints from anon, authenticated;
+revoke update, delete, truncate on public.complaints from anon, authenticated;
 grant update (status, response_text, responded_at) on public.complaints to authenticated;
 
 drop policy if exists "complaints_admin_update" on public.complaints;
