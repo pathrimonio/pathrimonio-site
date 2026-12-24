@@ -24,10 +24,10 @@ const labelClass = 'text-xs font-space font-medium text-on-surface-variant';
 
 const inProject = (projectId) => (item) => !item.projectId || String(item.projectId) === String(projectId);
 
-function ContextPicker({ workspace, projectId, contextRefs, onChange }) {
+export function ContextPicker({ workspace, projectId, contextRefs, onChange, kinds = CONTEXT_KINDS }) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-      {CONTEXT_KINDS.map(({ key, label, source }) => {
+      {kinds.map(({ key, label, source }) => {
         const options = (workspace[source] || []).filter(inProject(projectId));
         const selected = new Set((contextRefs[key] || []).map(String));
         const toggle = (id, on) => {
