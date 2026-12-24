@@ -12,6 +12,7 @@ export const SYSTEM_MODULES = [
   { id: 'pathcom', label: 'Pathcom & Market', icon: 'route', badge: 'OPS', desc: 'Consola Pathcom, registros cronológicos, Pathrimonio Market y aprobaciones' },
   { id: 'activity', label: 'Actividad', icon: 'timeline', badge: 'FEED', desc: 'Buzón de reportes y sugerencias, avances con hora y bitácora de agentes/MCP por proyecto' },
   { id: 'agentTasks', label: 'Tareas para Agentes', icon: 'smart_toy', badge: 'AGENT', desc: 'Despacho de tareas con contexto SDD y riesgo a los agentes de desarrollo (Claude Code vía MCP)' },
+  { id: 'complaints', label: 'Reclamos', icon: 'gavel', badge: 'LR', desc: 'Hojas del Libro de Reclamaciones, su plazo de 15 días hábiles y la respuesta dada (solo Administrador)' },
   { id: 'implementationStatus', label: 'Estado de Solicitud & Diff', icon: 'fact_check', badge: 'SOL', desc: 'Seguimiento de revisión, pago, desarrollo y cambios post-envío' },
   { id: 'partnerPanel', label: 'Panel de Socio', icon: 'workspace_premium', badge: 'SOCIO', desc: 'Código de referido, Billetera de Créditos, proyectos, talleres y Pathway' },
   { id: 'presalesReview', label: 'Cotizaciones & Expedientes', icon: 'assignment_turned_in', badge: 'REV', desc: 'Cotizaciones entrantes, expedientes FORMALIA (JSON/.puml/web_blueprints) y revisiones' },
@@ -110,7 +111,7 @@ export const DEFAULT_ROLE_DEFINITIONS = {
     badgeColor: 'bg-primary/20 text-primary border-primary/40',
     avatarBg: 'bg-primary',
     allowedTabs: [
-      'actors', 'stories', 'interfaces', 'flows', 'formalia', 'pathcom', 'activity', 'agentTasks', 'implementationStatus',
+      'actors', 'stories', 'interfaces', 'flows', 'formalia', 'pathcom', 'activity', 'agentTasks', 'complaints', 'implementationStatus',
       'partnerPanel', 'presalesReview', 'projectsManager', 'architecture', 'dataModel', 'files', 'settings'
     ],
     actions: {
@@ -367,7 +368,7 @@ export function getRoleDefinition(role, roleDefinitions) {
 
 // Las definiciones guardadas reemplazan allowedTabs por completo: sin esto, un módulo nuevo nunca
 // aparecería a quien ya personalizó roles. seenTabs distingue "módulo nuevo" de "módulo quitado a propósito".
-const MODULES_ADDED_AFTER_SEEN_TRACKING = ['flows', 'agentTasks'];
+const MODULES_ADDED_AFTER_SEEN_TRACKING = ['flows', 'agentTasks', 'complaints'];
 const SYSTEM_MODULE_IDS = new Set(SYSTEM_MODULES.map((m) => m.id));
 // El Buzón pasó a ser parte de Actividad: quien tenía (o había quitado) el Buzón conserva esa decisión.
 const MERGED_TABS = { inbox: 'activity' };
@@ -414,7 +415,16 @@ export function saveRoleDefinitions(definitions) {
   }
 }
 
+// Negocio: el Libro de Reclamaciones guarda documentos, direcciones y teléfonos; ni editando la matriz
+// de roles se abre a otro rol (la base de datos tampoco lo deja leer).
+export const ADMIN_ONLY_TABS = ['complaints'];
+
+export function isAdminOnlyTabBlocked(role, tabId) {
+  return ADMIN_ONLY_TABS.includes(tabId) && normalizeRoleCode(role) !== 'admin';
+}
+
 export function isTabAllowedForRole(role, tabId, roleDefinitions) {
+  if (isAdminOnlyTabBlocked(role, tabId)) return false;
   const roleConfig = getRoleDefinition(role, roleDefinitions);
   if (!roleConfig) return false;
   return Array.isArray(roleConfig.allowedTabs) ? roleConfig.allowedTabs.includes(tabId) : false;

@@ -111,8 +111,11 @@ import {
   isTabAllowedForRole,
   isActionAllowedForRole,
   getRoleDefinition,
-  isInternalStaffRole
+  isInternalStaffRole,
+  normalizeRoleCode
 } from './auth/permissionsConfig';
+import { fetchComplaintSummaries } from './services/complaintsService';
+import { DUE_SOON_BUSINESS_DAYS, summarizeComplaints } from './lib/complaints/complaintDeadline';
 import Icon from './components/ui/Icon';
 
 const FormalIAWorkspace = lazy(() => import('./components/landing/formalia/FormalIAWorkspace'));
@@ -1723,6 +1726,29 @@ function AppContent({ initialPath = '/' }) {
     );
   };
 
+  // ── Libro de Reclamaciones: contador y aviso del menú, solo para administradores
+  const isPortalAdmin = normalizeRoleCode(currentUser?.role) === 'admin';
+  const isInPortal = currentView === 'portal';
+  const [complaintsSummary, setComplaintsSummary] = useState(null);
+  useEffect(() => {
+    if (!isPortalAdmin || !isInPortal) {
+      setComplaintsSummary(null);
+      return undefined;
+    }
+    let active = true;
+    const refresh = async () => {
+      const { complaints, error } = await fetchComplaintSummaries();
+      if (active && !error) setComplaintsSummary(summarizeComplaints(complaints));
+    };
+    refresh();
+    // Sin Realtime en complaints: una hoja nueva aparece en el contador en menos de 10 minutos.
+    const timer = setInterval(refresh, 10 * 60 * 1000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [isPortalAdmin, isInPortal, currentUser?.email]);
+
   // ── Project Handlers & Scoping por Rol (user/partner solo ven sus propios proyectos)
   const isStaffUser = isInternalStaffRole(currentUser?.role);
   const visibleProjects = useMemo(() => {
@@ -2768,7 +2794,8 @@ function AppContent({ initialPath = '/' }) {
     ProjectsManagementView,
     ActivityView,
     AgentTasksView,
-    BusinessFlowsView
+    BusinessFlowsView,
+    ComplaintsView
   } = portalViews || {};
 
   const showPortalChatWidget =
@@ -3020,6 +3047,7 @@ function AppContent({ initialPath = '/' }) {
             roleDefinitions={roleDefinitions}
             outdatedProjectsCount={outdatedProjectsCount}
             implementationRequestCount={implementationRequests.length}
+            complaintsSummary={complaintsSummary}
             projectRole={activeProjectRole}
             collapsed={portalLayout.menuCollapsed}
             onToggleCollapsed={() => portalLayout.setMenuCollapsed(!portalLayout.menuCollapsed)}
@@ -3036,6 +3064,20 @@ function AppContent({ initialPath = '/' }) {
             />
 
             <main className="w-full pt-14 flex-1 min-w-0">
+              {isPortalAdmin && activePortalTab !== 'complaints' && complaintsSummary && (complaintsSummary.overdue > 0 || complaintsSummary.dueSoon > 0) && (
+                <div role="status" className="mx-3 sm:mx-4 lg:mx-5 mt-3 rounded-[4px] border border-error/50 bg-error/10 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-ui text-ink">
+                    <strong className="text-error">Libro de Reclamaciones:</strong>{' '}
+                    {[
+                      complaintsSummary.overdue > 0 ? `${complaintsSummary.overdue} ${complaintsSummary.overdue === 1 ? 'hoja vencida' : 'hojas vencidas'}` : null,
+                      complaintsSummary.dueSoon > 0 ? `${complaintsSummary.dueSoon} ${complaintsSummary.dueSoon === 1 ? 'vence' : 'vencen'} en ${DUE_SOON_BUSINESS_DAYS} días hábiles o menos` : null
+                    ].filter(Boolean).join(' y ')}.
+                  </p>
+                  <button type="button" onClick={() => setActivePortalTab('complaints')} className="btn-secondary-ghost min-h-[36px] px-3 text-ui">
+                    Ver reclamos
+                  </button>
+                </div>
+              )}
               {!isPortalTabAllowed(activePortalTab) ? (
                 <div className="flex flex-col items-center justify-center py-20 px-4 text-center max-w-lg mx-auto gap-4">
                   <div className="w-14 h-14 rounded-full bg-warn/10 border border-warn/30 flex items-center justify-center text-amber-text">
@@ -3438,6 +3480,11 @@ function AppContent({ initialPath = '/' }) {
                       canDispatch={Boolean(currentUser) && isStaffUser}
                       onNotify={notify}
                     />
+                  )}
+                  {activePortalTab === 'complaints' && isPortalAdmin && ComplaintsView && (
+                    <div className="w-full px-3 sm:px-4 lg:px-5 py-4 sm:py-5">
+                      <ComplaintsView currentUser={currentUser} onNotify={notify} onSummaryChange={setComplaintsSummary} />
+                    </div>
                   )}
                   {activePortalTab === 'implementationStatus' && (
                     <div className="w-full px-3 sm:px-4 lg:px-5 py-4 sm:py-5">
