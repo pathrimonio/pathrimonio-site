@@ -346,8 +346,6 @@ export default function BusinessFlowsView({
             projectId={activeProjectId}
             currentUser={currentUser}
             flows={flows}
-            actors={actors}
-            saveFlow={saveFlow}
             onImported={openFlow}
             onOpenFlow={openFlow}
             onNotify={onNotify}

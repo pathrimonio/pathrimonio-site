@@ -44,6 +44,7 @@ import {
   renameOrMoveFormaliaCanvas,
   deleteFormaliaCanvas,
   fetchFormaliaQuota,
+  applyChangeProposal,
   applyManualGraphPatches,
   persistBackgroundCanvas
 } from '../../../services/formaliaService';
@@ -57,11 +58,14 @@ import {
   validateSubprocessLink,
   withParentLink
 } from '../../../lib/formalia/subprocessLinks';
+import { PROPOSAL_STATUS, pendingProposalMessage, setProposalStatus, supersedePending } from '../../../lib/formalia/changeProposal';
+import { syncFormaliaRegistry } from '../../../services/formaliaRegistryService';
 import { WORKSPACE_CHANGED_EVENT } from '../../../lib/pathcom/workspaceChanges';
 import FormalIAChatPanel from './FormalIAChatPanel';
 import FormalIACanvasPanel from './FormalIACanvasPanel';
 import FormalIASaveModal from './FormalIASaveModal';
 import WebBlueprintModal from './WebBlueprintModal';
+import ChangeContrastDialog from './ChangeContrastDialog';
 
 const INITIAL_SSR_GRAPH = createInitialProcessGraph('FIA-2026-INIT');
 const INITIAL_SSR_WELCOME = {
@@ -113,6 +117,10 @@ export default function FormalIAWorkspace({
   const [showBlueprintModal, setShowBlueprintModal] = useState(false);
   const [sessionSaved, setSessionSaved] = useState(false);
   const [quota, setQuota] = useState(null);
+  const [busyProposalId, setBusyProposalId] = useState(null);
+  const [contrastMessageId, setContrastMessageId] = useState(null);
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
 
   // Espacios de trabajo y múltiples lienzos (habilitado tras iniciar sesión)
   const isAuthenticated = Boolean(currentUser && (currentUser.id || currentUser.email));
@@ -395,17 +403,19 @@ export default function FormalIAWorkspace({
     if (!isLinked && !autoBindAuth) return;
 
     const timer = window.setTimeout(() => {
-      const wsMeta = extractWorkspaceMeta(session);
+      // La versión más reciente: lo registrado en PN/FS llega después y no dispara este efecto.
+      const latest = sessionRef.current;
+      const wsMeta = extractWorkspaceMeta(latest);
       const payload = autoBindAuth && !isLinked
         ? {
-            ...session,
+            ...latest,
             ...wsMeta,
             user_id: currentUser.id,
             user_email: currentUser.email,
             user_name: currentUser.name,
             saved_to_account: true
           }
-        : { ...session, ...wsMeta };
+        : { ...latest, ...wsMeta };
       syncLinkedFormaliaSession(payload).catch(() => {});
     }, 450);
 
@@ -688,6 +698,7 @@ export default function FormalIAWorkspace({
       messages: [...prev.messages, userMsg]
     }));
 
+    const pending = pendingProposalMessage(session.messages);
     setIsExtracting(true);
     try {
       const currentMeta = extractWorkspaceMeta({ ...session, session_id: effectiveSessionId, process_graph: baseGraph });
@@ -711,8 +722,8 @@ export default function FormalIAWorkspace({
         currentGraph: baseGraph,
         turnsCount: session.turns_count,
         conversationHistory: session.messages || [],
-        existingVersions: session.versions || [],
-        existingFiles: session.generated_files || [],
+        pendingPatches: pending?.proposal.patches || [],
+        session,
         accountLink: effectiveLink,
         maxTurnsAllowed: quota?.daily_limit || getAiDailyLimitForRole(currentUser?.role, isAuthenticated),
         relatedContext: relatedSummary
@@ -723,29 +734,23 @@ export default function FormalIAWorkspace({
         role: 'assistant',
         content: res.assistant_message,
         quick_replies: res.quick_replies,
-        graph_patch: res.graph_patch,
+        ...(res.proposal
+          ? { proposal: { ...res.proposal, requests: [...(pending?.proposal.requests || []), ...(res.proposal.requests || [])] } }
+          : {}),
         suggested_subprocesses: res.suggested_subprocesses || [],
         split_recommended: Boolean(res.split_recommended),
         phase: res.phase,
         timestamp: new Date().toISOString()
       };
 
-      const preservedGraph = {
-        ...res.process_graph,
-        session_id: res.session_id || effectiveSessionId,
-        workspace_meta: res.process_graph?.workspace_meta || currentMeta
-      };
-
-      setSession((prev) => ({
+      // Si el usuario cambió de lienzo mientras esperaba, la respuesta no debe caer en el que abrió después.
+      setSession((prev) => (prev.session_id !== effectiveSessionId ? prev : {
         ...prev,
         ...currentMeta,
-        session_id: res.session_id || effectiveSessionId,
-        process_graph: preservedGraph,
+        process_graph: { ...prev.process_graph, workspace_meta: prev.process_graph?.workspace_meta || currentMeta },
         turns_count: res.turns_count,
         max_turns: res.max_turns || prev.max_turns,
-        versions: res.versions || prev.versions || [],
-        generated_files: res.generated_files || prev.generated_files || [],
-        messages: [...prev.messages, assistantMsg],
+        messages: [...(res.changed ? supersedePending(prev.messages) : prev.messages), assistantMsg],
         ...(isAuthenticated && currentUser && !prev.saved_to_account
           ? {
               user_id: currentUser.id,
@@ -770,7 +775,6 @@ export default function FormalIAWorkspace({
         );
       }
 
-      setDiagramUpdatedBadge(true);
     } catch (err) {
       setErrorMsg(err.message || 'Ocurrió un error al procesar tu mensaje.');
       if (err.quota) {
@@ -782,6 +786,50 @@ export default function FormalIAWorkspace({
     } finally {
       setIsExtracting(false);
     }
+  };
+
+  const updateSession = (sessionId, updater) => {
+    if (sessionRef.current.session_id !== sessionId) return null;
+    const next = updater(sessionRef.current);
+    sessionRef.current = next;
+    setSession(next);
+    return next;
+  };
+
+  const registerCanvas = async (messageId, applied) => {
+    setBusyProposalId(messageId);
+    try {
+      const registry = await syncFormaliaRegistry(
+        { ...applied, ...extractWorkspaceMeta(applied) },
+        { author: currentUser?.email || currentUser?.name || null }
+      );
+      const next = updateSession(applied.session_id, (current) => ({
+        ...current,
+        messages: setProposalStatus(current.messages, messageId, { registry })
+      }));
+      await persistFormaliaSessionDraft(next || { ...applied, messages: setProposalStatus(applied.messages, messageId, { registry }) }).catch(() => null);
+    } finally {
+      setBusyProposalId(null);
+    }
+  };
+
+  const handleApplyProposal = async (messageId) => {
+    if (busyProposalId || isExtracting) return;
+    setErrorMsg('');
+    const applied = updateSession(session.session_id, (current) => applyChangeProposal(current, messageId));
+    if (!applied) return;
+    setContrastMessageId(null);
+    setDiagramUpdatedBadge(true);
+    await registerCanvas(messageId, applied);
+  };
+
+  const handleDiscardProposal = (messageId) => {
+    setContrastMessageId(null);
+    const next = updateSession(session.session_id, (current) => ({
+      ...current,
+      messages: setProposalStatus(current.messages, messageId, { status: PROPOSAL_STATUS.DISCARDED })
+    }));
+    if (next) persistFormaliaSessionDraft(next).catch(() => {});
   };
 
   const handleManualPatch = (patches, summaryLabel) => {
@@ -964,6 +1012,9 @@ export default function FormalIAWorkspace({
     session.versions?.length > 0
       ? session.versions[session.versions.length - 1].version_label
       : 'v0';
+  const contrastProposal = (session.messages || []).find(
+    (m) => m.id === contrastMessageId && m.proposal?.status === PROPOSAL_STATUS.PENDING
+  )?.proposal;
   const hasUserMessages =
     (session.turns_count || 0) > 0 ||
     (session.messages || []).some((m) => m.role === 'user') ||
@@ -1399,6 +1450,12 @@ export default function FormalIAWorkspace({
             >
               <FormalIAChatPanel
                 messages={session.messages}
+                session={session}
+                busyProposalId={busyProposalId}
+                onApplyProposal={handleApplyProposal}
+                onDiscardProposal={handleDiscardProposal}
+                onOpenContrast={setContrastMessageId}
+                onRetryRegistry={(messageId) => registerCanvas(messageId, sessionRef.current)}
                 completenessScore={session.process_graph?.completeness_score || 0}
                 currentPhase={session.process_graph?.phase || '1_context'}
                 turnsCount={session.turns_count || 0}
@@ -1456,6 +1513,17 @@ export default function FormalIAWorkspace({
 
       </div>
     </section>
+
+    {contrastProposal && (
+      <ChangeContrastDialog
+        session={session}
+        proposal={contrastProposal}
+        disabled={isExtracting || Boolean(busyProposalId)}
+        onApply={() => handleApplyProposal(contrastMessageId)}
+        onDiscard={() => handleDiscardProposal(contrastMessageId)}
+        onClose={() => setContrastMessageId(null)}
+      />
+    )}
 
     {/* Modal Guardar / Claim Sesión FORMALIA */}
     {showSaveModal && (

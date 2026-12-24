@@ -6,19 +6,27 @@ import { computeFlowLayout } from '../../../lib/flows/flowLayout';
 import { STEP_STYLE } from './flowUi';
 import Icon from '../../ui/Icon';
 
+const CHANGE_MARK = {
+  added: { label: 'Nuevo', className: 'ring-2 ring-ok' },
+  changed: { label: 'Cambia', className: 'ring-2 ring-info' },
+  removed: { label: 'Se quita', className: 'ring-2 ring-error opacity-70' }
+};
+
 function StepNode({ data }) {
+  const change = CHANGE_MARK[data.change];
   const style = STEP_STYLE[data.step.type];
   const isDecision = data.step.type === 'decision';
   return (
     <div
       className={`w-[210px] px-3 py-2 border-2 ${isDecision ? 'rounded-lg border-dashed' : 'rounded-xl'} ${style.className} ${
-        data.selected ? 'ring-2 ring-primary ring-offset-2 ring-offset-surface-container-lowest' : ''
+        data.selected ? 'ring-2 ring-primary ring-offset-2 ring-offset-surface-container-lowest' : change?.className || ''
       } `}
     >
       <Handle type="target" position={Position.Top} className="!bg-outline-variant !w-2 !h-2 !border-0" />
       <div className="flex items-center gap-1.5">
         <Icon name={style.icon} className="text-[15px]" />
         <span className="font-space text-xs uppercase tracking-wider opacity-80">{STEP_TYPES[data.step.type].label}</span>
+        {change && <span className="ml-auto rounded-full bg-ground px-1.5 text-xs font-semibold text-ink">{change.label}</span>}
         {data.issueCount > 0 && (
           <span className="ml-auto px-1 rounded bg-error/20 text-error font-mono text-xs" title="Problemas en este paso">
             {data.issueCount}
@@ -54,7 +62,7 @@ function Chip({ icon, text }) {
 
 const NODE_TYPES = { step: StepNode };
 
-function FlowDiagramInner({ flow, actorsById, interfacesById, issuesByStep, selectedStepId, onSelectStep }) {
+function FlowDiagramInner({ flow, actorsById, interfacesById, issuesByStep, selectedStepId, onSelectStep, changesByStep = null }) {
   const [isClientMounted, setIsClientMounted] = useState(false);
   useEffect(() => setIsClientMounted(true), []);
 
@@ -74,7 +82,8 @@ function FlowDiagramInner({ flow, actorsById, interfacesById, issuesByStep, sele
           interfaceTitle: interfacesById.get(step.interfaceId)?.title || null,
           tableCount: step.dataModelIds.length,
           ruleCount: step.ruleIds.length,
-          issueCount: issuesByStep.get(step.id)?.length || 0
+          issueCount: issuesByStep.get(step.id)?.length || 0,
+          change: changesByStep?.get(step.id) || null
         }
       })),
       edges: flow.steps.flatMap((step) =>
@@ -101,7 +110,7 @@ function FlowDiagramInner({ flow, actorsById, interfacesById, issuesByStep, sele
           })
       )
     };
-  }, [flow, actorsById, interfacesById, issuesByStep, selectedStepId]);
+  }, [flow, actorsById, interfacesById, issuesByStep, selectedStepId, changesByStep]);
 
   if (!isClientMounted) {
     return (

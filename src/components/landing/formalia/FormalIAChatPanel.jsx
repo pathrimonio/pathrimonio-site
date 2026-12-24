@@ -10,6 +10,8 @@ import {
   Wand2,
   Save
 } from 'lucide-react';
+import { PROPOSAL_STATUS } from '../../../lib/formalia/changeProposal';
+import ChangeProposalCard from './ChangeProposalCard';
 
 const PHASE_LABELS = [
   { id: '1_context', short: '1. Contexto' },
@@ -45,6 +47,12 @@ function summarizePatches(patches = []) {
 
 export default function FormalIAChatPanel({
   messages = [],
+  session,
+  busyProposalId = null,
+  onApplyProposal,
+  onDiscardProposal,
+  onOpenContrast,
+  onRetryRegistry,
   completenessScore = 0,
   currentPhase = '1_context',
   turnsCount = 0,
@@ -65,10 +73,15 @@ export default function FormalIAChatPanel({
   const scrollContainerRef = useRef(null);
 
   useEffect(() => {
-    if (scrollContainerRef.current) {
-      scrollContainerRef.current.scrollTop = scrollContainerRef.current.scrollHeight;
-    }
-  }, [messages, isExtracting]);
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    // Una sugerencia es más alta que el panel: se muestra desde su inicio, no desde los botones del final.
+    const last = container.querySelector('[data-last-message="proposal"]');
+    container.scrollTop =
+      last && !isExtracting
+        ? container.scrollTop + last.getBoundingClientRect().top - container.getBoundingClientRect().top - 12
+        : container.scrollHeight;
+  }, [messages.length, isExtracting]);
 
   const effectiveLimit = quota?.daily_limit || maxTurns || 5;
   const remainingTurns =
@@ -129,7 +142,7 @@ export default function FormalIAChatPanel({
                 </span>
               </div>
               <p className="text-[11px] text-[var(--text-secondary)] truncate">
-                Conversa sobre tu negocio; vamos detallando el diagrama paso a paso
+                Conversa sobre tu negocio; tú decides qué cambios se aplican
               </p>
             </div>
           </div>
@@ -233,13 +246,15 @@ export default function FormalIAChatPanel({
         ref={scrollContainerRef}
         className="flex-1 overflow-y-auto p-4 space-y-4 min-h-[280px] max-h-[420px] lg:max-h-none"
       >
-        {messages.map((msg) => {
+        {messages.map((msg, index) => {
           const isUser = msg.role === 'user';
           const patchChips = !isUser ? summarizePatches(msg.graph_patch) : [];
+          const hasOpenCard = msg.proposal && [PROPOSAL_STATUS.PENDING, PROPOSAL_STATUS.APPLIED].includes(msg.proposal.status);
 
           return (
             <div
               key={msg.id}
+              data-last-message={index === messages.length - 1 && hasOpenCard ? 'proposal' : undefined}
               className={`flex gap-2.5 ${isUser ? 'flex-row-reverse' : 'flex-row'}`}
             >
               <div
@@ -252,7 +267,7 @@ export default function FormalIAChatPanel({
                 {isUser ? <User size={14} /> : <Bot size={14} />}
               </div>
 
-              <div className={`flex flex-col gap-1.5 max-w-[85%] ${isUser ? 'items-end' : 'items-start'}`}>
+              <div className={`flex min-w-0 flex-col gap-1.5 ${hasOpenCard ? 'flex-1' : 'max-w-[85%]'} ${isUser ? 'items-end' : 'items-start'}`}>
                 <div
                   className={`px-3.5 py-2.5 rounded-[10px] text-[13px] leading-relaxed border ${
                     isUser
@@ -277,10 +292,23 @@ export default function FormalIAChatPanel({
                   </div>
                 )}
 
-                {!isUser && Array.isArray(msg.suggested_subprocesses) && msg.suggested_subprocesses.length >= 2 && (
+                {msg.proposal && (
+                  <ChangeProposalCard
+                    message={msg}
+                    session={session}
+                    busy={busyProposalId === msg.id}
+                    disabled={isExtracting || Boolean(busyProposalId)}
+                    onApply={() => onApplyProposal(msg.id)}
+                    onDiscard={() => onDiscardProposal(msg.id)}
+                    onOpenContrast={() => onOpenContrast(msg.id)}
+                    onRetryRegistry={() => onRetryRegistry(msg.id)}
+                  />
+                )}
+
+                {!isUser && !msg.proposal && Array.isArray(msg.suggested_subprocesses) && msg.suggested_subprocesses.length >= 2 && (
                   <div className="flex flex-col gap-1.5 p-2.5 rounded-[8px] bg-[#FFC93C]/10 border border-[#FFC93C]/40 w-full">
                     <span className="text-[10px] font-mono font-semibold text-[var(--accent-text)]">
-                      {msg.suggested_subprocesses.length} subprocesos agrupados en este lienzo:
+                      {msg.suggested_subprocesses.length} subprocesos detectados en este lienzo:
                     </span>
                     <div className="flex flex-wrap gap-1">
                       {msg.suggested_subprocesses.map((sub) => (
@@ -313,7 +341,7 @@ export default function FormalIAChatPanel({
                 <span className="w-1.5 h-1.5 rounded-full bg-[#FFC93C] animate-bounce" style={{ animationDelay: '150ms' }} />
                 <span className="w-1.5 h-1.5 rounded-full bg-[#FFC93C] animate-bounce" style={{ animationDelay: '300ms' }} />
               </span>
-              <span>FORMALIA está actualizando carriles y roles...</span>
+              <span>FORMALIA está preparando una sugerencia…</span>
             </div>
           </div>
         )}

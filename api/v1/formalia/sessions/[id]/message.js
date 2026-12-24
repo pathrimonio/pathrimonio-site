@@ -1,11 +1,10 @@
 import { applyGraphPatches, createInitialProcessGraph } from '../../../../../src/lib/formalia/schema.js';
 import { extractProcessTurn } from '../../../../../src/lib/formalia/extractorEngine.js';
-import { graphToPlantUML } from '../../../../../src/lib/formalia/compilers.js';
+import { buildChangeProposal, sanitizePatches, supersedePending } from '../../../../../src/lib/formalia/changeProposal.js';
 import { formatRelatedProcessContext } from '../../../../../src/lib/formalia/subprocessLinks.js';
 import {
   getSession,
   saveSession,
-  saveArtifactVersion,
   recordApiUsageEvent,
   getClientIp,
   getAiQuotaStatus,
@@ -79,6 +78,7 @@ export default async function handler(req, res) {
   }
 
   const baseGraph = clientGraph || session.process_graph;
+  const pendingPatches = sanitizePatches(body.pending_patches);
   const nextTurn = (session.turns_count || 0) + 1;
   const conversationHistory =
     (Array.isArray(req.body?.history) && req.body.history.length > 0 ? req.body.history : null) ||
@@ -87,54 +87,41 @@ export default async function handler(req, res) {
 
   const extraction = await extractProcessTurn({
     userMessage,
-    currentGraph: baseGraph,
+    currentGraph: applyGraphPatches(baseGraph, pendingPatches),
     turnCount: nextTurn,
     conversationHistory,
     relatedContext: formatRelatedProcessContext(body.related_context)
   });
 
-  let updatedGraph = applyGraphPatches(baseGraph, extraction.graph_patch);
-  updatedGraph.completeness_score = extraction.completeness_score;
-  if (extraction.phase) updatedGraph.phase = extraction.phase;
+  // El motor solo propone: el lienzo cambia cuando el usuario pulsa «Aplicar cambios».
+  const { changed, proposal } = buildChangeProposal({
+    baseGraph,
+    pendingPatches,
+    extraction,
+    userMessage
+  });
 
   const assistantMsg = {
     id: `msg_${Date.now()}_a`,
     role: 'assistant',
     content: extraction.assistant_message,
     quick_replies: extraction.quick_replies,
-    graph_patch: extraction.graph_patch,
+    ...(proposal ? { proposal } : {}),
     suggested_subprocesses: extraction.suggested_subprocesses || [],
     split_recommended: Boolean(extraction.split_recommended),
-    phase: updatedGraph.phase,
+    phase: baseGraph.phase,
     timestamp: new Date().toISOString()
   };
 
-  session.process_graph = updatedGraph;
+  session.process_graph = baseGraph;
   session.turns_count = nextTurn;
-  session.completeness_score = updatedGraph.completeness_score;
+  session.completeness_score = baseGraph.completeness_score;
   session.messages = [
-    ...(session.messages || []),
+    ...(changed ? supersedePending(session.messages) : session.messages || []),
     { id: `msg_${Date.now()}_u`, role: 'user', content: userMessage, timestamp: new Date().toISOString() },
     assistantMsg
   ];
 
-  const versionNumber = (session.versions?.length || 0) + 1;
-  const versionLabel = `v${versionNumber}`;
-  const pumlCode = graphToPlantUML(updatedGraph);
-  const versionSnapshot = {
-    version_number: versionNumber,
-    version_label: versionLabel,
-    created_at: new Date().toISOString(),
-    turns_count: nextTurn,
-    completeness_score: updatedGraph.completeness_score,
-    actors_count: updatedGraph.actors?.length || 0,
-    steps_count: updatedGraph.steps?.length || 0,
-    change_summary: userMessage.slice(0, 110),
-    process_graph: updatedGraph,
-    plantuml: pumlCode
-  };
-
-  session.versions = [...(session.versions || []), versionSnapshot];
   await saveSession(session);
 
   if (Array.isArray(extraction.attempt_logs) && extraction.attempt_logs.length > 0) {
@@ -143,27 +130,12 @@ export default async function handler(req, res) {
     );
   }
 
-  await saveArtifactVersion({
-    id: `${id}_puml_${versionLabel}`,
-    session_id: id,
-    version_number: versionNumber,
-    version_label: versionLabel,
-    artifact_kind: 'puml',
-    file_name: `FORMALIA-${id}-${versionLabel}.puml`,
-    mime_type: 'text/plain',
-    content_text: pumlCode,
-    size_bytes: Buffer.byteLength(pumlCode, 'utf8'),
-    change_summary: `Turno ${nextTurn}: ${userMessage.slice(0, 80)}`,
-    chat_turns_at: nextTurn,
-    created_at: versionSnapshot.created_at
-  });
-
   await recordAiQuotaTurn({
     userId: effectiveUserId,
     userEmail: effectiveUserEmail,
     ip,
     sessionId: id,
-    workspaceId: session.workspace_id || updatedGraph?.workspace_meta?.workspace_id || null,
+    workspaceId: session.workspace_id || baseGraph?.workspace_meta?.workspace_id || null,
     actionType: 'PROCESS_CHAT'
   });
 
@@ -179,17 +151,15 @@ export default async function handler(req, res) {
     session_id: id,
     assistant_message: extraction.assistant_message,
     quick_replies: extraction.quick_replies,
-    graph_patch: extraction.graph_patch,
+    changed,
+    proposal,
     suggested_subprocesses: extraction.suggested_subprocesses || [],
     split_recommended: Boolean(extraction.split_recommended),
-    completeness_score: updatedGraph.completeness_score,
-    phase: updatedGraph.phase,
+    completeness_score: baseGraph.completeness_score,
+    phase: baseGraph.phase,
     turns_count: nextTurn,
     max_turns: quotaAfter.daily_limit,
     quota: quotaAfter,
-    process_graph: updatedGraph,
-    version: versionSnapshot,
-    versions: session.versions,
     engine_source: extraction.engine_source
   });
 }

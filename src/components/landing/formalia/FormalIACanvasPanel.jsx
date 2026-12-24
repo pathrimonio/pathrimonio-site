@@ -44,6 +44,7 @@ import {
 import { segmentGraphIntoSubprocesses } from '../../../lib/formalia/schema';
 import { exportDiagramAsPNG, exportDiagramAsPDF } from '../../../lib/formalia/diagramExport';
 import FormalIAEngineeringModal from './FormalIAEngineeringModal';
+import ProcessDetailList from './ProcessDetailList';
 
 // ── Iconos y etiquetas de canal ───────────────────────────────────────────────
 
@@ -1027,7 +1028,7 @@ export default function FormalIACanvasPanel({
             className="absolute top-3 right-3 z-30 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--bg-surface)]/95 border border-[#FFC93C] text-xs font-medium text-[var(--text-primary)] shadow-md backdrop-blur-xs"
           >
             <Loader2 size={13} className="animate-spin text-[#FFC93C]" />
-            <span>Actualizando diagrama...</span>
+            <span>Preparando sugerencia…</span>
           </div>
         )}
 
@@ -1327,6 +1328,8 @@ export default function FormalIACanvasPanel({
                 </div>
               )}
             </div>
+
+            <ProcessDetailList graph={graph} />
 
             {/* Artefactos, Entidades y APIs */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

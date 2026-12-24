@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CONTEXT_DETAILS, applyStepDetails, cleanText, normalizeNote } from './stepDetails.js';
 
 // ── 1. Esquemas Canónicos Zod (ProcessGraphJSON — SDD Sección 4) ─────────────
 
@@ -43,7 +44,25 @@ export const ActorSchema = z.object({
   is_field_role: z.boolean().optional().default(false)
 });
 
+const StepDetailShape = {
+  description: z.string().nullable().optional(),
+  duration: z.string().nullable().optional(),
+  system_action: z.string().nullable().optional(),
+  business_rules: z.array(z.string()).optional(),
+  exceptions: z.array(z.string()).optional(),
+  systems: z.array(z.string()).optional(),
+  data_fields: z.array(z.string()).optional()
+};
+
+export const NoteSchema = z.object({
+  id: z.string().optional(),
+  kind: z.string().default('dato'),
+  text: z.string().min(1),
+  step_id: z.string().nullable().optional()
+});
+
 export const StepSchema = z.object({
+  ...StepDetailShape,
   id: z.string().min(1),
   actor_id: z.string().min(1),
   label: z.string().min(1),
@@ -82,7 +101,10 @@ export const BusinessContextSchema = z.object({
   company_name: z.string().default(''),
   industry: z.string().default('logistica_transporte'),
   macroprocess_category: MacroprocessCategoryEnum.default('operativo_core'),
-  process_name: z.string().default('Proceso Principal de Operación')
+  process_name: z.string().default('Proceso Principal de Operación'),
+  objective: z.string().optional(),
+  trigger_event: z.string().optional(),
+  expected_outcome: z.string().optional()
 });
 
 export const EngineeringArtifactsSchema = z.object({
@@ -113,6 +135,7 @@ export const ProcessGraphSchema = z.object({
   actors: z.array(ActorSchema).default([]),
   steps: z.array(StepSchema).default([]),
   transitions: z.array(TransitionSchema).default([]),
+  notes: z.array(NoteSchema).optional(),
   engineering_artifacts: EngineeringArtifactsSchema.default({
     detected_entities: [],
     external_apis_needed: []
@@ -127,7 +150,10 @@ export const GraphPatchOpSchema = z.discriminatedUnion('op', [
     company_name: z.string().optional(),
     industry: z.string().optional(),
     macroprocess_category: MacroprocessCategoryEnum.optional(),
-    process_name: z.string().optional()
+    process_name: z.string().optional(),
+    objective: z.string().optional(),
+    trigger_event: z.string().optional(),
+    expected_outcome: z.string().optional()
   }),
   z.object({
     op: z.literal('add_role'),
@@ -152,6 +178,7 @@ export const GraphPatchOpSchema = z.discriminatedUnion('op', [
   }),
   z.object({
     op: z.literal('update_step'),
+    ...StepDetailShape,
     id: z.string().min(1),
     actor_id: z.string().min(1).optional(),
     label: z.string().min(1).optional(),
@@ -199,6 +226,14 @@ export const GraphPatchOpSchema = z.discriminatedUnion('op', [
   z.object({
     op: z.literal('add_api'),
     api: z.string()
+  }),
+  z.object({
+    op: z.literal('add_note'),
+    note: NoteSchema
+  }),
+  z.object({
+    op: z.literal('remove_note'),
+    id: z.string().min(1)
   })
 ]);
 
@@ -359,6 +394,9 @@ export function applyGraphPatches(currentGraph, patches = []) {
           next.business_context.macroprocess_category = patch.macroprocess_category;
         }
         if (patch.process_name) next.business_context.process_name = String(patch.process_name).trim();
+        for (const key of CONTEXT_DETAILS) {
+          if (cleanText(patch[key])) next.business_context[key] = cleanText(patch[key]);
+        }
         break;
       }
 
@@ -439,6 +477,7 @@ export function applyGraphPatches(currentGraph, patches = []) {
             ? { linked_session_id: String(patch.step.linked_session_id) }
             : {})
         };
+        applyStepDetails(normalizedStep, patch.step);
 
         if (existingIdx >= 0) {
           next.steps[existingIdx] = { ...next.steps[existingIdx], ...normalizedStep };
@@ -486,6 +525,7 @@ export function applyGraphPatches(currentGraph, patches = []) {
           if (patch.automation_opportunity !== undefined) {
             step.automation_opportunity = patch.automation_opportunity;
           }
+          applyStepDetails(step, patch);
         }
         break;
       }
@@ -573,6 +613,21 @@ export function applyGraphPatches(currentGraph, patches = []) {
         ) {
           next.engineering_artifacts.external_apis_needed.push(patch.api);
         }
+        break;
+      }
+
+      case 'add_note': {
+        const note = normalizeNote(patch.note);
+        if (!note) break;
+        const notes = Array.isArray(next.notes) ? next.notes : [];
+        next.notes = notes.some((n) => n.id === note.id)
+          ? notes.map((n) => (n.id === note.id ? note : n))
+          : [...notes, note];
+        break;
+      }
+
+      case 'remove_note': {
+        if (Array.isArray(next.notes)) next.notes = next.notes.filter((n) => n.id !== patch.id);
         break;
       }
 
