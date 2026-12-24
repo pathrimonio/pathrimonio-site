@@ -4,6 +4,8 @@ import { excludeRoutineAudit } from '../src/lib/portal/activityFeed.js';
 // Solo lee. Quita datos personales (correos, nombres de usuarios, IPs) y,
 // salvo que se pida, los cuerpos pesados (HTML, transcripciones, data URLs).
 
+import { taskReviewState } from '../src/lib/agentTasks/qualityGates.js';
+
 export const PROJECT_SECTIONS = [
   'project',
   'tree',
@@ -143,6 +145,9 @@ export function buildPendingSummary(sections) {
     pending.agent_tasks_open = tasks
       .filter((t) => ['queued', 'in_progress'].includes(t.status))
       .map((t) => ({ id: t.id, title: t.title || null, status: t.status }));
+    pending.agent_tasks_to_review = tasks
+      .filter((t) => taskReviewState(t) === 'pending')
+      .map((t) => ({ id: t.id, title: t.title || null }));
   }
   const inbox = sections.inbox?.items;
   if (Array.isArray(inbox)) {

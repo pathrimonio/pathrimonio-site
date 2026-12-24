@@ -26,7 +26,7 @@ test('los criterios se separan por línea y pierden viñetas', () => {
 test('un borrador sin proyecto concreto ni instrucciones no se despacha', () => {
   const result = validateAgentTaskDraft({ projectId: 'all', title: 'ok', instructions: 'corto' });
   assert.equal(result.ok, false);
-  assert.deepEqual(Object.keys(result.errors).sort(), ['instructions', 'projectId', 'title']);
+  assert.deepEqual(Object.keys(result.errors).sort(), ['acceptanceCriteria', 'instructions', 'projectId', 'title']);
 });
 
 test('el registro lleva el prompt con contexto SDD, criterios, riesgo y el protocolo de cierre', () => {

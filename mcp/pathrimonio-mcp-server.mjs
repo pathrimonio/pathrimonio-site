@@ -44,16 +44,19 @@ import {
   AGENT_TASK_PRIORITY_KEYS,
   IMPLEMENTATION_STATUS_IDS,
   INBOX_STATUSES,
+  claimedTaskGuide,
+  completeAgentTask,
   createAgentTask,
   updateImplementationRequestStatus,
   updateInboxItemStatus
 } from './workQueues.mjs';
+import { AGENT_GATE_IDS, EVIDENCE_STATUSES } from '../src/lib/agentTasks/qualityGates.js';
 
 import { createToolRegistry, installTools } from './toolRegistry.mjs';
 import { buildFlowVersionRow, buildProjectAnalysisRow } from './projectAnalysisPayload.mjs';
 
 export const SERVER_NAME = 'pathrimonio-files';
-export const SERVER_VERSION = '1.7.0';
+export const SERVER_VERSION = '1.8.0';
 
 const okResult = (payload) => ({
   content: [{ type: 'text', text: JSON.stringify({ ok: true, ...payload }, null, 2) }]
@@ -2620,7 +2623,7 @@ server.registerTool(
         if (!current) throw new Error(`No existe la tarea ${task_id}.`);
         throw new Error(`La tarea ${task_id} no está en cola (estado: ${current.status}${current.claimed_by ? `, tomada por ${current.claimed_by}` : ''}).`);
       }
-      return okResult({ task: claimed });
+      return okResult({ task: claimed, ...claimedTaskGuide(claimed) });
     } catch (error) {
       return errResult(error);
     }
@@ -2631,55 +2634,40 @@ server.registerTool(
   'complete_agent_task',
   {
     title: 'Cerrar una tarea con su resultado',
-    description: 'Registra el desenlace de una tarea tomada: resumen, archivos tocados y detalles (tests, notas). Deja el cambio en la bitácora del proyecto (equivale a record_project_change) y el portal lo muestra al instante.',
+    description: 'Registra el desenlace de una tarea tomada: resumen, archivos tocados, evidencia por puerta de calidad y detalles. Con outcome "done" exige evidencia de cada puerta de la tarea y la deja «Por revisar» para que una persona la apruebe. Deja el cambio en la bitácora del proyecto (equivale a record_project_change) y el portal lo muestra al instante.',
     inputSchema: {
       task_id: z.string().min(1),
       outcome: z.enum(['done', 'failed']).default('done'),
       summary: z.string().min(1).describe('Qué se hizo o por qué no se pudo'),
       files: z.array(z.string()).optional().describe('Rutas relativas tocadas'),
+      evidence: z.array(z.object({
+        gate: z.enum(AGENT_GATE_IDS),
+        status: z.enum(Object.keys(EVIDENCE_STATUSES)).describe('passed: comprobado; not_applicable: no aplica (di por qué); pending: no se pudo comprobar; failed: no cumple'),
+        detail: z.string().min(1).describe('Qué se comprobó de verdad y con qué resultado')
+      })).optional().describe('Un elemento por puerta de calidad de la tarea (claim_agent_task las devuelve en quality_gates)'),
       agent_name: z.string().optional(),
       action_type: z.string().optional().default('agent_change').describe('feature, bugfix, refactor, ui_update, schema_update…'),
       details: z.record(z.unknown()).optional().describe('Tests, commit, notas')
     }
   },
-  async ({ task_id, outcome = 'done', summary, files = [], agent_name, action_type = 'agent_change', details = {} }) => {
+  async ({ task_id, outcome = 'done', summary, files = [], evidence = [], agent_name, action_type = 'agent_change', details = {} }) => {
     try {
       const { supabase } = await getSupabaseClient();
-      const { data: task, error: readErr } = await supabase.from('agent_tasks').select('*').eq('id', task_id).maybeSingle();
-      if (readErr) throw readErr;
-      if (!task) throw new Error(`No existe la tarea ${task_id}.`);
-      if (!['queued', 'in_progress'].includes(task.status)) {
-        throw new Error(`La tarea ${task_id} ya está cerrada (estado: ${task.status}).`);
-      }
-
-      const auditRow = await safeAppendProjectAuditLog(supabase, {
-        projectId: task.project_id,
-        actorEmail: agent_name || task.claimed_by || 'agente-mcp@pathrimonio.site',
-        actionType: outcome === 'done' ? action_type : 'agent_task_failed',
-        targetId: task.project_id,
-        summary: `${task.id} · ${task.title}: ${summary}`,
-        metadata: { task_id: task.id, outcome, ...(files.length ? { files } : {}), ...(details || {}) }
+      const result = await completeAgentTask(supabase, {
+        taskId: task_id,
+        outcome,
+        summary,
+        files,
+        evidence,
+        agentName: agent_name,
+        actionType: action_type,
+        details,
+        audit: (entry) => safeAppendProjectAuditLog(supabase, entry)
       });
-
-      const { data: closed, error } = await supabase
-        .from('agent_tasks')
-        .update({
-          status: outcome,
-          claimed_by: task.claimed_by || agent_name || null,
-          claimed_at: task.claimed_at || new Date().toISOString(),
-          completed_at: new Date().toISOString(),
-          result_summary: summary,
-          result_files: files,
-          result_details: details || {},
-          audit_log_id: auditRow?.id || null
-        })
-        .eq('id', task_id)
-        .in('status', ['queued', 'in_progress'])
-        .select('*')
-        .maybeSingle();
-      if (error) throw error;
-      if (!closed) throw new Error(`La tarea ${task_id} cambió de estado mientras se cerraba.`);
-      return okResult({ task: closed, audit_log_id: auditRow?.id || null });
+      return okResult({
+        ...result,
+        ...(outcome === 'done' ? { next_step: 'Queda «Por revisar»: una persona la aprueba o pide cambios en el portal.' } : {})
+      });
     } catch (error) {
       return errResult(error);
     }
@@ -3170,7 +3158,8 @@ server.registerTool(
       project_id: z.string().min(1),
       title: z.string().min(4).describe('Título corto de la tarea'),
       instructions: z.string().min(15).describe('Qué debe hacer el agente'),
-      acceptance_criteria: z.array(z.string()).optional().describe('Criterios de aceptación, uno por elemento'),
+      problem: z.string().optional().describe('Problema real que resuelve y para quién'),
+      acceptance_criteria: z.array(z.string()).optional().describe('Obligatorio al menos uno: criterios de aceptación comprobables, uno por elemento'),
       context_refs: z.object({
         story_ids: z.array(z.string()).optional(),
         interface_ids: z.array(z.string()).optional(),
