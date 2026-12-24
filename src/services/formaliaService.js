@@ -19,6 +19,15 @@ import {
   generateBlueprintLayout
 } from '../lib/formalia/blueprintGenerator.js';
 import { extractProcessTurn } from '../lib/formalia/extractorEngine.js';
+import {
+  PROPOSAL_STATUS,
+  buildChangeProposal,
+  buildContrast,
+  compactDiff,
+  describeDiff,
+  setProposalStatus,
+  supersedePending
+} from '../lib/formalia/changeProposal.js';
 import { formatRelatedProcessContext } from '../lib/formalia/subprocessLinks.js';
 import {
   generateEngineeringHandoff,
@@ -459,8 +468,8 @@ export async function sendFormaliaMessage({
   currentGraph,
   turnsCount,
   conversationHistory,
-  existingVersions = [],
-  existingFiles = [],
+  pendingPatches = [],
+  session = null,
   accountLink = null,
   maxTurnsAllowed = null,
   relatedContext = null
@@ -490,6 +499,7 @@ export async function sendFormaliaMessage({
       message,
       process_graph: currentGraph,
       history: compactHistory,
+      ...(pendingPatches.length ? { pending_patches: pendingPatches } : {}),
       ...(relatedContext ? { related_context: relatedContext } : {}),
       ...(accountLink ? { account_link: accountLink } : {})
     })
@@ -506,83 +516,39 @@ export async function sendFormaliaMessage({
     }
   }
 
-  if (apiRes && !apiRes._apiError && apiRes.process_graph) {
-    const nextVersion = apiRes.version || buildVersionSnapshot(
-      apiRes.process_graph,
-      existingVersions,
-      message.slice(0, 100),
-      apiRes.turns_count
-    ).snapshot;
-    const pumlArt = {
-      id: `${sessionId}_puml_${nextVersion.version_label}`,
-      session_id: sessionId,
-      version_number: nextVersion.version_number,
-      version_label: nextVersion.version_label,
-      artifact_kind: 'puml',
-      file_name: `FORMALIA-${sessionId}-${nextVersion.version_label}.puml`,
-      mime_type: 'text/plain',
-      content_text: nextVersion.plantuml || graphToPlantUML(apiRes.process_graph),
-      size_bytes: (nextVersion.plantuml || '').length,
-      change_summary: `Turno ${apiRes.turns_count}: ${message.slice(0, 80)}`,
-      chat_turns_at: apiRes.turns_count,
-      created_at: nextVersion.created_at
-    };
-
-    return {
-      ...apiRes,
-      versions: apiRes.versions || [...existingVersions, nextVersion],
-      generated_files: [...existingFiles.filter((f) => f.id !== pumlArt.id), pumlArt]
-    };
-  }
+  if (apiRes && !apiRes._apiError && apiRes.assistant_message) return apiRes;
 
   // Fallback cliente conversacional / dev
   const nextTurn = turnsCount + 1;
   const extraction = await extractProcessTurn({
     userMessage: message,
-    currentGraph,
+    currentGraph: applyGraphPatches(currentGraph, pendingPatches),
     turnCount: nextTurn,
     conversationHistory: compactHistory,
     relatedContext: formatRelatedProcessContext(relatedContext)
   });
+  const { changed, proposal } = buildChangeProposal({ baseGraph: currentGraph, pendingPatches, extraction, userMessage: message });
 
-  const updatedGraph = applyGraphPatches(currentGraph, extraction.graph_patch);
-  updatedGraph.completeness_score = extraction.completeness_score;
-  if (extraction.phase) updatedGraph.phase = extraction.phase;
-
-  const { snapshot, pumlArtifact } = buildVersionSnapshot(
-    updatedGraph,
-    existingVersions,
-    `Turno ${nextTurn}: ${message.slice(0, 90)}`,
-    nextTurn
-  );
-
-  // Persistir archivo de versión y registro completo de chat + grafo también si está anónimo
-  const nextMessages = [
-    ...(Array.isArray(conversationHistory) ? conversationHistory : []),
-    { id: `msg_${Date.now()}_u`, role: 'user', content: message, timestamp: new Date().toISOString() },
-    {
-      id: `msg_${Date.now()}_a`,
-      role: 'assistant',
-      content: extraction.assistant_message,
-      quick_replies: extraction.quick_replies,
-      graph_patch: extraction.graph_patch,
-      suggested_subprocesses: extraction.suggested_subprocesses || [],
-      split_recommended: Boolean(extraction.split_recommended),
-      phase: updatedGraph.phase,
-      timestamp: new Date().toISOString()
-    }
-  ];
-  const nextVersions = [...existingVersions, snapshot];
-  const nextFiles = [...existingFiles.filter((f) => f.id !== pumlArtifact.id), pumlArtifact];
-
+  const previousMessages = Array.isArray(conversationHistory) ? conversationHistory : [];
   persistFormaliaSessionDraft({
+    ...(session || {}),
     session_id: sessionId,
-    process_graph: updatedGraph,
-    messages: nextMessages,
+    process_graph: currentGraph,
+    messages: [
+      ...(changed ? supersedePending(previousMessages) : previousMessages),
+      { id: `msg_${Date.now()}_u`, role: 'user', content: message, timestamp: new Date().toISOString() },
+      {
+        id: `msg_${Date.now()}_a`,
+        role: 'assistant',
+        content: extraction.assistant_message,
+        quick_replies: extraction.quick_replies,
+        ...(proposal ? { proposal } : {}),
+        suggested_subprocesses: extraction.suggested_subprocesses || [],
+        phase: currentGraph?.phase,
+        timestamp: new Date().toISOString()
+      }
+    ],
     turns_count: nextTurn,
-    completeness_score: updatedGraph.completeness_score,
-    versions: nextVersions,
-    generated_files: nextFiles,
     ...(accountLink?.user_id ? { user_id: accountLink.user_id } : {}),
     ...(accountLink?.user_email ? { user_email: accountLink.user_email } : {}),
     ...(accountLink?.user_name ? { user_name: accountLink.user_name } : {}),
@@ -597,17 +563,13 @@ export async function sendFormaliaMessage({
     session_id: sessionId,
     assistant_message: extraction.assistant_message,
     quick_replies: extraction.quick_replies,
-    graph_patch: extraction.graph_patch,
+    changed,
+    proposal,
     suggested_subprocesses: extraction.suggested_subprocesses || [],
     split_recommended: Boolean(extraction.split_recommended),
-    completeness_score: updatedGraph.completeness_score,
-    phase: updatedGraph.phase,
+    phase: currentGraph?.phase,
     turns_count: nextTurn,
     max_turns: effectiveMax,
-    process_graph: updatedGraph,
-    version: snapshot,
-    versions: nextVersions,
-    generated_files: nextFiles,
     engine_source: extraction.engine_source
   };
 }
@@ -764,6 +726,39 @@ export function applyManualGraphPatches(session, patches = [], summaryLabel = 'E
   });
   saveLocalFormaliaSession(nextSession);
   return nextSession;
+}
+
+/**
+ * Aplica la sugerencia que el usuario aceptó con el botón: cambia el lienzo, crea una versión y deja en el
+ * mensaje qué cambió exactamente. Se aplica sobre el lienzo actual, así que respeta lo editado entre medio.
+ */
+export function applyChangeProposal(session, messageId) {
+  const message = (session?.messages || []).find((m) => m.id === messageId);
+  const proposal = message?.proposal;
+  if (!proposal || proposal.status !== PROPOSAL_STATUS.PENDING) return session;
+
+  const contrast = buildContrast(session, proposal.patches);
+  const updated = applyManualGraphPatches(session, proposal.patches, (proposal.requests || []).join(' · ') || 'Cambio aplicado desde el chat');
+  const graph = {
+    ...updated.process_graph,
+    completeness_score: proposal.completeness_score ?? updated.process_graph.completeness_score,
+    ...(proposal.phase ? { phase: proposal.phase } : {})
+  };
+  const versions = updated.versions || [];
+  const version = versions.at(-1);
+  const next = {
+    ...updated,
+    process_graph: graph,
+    versions: [...versions.slice(0, -1), { ...version, process_graph: structuredClone(graph), completeness_score: graph.completeness_score }],
+    messages: setProposalStatus(session.messages, messageId, {
+      status: PROPOSAL_STATUS.APPLIED,
+      applied_at: new Date().toISOString(),
+      version_label: version?.version_label,
+      diff: { process: compactDiff(contrast.process), software: compactDiff(contrast.software) }
+    })
+  };
+  saveLocalFormaliaSession(next);
+  return next;
 }
 
 // ── Persistencia & Generación "Implementar en Solución Web" (Web Blueprints) ─
@@ -1353,7 +1348,11 @@ export function buildChatMarkdown(session) {
     const speaker = m.role === 'user' ? '👤 Usuario' : '✨ FORMALIA';
     lines.push(`### ${idx + 1}. ${speaker} (${m.timestamp || ''})`);
     lines.push(m.content || '');
-    if (m.graph_patch && m.graph_patch.length > 0) {
+    if (m.proposal) {
+      const state = { applied: 'aplicada', pending: 'pendiente', discarded: 'descartada', superseded: 'reemplazada por otra' }[m.proposal.status];
+      lines.push(`\n> *Sugerencia ${state}${m.proposal.version_label ? ` (${m.proposal.version_label})` : ''}*`);
+      if (m.proposal.diff) describeDiff(m.proposal.diff.process).forEach((change) => lines.push(`> - ${change.text}`));
+    } else if (m.graph_patch && m.graph_patch.length > 0) {
       lines.push(`\n> *Patches aplicados:* ${m.graph_patch.map((p) => p.op).join(', ')}`);
     }
     lines.push('');

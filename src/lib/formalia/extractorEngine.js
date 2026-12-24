@@ -4,6 +4,7 @@ import {
   inferStepSubprocessLabel,
   segmentGraphIntoSubprocesses
 } from './schema.js';
+import { CONTEXT_DETAILS, cleanText, isStandaloneDetail, normalizeNote, pickStepDetails } from './stepDetails.js';
 
 // ── Prompt Conversacional de Arquitectura de Procesos (FORMALIA v2) ──────────
 
@@ -34,10 +35,27 @@ REGLAS FUNDAMENTALES DE CONVERSACIÓN Y AGRUPACIÓN DE SUBPROCESOS (UN LIENZO, C
    - Modela aprobaciones/validaciones con step_type "GATEWAY_OR_APPROVAL" y condiciones en "add_edge" ("condition": "Si aprueba", "Sin stock", "Pago verificado") cuando existan bifurcaciones o rechazos.
    - Detecta trabajo manual repetitivo (Excel manual, cuaderno/papel, WhatsApp sin registro, llamadas repetitivas, doble digitación) y márcalo con "is_manual_bottleneck": true y una "automation_opportunity" concreta.
    - Deduce entidades de negocio ("add_entity", ej. Pedido, Comprobante, GuiaRemision) y capacidades técnicas ("add_api", ej. validacion_ruc_dni, almacenamiento_cloud, bot_whatsapp) conforme aparezcan en la conversación.
-4. TONO Y RITMO DE RESPUESTA:
+4. REGISTRO COMPLETO DE DETALLES (NO SE PIERDE NADA DE LO QUE EL USUARIO CUENTA):
+   - El "label" es corto, pero cada paso debe guardar TODO lo que el usuario mencionó sobre él:
+     * "description": cómo se hace, en 1 a 3 oraciones, con los datos concretos que dio el usuario.
+     * "business_rules": condiciones, límites, permisos y cálculos ("Crédito máximo de S/ 500 por cliente"). Una regla por elemento, con sus cifras exactas.
+     * "exceptions": qué pasa cuando algo falla o se rechaza.
+     * "systems": programas, equipos o aplicaciones nombrados (Excel, Yape, SUNAT, balanza).
+     * "data_fields": datos que se registran o consultan (RUC, dirección, monto).
+     * "duration": tiempo, plazo, horario o frecuencia.
+     * "system_action": qué debe hacer el SOFTWARE en ese paso ("Valida el RUC con SUNAT y completa la razón social"). Con este campo se arma el flujo de software (FS); complétalo en cada paso que un sistema ejecuta, valida, calcula, registra o notifica. No lo inventes en pasos puramente físicos.
+   - En "set_context" registra "objective" (para qué existe el proceso), "trigger_event" (qué lo dispara) y "expected_outcome" (con qué resultado termina) cuando se conozcan.
+   - Lo que no pertenezca a un paso (volúmenes, metas, problemas generales, temas por definir) va con "add_note".
+   - No inventes cifras, sistemas ni reglas que el usuario no dijo.
+   - "update_step" reemplaza las listas completas: para agregar una regla, excepción, sistema o dato, envía los existentes MÁS el nuevo.
+5. PROPONES, NO APLICAS:
+   - Tus "graph_patch" son una SUGERENCIA. El usuario la ve comparada con el proceso actual y decide con el botón "Aplicar cambios".
+   - Escribe "Te propongo…" o "Sugiero…". NUNCA digas que ya agregaste, cambiaste, quitaste o guardaste algo.
+   - El grafo que recibes ya incluye la sugerencia pendiente si el usuario aún no la aplicó: sigue desde ahí y no la repitas.
+6. TONO Y RITMO DE RESPUESTA:
    - Español claro, ejecutivo y amable (2 a 4 líneas por respuesta + exactamente 1 pregunta siguiente de alto valor para seguir detallando o agrupando el flujo).
    - Incluye 2 a 4 "quick_replies" útiles y contextuales al rubro.
-5. CONTRATO JSON ESTRICTO:
+7. CONTRATO JSON ESTRICTO:
    - Responde ÚNICAMENTE con un objeto JSON válido (sin markdown ni texto fuera del JSON) que cumpla:
      {
        "assistant_message": string,
@@ -50,12 +68,12 @@ REGLAS FUNDAMENTALES DE CONVERSACIÓN Y AGRUPACIÓN DE SUBPROCESOS (UN LIENZO, C
        "suggested_subprocesses"?: [{ "id": string, "title": string, "macroprocess_category": "estrategico"|"operativo_core"|"soporte", "summary": string, "actor_ids": string[], "step_ids": string[] }]
      }
    - Operaciones válidas en "graph_patch":
-     * { "op": "set_context", "company_name"?: string, "industry"?: string, "macroprocess_category"?: "estrategico"|"operativo_core"|"soporte", "process_name"?: string }
+     * { "op": "set_context", "company_name"?: string, "industry"?: string, "macroprocess_category"?: "estrategico"|"operativo_core"|"soporte", "process_name"?: string, "objective"?: string, "trigger_event"?: string, "expected_outcome"?: string }
      * { "op": "add_role", "actor": { "id": "act_..."|"role_...", "name": string, "type": "EXTERNAL_CUSTOMER"|"INTERNAL_ADMIN_ROLE"|"EXTERNAL_PARTNER"|"AUTOMATED_SYSTEM", "is_field_role": boolean } }
      * { "op": "update_role", "id": string, "name"?: string, "type"?: ..., "is_field_role"?: boolean }
      * { "op": "remove_role", "id": string }
-     * { "op": "add_step", "step": { "id": "stp_...", "actor_id": string, "label": string, "step_type": "TRIGGER"|"TASK"|"GATEWAY_OR_APPROVAL"|"NOTIFICATION"|"END", "channel": "whatsapp"|"excel_manual"|"cuaderno_papel"|"correo"|"llamada"|"sistema_externo"|"presencial"|"web_portal"|"app_movil", "subprocess": string, "artifacts": string[], "is_manual_bottleneck": boolean, "automation_opportunity"?: string|null }, "insert_after"?: string, "insert_before"?: string }
-     * { "op": "update_step", "id": string, "actor_id"?: string, "label"?: string, "step_type"?: ..., "channel"?: string, "subprocess"?: string|null, "artifacts"?: string[], "is_manual_bottleneck"?: boolean, "automation_opportunity"?: string|null }
+     * { "op": "add_step", "step": { "id": "stp_...", "actor_id": string, "label": string, "step_type": "TRIGGER"|"TASK"|"GATEWAY_OR_APPROVAL"|"NOTIFICATION"|"END", "channel": "whatsapp"|"excel_manual"|"cuaderno_papel"|"correo"|"llamada"|"sistema_externo"|"presencial"|"web_portal"|"app_movil", "subprocess": string, "artifacts": string[], "is_manual_bottleneck": boolean, "automation_opportunity"?: string|null, DETALLES }, "insert_after"?: string, "insert_before"?: string }
+     * { "op": "update_step", "id": string, "actor_id"?: string, "label"?: string, "step_type"?: ..., "channel"?: string, "subprocess"?: string|null, "artifacts"?: string[], "is_manual_bottleneck"?: boolean, "automation_opportunity"?: string|null, DETALLES }
      * { "op": "remove_step", "id": string }
      * { "op": "reorder_steps", "step_ids": string[] }
      * { "op": "add_edge", "from": string, "to": string, "condition"?: string|null }
@@ -63,7 +81,10 @@ REGLAS FUNDAMENTALES DE CONVERSACIÓN Y AGRUPACIÓN DE SUBPROCESOS (UN LIENZO, C
      * { "op": "flag_bottleneck", "step_id": string, "is_manual_bottleneck": boolean, "automation_opportunity"?: string }
      * { "op": "add_artifact", "step_id": string, "artifact": string }
      * { "op": "add_entity", "entity": string }
-     * { "op": "add_api", "api": string }`;
+     * { "op": "add_api", "api": string }
+     * { "op": "add_note", "note": { "kind": "regla"|"dato"|"plazo"|"dolor"|"meta"|"requisito"|"pendiente", "text": string, "step_id"?: string } }
+     * { "op": "remove_note", "id": string }
+   - DETALLES = "description"?: string, "business_rules"?: string[], "exceptions"?: string[], "systems"?: string[], "data_fields"?: string[], "duration"?: string, "system_action"?: string`;
 
 // ── Detección de Dominio e Intención Conversacional ───────────────────────────
 
@@ -518,7 +539,7 @@ export function runDeterministicProcessExtractor(
     return {
       assistant_message:
         segments.length >= 2
-          ? `Agrupé las tareas en ${segments.length} subprocesos dentro de este mismo lienzo: ${segmentNames}. El contexto y las conexiones se mantienen juntos; usa los filtros de subprocesos para revisar cada grupo.`
+          ? `Te propongo agrupar las tareas en ${segments.length} subprocesos dentro de este mismo lienzo: ${segmentNames}. El contexto y las conexiones se mantienen juntos; usa los filtros de subprocesos para revisar cada grupo.`
           : `Tu lienzo actual (${existingSteps.length} pasos) ya corresponde a un único subproceso ("${segments[0]?.title || currentGraph.business_context?.process_name}"). Puedes seguir agregando pasos aquí; no hace falta abrir otro lienzo.`,
       quick_replies:
         segments.length >= 2
@@ -596,7 +617,7 @@ export function runDeterministicProcessExtractor(
         };
         const score = computeCompleteness(simulated);
         return {
-          assistant_message: `Listo, quité el paso #${idx + 1} ("${targetStep.label}") del diagrama. ¿Qué paso debería ir en su lugar o cómo seguimos?`,
+          assistant_message: `Te propongo quitar el paso #${idx + 1} ("${targetStep.label}") del diagrama. Revisa la comparación y aplícala si estás de acuerdo. ¿Qué paso debería ir en su lugar?`,
           quick_replies: [
             'Agrega qué ocurre después del paso anterior',
             'Cambia el rol responsable del siguiente paso',
@@ -636,7 +657,7 @@ export function runDeterministicProcessExtractor(
     const assistantMessage = isPureGreeting
       ? '¡Hola! Soy FORMALIA. Antes de dibujar nada en el lienzo, cuéntame qué proceso de tu negocio quieres diagramar (por ejemplo ventas, compras, despachos o atención a clientes).'
       : mentionedRoles.length >= 2
-        ? `¡Perfecto! Entiendo que vamos a diagramar "${processLabel}" (${profile.domainLabel}) y ya abrí carriles base para ${mentionedRoles.map((r) => r.name).join(', ')}. ¿Cómo arranca el primer paso real cuando llega un cliente o solicitud?`
+        ? `¡Perfecto! Entiendo que vamos a diagramar "${processLabel}" (${profile.domainLabel}) y te propongo carriles base para ${mentionedRoles.map((r) => r.name).join(', ')}. ¿Cómo arranca el primer paso real cuando llega un cliente o solicitud?`
         : `¡Entendido! Vamos a diseñar juntos el mapa de "${processLabel}" para ${profile.domainLabel}. Antes de colocar la primera caja, ¿qué áreas o roles participan normalmente y cómo llega la primera solicitud?`;
 
     return {
@@ -663,7 +684,7 @@ export function runDeterministicProcessExtractor(
     const score = computeCompleteness(simulated);
 
     return {
-      assistant_message: `Excelente, dejé listos ${mergedActors.length} carriles (${mergedActors.map((a) => a.name).join(', ')}). Ahora cuéntame el inicio real del flujo: ¿quién da el primer paso, por qué canal entra y qué hace con esa información?`,
+      assistant_message: `Te propongo ${mergedActors.length} carriles (${mergedActors.map((a) => a.name).join(', ')}). Ahora cuéntame el inicio real del flujo: ¿quién da el primer paso, por qué canal entra y qué hace con esa información?`,
       quick_replies: profile.quickReplies.slice(1).concat([
         'El cliente escribe por WhatsApp y Ventas registra el pedido en Excel'
       ]).slice(0, 3),
@@ -725,6 +746,7 @@ function resolveOrReuseActor(spec, existingActors = []) {
     const words = cleanClause.split(/\s+/).length;
     if (words < 2) return false;
     if (INTRO_ACTOR_CLAUSE_REGEX.test(cleanClause)) return false;
+    if (isStandaloneDetail(cleanClause)) return false;
     if (META_INTENT_REGEX.test(cleanClause) && !ACTION_SEQUENCE_REGEX.test(cleanClause)) return false;
     return ACTION_SEQUENCE_REGEX.test(cleanClause) || words >= 5;
   });
@@ -778,7 +800,8 @@ function resolveOrReuseActor(spec, existingActors = []) {
         subprocess: subprocessLabel,
         artifacts,
         is_manual_bottleneck: bottleneck.isManual,
-        automation_opportunity: bottleneck.opportunity
+        automation_opportunity: bottleneck.opportunity,
+        description: clause.trim()
       };
 
       patches.push({ op: 'add_step', step: newStep });
@@ -829,14 +852,14 @@ function resolveOrReuseActor(spec, existingActors = []) {
     const segSummary = detectedSegments
       .map((s) => `${s.title} (${s.step_ids.length}p)`)
       .join(' · ');
-    assistantMessage = `Descompuse ${addedSteps.length} tarea(s) atómica(s) y agrupé el flujo en ${detectedSegments.length} subprocesos dentro de este mismo lienzo: ${segSummary}. Mantengo todo el contexto y las conexiones unidas; puedes filtrar por subproceso en el diagrama.`;
+    assistantMessage = `Te propongo ${addedSteps.length} tarea(s) nuevas y agrupar el flujo en ${detectedSegments.length} subprocesos dentro de este mismo lienzo: ${segSummary}. Mantengo todo el contexto y las conexiones unidas; puedes filtrar por subproceso en el diagrama.`;
     quickReplies = [
       'Detallar validaciones o rechazos del flujo actual',
       '¿Qué cuellos de botella ves entre estos subprocesos?',
       'Detallar más el primer subproceso'
     ];
   } else if (nextPhase === '2_roles_steps') {
-    assistantMessage = `Agregué "${addedSteps[addedSteps.length - 1].label}" al flujo. ¿Qué rol toma la posta inmediatamente después y qué canal usan (WhatsApp, Excel, sistema o papel)?`;
+    assistantMessage = `Te propongo agregar "${addedSteps[addedSteps.length - 1].label}" al flujo. ¿Qué rol toma la posta inmediatamente después y qué canal usan (WhatsApp, Excel, sistema o papel)?`;
     quickReplies = [
       'Pasa a Caja para validar el pago y emitir boleta/factura',
       'Almacén revisa el stock manualmente antes de preparar el pedido',
@@ -857,7 +880,7 @@ function resolveOrReuseActor(spec, existingActors = []) {
       'Ya refleja nuestra operación real; revisemos la exportación técnica'
     ];
   } else {
-    assistantMessage = `¡Excelente! Tu mapa de procesos está listo al ${completenessScore}% con roles, validaciones y puntos de mejora. Puedes seguir ajustando cualquier paso aquí o pasar a exportar / cotizar el sistema.`;
+    assistantMessage = `¡Excelente! Con esta propuesta tu mapa llega al ${completenessScore}% con roles, validaciones y puntos de mejora. Puedes seguir ajustando cualquier paso aquí o pasar a exportar / cotizar el sistema.`;
     quickReplies = [
       'Agrega un paso adicional de seguimiento post-venta',
       '¿Qué módulos de software cubrirían los cuellos detectados?',
@@ -982,7 +1005,8 @@ export function sanitizeExtractorPayload(rawObj, currentGraph) {
           ...(p.company_name != null ? { company_name: String(p.company_name) } : {}),
           ...(p.industry ? { industry: String(p.industry) } : {}),
           ...(VALID_MACROPROCESS.has(p.macroprocess_category) ? { macroprocess_category: p.macroprocess_category } : {}),
-          ...(p.process_name ? { process_name: String(p.process_name) } : {})
+          ...(p.process_name ? { process_name: String(p.process_name) } : {}),
+          ...Object.fromEntries(CONTEXT_DETAILS.filter((key) => cleanText(p[key])).map((key) => [key, cleanText(p[key])]))
         });
         break;
       case 'add_role':
@@ -1025,7 +1049,8 @@ export function sanitizeExtractorPayload(rawObj, currentGraph) {
               subprocess: p.step.subprocess ? String(p.step.subprocess).trim() : null,
               artifacts: Array.isArray(p.step.artifacts) ? p.step.artifacts.map(String) : [],
               is_manual_bottleneck: Boolean(p.step.is_manual_bottleneck),
-              automation_opportunity: p.step.automation_opportunity ? String(p.step.automation_opportunity) : null
+              automation_opportunity: p.step.automation_opportunity ? String(p.step.automation_opportunity) : null,
+              ...pickStepDetails(p.step)
             },
             ...(p.insert_after ? { insert_after: String(p.insert_after) } : {}),
             ...(p.insert_before ? { insert_before: String(p.insert_before) } : {})
@@ -1048,7 +1073,8 @@ export function sanitizeExtractorPayload(rawObj, currentGraph) {
             ...(p.is_manual_bottleneck !== undefined ? { is_manual_bottleneck: Boolean(p.is_manual_bottleneck) } : {}),
             ...(p.automation_opportunity !== undefined
               ? { automation_opportunity: p.automation_opportunity ? String(p.automation_opportunity) : null }
-              : {})
+              : {}),
+            ...pickStepDetails(p)
           });
         }
         break;
@@ -1095,6 +1121,14 @@ export function sanitizeExtractorPayload(rawObj, currentGraph) {
         break;
       case 'add_api':
         if (p.api) normalizedPatches.push({ op: 'add_api', api: String(p.api) });
+        break;
+      case 'add_note': {
+        const note = normalizeNote(p.note);
+        if (note) normalizedPatches.push({ op: 'add_note', note });
+        break;
+      }
+      case 'remove_note':
+        if (p.id) normalizedPatches.push({ op: 'remove_note', id: String(p.id) });
         break;
       default:
         break;

@@ -454,7 +454,11 @@ export function generateEngineeringHandoff(graph) {
           : 'Registrar usuario responsable y marca de tiempo de transición al siguiente carril.',
         step.is_manual_bottleneck && step.automation_opportunity
           ? `Automatización objetivo: ${step.automation_opportunity}.`
-          : 'Aplicar control RBAC del rol antes de habilitar el paso siguiente del flujo.'
+          : 'Aplicar control RBAC del rol antes de habilitar el paso siguiente del flujo.',
+        ...(step.system_action ? [`El sistema debe: ${step.system_action}.`] : []),
+        ...(step.business_rules || []).map((rule) => `Cumplir la regla: ${rule}.`),
+        ...(step.exceptions || []).map((exception) => `Manejar la excepción: ${exception}.`),
+        ...(step.duration ? [`Respetar el tiempo: ${step.duration}.`] : [])
       ]
     };
   });
