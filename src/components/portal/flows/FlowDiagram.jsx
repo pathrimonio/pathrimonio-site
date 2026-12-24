@@ -134,7 +134,7 @@ function FlowDiagramInner({ flow, actorsById, interfacesById, issuesByStep, sele
       maxZoom={1.5}
       proOptions={{ hideAttribution: true }}
     >
-      <Background variant="dots" gap={22} size={1.2} color="rgba(255,255,255,0.12)" />
+      <Background variant="dots" gap={22} size={1.2} color="var(--rule)" />
       <Controls
         showInteractive={false}
         className="!bg-surface-container !border-outline-variant !rounded-xl overflow-hidden [&>button]:!bg-surface-container [&>button]:!text-ink [&>button]:!border-outline-variant"

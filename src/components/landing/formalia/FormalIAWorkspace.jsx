@@ -19,11 +19,13 @@ import {
   createInitialProcessGraph,
   extractWorkspaceMeta,
   generateFormaliaSessionId,
+  normalizeWorkspaceMeta,
   SDD_EXAMPLE_LOGISTICS_GRAPH
 } from '../../../lib/formalia/schema';
 import { getAiDailyLimitForRole } from '../../../lib/formalia/blueprintSchema';
 import {
   startFormaliaSession,
+  createBlankFormaliaSession,
   sendFormaliaMessage,
   convertFormaliaToQuote,
   loadLocalFormaliaSession,
@@ -58,6 +60,7 @@ import {
   validateSubprocessLink,
   withParentLink
 } from '../../../lib/formalia/subprocessLinks';
+import { isEmptyCanvas, pickProjectCanvas } from '../../../lib/formalia/canvasSelection';
 import { PROPOSAL_STATUS, pendingProposalMessage, setProposalStatus, supersedePending } from '../../../lib/formalia/changeProposal';
 import { syncFormaliaRegistry } from '../../../services/formaliaRegistryService';
 import { WORKSPACE_CHANGED_EVENT } from '../../../lib/pathcom/workspaceChanges';
@@ -139,7 +142,8 @@ export default function FormalIAWorkspace({
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [workspaceBusy, setWorkspaceBusy] = useState(false);
   const [guestCanvases, setGuestCanvases] = useState([]);
-  const prevPortalProjectRef = useRef(activeProjectId);
+  const portalProjectId = isPortalEmbedded && activeProjectId && activeProjectId !== 'all' ? String(activeProjectId) : null;
+  const syncedProjectRef = useRef(null);
 
   // Hidrata sesión desde localStorage o inicia sesión remota tras montaje en cliente (SSR-safe)
   useEffect(() => {
@@ -172,7 +176,10 @@ export default function FormalIAWorkspace({
       clearLocalFormaliaSession();
     }
 
-    if (saved && saved.session_id && saved.session_id !== 'FIA-2026-INIT' && !isForeignSavedSession) {
+    const opensProjectCanvas = Boolean(portalProjectId && isAuthenticated);
+    const isFromOtherProject = opensProjectCanvas && String(saved?.project_id || '') !== portalProjectId;
+
+    if (saved && saved.session_id && saved.session_id !== 'FIA-2026-INIT' && !isForeignSavedSession && !isFromOtherProject) {
       const normalizedSaved = normalizeSessionWorkspace(saved);
       const normalizedMessages =
         (normalizedSaved.turns_count || 0) === 0 && (normalizedSaved.messages || []).length <= 1
@@ -187,21 +194,12 @@ export default function FormalIAWorkspace({
       setSessionSaved(Boolean(normalizedSaved.saved_to_account));
       const meta = extractWorkspaceMeta(normalizedSaved);
       if (meta.workspace_id) setActiveWorkspaceId(meta.workspace_id);
-    } else {
-      const initWsId =
-        isPortalEmbedded && activeProjectId && activeProjectId !== 'all'
-          ? `ws_proj_${activeProjectId}`
-          : 'ws_general';
-      const initWsName =
-        isPortalEmbedded && activeProjectId && activeProjectId !== 'all'
-          ? (targetProjectName || `Proyecto ${activeProjectId}`)
-          : 'Mi Negocio / General';
+    } else if (!opensProjectCanvas) {
       startFormaliaSession(
         isAuthenticated
           ? {
-              workspaceId: initWsId,
-              workspaceName: initWsName,
-              projectId: isPortalEmbedded && activeProjectId && activeProjectId !== 'all' ? activeProjectId : null,
+              workspaceId: 'ws_general',
+              workspaceName: 'Mi Negocio / General',
               canvasTitle: 'Lienzo principal',
               currentUser
             }
@@ -377,29 +375,33 @@ export default function FormalIAWorkspace({
     [workspaceDirectory]
   );
 
-  // Sincroniza automáticamente al cambiar el Proyecto Activo desde la barra superior del Portal
+  // El lienzo abierto siempre es del Proyecto Activo: al entrar y al cambiarlo desde la barra superior del Portal.
   useEffect(() => {
-    if (!isPortalEmbedded || !isAuthenticated || !accountDirectoryReady) return;
-    if (prevPortalProjectRef.current === activeProjectId) return;
-    prevPortalProjectRef.current = activeProjectId;
-    if (!activeProjectId || activeProjectId === 'all') return;
+    if (!isAuthenticated || !accountDirectoryReady || syncedProjectRef.current === portalProjectId) return;
+    syncedProjectRef.current = portalProjectId;
+    if (!portalProjectId) return;
 
-    const targetWsId = `ws_proj_${activeProjectId}`;
+    const targetWsId = `ws_proj_${portalProjectId}`;
     setActiveWorkspaceId(targetWsId);
-    const matchingWs = workspaceDirectory.find((w) => w.workspace_id === targetWsId);
-    if (matchingWs && matchingWs.canvases.length > 0) {
-      const nextCanvas = matchingWs.canvases[0];
-      saveLocalFormaliaSession(nextCanvas);
-      setSession(nextCanvas);
-      setSessionSaved(Boolean(nextCanvas.saved_to_account));
+    const alreadyOpen = String(session.project_id || '') === portalProjectId && !isEmptyCanvas(session);
+    if (alreadyOpen) return;
+
+    const canvases = workspaceDirectory.find((w) => w.workspace_id === targetWsId)?.canvases || [];
+    const next = pickProjectCanvas(canvases, portalProjectId);
+    if (!next) {
+      openBlankCanvas({ workspace_id: targetWsId, workspace_name: targetProjectName || `Proyecto ${portalProjectId}`, project_id: portalProjectId });
+      return;
     }
-  }, [isPortalEmbedded, isAuthenticated, accountDirectoryReady, activeProjectId, workspaceDirectory]);
+    saveLocalFormaliaSession(next);
+    setSession(next);
+    setSessionSaved(Boolean(next.saved_to_account));
+  }, [isAuthenticated, accountDirectoryReady, portalProjectId, workspaceDirectory]);
 
   // Si ya está vinculado a cuenta (o usuario autenticado con turnos), mantener cambios sincronizados en la nube
   useEffect(() => {
     if (!clientHydrated || session.session_id === 'FIA-2026-INIT') return;
     const isLinked = Boolean(sessionSaved || session.saved_to_account);
-    const autoBindAuth = Boolean(isAuthenticated && ((session.turns_count || 0) > 0 || (session.canvas_title && session.workspace_id)));
+    const autoBindAuth = Boolean(isAuthenticated && !isEmptyCanvas(session));
     if (!isLinked && !autoBindAuth) return;
 
     const timer = window.setTimeout(() => {
@@ -435,7 +437,16 @@ export default function FormalIAWorkspace({
     session.versions?.length
   ]);
 
-  const handleSelectWorkspace = async (nextWsId) => {
+  const openBlankCanvas = ({ workspace_id, workspace_name, project_id }) => {
+    const blank = createBlankFormaliaSession({
+      workspaceMeta: normalizeWorkspaceMeta({ workspace_id, workspace_name, project_id, canvas_title: 'Lienzo principal' }),
+      currentUser
+    });
+    setSession(blank);
+    setSessionSaved(false);
+  };
+
+  const handleSelectWorkspace = (nextWsId) => {
     if (!nextWsId || nextWsId === activeWorkspace?.workspace_id) return;
     setErrorMsg('');
     setConfirmDeleteId(null);
@@ -444,7 +455,7 @@ export default function FormalIAWorkspace({
 
     const targetWs = workspaceDirectory.find((w) => w.workspace_id === nextWsId);
     if (targetWs && targetWs.canvases.length > 0) {
-      const nextCanvas = normalizeSessionWorkspace(targetWs.canvases[0]);
+      const nextCanvas = normalizeSessionWorkspace(pickProjectCanvas(targetWs.canvases, targetWs.project_id) || targetWs.canvases[0]);
       saveLocalFormaliaSession(nextCanvas);
       setSession(nextCanvas);
       setSessionSaved(Boolean(nextCanvas.saved_to_account));
@@ -452,24 +463,7 @@ export default function FormalIAWorkspace({
       return;
     }
 
-    if (targetWs && isAuthenticated) {
-      setWorkspaceBusy(true);
-      try {
-        const fresh = await startFormaliaSession({
-          workspaceId: targetWs.workspace_id,
-          workspaceName: targetWs.workspace_name,
-          projectId: targetWs.project_id,
-          canvasTitle: 'Lienzo principal',
-          currentUser
-        });
-        setSession(fresh);
-        setSessionSaved(true);
-        setAccountSessions((prev) => [fresh, ...prev.filter((s) => s.session_id !== fresh.session_id)]);
-        onSessionListChanged?.();
-      } finally {
-        setWorkspaceBusy(false);
-      }
-    }
+    if (targetWs && isAuthenticated) openBlankCanvas(targetWs);
   };
 
   const handleCreateWorkspace = async (e) => {
@@ -656,16 +650,7 @@ export default function FormalIAWorkspace({
           setSession(normalized);
           setSessionSaved(Boolean(normalized.saved_to_account));
         } else if (activeWorkspace) {
-          const fresh = await startFormaliaSession({
-            workspaceId: activeWorkspace.workspace_id,
-            workspaceName: activeWorkspace.workspace_name,
-            projectId: activeWorkspace.project_id,
-            canvasTitle: 'Lienzo principal',
-            currentUser
-          });
-          setSession(fresh);
-          setSessionSaved(true);
-          setAccountSessions((prev) => [fresh, ...prev.filter((s) => s.session_id !== fresh.session_id)]);
+          openBlankCanvas(activeWorkspace);
         }
       }
       onSessionListChanged?.();
@@ -737,6 +722,7 @@ export default function FormalIAWorkspace({
         ...(res.proposal
           ? { proposal: { ...res.proposal, requests: [...(pending?.proposal.requests || []), ...(res.proposal.requests || [])] } }
           : {}),
+        ...(res.ai_unavailable ? { ai_unavailable: true } : {}),
         suggested_subprocesses: res.suggested_subprocesses || [],
         split_recommended: Boolean(res.split_recommended),
         phase: res.phase,
@@ -856,8 +842,11 @@ export default function FormalIAWorkspace({
     setErrorMsg('');
     setDiagramUpdatedBadge(false);
     setGuestCanvases([]);
-    const keepWs = isAuthenticated && activeWorkspace;
-    setSessionSaved(Boolean(keepWs));
+    if (isAuthenticated && activeWorkspace) {
+      openBlankCanvas(activeWorkspace);
+      return;
+    }
+    setSessionSaved(false);
     setSession({
       session_id: 'FIA-2026-INIT',
       process_graph: createInitialProcessGraph('FIA-2026-INIT'),
@@ -867,18 +856,7 @@ export default function FormalIAWorkspace({
       turns_count: 0,
       max_turns: getAiDailyLimitForRole(currentUser?.role, isAuthenticated)
     });
-    const fresh = await startFormaliaSession(
-      keepWs
-        ? {
-            workspaceId: activeWorkspace.workspace_id,
-            workspaceName: activeWorkspace.workspace_name,
-            projectId: activeWorkspace.project_id,
-            canvasTitle: session.canvas_title || 'Lienzo principal',
-            currentUser
-          }
-        : {}
-    );
-    setSession(fresh);
+    setSession(await startFormaliaSession({}));
   };
 
   const handleLoadExample = () => {
@@ -1088,17 +1066,19 @@ export default function FormalIAWorkspace({
               <span className="font-mono text-xs font-semibold text-[#D9DADC]">
                 FORMALIA Studio
               </span>
-              <span className="hidden sm:inline font-mono text-[11px] text-[#9699A1]">
-                · Sesión {session.session_id}
-              </span>
-              {session.versions?.length > 0 && (
+              {!isPortalEmbedded && (
+                <span className="hidden sm:inline font-mono text-[11px] text-[#9699A1]">
+                  · Sesión {session.session_id}
+                </span>
+              )}
+              {!isPortalEmbedded && session.versions?.length > 0 && (
                 <span className="px-1.5 py-0.5 rounded bg-[#2B2D31] border border-[#FFC93C]/40 font-mono text-[10px] font-semibold text-[#FFC93C]">
                   {currentVersionLabel} · {session.generated_files?.length || 0} archivos
                 </span>
               )}
               {isSavedToAccount && (
                 <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 font-mono text-[10px] font-semibold text-emerald-400">
-                  Guardado{savedAccountEmail ? ` · ${savedAccountEmail}` : ''}
+                  Guardado{savedAccountEmail && !isPortalEmbedded ? ` · ${savedAccountEmail}` : ''}
                 </span>
               )}
             </div>
@@ -1142,8 +1122,8 @@ export default function FormalIAWorkspace({
           {/* Barra de Espacios de Trabajo (Proyecto / Negocio) y Múltiples Lienzos (solo usuario logueado) */}
           {isAuthenticated && activeWorkspace && (
             <div className="px-3 sm:px-4 py-2.5 border-b border-[var(--border-subtle)] bg-[#1F2125] text-[#D9DADC] flex flex-col gap-2">
-              {/* Fila 1: Selector de Espacio de Trabajo + Nuevo Espacio */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              {/* Con un proyecto elegido en el portal, cambiar de espacio aquí mezclaría sus lienzos con los de otro. */}
+              <div className={portalProjectId ? 'hidden' : 'flex flex-wrap items-center justify-between gap-2'}>
                 <div className="flex flex-wrap items-center gap-2 min-w-0">
                   <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold text-[#FFC93C] shrink-0">
                     <FolderKanban size={14} />
@@ -1449,6 +1429,7 @@ export default function FormalIAWorkspace({
               }`}
             >
               <FormalIAChatPanel
+                compact={isPortalEmbedded}
                 messages={session.messages}
                 session={session}
                 busyProposalId={busyProposalId}

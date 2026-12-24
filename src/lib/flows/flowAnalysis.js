@@ -1,6 +1,11 @@
 import { STEP_TYPES, normalizeFlow, normalizeRule, validateFlow } from './flowModel.js';
 
-const pct = (part, total) => (total > 0 ? Math.round((part / total) * 100) : 100);
+// null = no hay nada que medir. Un 100 % sin procesos registrados daba por sano un proyecto vacío.
+const pct = (part, total) => (total > 0 ? Math.round((part / total) * 100) : null);
+const average = (values) => {
+  const measured = values.filter((value) => value !== null);
+  return measured.length ? Math.round(measured.reduce((sum, value) => sum + value, 0) / measured.length) : 0;
+};
 const isActiveStatus = (status) => !/inactiv|obsolet|archiv|deprecad/i.test(String(status || ''));
 
 /**
@@ -102,9 +107,7 @@ export function analyzeFlows({ flows = [], rules = [], actors = [], stories = []
       decisions: liveFlows.reduce((acc, f) => acc + f.steps.filter((s) => s.type === 'decision').length, 0)
     },
     coverage,
-    flowsHealthScore: hasData
-      ? Math.round((coverage.businessImplementedPct + coverage.storiesCoveragePct + coverage.rulesUsagePct + coverage.structuralPct) / 4)
-      : 0,
+    flowsHealthScore: hasData ? average(Object.values(coverage)) : 0,
     businessWithoutSoftware,
     softwareWithoutBusiness,
     flowsWithIssues: flowsWithIssues.sort((a, b) => b.highCount - a.highCount),

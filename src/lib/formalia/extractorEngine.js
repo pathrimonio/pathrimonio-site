@@ -5,6 +5,7 @@ import {
   segmentGraphIntoSubprocesses
 } from './schema.js';
 import { CONTEXT_DETAILS, cleanText, isStandaloneDetail, normalizeNote, pickStepDetails } from './stepDetails.js';
+import { readUserMessage } from './messageIntake.js';
 
 // ── Prompt Conversacional de Arquitectura de Procesos (FORMALIA v2) ──────────
 
@@ -46,6 +47,7 @@ REGLAS FUNDAMENTALES DE CONVERSACIÓN Y AGRUPACIÓN DE SUBPROCESOS (UN LIENZO, C
      * "system_action": qué debe hacer el SOFTWARE en ese paso ("Valida el RUC con SUNAT y completa la razón social"). Con este campo se arma el flujo de software (FS); complétalo en cada paso que un sistema ejecuta, valida, calcula, registra o notifica. No lo inventes en pasos puramente físicos.
    - En "set_context" registra "objective" (para qué existe el proceso), "trigger_event" (qué lo dispara) y "expected_outcome" (con qué resultado termina) cuando se conozcan.
    - Lo que no pertenezca a un paso (volúmenes, metas, problemas generales, temas por definir) va con "add_note".
+   - PEDIDOS DE MEJORA: si el usuario pega un chat o una lista de observaciones sobre pantallas, botones, textos o el comportamiento de una app ("no se ve bien en el teléfono", "incluir botón de ver contraseña"), NO son pasos del proceso: nunca uses "add_step" para ellos. Registra cada uno con "add_note" y kind "requisito": una frase clara de hasta 120 caracteres, con la ortografía corregida y diciendo qué debe hacer el software; agrega "step_id" si afecta a un paso existente. Une los repetidos. Nunca copies nombres de personas, fechas ni horas del chat.
    - No inventes cifras, sistemas ni reglas que el usuario no dijo.
    - "update_step" reemplaza las listas completas: para agregar una regla, excepción, sistema o dato, envía los existentes MÁS el nuevo.
 5. PROPONES, NO APLICAS:
@@ -394,7 +396,7 @@ const ROLE_LEAD =
 
 function splitClauses(userMessage) {
   const splitPattern = new RegExp(
-    `(?:\\.|;|\\n|\\s*->\\s*|\\s+(?:luego|despu[eé]s|entonces|finalmente|por\\s+[uú]ltimo)\\s+|\\s+y\\s+(?=(?:luego|despu[eé]s|finalmente|por\\s+[uú]ltimo|${ROLE_LEAD}\\b|${ACTION_VERB_LEAD}\\b))|\\s*,\\s*(?=(?:luego|despu[eé]s|entonces|finalmente|adem[aá]s|${ROLE_LEAD}\\b|${ACTION_VERB_LEAD}\\b)))`,
+    `(?:\\.(?=\\s|$)|;|\\n|\\s*->\\s*|\\s+(?:luego|despu[eé]s|entonces|finalmente|por\\s+[uú]ltimo)\\s+|\\s+y\\s+(?=(?:luego|despu[eé]s|finalmente|por\\s+[uú]ltimo|${ROLE_LEAD}\\b|${ACTION_VERB_LEAD}\\b))|\\s*,\\s*(?=(?:luego|despu[eé]s|entonces|finalmente|adem[aá]s|${ROLE_LEAD}\\b|${ACTION_VERB_LEAD}\\b)))`,
     'i'
   );
   return String(userMessage || '')
@@ -450,7 +452,7 @@ function summarizeActionLabel(clause) {
   if (!clean) clean = String(clause || '').trim();
   clean = clean.charAt(0).toUpperCase() + clean.slice(1);
   if (clean.length > 56) {
-    clean = `${clean.slice(0, 53).trim()}...`;
+    clean = `${clean.slice(0, 55).replace(/[\s,]+\S*$/, '')}…`;
   }
   return clean;
 }
@@ -491,14 +493,35 @@ function computePhase(graph, score) {
 
 // ── Extractor Conversacional de Respaldo (Intent-Aware Fallback) ─────────────
 
+const requirementPatch = (text) => ({ op: 'add_note', note: normalizeNote({ kind: 'requisito', text }) });
+
+function requirementsOnlyTurn(requests, currentGraph) {
+  const score = computeCompleteness(currentGraph);
+  return {
+    assistant_message:
+      requests.length === 1
+        ? 'Es un pedido de mejora, no un paso del proceso. Te propongo guardarlo como requisito del software; tu flujo no cambia.'
+        : `Son ${requests.length} pedidos de mejora, no pasos del proceso. Te propongo guardarlos como requisitos del software; tu flujo no cambia.`,
+    quick_replies: ['Agrega una validación al proceso actual', '¿Qué cuellos de botella ves en este proceso?'],
+    graph_patch: requests.map(requirementPatch),
+    completeness_score: score,
+    phase: computePhase(currentGraph, score),
+    dialogue_state: 'refining_details',
+    split_recommended: false,
+    suggested_subprocesses: [],
+    engine_source: 'conversational_fallback'
+  };
+}
+
 export function runDeterministicProcessExtractor(
   userMessage,
   currentGraph,
   turnCount = 1,
   conversationHistory = []
 ) {
-  const cleanMsg = String(userMessage || '').trim();
-  const patches = [];
+  const { narrative: cleanMsg, requests } = readUserMessage(userMessage);
+  if (requests.length > 0 && !cleanMsg) return requirementsOnlyTurn(requests, currentGraph);
+  const patches = requests.map(requirementPatch);
   const profile = detectDomainProfile(
     `${cleanMsg} ${conversationHistory.map((m) => m.content || '').join(' ')}`,
     currentGraph.business_context
@@ -1491,12 +1514,13 @@ export async function extractProcessTurn({
 }) {
   const attemptLogs = [];
   const geminiKey = getGeminiApiKey();
+  const promptMessage = readUserMessage(userMessage).text;
 
   if (geminiKey) {
     try {
       const res = await callGeminiConversational({
         apiKey: geminiKey,
-        userMessage,
+        userMessage: promptMessage,
         currentGraph,
         turnCount,
         conversationHistory,
@@ -1516,7 +1540,7 @@ export async function extractProcessTurn({
     try {
       const res = await callOpenAiCompatibleConversational({
         config: openAiConfig,
-        userMessage,
+        userMessage: promptMessage,
         currentGraph,
         turnCount,
         conversationHistory,
@@ -1543,6 +1567,7 @@ export async function extractProcessTurn({
 
   return {
     ...fallbackResult,
+    ai_unavailable: true,
     attempt_logs: attemptLogs
   };
 }

@@ -1,120 +1,138 @@
 import React from 'react';
+import { EmptyState } from '../../ui';
 
-function Metric({ label, value, hint }) {
-  const tone = value >= 80 ? 'text-ok' : value >= 50 ? 'text-warn' : 'text-error';
+const VISIBLE_GAPS = 5;
+
+function Metric({ label, value }) {
+  const tone = value === null ? 'text-muted' : value >= 80 ? 'text-ok' : value >= 50 ? 'text-warn' : 'text-error';
   return (
-    <div className="p-3 rounded-xl border border-outline-variant bg-surface-container-low" title={hint}>
-      <div className="font-space text-xs uppercase tracking-wider text-on-surface-variant">{label}</div>
-      <div className={`font-space text-xl font-bold ${tone}`}>{value}%</div>
+    <div className="min-w-[9rem]">
+      <dt className="text-caption text-muted">{label}</dt>
+      <dd className={`text-h2 tabular-nums ${tone}`}>
+        {value === null ? <span title="Nada que medir todavía">—</span> : `${value}%`}
+      </dd>
     </div>
   );
 }
 
-function GapList({ title, items, render, empty }) {
+function Gap({ title, items, render }) {
+  const list = (part) => (
+    <ul className="flex flex-col gap-0.5">
+      {part.map((item, i) => (
+        <li key={i} className="break-words">{render(item)}</li>
+      ))}
+    </ul>
+  );
   return (
-    <div className="rounded-xl border border-outline-variant bg-surface-container-low p-3 flex flex-col gap-2">
-      <div className="flex items-center justify-between">
-        <span className="font-space text-xs text-ink font-semibold">{title}</span>
-        <span className={`font-mono text-xs ${items.length ? 'text-warn' : 'text-ok'}`}>{items.length}</span>
-      </div>
-      {items.length === 0 ? (
-        <span className="text-xs text-on-surface-variant">{empty}</span>
-      ) : (
-        <ul className="flex flex-col gap-1 max-h-44 overflow-y-auto">
-          {items.slice(0, 30).map((item, i) => (
-            <li key={i} className="text-xs text-on-surface-variant truncate">
-              {render(item)}
-            </li>
-          ))}
-        </ul>
+    <section className="py-3 text-ui text-ink-2">
+      <h4 className="font-semibold text-ink">
+        {title} <span className="font-mono text-code font-medium text-warn">{items.length}</span>
+      </h4>
+      <div className="mt-1">{list(items.slice(0, VISIBLE_GAPS))}</div>
+      {items.length > VISIBLE_GAPS && (
+        <details className="mt-1">
+          <summary className="cursor-pointer text-caption font-semibold text-ink-2 hover:text-ink">Ver {items.length - VISIBLE_GAPS} más</summary>
+          <div className="mt-1">{list(items.slice(VISIBLE_GAPS))}</div>
+        </details>
       )}
-    </div>
+    </section>
   );
 }
+
+function FlowButton({ flow, onOpen, children }) {
+  return (
+    <button type="button" onClick={() => onOpen(flow)} className="text-left underline decoration-rule-strong underline-offset-4 hover:decoration-ink">
+      {children}
+    </button>
+  );
+}
+
+const COLUMNS = [
+  ['Historias', 'storyIds'],
+  ['Pantallas', 'interfaceIds'],
+  ['Tablas', 'dataModelIds'],
+  ['Reglas', 'ruleIds'],
+  ['Actores', 'actorIds']
+];
 
 export default function TraceabilityPanel({ analysis, labels, onOpenFlow }) {
   const { coverage, trace } = analysis;
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-        <Metric label="Procesos implementados" value={coverage.businessImplementedPct} hint="Procesos de negocio con al menos un flujo de software que los implementa" />
-        <Metric label="Historias cubiertas" value={coverage.storiesCoveragePct} hint="Historias de usuario enlazadas a algún flujo" />
-        <Metric label="Reglas aplicadas" value={coverage.rulesUsagePct} hint="Reglas vigentes usadas en al menos un paso" />
-        <Metric label="Flujos consistentes" value={coverage.structuralPct} hint="Flujos sin errores graves de estructura" />
-      </div>
+  if (!analysis.hasData) {
+    return <EmptyState title="Todavía no hay nada que conectar" description="Registra un proceso, un flujo de software o una regla." />;
+  }
 
-      <div className="rounded-2xl border border-outline-variant overflow-x-auto">
-        <table className="w-full text-xs">
-          <thead className="bg-surface-container-high text-on-surface-variant font-space text-xs uppercase tracking-wider">
-            <tr>
-              <th className="text-left px-3 py-2">Proceso de negocio</th>
-              <th className="text-left px-3 py-2">Implementado por</th>
-              <th className="text-right px-3 py-2">Historias</th>
-              <th className="text-right px-3 py-2">Interfaces</th>
-              <th className="text-right px-3 py-2">Tablas</th>
-              <th className="text-right px-3 py-2">Reglas</th>
-              <th className="text-right px-3 py-2">Actores</th>
-            </tr>
-          </thead>
-          <tbody>
-            {trace.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="px-3 py-6 text-center text-on-surface-variant">
-                  Registra procesos de negocio para ver su trazabilidad hasta el software.
-                </td>
+  const codeAndName = (item) => `${item.code} · ${item.name}`;
+  const gaps = [
+    { title: 'Flujos de software sin proceso', items: analysis.softwareWithoutBusiness, render: codeAndName },
+    { title: 'Referencias a elementos borrados', items: analysis.brokenReferences, render: (r) => `${r.flowCode} · ${r.stepLabel} → ${r.refId}` },
+    { title: 'Reglas sin aplicar', items: analysis.unusedRules, render: codeAndName },
+    { title: 'Reglas sin historia', items: analysis.rulesWithoutStory, render: codeAndName },
+    { title: 'Historias sin flujo', items: analysis.storiesWithoutFlow, render: (s) => labels.story(s.id) },
+    { title: 'Actores que no participan', items: analysis.actorsWithoutFlow, render: (a) => a.name }
+  ].filter((gap) => gap.items.length > 0);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <dl className="flex flex-wrap gap-x-8 gap-y-3">
+        <Metric label="Procesos con software" value={coverage.businessImplementedPct} />
+        <Metric label="Historias en un flujo" value={coverage.storiesCoveragePct} />
+        <Metric label="Reglas aplicadas" value={coverage.rulesUsagePct} />
+        <Metric label="Flujos sin errores" value={coverage.structuralPct} />
+      </dl>
+
+      {trace.length > 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-ui">
+            <thead>
+              <tr className="border-b border-rule-strong text-left text-caption font-bold text-muted">
+                <th scope="col" className="py-2 pr-4">Proceso</th>
+                <th scope="col" className="py-2 pr-4">Software</th>
+                {COLUMNS.map(([label]) => (
+                  <th key={label} scope="col" className="py-2 pl-4 text-right">{label}</th>
+                ))}
               </tr>
-            ) : (
-              trace.map((row) => (
-                <tr key={row.flow.id} className="border-t border-outline-variant">
-                  <td className="px-3 py-2">
-                    <button type="button" onClick={() => onOpenFlow(row.flow)} className="text-left hover:text-primary cursor-pointer">
-                      <span className="font-mono text-primary mr-1.5">{row.flow.code}</span>
-                      <span className="text-ink">{row.flow.name}</span>
-                    </button>
+            </thead>
+            <tbody>
+              {trace.map((row) => (
+                <tr key={row.flow.id} className="border-b border-rule align-top">
+                  <td className="min-w-[14rem] py-2.5 pr-4 text-ink">
+                    <FlowButton flow={row.flow} onOpen={onOpenFlow}>
+                      <span className="font-mono text-code">{row.flow.code}</span> {row.flow.name}
+                    </FlowButton>
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="py-2.5 pr-4 font-mono text-code">
                     {row.implementations.length === 0 ? (
-                      <span className="text-warn">Sin flujo de software</span>
+                      <span className="font-sans text-warn">Falta</span>
                     ) : (
-                      <div className="flex flex-wrap gap-1">
+                      <span className="flex flex-wrap gap-x-2">
                         {row.implementations.map((f) => (
-                          <button key={f.id} type="button" onClick={() => onOpenFlow(f)} className="px-1.5 py-0.5 rounded bg-line-magenta/10 border border-line-magenta/30 text-line-magenta hover:brightness-125 cursor-pointer">
-                            {f.code}
-                          </button>
+                          <FlowButton key={f.id} flow={f} onOpen={onOpenFlow}>{f.code}</FlowButton>
                         ))}
-                      </div>
+                      </span>
                     )}
                   </td>
-                  {[row.storyIds, row.interfaceIds, row.dataModelIds, row.ruleIds, row.actorIds].map((list, i) => (
-                    <td key={i} className={`px-3 py-2 text-right font-mono ${list.length ? 'text-ink' : 'text-on-surface-variant/60'}`}>
-                      {list.length}
-                    </td>
+                  {COLUMNS.map(([label, key]) => (
+                    <td key={label} className={`py-2.5 pl-4 text-right font-mono tabular-nums ${row[key].length ? 'text-ink' : 'text-muted'}`}>{row[key].length}</td>
                   ))}
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-        <GapList title="Historias sin flujo" items={analysis.storiesWithoutFlow} empty="Todas las historias están en algún flujo." render={(s) => labels.story(s.id)} />
-        <GapList title="Reglas sin aplicar" items={analysis.unusedRules} empty="Todas las reglas vigentes se usan." render={(r) => `${r.code} · ${r.name}`} />
-        <GapList title="Reglas sin historia" items={analysis.rulesWithoutStory} empty="Todas las reglas tienen origen en una historia." render={(r) => `${r.code} · ${r.name}`} />
-        <GapList title="Actores sin participación" items={analysis.actorsWithoutFlow} empty="Todos los actores participan en algún flujo." render={(a) => a.name} />
-        <GapList
-          title="Flujos de software sin proceso"
-          items={analysis.softwareWithoutBusiness}
-          empty="Todo flujo de software implementa un proceso."
-          render={(f) => `${f.code} · ${f.name}`}
-        />
-        <GapList
-          title="Referencias rotas"
-          items={analysis.brokenReferences}
-          empty="Sin referencias a elementos borrados."
-          render={(r) => `${r.flowCode} · ${r.stepLabel} → ${r.refType} ${r.refId}`}
-        />
-      </div>
+      <section aria-label="Por conectar">
+        <h3 className="text-h3 text-ink">Por conectar</h3>
+        {gaps.length === 0 ? (
+          <p className="mt-1 text-ui text-ok">Todo está conectado.</p>
+        ) : (
+          <div className="mt-1 divide-y divide-rule">
+            {gaps.map((gap) => (
+              <Gap key={gap.title} {...gap} />
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

@@ -1,90 +1,38 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  FLOW_KINDS,
-  FLOW_STATUSES,
-  STEP_TYPES,
-  buildFlowMermaid,
-  createFlow,
-  createRule,
-  normalizeFlow,
-  validateFlow
-} from '../../../lib/flows/flowModel';
+import { FLOW_KINDS, FLOW_STATUSES, buildFlowMermaid, createFlow, createRule, normalizeFlow, validateFlow } from '../../../lib/flows/flowModel';
 import { analyzeFlows } from '../../../lib/flows/flowAnalysis';
-import { VERSION_STATUSES, buildProposal, versionsOfFlow } from '../../../lib/flows/flowVersions';
+import { buildProposal, versionsOfFlow } from '../../../lib/flows/flowVersions';
 import { createAnalysis } from '../../../lib/analysis/projectAnalysis';
 import AnalysisEditorModal from './AnalysisEditorModal';
-import FlowVersionCompare, { VERSION_STATUS_STYLE } from './FlowVersionCompare';
+import FlowVersionCompare from './FlowVersionCompare';
 import ProjectAnalysisPanel from './ProjectAnalysisPanel';
 import useProjectAnalyses from './useProjectAnalyses';
 import SectionInfoPopover from '../SectionInfoPopover';
-import FlowDiagram from './FlowDiagram';
+import FlowDetail from './FlowDetail';
 import FlowEditorModal from './FlowEditorModal';
 import FormaliaImportPanel from './FormaliaImportPanel';
 import RuleEditorModal from './RuleEditorModal';
 import RulesCatalog from './RulesCatalog';
 import TraceabilityPanel from './TraceabilityPanel';
-import { FLOW_STATUS_STYLE, ISSUE_STYLE, STEP_STYLE, inputClass } from './flowUi';
+import { ActionMenu, Button, EmptyState, Select, Tabs, TextInput } from '../../ui';
 import Icon from '../../ui/Icon';
 
-const SECTIONS = [
-  { id: 'business', label: 'Procesos de negocio', icon: 'storefront' },
-  { id: 'software', label: 'Flujos de software', icon: 'account_tree' },
-  { id: 'rules', label: 'Reglas de negocio', icon: 'gavel' },
-  { id: 'trace', label: 'Trazabilidad', icon: 'hub' },
-  { id: 'analysis', label: 'Análisis del proyecto', icon: 'fact_check' },
-  { id: 'formalia', label: 'Formalia', icon: 'auto_awesome' }
-];
+const PANEL_ID = 'flows-section';
+
+const EMPTY_FLOWS = {
+  business: {
+    title: 'Aún no hay procesos de negocio',
+    description: 'Un proceso cuenta quién hace qué, qué se decide y con qué resultado.',
+    action: 'Nuevo proceso'
+  },
+  software: {
+    title: 'Aún no hay flujos de software',
+    description: 'Un flujo cuenta cómo el sistema resuelve un proceso: pantallas, datos y reglas.',
+    action: 'Nuevo flujo'
+  }
+};
 
 const byIdMap = (list) => new Map(list.map((x) => [String(x.id), x]));
-
-function StepDetail({ step, maps, onClose }) {
-  const style = STEP_STYLE[step.type];
-  const actor = maps.actors.get(step.actorId);
-  const iface = maps.interfaces.get(step.interfaceId);
-  return (
-    <div className="rounded-xl border border-outline-variant bg-surface-container-low p-3 flex flex-col gap-2">
-      <div className="flex items-center gap-2">
-        <span className={`w-7 h-7 rounded-lg border flex items-center justify-center ${style.className}`}>
-          <Icon name={style.icon} className="text-[16px]" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="font-space text-xs uppercase tracking-wider text-on-surface-variant">{STEP_TYPES[step.type].label}</div>
-          <div className="text-sm text-ink font-semibold truncate">{step.label || 'Sin nombre'}</div>
-        </div>
-        <button type="button" onClick={onClose} className="p-1 text-on-surface-variant hover:text-ink cursor-pointer" aria-label="Cerrar detalle">
-          <Icon name="close" className="text-[17px]" />
-        </button>
-      </div>
-      <dl className="grid grid-cols-[110px_1fr] gap-x-2 gap-y-1 text-xs">
-        <dt className="text-on-surface-variant">Actor</dt>
-        <dd className="text-ink">{actor?.name || (step.actorId ? `${step.actorId} (no existe)` : step.type === 'system' ? 'El sistema' : '—')}</dd>
-        <dt className="text-on-surface-variant">Interfaz</dt>
-        <dd className="text-ink">{iface ? `${iface.number || iface.id} · ${iface.title}` : step.interfaceId ? `${step.interfaceId} (no existe)` : '—'}</dd>
-        <dt className="text-on-surface-variant">Tablas</dt>
-        <dd className="text-ink">
-          {step.dataModelIds.length
-            ? step.dataModelIds.map((id) => maps.dataModels.get(id)?.tableName || maps.dataModels.get(id)?.name || `${id} (no existe)`).join(', ')
-            : '—'}
-        </dd>
-      </dl>
-      {step.ruleIds.length > 0 && (
-        <div className="flex flex-col gap-1.5">
-          <span className="font-space text-xs uppercase tracking-wider text-on-surface-variant">Reglas aplicadas</span>
-          {step.ruleIds.map((id) => {
-            const rule = maps.rules.get(id);
-            return (
-              <div key={id} className="px-2 py-1.5 rounded-lg bg-surface-container-high text-xs">
-                <span className="font-mono text-primary mr-1">{rule?.code || id}</span>
-                <span className="text-ink">{rule?.name || 'Regla eliminada'}</span>
-                {rule?.statement && <p className="text-on-surface-variant mt-0.5">{rule.statement}</p>}
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
 
 export default function BusinessFlowsView({
   activeProject,
@@ -100,9 +48,9 @@ export default function BusinessFlowsView({
   onNotify
 }) {
   const { flows, rules, loading, source, remoteError, saveFlow, deleteFlow, saveRule, deleteRule } = flowsApi;
-  const [section, setSection] = useState('business');
+  const [chosenSection, setSection] = useState(null);
   const [selectedFlowId, setSelectedFlowId] = useState(null);
-  const [selectedStepId, setSelectedStepId] = useState(null);
+  const [flowView, setFlowView] = useState('steps');
   const [editingFlow, setEditingFlow] = useState(null);
   const [editingRule, setEditingRule] = useState(null);
   const [query, setQuery] = useState('');
@@ -132,7 +80,9 @@ export default function BusinessFlowsView({
     () => ({
       story: (id) => {
         const s = maps.stories.get(String(id));
-        return s ? `${s.id} · ${String(s.action || s.role || '').slice(0, 60)}` : `${id} (no existe)`;
+        if (!s) return `${id} (no existe)`;
+        const text = String(s.action || s.role || '');
+        return `${s.id} · ${text.length > 80 ? `${text.slice(0, 80).replace(/[\s,]+\S*$/, '')}…` : text}`;
       },
       interface: (id) => {
         const i = maps.interfaces.get(String(id));
@@ -167,37 +117,31 @@ export default function BusinessFlowsView({
     [flows, rules, actors, stories, interfaces, dataModels]
   );
 
-  const sectionFlows = useMemo(
-    () =>
-      flows
-        .filter((f) => f.kind === section)
-        .filter((f) => !query.trim() || `${f.code} ${f.name} ${f.module}`.toLowerCase().includes(query.trim().toLowerCase()))
-        .sort((a, b) => a.code.localeCompare(b.code)),
-    [flows, section, query]
-  );
-
-  const selectedFlow = flows.find((f) => f.id === selectedFlowId) || null;
+  const countOf = (kind) => flows.filter((f) => f.kind === kind).length;
+  const counts = { business: countOf('business'), software: countOf('software'), rules: rules.length };
+  // Un proyecto con flujos y sin procesos abría en una pestaña vacía: se empieza por la primera con datos.
+  const section = chosenSection || ['business', 'software', 'rules'].find((id) => counts[id] > 0) || 'business';
+  const isFlowSection = section === 'business' || section === 'software';
 
   useEffect(() => {
-    if (section !== 'business' && section !== 'software') return;
-    if (!selectedFlow || selectedFlow.kind !== section) {
-      setSelectedFlowId(sectionFlows[0]?.id || null);
-      setSelectedStepId(null);
-    }
-  }, [section, sectionFlows, selectedFlow]);
+    setSection(null);
+    setSelectedFlowId(null);
+    setQuery('');
+  }, [activeProjectId]);
 
-  const selectedIssues = useMemo(() => (selectedFlow ? validateFlow(selectedFlow) : []), [selectedFlow]);
-  const issuesByStep = useMemo(() => {
-    const map = new Map();
-    selectedIssues.filter((i) => i.stepId).forEach((i) => map.set(i.stepId, [...(map.get(i.stepId) || []), i]));
-    return map;
-  }, [selectedIssues]);
-  const selectedStep = selectedFlow?.steps.find((s) => s.id === selectedStepId) || null;
+  const kindFlows = useMemo(
+    () => flows.filter((f) => f.kind === section).sort((a, b) => a.code.localeCompare(b.code)),
+    [flows, section]
+  );
+  const sectionFlows = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return q ? kindFlows.filter((f) => `${f.code} ${f.name} ${f.module}`.toLowerCase().includes(q)) : kindFlows;
+  }, [kindFlows, query]);
+  const selectedFlow = kindFlows.find((f) => f.id === selectedFlowId) || kindFlows[0] || null;
 
   const openFlow = (flow) => {
     setSection(flow.kind);
     setSelectedFlowId(flow.id);
-    setSelectedStepId(null);
   };
 
   const handleNewFlow = (kind) => setEditingFlow(createFlow({ projectId: activeProjectId, kind, flows, author }));
@@ -293,299 +237,191 @@ export default function BusinessFlowsView({
     }
   };
 
-  const implementedBy = selectedFlow ? flows.filter((f) => f.implementsFlowId === selectedFlow.id) : [];
-  const implementsFlow = selectedFlow?.implementsFlowId ? flows.find((f) => f.id === selectedFlow.implementsFlowId) : null;
   const canCreate = canEdit && !isConsolidated;
-  const showFlowTools = section !== 'formalia' && section !== 'analysis';
+  const handleNewRule = () => setEditingRule(createRule({ projectId: activeProjectId, rules, author }));
+  const handleNewAnalysis = () => setEditingAnalysis(createAnalysis({ projectId: activeProjectId, analyses, author }));
+  const handleProposeNewFlow = (kind) =>
+    openProposal(
+      createFlow({ projectId: activeProjectId, kind, flows: [...flows, ...versions.map((v) => ({ kind: v.kind, code: v.flowCode }))], author }),
+      { isNew: true }
+    );
+
+  const createActions = {
+    business: { label: 'Nuevo proceso', icon: 'storefront', onSelect: () => handleNewFlow('business') },
+    software: { label: 'Nuevo flujo', icon: 'account_tree', onSelect: () => handleNewFlow('software') },
+    rules: { label: 'Nueva regla', icon: 'gavel', onSelect: handleNewRule },
+    analysis: analysesApi.enabled && { label: 'Nuevo análisis', icon: 'fact_check', onSelect: handleNewAnalysis }
+  };
+  const primaryAction = canCreate && section !== 'formalia' && createActions[section];
+  const otherActions =
+    canCreate && section !== 'formalia'
+      ? [
+          ...Object.entries(createActions)
+            .filter(([id, action]) => action && action !== primaryAction && id !== 'analysis')
+            .map(([id, action]) => ({ id, ...action })),
+          ...(section === 'analysis' && analysesApi.enabled
+            ? [
+                { id: 'propose-business', label: 'Proponer un proceso', icon: 'difference', onSelect: () => handleProposeNewFlow('business') },
+                { id: 'propose-software', label: 'Proponer un flujo', icon: 'difference', onSelect: () => handleProposeNewFlow('software') }
+              ]
+            : [])
+        ]
+      : [];
+
+  const tabs = [
+    { id: 'business', label: 'Procesos', count: counts.business },
+    { id: 'software', label: 'Flujos de software', count: counts.software },
+    { id: 'rules', label: 'Reglas', count: counts.rules },
+    { id: 'trace', label: 'Trazabilidad' },
+    { id: 'analysis', label: 'Análisis' },
+    { id: 'formalia', label: 'Formalia' }
+  ].map((tab) => ({ ...tab, panelId: PANEL_ID }));
+
+  const formaliaImport = canCreate && (
+    <FormaliaImportPanel projectId={activeProjectId} currentUser={currentUser} flows={flows} onImported={openFlow} onOpenFlow={openFlow} onNotify={onNotify} />
+  );
+
+  const renderFlows = () => {
+    if (kindFlows.length === 0) {
+      const empty = EMPTY_FLOWS[section];
+      return (
+        <div className="flex flex-col gap-4">
+          {formaliaImport}
+          <EmptyState
+            title={empty.title}
+            description={empty.description}
+            action={
+              canCreate && (
+                <Button variant="secondary" onClick={() => setSection('formalia')}>
+                  Contarlo en Formalia
+                </Button>
+              )
+            }
+          />
+        </div>
+      );
+    }
+    return (
+      <div className="grid grid-cols-1 items-start gap-x-8 gap-y-5 lg:grid-cols-[17rem_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-3">
+          <Select
+            className="lg:hidden"
+            aria-label={section === 'business' ? 'Elegir proceso' : 'Elegir flujo'}
+            value={selectedFlow.id}
+            onChange={(e) => setSelectedFlowId(e.target.value)}
+            options={kindFlows.map((flow) => ({ value: flow.id, label: `${flow.code} · ${flow.name || 'Sin nombre'}` }))}
+          />
+          {kindFlows.length > 6 && (
+            <TextInput className="max-lg:hidden" type="search" aria-label="Buscar" placeholder="Buscar" value={query} onChange={(e) => setQuery(e.target.value)} />
+          )}
+          <ul className="flex flex-col divide-y divide-rule overflow-hidden rounded-lg border border-rule bg-card max-lg:hidden">
+            {sectionFlows.length === 0 && <li className="px-3 py-3 text-ui text-muted">Nada coincide con «{query.trim()}».</li>}
+            {sectionFlows.map((flow) => {
+              const selected = flow.id === selectedFlow.id;
+              const issueCount = validateFlow(flow).length;
+              return (
+                <li key={flow.id}>
+                  <button
+                    type="button"
+                    aria-current={selected || undefined}
+                    onClick={() => setSelectedFlowId(flow.id)}
+                    className={`relative w-full px-3 py-2.5 text-left transition-colors ${selected ? 'bg-raised' : 'hover:bg-raised'}`}
+                  >
+                    {selected && <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px] bg-amber" />}
+                    <span className={`line-clamp-2 text-ui text-ink ${selected ? 'font-semibold' : 'font-medium'}`}>{flow.name || 'Sin nombre'}</span>
+                    <span className="mt-0.5 flex flex-wrap gap-x-1.5 text-caption text-muted">
+                      <span className="font-mono">{flow.code}</span>
+                      <span>· {FLOW_STATUSES[flow.status]}</span>
+                      {issueCount > 0 && <span className="text-warn">· {issueCount} por revisar</span>}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {formaliaImport}
+        </div>
+        <FlowDetail
+          key={selectedFlow.id}
+          flow={selectedFlow}
+          flows={flows}
+          versions={versionsOfFlow(versions, selectedFlow)}
+          maps={maps}
+          view={flowView}
+          onViewChange={setFlowView}
+          canEdit={canCreate}
+          canPropose={canCreate && analysesApi.enabled}
+          onOpenFlow={openFlow}
+          onEdit={setEditingFlow}
+          onDuplicate={handleDuplicateFlow}
+          onPropose={(flow) => openProposal(flow)}
+          onCopyMermaid={handleCopyMermaid}
+          onDelete={handleDeleteFlow}
+          onCompareVersion={(v) => setComparingVersionId(v.id)}
+        />
+      </div>
+    );
+  };
+
+  const renderSection = () => {
+    if (section === 'formalia') return formaliaView || <EmptyState title="Formalia no está disponible" />;
+    if (section === 'analysis') {
+      return (
+        <ProjectAnalysisPanel
+          api={analysesApi}
+          isConsolidated={isConsolidated}
+          flows={flows}
+          canEdit={canCreate}
+          onEditAnalysis={setEditingAnalysis}
+          onDeleteAnalysis={handleDeleteAnalysis}
+          onCompareVersion={(v) => setComparingVersionId(v.id)}
+        />
+      );
+    }
+    if (loading) return <p className="py-10 text-center text-ui text-muted">Cargando…</p>;
+    if (section === 'rules') return <RulesCatalog rules={rules} flows={flows} labels={labels} canEdit={canCreate} onEdit={setEditingRule} onDelete={handleDeleteRule} />;
+    if (section === 'trace') return <TraceabilityPanel analysis={analysis} labels={labels} onOpenFlow={openFlow} />;
+    return renderFlows();
+  };
 
   return (
-    <div className="w-full flex flex-col">
-      <section className="w-full bg-surface-container-lowest border-b border-outline-variant px-3 sm:px-4 lg:px-5 py-4 flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-x-3.5 min-w-0">
-            <div className="w-10 h-10 rounded-[4px] bg-raised border border-rule flex items-center justify-center text-ink-2 shrink-0">
-              <Icon name="schema" className="text-[22px]" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-x-2 flex-wrap">
-                <h1 className="text-h2 text-ink truncate">Procesos y Flujos · {projectLabel}</h1>
-                <SectionInfoPopover
-                  title="Procesos de negocio, flujos de software y reglas"
-                  description="El único lugar de procesos del proyecto: aquí llegan los que crea Pathcom desde el chat y los lienzos de Formalia. Modela cómo opera el negocio, cómo lo implementa el software y qué reglas se deben cumplir. Cada paso se enlaza con actores, interfaces, tablas y reglas para medir la trazabilidad."
-                />
-              </div>
-              <p className="font-inter text-xs text-on-surface-variant mt-0.5">
-                {analysis.counts.businessFlows} procesos · {analysis.counts.softwareFlows} flujos de software · {analysis.counts.rules} reglas vigentes · salud {analysis.hasData ? `${analysis.flowsHealthScore}%` : '—'}
-              </p>
-            </div>
+    <div className="flex w-full flex-col">
+      <header className="flex flex-col gap-4 px-3 pt-4 sm:px-4 lg:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <h2 className="text-h2 text-ink">Procesos y flujos</h2>
+            <span className="max-w-[16rem] truncate rounded-full border border-rule px-2.5 py-0.5 text-caption text-ink-2">{projectLabel}</span>
+            <SectionInfoPopover
+              title="Procesos y flujos"
+              description="Cómo opera el negocio, cómo lo resuelve el software y qué reglas se cumplen. Aquí también llega lo que creas con Pathcom y con Formalia."
+            />
           </div>
-          {canCreate && showFlowTools && (
-            <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => handleNewFlow('business')} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-semibold cursor-pointer">
-                <Icon name="add" className="text-[16px]" /> Proceso de negocio
-              </button>
-              <button type="button" onClick={() => handleNewFlow('software')} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-outline-variant text-xs text-ink hover:border-primary cursor-pointer">
-                <Icon name="add" className="text-[16px]" /> Flujo de software
-              </button>
-              <button type="button" onClick={() => setEditingRule(createRule({ projectId: activeProjectId, rules, author }))} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-outline-variant text-xs text-ink hover:border-primary cursor-pointer">
-                <Icon name="add" className="text-[16px]" /> Regla
-              </button>
+          {(primaryAction || otherActions.length > 0) && (
+            <div className="flex gap-2">
+              {primaryAction && (
+                <Button onClick={primaryAction.onSelect}>
+                  <Icon name="add" className="text-[16px]" />
+                  {primaryAction.label}
+                </Button>
+              )}
+              <ActionMenu items={otherActions} label={primaryAction ? 'Más' : 'Crear'} />
             </div>
           )}
         </div>
 
-        {source === 'local' && showFlowTools && (
-          <div className="px-3 py-2 rounded-lg border border-warn/30 bg-warn/10 text-xs text-warn">
-            {remoteError
-              ? 'Los flujos se guardan solo en este navegador: falta aplicar la migración business_flows en Supabase.'
-              : 'Modo local: los flujos se guardan en este navegador.'}
-          </div>
+        {source === 'local' && isFlowSection && (
+          <p className="flex items-start gap-2 text-caption text-warn" role="status">
+            <Icon name="warning" className="mt-0.5 text-caption" />
+            {remoteError ? 'Sin conexión con el servidor: los cambios se guardan solo en este navegador.' : 'Los cambios se guardan solo en este navegador.'}
+          </p>
         )}
-        {canCreate && showFlowTools && (
-          <FormaliaImportPanel
-            projectId={activeProjectId}
-            currentUser={currentUser}
-            flows={flows}
-            onImported={openFlow}
-            onOpenFlow={openFlow}
-            onNotify={onNotify}
-          />
-        )}
-        {isConsolidated && section !== 'formalia' && (
-          <div className="px-3 py-2 rounded-lg border border-outline-variant bg-surface-container text-xs text-on-surface-variant">
-            Vista consolidada de solo lectura. Elige un proyecto en "Proyecto Activo" para crear o editar flujos y reglas.
-          </div>
-        )}
+        {isConsolidated && section !== 'formalia' && <p className="text-caption text-muted">Solo lectura. Elige un proyecto para crear o editar.</p>}
 
-        <div className="flex flex-wrap gap-1.5">
-          {SECTIONS.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              onClick={() => setSection(s.id)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
-                section === s.id ? 'bg-primary/15 border-primary/50 text-primary' : 'border-outline-variant text-on-surface-variant hover:text-ink'
-              }`}
-            >
-              <Icon name={s.icon} className="text-[16px]" />
-              {s.label}
-            </button>
-          ))}
-        </div>
-      </section>
+        <Tabs label="Secciones de procesos y flujos" tabs={tabs} value={section} onChange={setSection} />
+      </header>
 
-      <div className={section === 'formalia' ? 'w-full' : 'px-3 sm:px-4 lg:px-5 py-4'}>
-        {section === 'formalia' ? (
-          formaliaView || (
-            <div className="p-10 rounded-2xl border border-dashed border-outline-variant text-center text-xs text-on-surface-variant">
-              La vista de Formalia no está disponible.
-            </div>
-          )
-        ) : section === 'analysis' ? (
-          <ProjectAnalysisPanel
-            api={analysesApi}
-            flows={flows}
-            canEdit={canCreate}
-            onNewAnalysis={() => setEditingAnalysis(createAnalysis({ projectId: activeProjectId, analyses, author }))}
-            onEditAnalysis={setEditingAnalysis}
-            onDeleteAnalysis={handleDeleteAnalysis}
-            onCompareVersion={(v) => setComparingVersionId(v.id)}
-            onProposeNewFlow={(kind) =>
-              openProposal(
-                createFlow({ projectId: activeProjectId, kind, flows: [...flows, ...versions.map((v) => ({ kind: v.kind, code: v.flowCode }))], author }),
-                { isNew: true }
-              )
-            }
-          />
-        ) : loading ? (
-          <div className="p-10 text-center text-xs font-space text-on-surface-variant">Cargando procesos y reglas…</div>
-        ) : section === 'rules' ? (
-          <RulesCatalog rules={rules} flows={flows} labels={labels} canEdit={canEdit && !isConsolidated} onEdit={setEditingRule} onDelete={handleDeleteRule} />
-        ) : section === 'trace' ? (
-          <TraceabilityPanel analysis={analysis} labels={labels} onOpenFlow={openFlow} />
-        ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-4 items-start">
-            <aside className="flex flex-col gap-2">
-              <input className={inputClass} value={query} placeholder="Buscar flujo…" onChange={(e) => setQuery(e.target.value)} />
-              {sectionFlows.length === 0 ? (
-                <div className="p-4 rounded-xl border border-dashed border-outline-variant text-xs text-on-surface-variant">
-                  {section === 'business'
-                    ? 'Sin procesos de negocio. Describe cómo opera el negocio: quién hace qué, qué decide y con qué resultado.'
-                    : 'Sin flujos de software. Describe cómo el sistema implementa cada proceso: pantallas, tablas y reglas.'}
-                </div>
-              ) : (
-                sectionFlows.map((flow) => {
-                  const issues = validateFlow(flow);
-                  return (
-                    <button
-                      key={flow.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedFlowId(flow.id);
-                        setSelectedStepId(null);
-                      }}
-                      className={`text-left p-3 rounded-xl border cursor-pointer transition-colors ${
-                        flow.id === selectedFlowId ? 'border-primary/60 bg-primary/10' : 'border-outline-variant bg-surface-container-low hover:border-primary/40'
-                      }`}
-                    >
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mono text-xs text-primary">{flow.code}</span>
-                        <span className={`px-1.5 rounded border text-xs ${FLOW_STATUS_STYLE[flow.status]}`}>{FLOW_STATUSES[flow.status]}</span>
-                        {issues.length > 0 && (
-                          <span className="ml-auto font-mono text-xs text-warn" title="Observaciones">
-                            ⚠ {issues.length}
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-xs text-ink font-semibold mt-1 line-clamp-2">{flow.name || 'Sin nombre'}</div>
-                      <div className="text-xs text-on-surface-variant mt-0.5">
-                        {flow.module} · {flow.steps.length} pasos
-                      </div>
-                    </button>
-                  );
-                })
-              )}
-            </aside>
-
-            {selectedFlow ? (
-              <div className="flex flex-col gap-3 min-w-0">
-                <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-4 flex flex-col gap-2">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="font-mono text-xs text-primary">{selectedFlow.code}</span>
-                        <span className={`px-1.5 rounded border text-xs ${FLOW_STATUS_STYLE[selectedFlow.status]}`}>{FLOW_STATUSES[selectedFlow.status]}</span>
-                        <span className="px-1.5 rounded border border-outline-variant text-xs text-on-surface-variant">{selectedFlow.module}</span>
-                      </div>
-                      <h2 className="font-space text-base text-ink font-semibold mt-1">{selectedFlow.name}</h2>
-                      {selectedFlow.objective && <p className="text-xs text-on-surface-variant mt-1">{selectedFlow.objective}</p>}
-                    </div>
-                    <div className="flex gap-1">
-                      <button type="button" onClick={() => handleCopyMermaid(selectedFlow)} className="p-1.5 rounded-lg text-on-surface-variant hover:text-ink cursor-pointer" title="Copiar como Mermaid">
-                        <Icon name="content_copy" className="text-[18px]" />
-                      </button>
-                      {canEdit && !isConsolidated && (
-                        <>
-                          {analysesApi.enabled && (
-                            <button type="button" onClick={() => openProposal(selectedFlow)} className="p-1.5 rounded-lg text-on-surface-variant hover:text-primary cursor-pointer" title="Proponer nueva versión">
-                              <Icon name="difference" className="text-[18px]" />
-                            </button>
-                          )}
-                          <button type="button" onClick={() => handleDuplicateFlow(selectedFlow)} className="p-1.5 rounded-lg text-on-surface-variant hover:text-ink cursor-pointer" title="Duplicar">
-                            <Icon name="file_copy" className="text-[18px]" />
-                          </button>
-                          <button type="button" onClick={() => setEditingFlow(selectedFlow)} className="p-1.5 rounded-lg text-on-surface-variant hover:text-ink cursor-pointer" title="Editar">
-                            <Icon name="edit" className="text-[18px]" />
-                          </button>
-                          <button type="button" onClick={() => handleDeleteFlow(selectedFlow)} className="p-1.5 rounded-lg text-on-surface-variant hover:text-error cursor-pointer" title="Eliminar">
-                            <Icon name="delete" className="text-[18px]" />
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-xs">
-                    <span className="text-on-surface-variant">
-                      Disparador: <span className="text-ink">{selectedFlow.triggerEvent || '—'}</span>
-                    </span>
-                    <span className="text-on-surface-variant">
-                      Resultado: <span className="text-ink">{selectedFlow.expectedOutcome || '—'}</span>
-                    </span>
-                    <span className="text-on-surface-variant">
-                      Dueño: <span className="text-ink">{maps.actors.get(selectedFlow.ownerActorId)?.name || '—'}</span>
-                    </span>
-                    <span className="text-on-surface-variant">
-                      Historias: <span className="text-ink">{selectedFlow.linkedStoryIds.length}</span>
-                    </span>
-                    {selectedFlow.kind === 'software' ? (
-                      <span className="text-on-surface-variant sm:col-span-2">
-                        Implementa:{' '}
-                        {implementsFlow ? (
-                          <button type="button" onClick={() => openFlow(implementsFlow)} className="text-primary hover:underline cursor-pointer">
-                            {implementsFlow.code} · {implementsFlow.name}
-                          </button>
-                        ) : (
-                          <span className="text-warn">ningún proceso de negocio</span>
-                        )}
-                      </span>
-                    ) : (
-                      <span className="text-on-surface-variant sm:col-span-2">
-                        Implementado por:{' '}
-                        {implementedBy.length ? (
-                          implementedBy.map((f) => (
-                            <button key={f.id} type="button" onClick={() => openFlow(f)} className="text-primary hover:underline cursor-pointer mr-2">
-                              {f.code}
-                            </button>
-                          ))
-                        ) : (
-                          <span className="text-warn">ningún flujo de software</span>
-                        )}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {analysesApi.enabled && (
-                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                    <span className="text-on-surface-variant">Versiones:</span>
-                    <span className="px-1.5 rounded border border-ok/40 text-ok">v{selectedFlow.version} · vigente</span>
-                    {selectedVersions
-                      .filter((v) => !(v.status === 'adopted' && v.versionNumber === selectedFlow.version))
-                      .map((v) => (
-                        <button
-                          key={v.id}
-                          type="button"
-                          onClick={() => setComparingVersionId(v.id)}
-                          className={`px-1.5 rounded border cursor-pointer hover:brightness-125 ${VERSION_STATUS_STYLE[v.status]}`}
-                          title={v.changeSummary || 'Comparar con la vigente'}
-                        >
-                          v{v.versionNumber} · {VERSION_STATUSES[v.status]}
-                        </button>
-                      ))}
-                    {canEdit && !isConsolidated && (
-                      <button type="button" onClick={() => openProposal(selectedFlow)} className="inline-flex items-center gap-0.5 px-1.5 rounded border border-dashed border-primary/50 text-primary cursor-pointer">
-                        <Icon name="add" className="text-sm" /> Proponer versión
-                      </button>
-                    )}
-                  </div>
-                )}
-
-                <div className="relative w-full h-[480px] rounded-2xl border border-outline-variant bg-surface-container-lowest overflow-hidden">
-                  <FlowDiagram
-                    flow={selectedFlow}
-                    actorsById={maps.actors}
-                    interfacesById={maps.interfaces}
-                    issuesByStep={issuesByStep}
-                    selectedStepId={selectedStepId}
-                    onSelectStep={setSelectedStepId}
-                  />
-                </div>
-
-                {selectedStep && <StepDetail step={selectedStep} maps={maps} onClose={() => setSelectedStepId(null)} />}
-
-                {selectedIssues.length > 0 && (
-                  <ul className="flex flex-col gap-1">
-                    {selectedIssues.map((issue, i) => (
-                      <li key={i}>
-                        <button
-                          type="button"
-                          onClick={() => issue.stepId && setSelectedStepId(issue.stepId)}
-                          className={`w-full text-left px-2.5 py-1.5 rounded-lg border text-xs ${ISSUE_STYLE[issue.severity]} ${issue.stepId ? 'cursor-pointer' : 'cursor-default'}`}
-                        >
-                          {issue.message}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            ) : (
-              <div className="p-10 rounded-2xl border border-dashed border-outline-variant text-center text-xs text-on-surface-variant">
-                Selecciona o crea un flujo para ver su diagrama.
-              </div>
-            )}
-          </div>
-        )}
+      <div id={PANEL_ID} role="tabpanel" aria-label={tabs.find((tab) => tab.id === section).label} className={section === 'formalia' ? 'w-full' : 'px-3 py-5 sm:px-4 lg:px-5'}>
+        {renderSection()}
       </div>
 
       {editingFlow && (
