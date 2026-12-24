@@ -286,7 +286,8 @@ export async function saveSession(record) {
             saved_to_account: _sta,
             ...legacyPayload
           } = withoutWorkspaceCols;
-          await sb.from('formalia_sessions').upsert(legacyPayload);
+          const { error: err3 } = await sb.from('formalia_sessions').upsert(legacyPayload);
+          if (err3) console.error('[formalia] no se guardó el lienzo', payload.session_id, err3.message);
         }
       }
 
@@ -461,73 +462,77 @@ export async function deleteFormaliaSessionRecord(sessionId) {
   return true;
 }
 
-export async function saveQuoteWithHandoff(quotePayload) {
+export async function saveQuoteWithHandoff(quotePayload, { sb = getSupabaseServerClient() } = {}) {
   memoryQuotes.set(quotePayload.quote_id, quotePayload);
-  const sb = getSupabaseServerClient();
-  if (sb) {
-    try {
-      const insertRow = {
-        quote_id: quotePayload.quote_id,
-        formalia_session_id: quotePayload.formalia_session_id || null,
-        web_blueprint_id: quotePayload.web_blueprint_id || null,
-        user_email: quotePayload.user_email || quotePayload.lead_contact?.email || null,
-        user_id: quotePayload.user_id || null,
-        business_discovery: quotePayload.business_discovery || {},
-        configuration: quotePayload.configuration || {},
-        pricing_summary: quotePayload.pricing_summary || {},
-        lead_contact: quotePayload.lead_contact || {},
-        engineering_handoff: quotePayload.engineering_handoff || null,
-        privacy_policy_accepted: Boolean(quotePayload.privacy_policy_accepted),
-        privacy_policy_version: quotePayload.privacy_policy_version || '2026-11',
-        accepted_at: quotePayload.accepted_at || new Date().toISOString(),
-        status: 'nuevo_lead'
-      };
-      let { error } = await sb.from('quotes').insert(insertRow);
-      if (error && insertRow.web_blueprint_id) {
-        const { web_blueprint_id: _wbp, ...withoutBp } = insertRow;
-        const retry = await sb.from('quotes').insert(withoutBp);
-        error = retry.error;
-      }
-      if (!error && quotePayload.formalia_session_id) {
-        await sb
-          .from('formalia_sessions')
-          .update({ linked_quote_id: quotePayload.quote_id })
-          .eq('session_id', quotePayload.formalia_session_id);
-      }
-    } catch (_) {}
+  if (!sb) return { saved: false, error: 'Supabase no está configurado.' };
+  const insertRow = {
+    quote_id: quotePayload.quote_id,
+    formalia_session_id: quotePayload.formalia_session_id || null,
+    web_blueprint_id: quotePayload.web_blueprint_id || null,
+    user_email: quotePayload.user_email || quotePayload.lead_contact?.email || null,
+    user_id: quotePayload.user_id || null,
+    business_discovery: quotePayload.business_discovery || {},
+    configuration: quotePayload.configuration || {},
+    pricing_summary: quotePayload.pricing_summary || {},
+    lead_contact: quotePayload.lead_contact || {},
+    engineering_handoff: quotePayload.engineering_handoff || null,
+    privacy_policy_accepted: Boolean(quotePayload.privacy_policy_accepted),
+    privacy_policy_version: quotePayload.privacy_policy_version || '2026-11',
+    accepted_at: quotePayload.accepted_at || new Date().toISOString(),
+    status: 'nuevo_lead'
+  };
+  try {
+    let { error } = await sb.from('quotes').insert(insertRow);
+    let linked = true;
+    // Un lienzo o blueprint que aún no llegó a la base viola la llave foránea; el contacto importa más que el vínculo.
+    if (error && (insertRow.web_blueprint_id || insertRow.formalia_session_id)) {
+      linked = false;
+      ({ error } = await sb
+        .from('quotes')
+        .insert({ ...insertRow, web_blueprint_id: null, formalia_session_id: null }));
+    }
+    if (error) return { saved: false, error: error.message };
+    if (linked && insertRow.formalia_session_id) {
+      await sb
+        .from('formalia_sessions')
+        .update({ linked_quote_id: quotePayload.quote_id })
+        .eq('session_id', insertRow.formalia_session_id);
+    }
+    return { saved: true };
+  } catch (err) {
+    return { saved: false, error: err?.message || String(err) };
   }
-  return quotePayload;
 }
 
-export async function saveComplaintRecord(complaintPayload) {
+export async function saveComplaintRecord(complaintPayload, { sb = getSupabaseServerClient() } = {}) {
   memoryComplaints.set(complaintPayload.complaint_code, complaintPayload);
-  const sb = getSupabaseServerClient();
-  if (sb) {
-    try {
-      await sb.from('complaints').insert({
-        complaint_code: complaintPayload.complaint_code,
-        record_type: complaintPayload.record_type || 'Reclamo',
-        consumer_name: complaintPayload.consumer_name,
-        document_type: complaintPayload.document_type || 'DNI',
-        document_number: complaintPayload.document_number,
-        address: complaintPayload.address || '',
-        phone: complaintPayload.phone || '',
-        email: complaintPayload.email,
-        is_minor: Boolean(complaintPayload.is_minor),
-        guardian_name: complaintPayload.guardian_name || null,
-        service_type: complaintPayload.service_type || 'Servicio de Software / Membresía',
-        claimed_amount: complaintPayload.claimed_amount || null,
-        service_description: complaintPayload.service_description || '',
-        detail: complaintPayload.detail,
-        consumer_request: complaintPayload.consumer_request,
-        privacy_policy_accepted: Boolean(complaintPayload.privacy_policy_accepted),
-        privacy_policy_version: complaintPayload.privacy_policy_version || '2026-11',
-        accepted_at: complaintPayload.accepted_at || new Date().toISOString(),
-        status: 'registrado'
-      });
-    } catch (_) {}
+  if (!sb) return { saved: false, error: 'Supabase no está configurado.' };
+  try {
+    const { error } = await sb.from('complaints').insert({
+      complaint_code: complaintPayload.complaint_code,
+      record_type: complaintPayload.record_type || 'Reclamo',
+      consumer_name: complaintPayload.consumer_name,
+      document_type: complaintPayload.document_type || 'DNI',
+      document_number: complaintPayload.document_number,
+      address: complaintPayload.address || '',
+      phone: complaintPayload.phone || '',
+      email: complaintPayload.email,
+      is_minor: Boolean(complaintPayload.is_minor),
+      guardian_name: complaintPayload.guardian_name || null,
+      service_type: complaintPayload.service_type || 'Servicio de Software / Membresía',
+      claimed_amount: complaintPayload.claimed_amount || null,
+      service_description: complaintPayload.service_description || '',
+      detail: complaintPayload.detail,
+      consumer_request: complaintPayload.consumer_request,
+      privacy_policy_accepted: Boolean(complaintPayload.privacy_policy_accepted),
+      privacy_policy_version: complaintPayload.privacy_policy_version || '2026-11',
+      accepted_at: complaintPayload.accepted_at || new Date().toISOString(),
+      status: 'registrado'
+    });
+    return error ? { saved: false, error: error.message } : { saved: true };
+  } catch (err) {
+    return { saved: false, error: err?.message || String(err) };
   }
-  return complaintPayload;
 }
 
 // ── Telemetría Diaria de API y Límites por Clave Conectada ────────────────────

@@ -1,3 +1,5 @@
+import { excludeRoutineAudit } from '../src/lib/portal/activityFeed.js';
+
 // Lectura completa del contenido de un proyecto para agentes MCP.
 // Solo lee. Quita datos personales (correos, nombres de usuarios, IPs) y,
 // salvo que se pida, los cuerpos pesados (HTML, transcripciones, data URLs).
@@ -224,7 +226,7 @@ export function buildSectionLoaders(supabase, projectId, { limit = 200, includeC
     changes: async () => {
       const pid = projectId.replace(/,/g, '');
       const { data } = await run(
-        supabase.from('system_audit_logs').select('*')
+        excludeRoutineAudit(supabase.from('system_audit_logs').select('*'))
           .or(`target_id.eq.${pid},metadata->>project_id.eq.${pid}`)
           .order('created_at', { ascending: false })
           .limit(Math.min(limit, 100))

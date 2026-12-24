@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { register } from 'node:module';
 
 register('./helpers/missingDepsLoader.mjs', import.meta.url);
@@ -64,7 +65,7 @@ test('vercel.json enruta las URLs públicas de formularios y el despliegue cabe 
   assert.equal(rewrite('/api/v1/complaints'), '/api/v1/forms?form=complaints');
 
   // Vercel cuenta como función cada archivo de api/ fuera de carpetas que empiezan con "_".
-  const apiDir = new URL('../api/', import.meta.url).pathname;
+  const apiDir = fileURLToPath(new URL('../api/', import.meta.url));
   const countFunctions = (dir) =>
     readdirSync(dir).reduce((total, name) => {
       if (name.startsWith('_')) return total;

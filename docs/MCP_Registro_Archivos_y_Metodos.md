@@ -69,3 +69,17 @@ Para conectar otro cliente MCP (Cursor, Claude Code, Codex, o en otra máquina),
 ## 5. Conector remoto para Claude
 
 El mismo MCP corre en `https://www.pathrimonio.site/api/mcp` con inicio de sesión OAuth del portal, para usarlo como conector personalizado de Claude sin la PC local. Ver `docs/MCP_Remoto_Conector_Claude.md`.
+
+## Hook de Claude Code
+
+`mcp/hooks/pathrimonio-hook.mjs` sincroniza cada archivo editado y recuerda registrar el cierre. Se configura en `~/.claude/settings.json`:
+
+| Evento | `matcher` | Comando |
+| --- | --- | --- |
+| `PostToolUse` | `Edit\|Write\|MultiEdit\|NotebookEdit` | `node "<repo>/mcp/hooks/pathrimonio-hook.mjs" post-edit` |
+| `PostToolUse` | `mcp__.+__(record_project_change\|complete_agent_task\|sync_modified_file)` | `node "<repo>/mcp/hooks/pathrimonio-hook.mjs" post-mcp` |
+| `Stop` | (sin `matcher`) | `node "<repo>/mcp/hooks/pathrimonio-hook.mjs" stop` |
+
+El segundo `matcher` no nombra el servidor porque el conector de claude.ai aparece con un id distinto en cada cuenta. Con `mcp__pathrimonio-files__.*` solo se reconocen los cierres del MCP local.
+
+`list_project_changes` y `get_project_overview` omiten las filas `mcp_file_sync`; para verlas, `list_project_changes` acepta `include_file_syncs: true`.

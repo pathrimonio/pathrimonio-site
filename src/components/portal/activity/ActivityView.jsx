@@ -4,7 +4,7 @@ import EmptyState from '../../ui/EmptyState';
 import TimelineTab from '../../pathcom/console/TimelineTab';
 import { listProjectInboxItems, subscribeProjectInbox } from '../../../services/projectInboxService';
 import { fetchPathLogs } from '../../../services/pathcomService';
-import { fetchSystemAuditLogs } from '../../../services/platformService';
+import { fetchRoutineAuditLogs, fetchSystemAuditLogs } from '../../../services/platformService';
 import {
   ACTIVITY_VIEWS,
   auditLogProjectId,
@@ -103,8 +103,8 @@ export default function ActivityView({
   }, [currentUser]);
 
   const loadAudit = useCallback(async () => {
-    const rows = await fetchSystemAuditLogs(200);
-    setAuditLogs(Array.isArray(rows) ? rows : []);
+    const [changes, fileSyncs] = await Promise.all([fetchSystemAuditLogs(200), fetchRoutineAuditLogs(100)]);
+    setAuditLogs([...changes, ...fileSyncs]);
   }, []);
 
   const reloadAll = useCallback(async () => {
@@ -143,7 +143,7 @@ export default function ActivityView({
       buildActivityFeed({
         auditLogs: auditFilter === 'all' ? projectAudit : projectAudit.filter((log) => log.action_type === auditFilter),
         projectId: scopeId,
-        limit: 200,
+        limit: 300,
         includeRoutineAudit: true
       }),
     [projectAudit, auditFilter, scopeId]

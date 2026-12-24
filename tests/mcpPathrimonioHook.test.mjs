@@ -11,6 +11,7 @@ import {
   clearProject,
   emptyState,
   findRepoConfig,
+  mcpToolName,
   pendingSignature,
   relativeInRepo,
   shouldSkip
@@ -100,6 +101,28 @@ test('flujo completo del hook: editar, Stop recuerda una vez, record_project_cha
 
   runHook('post-mcp', { ...session, tool_name: 'mcp__pathrimonio-files__record_project_change', tool_input: { project_id: 'demo', summary: 'x' } }, stateDir);
   assert.equal(runHook('stop', { ...session, stop_hook_active: false }, stateDir).stdout, '');
+});
+
+test('un cierre registrado por el conector de claude.ai también limpia los pendientes', () => {
+  const root = makeRepo();
+  const stateDir = mkdtempSync(join(tmpdir(), 'pth-state-'));
+  const session = { session_id: 'ses-remota' };
+  const connector = 'mcp__0a1b2c3d-1111-2222-3333-444455556666__';
+  runHook('post-edit', { ...session, tool_name: 'Edit', tool_input: { file_path: join(root, 'src', 'lib', 'a.ts') } }, stateDir);
+
+  runHook('post-mcp', { ...session, tool_name: `${connector}list_projects`, tool_input: {} }, stateDir);
+  assert.match(JSON.parse(runHook('stop', session, stateDir).stdout).reason, /a\.ts/);
+
+  runHook('post-edit', { ...session, tool_name: 'Edit', tool_input: { file_path: join(root, 'src', 'lib', 'a.ts') } }, stateDir);
+  runHook('post-mcp', { ...session, tool_name: `${connector}record_project_change`, tool_input: { project_id: 'demo', summary: 'x' } }, stateDir);
+  const state = JSON.parse(readFileSync(join(stateDir, 'ses-remota.json'), 'utf8'));
+  assert.deepEqual(state.projects, {});
+});
+
+test('mcpToolName ignora lo que no es una herramienta MCP', () => {
+  assert.equal(mcpToolName('mcp__pathrimonio-files__record_project_change'), 'record_project_change');
+  assert.equal(mcpToolName('Edit'), '');
+  assert.equal(mcpToolName(undefined), '');
 });
 
 test('una sincronización manual también cuenta como pendiente de cierre', () => {
