@@ -26,7 +26,7 @@ export default async function handleQuote(req, res) {
     }
   }
 
-  const savedQuote = await saveQuoteWithHandoff({
+  const { saved, error } = await saveQuoteWithHandoff({
     ...payload,
     privacy_policy_accepted: true,
     privacy_policy_version: privacyVersion,
@@ -37,9 +37,17 @@ export default async function handleQuote(req, res) {
     received_at: new Date().toISOString()
   });
 
+  if (!saved) {
+    console.error('[quotes] no se guardó la cotización', payload.quote_id, error);
+    return res.status(503).json({
+      error: 'No pudimos registrar tu cotización.',
+      code: 'QUOTE_NOT_SAVED'
+    });
+  }
+
   return res.status(201).json({
     status: 'ok',
-    quote_id: savedQuote.quote_id,
+    quote_id: payload.quote_id,
     formalia_session_id: formaliaSessionId,
     privacy_policy_accepted: true,
     privacy_policy_version: privacyVersion,

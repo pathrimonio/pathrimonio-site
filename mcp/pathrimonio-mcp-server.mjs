@@ -30,6 +30,7 @@ import {
   ruleReferenceIds
 } from './businessFlowsPayload.mjs';
 import { PROJECT_SECTIONS, loadProjectSections, redactRow } from './projectReadModels.mjs';
+import { excludeRoutineAudit } from '../src/lib/portal/activityFeed.js';
 import { DELETABLE_ENTITIES, deleteProjectEntity } from './entityDeletion.mjs';
 import {
   REPO_CONFIG_FILE,
@@ -1975,15 +1976,15 @@ server.registerTool(
     inputSchema: {
       project_id: z.string().optional().describe('Filtrar eventos asociados a este project_id'),
       action_type: z.string().optional().describe('Filtrar por action_type'),
+      include_file_syncs: z.boolean().optional().default(false).describe('Incluir la fila que deja cada archivo sincronizado (mcp_file_sync); por defecto se omiten para que se vean los cambios'),
       limit: z.number().int().min(1).max(100).optional().default(30)
     }
   },
-  async ({ project_id, action_type, limit = 30 }) => {
+  async ({ project_id, action_type, include_file_syncs = false, limit = 30 }) => {
     try {
       const { supabase } = await getSupabaseClient();
-      let q = supabase
-        .from('system_audit_logs')
-        .select('*')
+      const base = supabase.from('system_audit_logs').select('*');
+      let q = (include_file_syncs || action_type ? base : excludeRoutineAudit(base))
         .order('created_at', { ascending: false })
         .limit(limit);
 

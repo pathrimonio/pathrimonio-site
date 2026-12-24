@@ -43,7 +43,7 @@ function HeroArrowRender({ theme }) {
           alt="Flecha tridimensional de Pathrimonio que sube en escalones"
           width="1200"
           height="1200"
-          fetchPriority="high"
+          fetchpriority="high"
           className={`h-full w-full object-contain pointer-events-none ${
             isDark ? 'drop-shadow-[0_32px_52px_rgba(0,0,0,0.5)]' : 'drop-shadow-[0_28px_42px_rgba(24,25,28,0.2)]'
           }`}
