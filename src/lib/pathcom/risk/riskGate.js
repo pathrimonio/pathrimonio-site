@@ -61,6 +61,11 @@ export async function runWithRiskGate({ actor, toolName, operation, args, repo, 
   const assessment = await assessToolCall({ repo, actor, toolName, operation, args });
   if (!assessment) return execute();
 
+  // Sin saber cuál es, no se deja una decisión pendiente: al confirmarla se aplicaría un cambio cuyo riesgo nadie vio.
+  if (assessment.ambiguousTargets.length && !confirmedDecision) {
+    return { ok: false, code: 'AMBIGUOUS_TARGET', tool_name: toolName, operation, error: `No apliqué el cambio. ${assessment.summary}` };
+  }
+
   const decisionId = confirmedDecision?.id || makeDecisionId();
   const base = { id: decisionId, actor, assessment, toolName, operation, args, source };
 

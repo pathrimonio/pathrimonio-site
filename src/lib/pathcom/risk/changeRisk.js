@@ -12,6 +12,7 @@ import {
   tokenize
 } from '../intelligence/shared.js';
 import { getActorKind } from '../../actors/actorKinds.js';
+import { findFlowByRef } from '../flowRef.js';
 import { analyzeDataModelPillar } from '../intelligence/dataModelPillar.js';
 
 export const RISK_LEVELS = {
@@ -112,16 +113,9 @@ const findInterface = (ws, target = {}) =>
   ws.interfaces.find((i) => target.name && norm(i.title) === norm(target.name)) ||
   null;
 
-const FLOW_CODE = /(PN|FS)-d{1,4}/i;
-
 function findFlow(ws, target = {}) {
   const byId = ws.flows.find((f) => target.id && String(f.id) === String(target.id));
-  if (byId) return byId;
-  const code = FLOW_CODE.exec(String(target.name || ''))?.[0];
-  const byCode = code ? ws.flows.filter((f) => norm(f.code) === norm(code)) : [];
-  if (byCode.length === 1) return byCode[0];
-  const name = norm(String(target.name || '').replace(/([^)]*)/g, '').replace(FLOW_CODE, '').replace(/[«»"]/g, ''));
-  return ws.flows.find((f) => name && (norm(f.name) === name || norm(f.code) === name)) || null;
+  return byId ? { flow: byId, ambiguous: [] } : findFlowByRef(ws.flows, target.name);
 }
 
 const findRule = (ws, target = {}) =>
@@ -467,8 +461,8 @@ function assessInterfaceDelete(ws, change, c) {
 }
 
 function assessFlowDelete(ws, change, c) {
-  const flow = findFlow(ws, change.target);
-  if (!flow) return { found: null };
+  const { flow, ambiguous } = findFlow(ws, change.target);
+  if (!flow) return { found: null, ambiguous };
   c.touch('flows', [flow], brief.flow);
   const implementers = ws.flows.filter((f) => String(f.implementsFlowId) === String(flow.id));
   c.touch('flows', implementers, brief.flow);
@@ -479,8 +473,8 @@ function assessFlowDelete(ws, change, c) {
 }
 
 function assessFlowMove(ws, change, c) {
-  const flow = findFlow(ws, change.target);
-  if (!flow) return { found: null };
+  const { flow, ambiguous } = findFlow(ws, change.target);
+  if (!flow) return { found: null, ambiguous };
   c.touch('flows', [flow], brief.flow);
   const implementers = ws.flows.filter((f) => String(f.implementsFlowId) === String(flow.id));
   c.touch('flows', implementers, brief.flow);
@@ -598,10 +592,13 @@ export function assessChangeRisk({ change, workspace = {} } = {}) {
   const normalized = { ...change, kind };
   const ws = scopeWorkspace(workspace, normalized.projectId);
   const collector = createCollector();
-  const { found } = ASSESSORS[kind](ws, normalized, collector) || {};
+  const { found, ambiguous = [] } = ASSESSORS[kind](ws, normalized, collector) || {};
 
   const targetFound = KINDS_WITHOUT_TARGET.has(kind) || Boolean(found);
-  if (!targetFound) {
+  const candidates = ambiguous.map((item) => `${item.code || item.id} «${item.name}»`).join(', ');
+  if (ambiguous.length) {
+    collector.add('medio', 'calidad_modelo', 'Nombre repetido', `Hay ${ambiguous.length} con ese nombre (${candidates}); no evalué ninguno.`, 'Indica el código para evaluar el correcto.');
+  } else if (!targetFound) {
     collector.add('medio', 'calidad_modelo', 'Entidad no encontrada', `No encontré «${describeTarget(normalized, null) || 'el objetivo'}» en el proyecto; el impacto real puede ser mayor.`, 'Revisa el nombre o el id antes de aplicar el cambio.');
   }
   if (!collector.risks.length) {
@@ -624,6 +621,11 @@ export function assessChangeRisk({ change, workspace = {} } = {}) {
     .filter(([n]) => n > 0)
     .map(([n, one, many]) => plural(n, one, many));
 
+  let impactText = 'sin dependencias detectadas';
+  if (impactParts.length) impactText = `impacta ${impactParts.join(', ')}`;
+  else if (ambiguous.length) impactText = `impacto sin evaluar: hay ${ambiguous.length} con ese nombre (${candidates}), indica el código`;
+  else if (!targetFound) impactText = 'impacto sin evaluar: no lo encontré en el proyecto';
+
   return {
     change: {
       kind,
@@ -638,10 +640,11 @@ export function assessChangeRisk({ change, workspace = {} } = {}) {
     reversible: CHANGE_KINDS[kind].reversible,
     requiresConfirmation: levelRank(level) >= RISK_LEVELS.alto.rank || ALWAYS_CONFIRM_KINDS.has(kind),
     targetFound,
+    ambiguousTargets: ambiguous.map((item) => ({ id: item.id, code: item.code || null, name: item.name })),
     impact,
     impactCount,
     risks,
-    summary: `${label}${targetLabel ? ` «${targetLabel}»` : ''}: riesgo ${RISK_LEVELS[level].label.toLowerCase()} (${score}/100)${impactParts.length ? ` · impacta ${impactParts.join(', ')}` : ' · sin dependencias detectadas'}.`
+    summary: `${label}${targetLabel ? ` «${targetLabel}»` : ''}: riesgo ${RISK_LEVELS[level].label.toLowerCase()} (${score}/100) · ${impactText}.`
   };
 }
 

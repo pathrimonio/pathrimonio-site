@@ -203,3 +203,69 @@ test('la limpieza sin ids evalúa las tablas redundantes que retirará, no un ob
   assert.equal(assessment.risks.some((r) => r.title === 'Entidad no encontrada'), false);
   assert.ok(assessment.impact.dataModels.length >= 1);
 });
+
+for (const [caso, name] of [
+  ['código', 'PN-01'],
+  ['código en minúsculas', 'pn-01'],
+  ['código dentro de una frase', 'el proceso PN-01 de tienda'],
+  ['nombre', 'Venta'],
+  ['nombre con código entre paréntesis', 'Venta (PN-01)'],
+  ['nombre con una aclaración entre paréntesis', '«Venta» (principal)'],
+  ['nombre entre comillas tipográficas', '“Venta”'],
+  ['id', 'F1']
+]) {
+  test(`eliminar o mover un proceso citado por ${caso} detecta el proceso y sus dependencias`, () => {
+    const ws = {
+      businessFlows: [
+        { id: 'F0', projectId: 'P1', code: 'PN-02', name: 'Compra', steps: [] },
+        { id: 'F1', projectId: 'P1', code: 'PN-01', name: 'Venta', steps: [] },
+        { id: 'F2', projectId: 'P1', code: 'FS-01', name: 'Cobro en caja', implementsFlowId: 'F1', steps: [] }
+      ]
+    };
+    for (const operation of ['delete_flow', 'move_flow']) {
+      const change = changeFromToolCall('flows_tool', operation, { project_id: 'P1', flow: name, target_project_id: 'P2' });
+      const a = assessChangeRisk({ change, workspace: ws });
+      assert.equal(a.targetFound, true, operation);
+      assert.deepEqual(a.impact.flows.map((f) => f.id), ['F1', 'F2'], operation);
+      assert.ok(a.risks.some((r) => r.title === 'Flujos de software lo implementan'), operation);
+    }
+  });
+}
+
+test('un nombre repetido no elige un proceso ni dice que no hay dependencias', () => {
+  const ws = {
+    businessFlows: [
+      { id: 'F1', projectId: 'P1', code: 'PN-01', name: 'Venta', steps: [] },
+      { id: 'F2', projectId: 'P1', code: 'PN-02', name: 'Venta', steps: [] },
+      { id: 'F3', projectId: 'P1', code: 'FS-01', name: 'Cobro', implementsFlowId: 'F2', steps: [] }
+    ]
+  };
+  for (const operation of ['delete_flow', 'move_flow']) {
+    const assessRef = (flow) =>
+      assessChangeRisk({ change: changeFromToolCall('flows_tool', operation, { project_id: 'P1', flow, target_project_id: 'P2' }), workspace: ws });
+    const a = assessRef('Venta');
+    assert.equal(a.targetFound, false, operation);
+    assert.deepEqual(a.ambiguousTargets.map((t) => t.code), ['PN-01', 'PN-02'], operation);
+    assert.equal(a.impactCount, 0, operation);
+    assert.doesNotMatch(a.summary, /sin dependencias/, operation);
+    assert.match(a.summary, /impacto sin evaluar.*PN-01 «Venta», PN-02 «Venta»/, operation);
+    assert.ok(a.risks.some((r) => r.title === 'Nombre repetido'), operation);
+    assert.equal(a.risks.some((r) => r.title === 'Entidad no encontrada'), false, operation);
+
+    assert.deepEqual(assessRef('Venta (PN-02)').impact.flows.map((f) => f.id), ['F2', 'F3'], operation);
+  }
+});
+
+test('un proceso inexistente se informa como no encontrado en vez de tomar otro', () => {
+  const ws = {
+    businessFlows: [
+      { id: 'F1', projectId: 'P1', code: 'PN-01', name: 'Venta', steps: [] },
+      { id: 'F2', projectId: 'P1', code: 'PN-02', name: '', steps: [] }
+    ]
+  };
+  for (const name of ['PN-09', 'Despacho', '(principal)']) {
+    const a = assessChangeRisk({ change: { kind: 'flow.delete', projectId: 'P1', target: { name } }, workspace: ws });
+    assert.equal(a.targetFound, false, name);
+    assert.doesNotMatch(a.summary, /sin dependencias/, name);
+  }
+});
