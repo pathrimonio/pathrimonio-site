@@ -9,12 +9,14 @@ import {
   buildAgentTaskPrompt,
   buildAgentTaskRecord,
   describeEntity,
+  draftQualityGates,
   parseCriteria,
   validateAgentTaskDraft
 } from '../../../lib/agentTasks/agentTaskModel';
+import { BASE_GATES, QUALITY_GATES, QUALITY_GATE_IDS } from '../../../lib/agentTasks/qualityGates';
 import Icon from '../../ui/Icon';
 
-const EMPTY_DRAFT = { title: '', instructions: '', criteriaText: '', priority: 'normal', targetAgent: 'claude-code', contextRefs: {} };
+const EMPTY_DRAFT = { title: '', problem: '', gateChoices: {}, instructions: '', criteriaText: '', priority: 'normal', targetAgent: 'claude-code', contextRefs: {} };
 
 const inputClass =
   'w-full bg-surface-container-lowest border border-outline-variant rounded px-3 py-2 text-xs font-inter text-ink placeholder:text-on-surface-variant/60 focus:outline-none focus:border-primary/60';
@@ -77,6 +79,40 @@ function ContextPicker({ workspace, projectId, contextRefs, onChange }) {
   );
 }
 
+function GatePicker({ gates, choices, onChange }) {
+  const active = new Set(gates);
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap gap-1.5">
+        {QUALITY_GATE_IDS.map((id) => {
+          const { label, icon, ask } = QUALITY_GATES[id];
+          const on = active.has(id);
+          const fixed = BASE_GATES.includes(id);
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={on}
+              disabled={fixed}
+              title={fixed ? `Siempre se pide. ${ask}` : ask}
+              onClick={() => onChange({ ...choices, [id]: !on })}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded border text-xs font-space disabled:cursor-default ${
+                on ? 'bg-primary/10 border-primary/40 text-primary' : 'bg-surface-container border-outline-variant text-on-surface-variant hover:text-ink'
+              }`}
+            >
+              <Icon name={icon} className="text-[14px]" />
+              {label}
+            </button>
+          );
+        })}
+      </div>
+      <p className="text-xs font-inter text-on-surface-variant">
+        Se marcan según lo que escribes; ajústalas si hace falta. El agente no cierra la tarea sin su evidencia, y la validación con un usuario real la confirma quien revisa.
+      </p>
+    </div>
+  );
+}
+
 export default function AgentTaskComposer({ projects = [], defaultProjectId, workspace, currentUser, onCreate, onClose }) {
   const [draft, setDraft] = useState({ ...EMPTY_DRAFT, projectId: defaultProjectId && defaultProjectId !== 'all' ? defaultProjectId : '' });
   const [errors, setErrors] = useState({});
@@ -96,6 +132,8 @@ export default function AgentTaskComposer({ projects = [], defaultProjectId, wor
         : null,
     [project, hasDescription, draft.title, draft.instructions, workspace]
   );
+
+  const gates = useMemo(() => draftQualityGates(draft, assessment), [draft, assessment]);
 
   const promptPreview = useMemo(
     () =>
@@ -118,7 +156,7 @@ export default function AgentTaskComposer({ projects = [], defaultProjectId, wor
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    const validation = validateAgentTaskDraft(draft);
+    const validation = validateAgentTaskDraft({ ...draft, acceptanceCriteria });
     setErrors(validation.errors);
     if (!validation.ok || !project) return;
     const needsConfirmation = Boolean(assessment?.requiresConfirmation);
@@ -193,6 +231,17 @@ export default function AgentTaskComposer({ projects = [], defaultProjectId, wor
       </label>
 
       <label className="flex flex-col gap-1">
+        <span className={labelClass}>Problema real que resuelve y para quién (recomendado)</span>
+        <textarea
+          value={draft.problem}
+          onChange={(e) => set({ problem: e.target.value })}
+          rows={2}
+          placeholder="Ej: El almacenero revisa 80 reportes a mano porque no puede ver solo los pendientes."
+          className={`${inputClass} resize-y`}
+        />
+      </label>
+
+      <label className="flex flex-col gap-1">
         <span className={labelClass}>Instrucciones para el agente</span>
         <textarea
           value={draft.instructions}
@@ -213,6 +262,7 @@ export default function AgentTaskComposer({ projects = [], defaultProjectId, wor
           placeholder={'El filtro persiste al recargar\nLos tests pasan'}
           className={`${inputClass} resize-y`}
         />
+        {errors.acceptanceCriteria && <span className="text-xs text-error">{errors.acceptanceCriteria}</span>}
       </label>
 
       {project && (
@@ -226,6 +276,11 @@ export default function AgentTaskComposer({ projects = [], defaultProjectId, wor
           />
         </div>
       )}
+
+      <div className="flex flex-col gap-1.5">
+        <span className={labelClass}>Puertas de calidad</span>
+        <GatePicker gates={gates} choices={draft.gateChoices} onChange={(gateChoices) => set({ gateChoices })} />
+      </div>
 
       {assessment && (
         <div className="flex flex-col gap-1.5">

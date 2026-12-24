@@ -15,6 +15,8 @@ web
 
 Pathrimonio construye software a medida para la economía real con una metodología SDD (especificación antes que código). La landing debe convencer a la PYME de cotizar o mapear su negocio; el portal es la mesa de trabajo donde la especificación vive, se aprueba y se sincroniza con el código real.
 
+**Misión del portal:** ser la herramienta práctica con la que el equipo técnico de Pathrimonio desarrolla software, desde el problema real de un negocio hasta una solución que funciona en producción. Los agentes aceleran la construcción; la calidad se sostiene con evidencia y con una persona que revisa (`docs/Calidad_Desarrollo_Portal.md`).
+
 Éxito: la PYME entiende en segundos qué recibe y cuánto cuesta (desde 1 USD/día por rol, 0 USD de implementación con el Programa de Socios) y pulsa "Cotizar mi sistema"; el equipo encuentra y actualiza cualquier pieza del proyecto sin perderse.
 
 ## Positioning
@@ -51,6 +53,7 @@ Cada colaborador trabaja solo en la pantalla de su rol, con permisos y auditorí
 2. Especificar antes de construir, y que todo sea trazable.
 3. Precio honesto y pequeño, explicado en lenguaje de negocio, no de software.
 4. El portal es una herramienta de trabajo diario: densidad legible antes que decoración.
+5. Nada está hecho sin evidencia: el agente entrega lo que comprobó y una persona aprueba.
 
 ## Accessibility & Inclusion
 

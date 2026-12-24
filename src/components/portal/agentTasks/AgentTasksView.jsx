@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import SectionInfoPopover from '../SectionInfoPopover';
 import { RiskLevelBadge } from '../../pathcom/risk/RiskAssessmentCard';
 import AgentTaskComposer from './AgentTaskComposer';
+import TaskQualityReview from './TaskQualityReview';
 import useAgentTasks from './useAgentTasks';
 import {
   AGENT_TARGETS,
@@ -10,6 +11,8 @@ import {
   sortAgentTaskQueue,
   summarizeAgentTasks
 } from '../../../lib/agentTasks/agentTaskModel';
+import { buildApprovalPatch, buildChangeRequestPatch, countPendingReview, taskReviewState } from '../../../lib/agentTasks/qualityGates';
+import { recordSystemAudit } from '../../../services/platformService';
 import Icon from '../../ui/Icon';
 
 const STATUS_STYLES = {
@@ -26,6 +29,7 @@ const FILTERS = [
   { id: 'open', label: 'Abiertas' },
   { id: 'queued', label: 'En cola' },
   { id: 'in_progress', label: 'En curso' },
+  { id: 'review', label: 'Por revisar' },
   { id: 'done', label: 'Completadas' },
   { id: 'closed_bad', label: 'Fallidas o canceladas' },
   { id: 'all', label: 'Todas' }
@@ -33,6 +37,7 @@ const FILTERS = [
 
 const matchesFilter = (task, filter) =>
   filter === 'all' ||
+  (filter === 'review' && taskReviewState(task) === 'pending') ||
   (filter === 'open' && ['queued', 'in_progress'].includes(task.status)) ||
   (filter === 'closed_bad' && ['failed', 'cancelled'].includes(task.status)) ||
   task.status === filter;
@@ -62,7 +67,8 @@ function ConnectPanel({ projectId, onNotify }) {
   const steps = [
     ['1', 'Configura el MCP pathrimonio-files en Claude Code (mcp/mcp_config.example.json). Desde la v1.4 trae list_agent_tasks, claim_agent_task y complete_agent_task.'],
     ['2', 'Abre Claude Code en el repositorio del proyecto y pídele la tarea con la frase de abajo.'],
-    ['3', 'El agente la toma (queda "En curso"), trabaja con su modo de permisos habitual y la cierra con resumen y archivos: aquí lo ves al instante.']
+    ['3', 'El agente la toma (queda "En curso"), trabaja con su modo de permisos habitual y la cierra con evidencia de cada puerta de calidad.'],
+    ['4', 'Queda «Por revisar»: una persona la aprueba o pide cambios, y con cambios vuelve a la cola con tu nota en el prompt.']
   ];
   return (
     <div className="bg-surface-container border border-info/30 rounded-lg p-3.5 flex flex-col gap-2.5">
@@ -95,9 +101,10 @@ function ConnectPanel({ projectId, onNotify }) {
   );
 }
 
-function TaskRow({ task, projectLabel, onCancel, onRequeue, onNotify }) {
+function TaskRow({ task, projectLabel, onCancel, onRequeue, onReview, onNotify }) {
   const [open, setOpen] = useState(false);
   const files = task.result_files || [];
+  const reviewState = taskReviewState(task);
   return (
     <li className="bg-surface-container-low border border-outline-variant rounded-lg">
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="w-full p-3 flex items-start gap-2.5 text-left">
@@ -107,6 +114,15 @@ function TaskRow({ task, projectLabel, onCancel, onRequeue, onNotify }) {
             <span className={`px-1.5 py-0.5 rounded border text-xs font-mono uppercase ${STATUS_STYLES[task.status] || ''}`}>
               {AGENT_TASK_STATUSES[task.status] || task.status}
             </span>
+            {reviewState && (
+              <span
+                className={`px-1.5 py-0.5 rounded border text-xs font-mono uppercase ${
+                  reviewState === 'approved' ? 'bg-ok/10 border-ok/40 text-ok' : 'bg-warn/10 border-warn/40 text-warn'
+                }`}
+              >
+                {reviewState === 'approved' ? 'Aprobada' : 'Por revisar'}
+              </span>
+            )}
             {task.risk_level && <RiskLevelBadge level={task.risk_level} score={task.risk_score} />}
             <span className="font-space text-xs font-semibold text-ink truncate">{task.title}</span>
           </div>
@@ -136,6 +152,7 @@ function TaskRow({ task, projectLabel, onCancel, onRequeue, onNotify }) {
               )}
             </div>
           )}
+          <TaskQualityReview task={task} onReview={onReview} />
           {task.risk_summary && <p className="text-xs font-inter text-on-surface-variant">Riesgo: {task.risk_summary}</p>}
           <pre className="text-xs font-mono text-ink bg-surface-container-lowest border border-outline-variant rounded p-2.5 max-h-64 overflow-auto whitespace-pre-wrap">
             {task.prompt}
@@ -175,7 +192,7 @@ function TaskRow({ task, projectLabel, onCancel, onRequeue, onNotify }) {
 
 export default function AgentTasksView({ activeProject, activeProjectId, projects = [], workspace = {}, currentUser, canDispatch = false, onNotify }) {
   const scopeId = activeProjectId || 'all';
-  const { tasks, loading, error, source, create, cancel, requeue } = useAgentTasks(scopeId);
+  const { tasks, loading, error, source, create, cancel, requeue, review } = useAgentTasks(scopeId);
   const [filter, setFilter] = useState('open');
   const [composerOpen, setComposerOpen] = useState(false);
   const [showConnect, setShowConnect] = useState(false);
@@ -202,9 +219,26 @@ export default function AgentTasksView({ activeProject, activeProjectId, project
   const handleCancel = guard((task) => cancel(task.id), (t) => `Tarea ${t.id} cancelada`);
   const handleRequeue = guard((task) => requeue(task.id), (t) => `Tarea ${t.id} de vuelta en la cola`);
 
+  const handleReview = async (task, verdict, note) => {
+    const build = verdict === 'approved' ? buildApprovalPatch : buildChangeRequestPatch;
+    const saved = await review(task, build(task, { note, reviewer: currentUser || {} }));
+    const summary = verdict === 'approved' ? `Aprobó ${task.id} · ${task.title}.` : `Pidió cambios en ${task.id} · ${task.title}: ${note.trim()}`;
+    recordSystemAudit({
+      actorEmail: currentUser?.email,
+      actorRole: currentUser?.role,
+      actionType: verdict === 'approved' ? 'agent_task_approved' : 'agent_task_changes_requested',
+      targetId: task.project_id,
+      summary,
+      metadata: { project_id: task.project_id, task_id: task.id }
+    });
+    onNotify?.(verdict === 'approved' ? `Tarea ${task.id} aprobada` : `Tarea ${task.id} de vuelta en la cola con tu nota`);
+    return saved;
+  };
+
   const kpis = [
     ['En cola', stats.queued, 'text-warn'],
     ['En curso', stats.in_progress, 'text-info'],
+    ['Por revisar', countPendingReview(tasks), 'text-warn'],
     ['Completadas', stats.done, 'text-ok'],
     ['Fallidas', stats.failed, 'text-error'],
     ['Total', stats.total, 'text-ink']
@@ -226,7 +260,7 @@ export default function AgentTasksView({ activeProject, activeProjectId, project
                   </h1>
                   <SectionInfoPopover
                     title="Tareas para Agentes"
-                    description="Despacha instrucciones con contexto SDD (historias, interfaces, tablas, procesos y reglas) a tus agentes de desarrollo. Cada tarea lleva su riesgo evaluado; los agentes la toman desde el MCP pathrimonio-files y la cierran con su resultado."
+                    description="Despacha instrucciones con contexto SDD (historias, interfaces, tablas, procesos y reglas) a tus agentes de desarrollo. Cada tarea lleva su riesgo evaluado; los agentes la toman desde el MCP pathrimonio-files, la cierran con evidencia de calidad y una persona la aprueba."
                   />
                   {source === 'local' && (
                     <span className="px-2 py-0.5 rounded bg-warn/10 border border-warn/40 text-warn font-space text-xs">
@@ -262,7 +296,7 @@ export default function AgentTasksView({ activeProject, activeProjectId, project
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2.5">
             {kpis.map(([label, value, tone]) => (
               <div key={label} className="bg-surface-container-low border border-outline-variant rounded px-3 py-2">
                 <span className={`text-xs font-mono uppercase tracking-wider ${tone}`}>{label}</span>
@@ -331,6 +365,7 @@ export default function AgentTasksView({ activeProject, activeProjectId, project
                 projectLabel={projectLabel(task.project_id)}
                 onCancel={canDispatch ? handleCancel : null}
                 onRequeue={canDispatch ? handleRequeue : null}
+                onReview={canDispatch ? handleReview : null}
                 onNotify={onNotify}
               />
             ))}

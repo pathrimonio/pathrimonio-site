@@ -92,6 +92,26 @@ export async function requeueAgentTask(id) {
   return data;
 }
 
+/** Aprueba o devuelve una tarea; si alguien la cambió desde que se abrió, no pisa esa revisión. */
+export async function reviewAgentTask(task, patch) {
+  if (!remoteAvailable()) {
+    const next = readLocal().map((t) => (t.id === task.id ? { ...t, ...patch, updated_at: new Date().toISOString() } : t));
+    writeLocal(next);
+    return next.find((t) => t.id === task.id) || null;
+  }
+  const { data, error } = await supabase
+    .from('agent_tasks')
+    .update(patch)
+    .eq('id', task.id)
+    .eq('status', 'done')
+    .eq('updated_at', task.updated_at)
+    .select('*')
+    .maybeSingle();
+  if (error) throw new Error(explainRemoteError(error));
+  if (!data) throw new Error('Otra persona ya revisó o cambió esta tarea. Recarga para ver su estado.');
+  return data;
+}
+
 export function subscribeAgentTasks(projectId, onChange) {
   if (!remoteAvailable()) return () => {};
   const filter = projectId && projectId !== 'all' ? `project_id=eq.${projectId}` : undefined;

@@ -5,6 +5,7 @@ import {
   createAgentTask,
   listAgentTasks,
   requeueAgentTask,
+  reviewAgentTask,
   subscribeAgentTasks
 } from '../../../services/agentTaskService';
 
@@ -51,6 +52,7 @@ export default function useAgentTasks(projectId) {
     reload,
     create: (record) => run(() => createAgentTask(record)),
     cancel: (id) => run(() => cancelAgentTask(id)),
-    requeue: (id) => run(() => requeueAgentTask(id))
+    requeue: (id) => run(() => requeueAgentTask(id)),
+    review: (task, patch) => run(() => reviewAgentTask(task, patch))
   };
 }

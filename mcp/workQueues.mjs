@@ -5,6 +5,7 @@ import {
   buildAgentTaskRecord,
   validateAgentTaskDraft
 } from '../src/lib/agentTasks/agentTaskModel.js';
+import { buildResultDetails, checkClosingEvidence, describeGates, agentGates, taskQualityGates } from '../src/lib/agentTasks/qualityGates.js';
 
 export const AGENT_TASK_PRIORITY_KEYS = Object.keys(AGENT_TASK_PRIORITIES);
 export const AGENT_TARGET_KEYS = Object.keys(AGENT_TARGETS);
@@ -95,6 +96,7 @@ export async function createAgentTask(supabase, { input, audit = async () => nul
     projectId: input.project_id,
     title: String(input.title || '').trim(),
     instructions: String(input.instructions || '').trim(),
+    problem: String(input.problem || '').trim(),
     acceptanceCriteria: (input.acceptance_criteria || []).map((c) => String(c).trim()).filter(Boolean),
     contextRefs: toContextRefs(input.context_refs || {}),
     priority: input.priority || 'normal',
@@ -149,6 +151,70 @@ export async function createAgentTask(supabase, { input, audit = async () => nul
   });
 
   return { created: true, task: saved, risk, unknown_references: unknownReferences, audit_log_id: auditRow?.id || null };
+}
+
+export const claimedTaskGuide = (task) => {
+  const gates = describeGates(agentGates(taskQualityGates(task)));
+  return gates.length
+    ? { quality_gates: gates, next_step: 'Reúne la evidencia de cada puerta mientras trabajas: complete_agent_task la exige en `evidence`.' }
+    : {};
+};
+
+/** Cierra una tarea tomada. "done" exige evidencia de cada puerta; aprobarla sigue siendo de una persona en el portal. */
+export async function completeAgentTask(
+  supabase,
+  { taskId, outcome = 'done', summary, files = [], evidence = [], agentName, actionType = 'agent_change', details = {}, audit = async () => null, now = new Date() }
+) {
+  const { data: task, error: readErr } = await supabase.from('agent_tasks').select('*').eq('id', taskId).maybeSingle();
+  if (readErr) throw readErr;
+  if (!task) throw new Error(`No existe la tarea ${taskId}.`);
+  if (!['queued', 'in_progress'].includes(task.status)) {
+    throw new Error(`La tarea ${taskId} ya está cerrada (estado: ${task.status}).`);
+  }
+
+  const check = checkClosingEvidence(task, evidence, outcome);
+  if (!check.ok) {
+    throw new Error(
+      `La tarea ${taskId} no se cerró: falta evidencia de calidad.\n- ${check.problems.join('\n- ')}\n` +
+        'Envíala en `evidence`. Si algo no se pudo comprobar, usa status "pending" y explica por qué; no lo des por hecho.'
+    );
+  }
+
+  const reportedBy = agentName || task.claimed_by || null;
+  const auditRow = await audit({
+    projectId: task.project_id,
+    actorEmail: reportedBy || 'agente-mcp@pathrimonio.site',
+    actionType: outcome === 'done' ? actionType : 'agent_task_failed',
+    targetId: task.project_id,
+    summary: `${task.id} · ${task.title}: ${summary}`,
+    metadata: {
+      ...(details || {}),
+      task_id: task.id,
+      outcome,
+      ...(files.length ? { files } : {}),
+      ...(check.rows.length ? { evidence: check.rows } : {})
+    }
+  });
+
+  const { data: closed, error } = await supabase
+    .from('agent_tasks')
+    .update({
+      status: outcome,
+      claimed_by: task.claimed_by || agentName || null,
+      claimed_at: task.claimed_at || now.toISOString(),
+      completed_at: now.toISOString(),
+      result_summary: summary,
+      result_files: files,
+      result_details: buildResultDetails(task, { details, rows: check.rows, reportedBy, now }),
+      audit_log_id: auditRow?.id || null
+    })
+    .eq('id', taskId)
+    .in('status', ['queued', 'in_progress'])
+    .select('*')
+    .maybeSingle();
+  if (error) throw error;
+  if (!closed) throw new Error(`La tarea ${taskId} cambió de estado mientras se cerraba.`);
+  return { task: closed, audit_log_id: auditRow?.id || null };
 }
 
 export function buildInboxStatusPatch(item, { status, staffResponse, reviewedBy, now = new Date() }) {
