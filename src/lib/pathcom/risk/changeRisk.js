@@ -112,7 +112,7 @@ const findInterface = (ws, target = {}) =>
   ws.interfaces.find((i) => target.name && norm(i.title) === norm(target.name)) ||
   null;
 
-const FLOW_CODE = /(PN|FS)-d{1,4}/i;
+const FLOW_CODE = /\b(PN|FS)-\d{1,4}\b/i;
 
 function findFlow(ws, target = {}) {
   const byId = ws.flows.find((f) => target.id && String(f.id) === String(target.id));
@@ -120,7 +120,7 @@ function findFlow(ws, target = {}) {
   const code = FLOW_CODE.exec(String(target.name || ''))?.[0];
   const byCode = code ? ws.flows.filter((f) => norm(f.code) === norm(code)) : [];
   if (byCode.length === 1) return byCode[0];
-  const name = norm(String(target.name || '').replace(/([^)]*)/g, '').replace(FLOW_CODE, '').replace(/[«»"]/g, ''));
+  const name = norm(String(target.name || '').replace(/\([^)]*\)/g, '').replace(FLOW_CODE, '').replace(/[«»"]/g, ''));
   return ws.flows.find((f) => name && (norm(f.name) === name || norm(f.code) === name)) || null;
 }
 

@@ -203,3 +203,36 @@ test('la limpieza sin ids evalúa las tablas redundantes que retirará, no un ob
   assert.equal(assessment.risks.some((r) => r.title === 'Entidad no encontrada'), false);
   assert.ok(assessment.impact.dataModels.length >= 1);
 });
+
+for (const [caso, name] of [
+  ['código', 'PN-01'],
+  ['código en minúsculas', 'pn-01'],
+  ['código dentro de una frase', 'el proceso PN-01 de tienda'],
+  ['nombre', 'Venta'],
+  ['nombre con código entre paréntesis', 'Venta (PN-01)'],
+  ['nombre con una aclaración entre paréntesis', '«Venta» (principal)']
+]) {
+  test(`eliminar o mover un proceso citado por ${caso} detecta el proceso y sus dependencias`, () => {
+    const ws = {
+      businessFlows: [
+        { id: 'F0', projectId: 'P1', code: 'PN-02', name: 'Compra', steps: [] },
+        { id: 'F1', projectId: 'P1', code: 'PN-01', name: 'Venta', steps: [] },
+        { id: 'F2', projectId: 'P1', code: 'FS-01', name: 'Cobro en caja', implementsFlowId: 'F1', steps: [] }
+      ]
+    };
+    for (const kind of ['flow.delete', 'flow.move']) {
+      const a = assessChangeRisk({ change: { kind, projectId: 'P1', target: { name } }, workspace: ws });
+      assert.equal(a.targetFound, true, kind);
+      assert.deepEqual(a.impact.flows.map((f) => f.id), ['F1', 'F2'], kind);
+      assert.ok(a.risks.some((r) => r.title === 'Flujos de software lo implementan'), kind);
+    }
+  });
+}
+
+test('un proceso inexistente se informa como no encontrado en vez de tomar otro', () => {
+  const ws = { businessFlows: [{ id: 'F1', projectId: 'P1', code: 'PN-01', name: 'Venta', steps: [] }] };
+  for (const name of ['PN-09', 'Despacho', '(principal)']) {
+    const a = assessChangeRisk({ change: { kind: 'flow.delete', projectId: 'P1', target: { name } }, workspace: ws });
+    assert.equal(a.targetFound, false, name);
+  }
+});
