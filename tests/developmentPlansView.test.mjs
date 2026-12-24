@@ -187,3 +187,21 @@ test('la pantalla y el servicio no aprueban por su cuenta: aprobar es solo cambi
   const migration = readFileSync(join(root, 'supabase/migrations/20261224001000_development_plans.sql'), 'utf8');
   assert.match(migration, /if not public\.is_portal_admin\(\) then/);
 });
+
+test('la base exige que solo un administrador devuelva, con nota, y guarda los comentarios del equipo', () => {
+  const migration = readFileSync(join(root, 'supabase/migrations/20261224004000_development_plan_review_comments.sql'), 'utf8');
+  const rollback = readFileSync(join(root, 'supabase/rollbacks/20261224004000_development_plan_review_comments.down.sql'), 'utf8');
+  assert.match(migration, /old\.status = 'in_review' and new\.status = 'draft'/);
+  assert.match(migration, /if not public\.is_portal_admin\(\) then/);
+  // Mismo mínimo que la pantalla: si cambias uno, cambia el otro.
+  assert.match(migration, /\) < 10 then/);
+  assert.equal(validateReturnNote('123456789').length > 0, true);
+  assert.equal(validateReturnNote('1234567890'), '');
+  assert.match(migration, /create table if not exists public\.development_plan_comments/);
+  assert.match(migration, /development_plan_comments_staff_insert[\s\S]*is_portal_staff\(\)/);
+  assert.match(migration, /revoke all on public\.development_plan_comments from anon, authenticated/);
+  assert.match(rollback, /drop table if exists public\.development_plan_comments/);
+  const service = readFileSync(join(root, 'src/services/developmentPlanService.js'), 'utf8');
+  assert.match(service, /insert\(\{ plan_id: plan\.id, project_id: plan\.project_id, body: text \}\)/);
+});
+

@@ -10,7 +10,12 @@ import {
   planTaskProgress,
   validateReturnNote
 } from '../../../lib/plans/planView';
-import { listDevelopmentPlanVersions } from '../../../services/developmentPlanService';
+import {
+  addDevelopmentPlanComment,
+  listDevelopmentPlanComments,
+  listDevelopmentPlanVersions,
+  subscribeDevelopmentPlanComments
+} from '../../../services/developmentPlanService';
 import Icon from '../../ui/Icon';
 
 export const PLAN_STATUS_STYLES = {
@@ -169,6 +174,93 @@ function PlanHistory({ plan }) {
   );
 }
 
+function PlanComments({ plan, actor, canComment }) {
+  const [comments, setComments] = useState([]);
+  const [loadError, setLoadError] = useState('');
+  const [body, setBody] = useState('');
+  const [error, setError] = useState('');
+  const [sending, setSending] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    const load = () =>
+      listDevelopmentPlanComments(plan.id)
+        .then((rows) => alive && (setComments(rows), setLoadError('')))
+        .catch((err) => alive && setLoadError(err.message));
+    load();
+    const stop = subscribeDevelopmentPlanComments(plan.id, load);
+    return () => {
+      alive = false;
+      stop();
+    };
+  }, [plan.id]);
+
+  const send = async (e) => {
+    e.preventDefault();
+    setSending(true);
+    setError('');
+    try {
+      const saved = await addDevelopmentPlanComment(plan, body, actor);
+      setComments((prev) => (prev.some((c) => c.id === saved.id) ? prev : [...prev, saved]));
+      setBody('');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <section aria-labelledby={`comments-${plan.id}`} className="flex flex-col gap-2">
+      <h3 id={`comments-${plan.id}`} className="text-xs font-space font-semibold text-ink">
+        Comentarios del equipo
+      </h3>
+      {loadError && (
+        <p role="alert" className="text-xs font-inter text-error">
+          {loadError}
+        </p>
+      )}
+      {!loadError && comments.length === 0 && <p className="text-xs font-inter text-on-surface-variant">Aún no hay comentarios.</p>}
+      {comments.length > 0 && (
+        <ol className="flex flex-col gap-1.5">
+          {comments.map((c) => (
+            <li key={c.id} className="rounded border border-outline-variant bg-surface-container-low px-2.5 py-2 text-xs font-inter text-ink">
+              <p className="text-on-surface-variant">
+                <span className="font-semibold text-ink">{c.author_name || 'Equipo'}</span>
+                {c.plan_version ? ` · sobre la v${c.plan_version}` : ''} · {formatDateTime(c.created_at)}
+              </p>
+              <p className="whitespace-pre-wrap break-words mt-0.5">{c.body}</p>
+            </li>
+          ))}
+        </ol>
+      )}
+      {canComment && (
+        <form onSubmit={send} className="flex flex-col gap-1.5">
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-space font-medium text-on-surface-variant">Nuevo comentario</span>
+            <textarea
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              rows={2}
+              maxLength={4000}
+              placeholder="Dudas, sugerencias o lo que revisaste. No cambia el plan ni su versión."
+              className="w-full bg-surface-container-lowest border border-outline-variant rounded px-3 py-2 text-xs font-inter text-ink resize-y focus:outline-none focus:border-primary/60"
+            />
+          </label>
+          {error && (
+            <p role="alert" className="text-xs font-inter text-error">
+              No se envió: {error}
+            </p>
+          )}
+          <button type="submit" disabled={sending || !body.trim()} className={`${buttonQuiet} self-start`}>
+            {sending ? 'Enviando…' : 'Comentar'}
+          </button>
+        </form>
+      )}
+    </section>
+  );
+}
+
 function PlanTasks({ plan, tasks, onOpenTasks }) {
   const progress = planTaskProgress(tasks);
   return (
@@ -296,6 +388,7 @@ export default function PlanDetail({
   tasks = [],
   isStaff,
   isAdmin,
+  actor,
   onSave,
   onTransition,
   onDecide,
@@ -357,7 +450,9 @@ export default function PlanDetail({
 
       {(actions.approve || actions.returnPlan) && !editing && <ReviewPanel plan={plan} actions={actions} onDecide={(verdict, note) => onDecide(plan, verdict, note)} />}
       {isStaff && !isAdmin && plan.status === 'in_review' && (
-        <p className="text-xs font-inter text-on-surface-variant">Está esperando la revisión de una persona administradora. Puedes seguir mejorándolo mientras tanto.</p>
+        <p className="text-xs font-inter text-on-surface-variant">
+          Está esperando la revisión de una persona administradora. Puedes seguir mejorándolo o dejar un comentario abajo.
+        </p>
       )}
 
       <div className="flex flex-wrap gap-2">
@@ -420,6 +515,7 @@ export default function PlanDetail({
         <ContentView content={plan.content} workspace={workspace} />
       )}
 
+      <PlanComments plan={plan} actor={actor} canComment={isStaff} />
       <PlanTasks plan={plan} tasks={tasks} onOpenTasks={onOpenTasks} />
       <PlanHistory plan={plan} />
     </article>

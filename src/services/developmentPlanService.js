@@ -3,6 +3,7 @@ import { canTransitionPlan, missingPlanPoints, planMissingMessage } from '../lib
 
 const LOCAL_PLANS_KEY = 'pathrimonio_development_plans_v1';
 const LOCAL_VERSIONS_KEY = 'pathrimonio_development_plan_versions_v1';
+const LOCAL_COMMENTS_KEY = 'pathrimonio_development_plan_comments_v1';
 
 const remoteAvailable = () => Boolean(isSupabaseConfigured && supabase);
 
@@ -30,6 +31,9 @@ export function explainPlanError(error) {
   const message = error?.message || String(error);
   if (/development_plan/.test(message) && /(does not exist|not find|schema cache)/i.test(message)) {
     return 'Las tablas de planes aún no existen en Supabase: aplica la migración 20261224001000_development_plans.sql.';
+  }
+  if (/development_plan_comments/.test(message) && /(does not exist|not find|schema cache)/i.test(message)) {
+    return 'Los comentarios aún no existen en Supabase: aplica la migración 20261224004000_development_plan_review_comments.sql.';
   }
   if (/row-level security|permission denied/i.test(message)) {
     return 'Tu usuario no tiene permiso para preparar planes. Solo el equipo (Admin y Colaboradores) puede hacerlo.';
@@ -112,6 +116,13 @@ function updateLocalPlan(plan, patch, actor) {
   if (['in_review', 'approved', 'in_progress', 'done'].includes(next.status) && missingPlanPoints(next.content).length) {
     throw new Error(planMissingMessage(current.id, next.content));
   }
+  if (current.status === 'in_review' && next.status === 'draft') {
+    if (!actor.isAdmin) throw new Error(`Solo una persona administradora del portal puede devolver el plan ${current.id}.`);
+    if (String(next.review_note || '').trim().length < 10) {
+      throw new Error(`Para devolver el plan ${current.id} escribe una nota de al menos 10 caracteres con lo que hay que cambiar.`);
+    }
+  }
+  if (next.status === 'in_review' && current.status !== 'in_review') next.review_note = null;
   let event = null;
   if (next.status === 'approved' && current.status !== 'approved') {
     if (!actor.isAdmin) throw new Error(`Solo una persona administradora del portal puede aprobar el plan ${current.id}.`);
@@ -145,6 +156,57 @@ function updateLocalPlan(plan, patch, actor) {
     ]);
   }
   return next;
+}
+
+export async function listDevelopmentPlanComments(planId) {
+  if (!remoteAvailable()) {
+    return readLocal(LOCAL_COMMENTS_KEY).filter((c) => c.plan_id === planId);
+  }
+  const { data, error } = await supabase
+    .from('development_plan_comments')
+    .select('*')
+    .eq('plan_id', planId)
+    .order('created_at', { ascending: true });
+  if (error) throw new Error(explainPlanError(error));
+  return data || [];
+}
+
+// El autor, el proyecto y la versión los pone la base; aquí solo viajan el plan y el texto.
+export async function addDevelopmentPlanComment(plan, body, actor = {}) {
+  const text = String(body || '').trim();
+  if (!text) throw new Error('Escribe el comentario antes de enviarlo.');
+  if (text.length > 4000) throw new Error('El comentario es demasiado largo: el máximo son 4000 caracteres.');
+  if (!remoteAvailable()) {
+    const saved = {
+      id: Date.now(),
+      plan_id: plan.id,
+      project_id: plan.project_id,
+      plan_version: plan.version,
+      body: text,
+      author_name: actor.name || 'local',
+      created_at: new Date().toISOString()
+    };
+    writeLocal(LOCAL_COMMENTS_KEY, [...readLocal(LOCAL_COMMENTS_KEY), saved]);
+    return saved;
+  }
+  const { data, error } = await supabase
+    .from('development_plan_comments')
+    .insert({ plan_id: plan.id, project_id: plan.project_id, body: text })
+    .select('*')
+    .single();
+  if (error) throw new Error(explainPlanError(error));
+  return data;
+}
+
+export function subscribeDevelopmentPlanComments(planId, onChange) {
+  if (!remoteAvailable()) return () => {};
+  const channel = supabase
+    .channel(`development-plan-comments:${planId}`)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'development_plan_comments', filter: `plan_id=eq.${planId}` }, () => onChange?.())
+    .subscribe();
+  return () => {
+    supabase.removeChannel(channel);
+  };
 }
 
 export function subscribeDevelopmentPlans(projectId, onChange) {

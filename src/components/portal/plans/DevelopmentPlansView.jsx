@@ -316,6 +316,7 @@ export default function DevelopmentPlansView({
                   tasks={tasksByPlan.get(selected.id) || []}
                   isStaff={isStaff}
                   isAdmin={isAdmin}
+                  actor={actor}
                   onSave={handleSave}
                   onTransition={handleTransition}
                   onDecide={handleDecide}
