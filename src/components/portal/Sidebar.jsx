@@ -3,11 +3,21 @@ import { ArrowLeft, ChevronDown, ChevronUp, ExternalLink, FolderOpen, PanelLeftC
 import ProjectSelector from './ProjectSelector';
 import { NAV_GROUP_LINES, lineColor } from '../ui/lines';
 import { dropDormantTabs, groupNavItems, readOpenNavGroups, rememberOpenNavGroups } from '../../lib/portal/portalNavigation';
-import { getRoleDefinition, normalizeRoleCode } from '../../auth/permissionsConfig';
+import { getRoleDefinition, isAdminOnlyTabBlocked, normalizeRoleCode } from '../../auth/permissionsConfig';
 import { withProjectRoleTabs } from '../../lib/portal/projectRoles';
 import { MENU_WIDTH, useMediaQuery } from './usePortalLayout';
 import { FORMALIA_ENABLED } from '../../config/siteConfig';
 import Icon from '../ui/Icon';
+
+// Una hoja vencida o por vencer pinta la insignia de rojo para que se vea sin abrir la vista.
+const badgeColors = (item) => (item.urgent ? 'bg-error text-ground' : 'bg-ink text-ground');
+
+function describeComplaintsBadge({ pending, overdue, dueSoon }) {
+  const parts = [`${pending} sin responder`];
+  if (overdue) parts.push(`${overdue} vencidas`);
+  if (dueSoon) parts.push(`${dueSoon} por vencer`);
+  return parts.join(', ');
+}
 
 export default function Sidebar({
   activeTab,
@@ -23,6 +33,7 @@ export default function Sidebar({
   roleDefinitions,
   outdatedProjectsCount = 0,
   implementationRequestCount = 0,
+  complaintsSummary = null,
   projectRole = null,
   collapsed = false,
   onToggleCollapsed
@@ -51,6 +62,14 @@ export default function Sidebar({
     { id: 'activity', label: 'Actividad', icon: 'timeline' },
     { id: 'plans', label: 'Planes', icon: 'checklist' },
     { id: 'agentTasks', label: 'Tareas para Agentes', icon: 'smart_toy' },
+    {
+      id: 'complaints',
+      label: 'Reclamos',
+      icon: 'gavel',
+      badge: complaintsSummary?.pending > 0 ? `${complaintsSummary.pending}` : null,
+      urgent: Boolean(complaintsSummary && (complaintsSummary.overdue > 0 || complaintsSummary.dueSoon > 0)),
+      badgeLabel: complaintsSummary?.pending > 0 ? describeComplaintsBadge(complaintsSummary) : null
+    },
     { id: 'implementationStatus', label: 'Estado & Diffs Web', icon: 'rocket_launch' },
     { id: 'partnerPanel', label: 'Panel de Socio', icon: 'workspace_premium' },
     { id: 'presalesReview', label: 'Preventa & Cotizaciones', icon: 'assignment_turned_in' },
@@ -76,7 +95,7 @@ export default function Sidebar({
   );
 
   const navItems = dropDormantTabs(
-    allNavItems.filter((item) => allowedTabs.includes(item.id)),
+    allNavItems.filter((item) => allowedTabs.includes(item.id) && !isAdminOnlyTabBlocked(userRole, item.id)),
     { formaliaEnabled: FORMALIA_ENABLED, implementationRequestCount }
   );
   const navGroups = groupNavItems(navItems);
@@ -90,14 +109,13 @@ export default function Sidebar({
     };
 
     if (compact) {
-      const alert = item.id === 'projectsManager' && outdatedProjectsCount > 0;
       return (
         <button
           key={item.id}
           type="button"
           onClick={select}
-          title={item.label}
-          aria-label={item.label}
+          title={item.badgeLabel ? `${item.label}: ${item.badgeLabel}` : item.label}
+          aria-label={item.badgeLabel ? `${item.label}: ${item.badgeLabel}` : item.label}
           aria-current={isActive ? 'page' : undefined}
           className={`relative w-10 h-10 mx-auto flex items-center justify-center rounded-[4px] transition-colors duration-[var(--t-quick)] ${
             isActive ? 'bg-raised text-ink' : 'text-ink-2 hover:bg-raised hover:text-ink'
@@ -105,9 +123,9 @@ export default function Sidebar({
         >
           <Icon name={item.icon} className="text-[20px]" />
           {isActive && <span aria-hidden="true" className="absolute left-0 top-2 bottom-2 w-[3px] rounded-full bg-amber" />}
-          {alert && (
-            <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-ink text-ground font-mono text-xs font-semibold leading-[18px] text-center tabular-nums">
-              {outdatedProjectsCount}
+          {item.badge && (
+            <span aria-hidden="true" className={`absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full font-mono text-xs font-semibold leading-[18px] text-center tabular-nums ${badgeColors(item)}`}>
+              {item.badge}
             </span>
           )}
         </button>
@@ -130,8 +148,12 @@ export default function Sidebar({
           </span>
           <span className="truncate flex-1">{item.label}</span>
           {item.badge && (
-            <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-ink text-ground font-mono text-xs font-semibold leading-5 text-center tabular-nums">
+            <span
+              title={item.badgeLabel || undefined}
+              className={`min-w-[20px] h-5 px-1.5 rounded-full font-mono text-xs font-semibold leading-5 text-center tabular-nums ${badgeColors(item)}`}
+            >
               {item.badge}
+              {item.badgeLabel && <span className="sr-only">: {item.badgeLabel}</span>}
             </span>
           )}
         </button>
@@ -152,6 +174,7 @@ export default function Sidebar({
     const containsActive = group.items.some((item) => item.id === activeTab);
     const isOpen = !group.collapsible || containsActive || Boolean(openGroups[group.id]);
     const pendingCount = group.items.reduce((sum, item) => sum + (Number(item.badge) || 0), 0);
+    const pendingUrgent = group.items.some((item) => item.urgent);
     const headingId = `nav-group-${group.id}`;
     const heading = (
       <span id={headingId} className="flex items-center gap-2 line-label text-muted">
@@ -173,7 +196,7 @@ export default function Sidebar({
             {heading}
             <span className="flex items-center gap-1.5">
               {!isOpen && pendingCount > 0 && (
-                <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-ink text-ground font-mono text-xs font-semibold leading-5 text-center tabular-nums">
+                <span className={`min-w-[20px] h-5 px-1.5 rounded-full font-mono text-xs font-semibold leading-5 text-center tabular-nums ${badgeColors({ urgent: pendingUrgent })}`}>
                   {pendingCount}
                 </span>
               )}

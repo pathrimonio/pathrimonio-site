@@ -165,7 +165,7 @@ test('lo escrito se guarda en el navegador y se recupera si la base rechaza el c
 
 test('Planes está en el menú de Trabajo y solo para el equipo', () => {
   assert.ok(SYSTEM_MODULES.some((m) => m.id === 'plans'));
-  assert.deepEqual(NAV_GROUPS.find((g) => g.id === 'work').items, ['pathcom', 'plans', 'agentTasks', 'activity']);
+  assert.deepEqual(NAV_GROUPS.find((g) => g.id === 'work').items, ['pathcom', 'plans', 'agentTasks', 'activity', 'complaints']);
   const grouped = groupNavItems([{ id: 'plans' }, { id: 'agentTasks' }]);
   assert.deepEqual(grouped[0].items.map((i) => i.id), ['plans', 'agentTasks']);
   for (const role of ['Admin', 'Colaborador', 'Desarrollador']) {
