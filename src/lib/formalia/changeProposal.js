@@ -1,7 +1,9 @@
 import { GraphPatchOpSchema, applyGraphPatches } from './schema.js';
-import { NOTE_KINDS, cleanText, foldText, missingDetailPatches } from './stepDetails.js';
+import { NOTE_KINDS, NOTE_KIND_PLURALS, cleanText, foldText, missingDetailPatches, uncoveredNotePatches } from './stepDetails.js';
+import { readUserMessage, summarizeUserMessage } from './messageIntake.js';
 import { formaliaSessionToFlow, formaliaSessionToSoftwareFlow } from '../flows/formaliaImport.js';
 import { STEP_TYPES } from '../flows/flowModel.js';
+import { parseFlowText } from '../flows/flowText.js';
 
 export const PROPOSAL_STATUS = {
   PENDING: 'pending',
@@ -107,14 +109,13 @@ export function processView(graph = {}) {
 export function flowView(flow) {
   if (!flow) return { header: [], roles: [], steps: [], notes: [] };
   const byId = new Map(flow.steps.map((s) => [s.id, s]));
-  const describe = (description) =>
-    String(description || '')
-      .split('\n')
-      .filter(Boolean)
-      .map((line, index) => {
-        const match = /^([^:]{3,28}): (.+)$/.exec(line);
-        return match ? field(`d:${match[1]}`, match[1], match[2]) : field(`d:${index}`, 'Detalle', line);
-      });
+  const describe = (text) => {
+    const { plain, fields } = parseFlowText(text);
+    return [
+      ...(plain.length ? [field('d:text', 'Detalle', plain.join('\n'))] : []),
+      ...fields.map((f) => field(`d:${f.label.replace(/s$/, '')}`, f.label, f.values.length > 1 ? f.values : f.values[0]))
+    ];
+  };
   return {
     header: present([
       field('name', 'Flujo', flow.name),
@@ -229,14 +230,53 @@ export function buildContrast(session, patches = []) {
 }
 
 const quote = (text) => `«${text}»`;
-const SENTENCE_LABELS = { title: 'nombre', next: 'paso siguiente' };
-const labelsOf = (row) =>
+const MAX_VALUE = 90;
+const shorten = (text) => (text.length > MAX_VALUE ? `${text.slice(0, MAX_VALUE - 1).replace(/\s+\S*$/, '')}…` : text);
+const asItems = (value) => (Array.isArray(value) ? value : value ? [value] : []);
+
+/** Dice el valor nuevo, no solo qué campo cambió: «Responsable: Caja → Ventas». */
+function describeValue(label, before, after) {
+  if (Array.isArray(before) || Array.isArray(after)) {
+    const old = asItems(before);
+    const next = asItems(after);
+    const added = next.filter((item) => !old.includes(item));
+    const removed = old.filter((item) => !next.includes(item));
+    const parts = [added.length ? `agrega ${added.join(', ')}` : '', removed.length ? `quita ${removed.join(', ')}` : ''].filter(Boolean);
+    return `${label}: ${shorten(parts.join('; ') || 'cambia el orden')}`;
+  }
+  if (!before) return `${label}: ${shorten(String(after))}`;
+  if (!after) return `${label}: se quita`;
+  return `${label}: ${shorten(String(before))} → ${shorten(String(after))}`;
+}
+
+const changesOf = (row) =>
   row.changed
-    .map((key) => (SENTENCE_LABELS[key] || ([...(row.after?.fields || []), ...(row.before?.fields || [])].find((f) => f.key === key)?.label || key).toLowerCase()))
-    .join(', ');
+    .map((key) => {
+      if (key === 'title') return `nuevo nombre ${quote(row.after.title)}`;
+      const old = row.before.fields.find((f) => f.key === key);
+      const next = row.after.fields.find((f) => f.key === key);
+      return describeValue((next || old).label, old?.value, next?.value);
+    })
+    .join(' · ');
 
 /** Lista legible de cada cambio, para que la sugerencia se entienda sin abrir el contraste. */
-export function describeDiff(diff) {
+const MAX_LOOSE_NOTES = 2;
+
+/** Agrupa notas por tipo: [{ label, items }], con el nombre en plural si hay varias. noteOf saca la nota de una fila del contraste. */
+export function groupByNoteKind(items, noteOf = (item) => item) {
+  const groups = new Map();
+  for (const item of items) {
+    const kind = noteOf(item).fields.find((f) => f.key === 'kind')?.value || 'Nota';
+    groups.set(kind, [...(groups.get(kind) || []), item]);
+  }
+  return [...groups].map(([kind, list]) => {
+    const id = Object.keys(NOTE_KINDS).find((key) => NOTE_KINDS[key] === kind);
+    return { kind, label: list.length > 1 && id ? NOTE_KIND_PLURALS[id] : kind, items: list };
+  });
+}
+
+/** groupNotes: una línea por tipo cuando hay muchas notas, para donde ya se listan al lado. */
+export function describeDiff(diff, { groupNotes = false } = {}) {
   const lines = [];
   const push = (status, text) => lines.push({ status, text });
   for (const row of diff.steps) {
@@ -245,22 +285,25 @@ export function describeDiff(diff) {
       push('added', `Nuevo paso ${quote(row.after.title)}${actor ? `, a cargo de ${actor}` : ''}`);
     }
     if (row.status === 'removed') push('removed', `Quita el paso ${quote(row.before.title)}`);
-    if (row.status === 'changed') push('changed', `Paso ${quote(row.before.title)}: cambia ${labelsOf(row)}`);
+    if (row.status === 'changed') push('changed', `${quote(row.before.title)} — ${changesOf(row)}`);
   }
   if (diff.reordered) push('changed', 'Cambia el orden de los pasos');
   for (const row of diff.roles) {
     if (row.status === 'added') push('added', `Nuevo rol ${quote(row.after.title)}`);
     if (row.status === 'removed') push('removed', `Quita el rol ${quote(row.before.title)}`);
-    if (row.status === 'changed') push('changed', `Rol ${quote(row.after.title)}: cambia ${labelsOf(row)}`);
+    if (row.status === 'changed') push('changed', `Rol ${quote(row.before.title)} — ${changesOf(row)}`);
   }
   for (const row of diff.header) {
     if (row.status === 'same') continue;
-    const show = (value) => (Array.isArray(value) ? value.join(', ') : value);
-    push(row.status, row.status === 'removed' ? `Quita ${row.label.toLowerCase()}: ${show(row.before)}` : `${row.label}: ${show(row.after)}`);
+    push(row.status, describeValue(row.label, row.before, row.after));
   }
-  for (const row of diff.notes) {
-    if (row.status === 'added') push('added', `Nota: ${row.after.title}`);
-    if (row.status === 'removed') push('removed', `Quita la nota: ${row.before.title}`);
+  for (const status of ['added', 'removed']) {
+    const removed = status === 'removed';
+    const rows = diff.notes.filter((row) => row.status === status);
+    for (const { kind, label, items } of groupByNoteKind(rows, (row) => row.after || row.before)) {
+      if (groupNotes && items.length > MAX_LOOSE_NOTES) push(status, `${removed ? 'Quita ' : ''}${items.length} ${label.toLowerCase()}`);
+      else items.forEach((row) => push(status, removed ? `Quita ${kind.toLowerCase()}: ${row.before.title}` : `${kind}: ${row.after.title}`));
+    }
   }
   return lines;
 }
@@ -333,7 +376,12 @@ export function buildChangeProposal({ baseGraph, pendingPatches = [], extraction
   const workingGraph = applyGraphPatches(baseGraph, pendingPatches);
   const extracted = separateReusedStepIds(extraction.graph_patch || [], baseGraph, workingGraph);
   const withExtraction = applyGraphPatches(workingGraph, extracted);
-  const turnPatches = [...extracted, ...missingDetailPatches(userMessage, withExtraction)];
+  const { narrative, requests } = readUserMessage(userMessage);
+  const turnPatches = [
+    ...extracted,
+    ...missingDetailPatches(narrative, withExtraction),
+    ...uncoveredNotePatches('requisito', requests, withExtraction)
+  ];
   const proposedGraph = applyGraphPatches(workingGraph, turnPatches);
 
   const turnChanges = diffGraphs(workingGraph, proposedGraph).hasChanges;
@@ -347,7 +395,7 @@ export function buildChangeProposal({ baseGraph, pendingPatches = [], extraction
       patches: [...pendingPatches, ...turnPatches],
       completeness_score: extraction.completeness_score,
       ...(extraction.phase ? { phase: extraction.phase } : {}),
-      requests: userMessage ? [cleanText(userMessage)] : [],
+      requests: userMessage ? [summarizeUserMessage(userMessage)] : [],
       created_at: new Date().toISOString()
     }
   };

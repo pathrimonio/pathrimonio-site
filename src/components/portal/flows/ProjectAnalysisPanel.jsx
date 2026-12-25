@@ -10,6 +10,7 @@ import {
 import { VERSION_STATUSES, describeDiff, diffFlows, versionToFlow } from '../../../lib/flows/flowVersions';
 import { VERSION_STATUS_STYLE } from './FlowVersionCompare';
 import { inputClass } from './flowUi';
+import { EmptyState } from '../../ui';
 import Icon from '../../ui/Icon';
 
 const SEVERITY_STYLE = {
@@ -85,7 +86,7 @@ function FindingCard({ finding }) {
   );
 }
 
-export default function ProjectAnalysisPanel({ api, flows, canEdit, onNewAnalysis, onEditAnalysis, onDeleteAnalysis, onCompareVersion, onProposeNewFlow }) {
+export default function ProjectAnalysisPanel({ api, flows, isConsolidated = false, canEdit, onEditAnalysis, onDeleteAnalysis, onCompareVersion }) {
   const { enabled, analyses, versions, loading, error, reload } = api;
   const [selectedId, setSelectedId] = useState(null);
   const [filters, setFilters] = useState(NO_FILTERS);
@@ -105,9 +106,10 @@ export default function ProjectAnalysisPanel({ api, flows, canEdit, onNewAnalysi
 
   if (!enabled) {
     return (
-      <div className="p-10 rounded-2xl border border-dashed border-outline-variant text-center text-xs text-on-surface-variant">
-        Elige un proyecto concreto para ver sus análisis y las versiones propuestas de sus procesos.
-      </div>
+      <EmptyState
+        title={isConsolidated ? 'Elige un proyecto' : 'Análisis no disponibles'}
+        description={isConsolidated ? 'Cada proyecto tiene sus propios análisis.' : 'Se guardan en tu cuenta y ahora no hay conexión con el servidor.'}
+      />
     );
   }
   if (loading) return <div className="p-10 text-center text-xs font-space text-on-surface-variant">Cargando análisis…</div>;
@@ -126,58 +128,40 @@ export default function ProjectAnalysisPanel({ api, flows, canEdit, onNewAnalysi
     <div className="flex flex-col gap-4">
       {pending.length > 0 && (
         <section className="flex flex-col gap-1.5">
-          <span className="font-space text-xs uppercase tracking-wider text-primary">Versiones propuestas pendientes ({pending.length})</span>
+          <span className="text-ui font-semibold text-ink">Versiones propuestas pendientes ({pending.length})</span>
           {pending.map((v) => (
             <ProposalRow key={v.id} version={v} flows={flows} onCompare={onCompareVersion} />
           ))}
         </section>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-4 items-start">
+      {analyses.length === 0 && (
+        <EmptyState title="Aún no hay análisis" description="Un análisis anota qué falla, qué falta y qué confunde, y de él salen las mejoras de los procesos." />
+      )}
+      <div className={analyses.length === 0 ? 'hidden' : 'grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-4 items-start'}>
         <aside className="flex flex-col gap-2">
-          {canEdit && (
-            <button type="button" onClick={onNewAnalysis} className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-semibold cursor-pointer">
-              <Icon name="add" className="text-[16px]" /> Nuevo análisis
-            </button>
-          )}
-          {canEdit && onProposeNewFlow && (
-            <div className="grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => onProposeNewFlow('business')} className="inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border border-outline-variant text-xs text-ink hover:border-primary cursor-pointer" title="Proponer un proceso de negocio que aún no existe">
-                <Icon name="add" className="text-[15px]" /> Proceso nuevo
+          {analyses.map((a) => {
+            const s = summarizeFindings(a.findings);
+            return (
+              <button
+                key={a.id}
+                type="button"
+                onClick={() => setSelectedId(a.id)}
+                className={`text-left p-3 rounded-xl border cursor-pointer ${
+                  a.id === selectedId ? 'border-primary/60 bg-primary/10' : 'border-outline-variant bg-surface-container-low hover:border-primary/40'
+                }`}
+              >
+                <div className="flex items-center gap-1.5">
+                  <span className="font-mono text-xs text-primary">{a.code}</span>
+                  <span className={`px-1.5 rounded border text-xs ${ANALYSIS_STATUS_STYLE[a.status]}`}>{ANALYSIS_STATUSES[a.status]}</span>
+                </div>
+                <div className="text-xs text-ink font-semibold mt-1 line-clamp-2">{a.title}</div>
+                <div className="text-xs text-on-surface-variant mt-0.5">
+                  {s.total} hallazgos · {s.byPriority.P0} urgentes
+                </div>
               </button>
-              <button type="button" onClick={() => onProposeNewFlow('software')} className="inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border border-outline-variant text-xs text-ink hover:border-primary cursor-pointer" title="Proponer un flujo de software que aún no existe">
-                <Icon name="add" className="text-[15px]" /> Flujo nuevo
-              </button>
-            </div>
-          )}
-          {analyses.length === 0 ? (
-            <div className="p-4 rounded-xl border border-dashed border-outline-variant text-xs text-on-surface-variant">
-              Sin análisis. Un análisis registra qué falla, qué falta y qué confunde en el proyecto, y de él salen las versiones nuevas de los procesos.
-            </div>
-          ) : (
-            analyses.map((a) => {
-              const s = summarizeFindings(a.findings);
-              return (
-                <button
-                  key={a.id}
-                  type="button"
-                  onClick={() => setSelectedId(a.id)}
-                  className={`text-left p-3 rounded-xl border cursor-pointer ${
-                    a.id === selectedId ? 'border-primary/60 bg-primary/10' : 'border-outline-variant bg-surface-container-low hover:border-primary/40'
-                  }`}
-                >
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-mono text-xs text-primary">{a.code}</span>
-                    <span className={`px-1.5 rounded border text-xs ${ANALYSIS_STATUS_STYLE[a.status]}`}>{ANALYSIS_STATUSES[a.status]}</span>
-                  </div>
-                  <div className="text-xs text-ink font-semibold mt-1 line-clamp-2">{a.title}</div>
-                  <div className="text-xs text-on-surface-variant mt-0.5">
-                    {s.total} hallazgos · {s.byPriority.P0} urgentes
-                  </div>
-                </button>
-              );
-            })
-          )}
+            );
+          })}
         </aside>
 
         {selected ? (
@@ -194,10 +178,10 @@ export default function ProjectAnalysisPanel({ api, flows, canEdit, onNewAnalysi
                 </div>
                 {canEdit && (
                   <div className="flex gap-1">
-                    <button type="button" onClick={() => onEditAnalysis(selected)} className="p-1.5 rounded-lg text-on-surface-variant hover:text-ink cursor-pointer" title="Editar">
+                    <button type="button" onClick={() => onEditAnalysis(selected)} className="p-1.5 rounded-lg text-on-surface-variant hover:text-ink cursor-pointer" title="Editar" aria-label="Editar análisis">
                       <Icon name="edit" className="text-[18px]" />
                     </button>
-                    <button type="button" onClick={() => onDeleteAnalysis(selected)} className="p-1.5 rounded-lg text-on-surface-variant hover:text-error cursor-pointer" title="Eliminar">
+                    <button type="button" onClick={() => onDeleteAnalysis(selected)} className="p-1.5 rounded-lg text-on-surface-variant hover:text-error cursor-pointer" title="Eliminar" aria-label="Eliminar análisis">
                       <Icon name="delete" className="text-[18px]" />
                     </button>
                   </div>
@@ -267,7 +251,7 @@ export default function ProjectAnalysisPanel({ api, flows, canEdit, onNewAnalysi
           </div>
         ) : (
           <div className="p-10 rounded-2xl border border-dashed border-outline-variant text-center text-xs text-on-surface-variant">
-            Selecciona o crea un análisis.
+            Elige un análisis de la lista.
           </div>
         )}
       </div>

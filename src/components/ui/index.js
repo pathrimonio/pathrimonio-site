@@ -7,3 +7,4 @@ export { default as EmptyState } from './EmptyState';
 export { default as RouteLine } from './RouteLine';
 export { default as Figure } from './Figure';
 export { LINE_COLORS, NAV_GROUP_LINES, lineColor } from './lines';
+export { default as ActionMenu } from './ActionMenu';

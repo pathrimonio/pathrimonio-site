@@ -42,6 +42,7 @@ import {
   handoffStoriesToMarkdown
 } from '../../../lib/formalia/compilers';
 import { segmentGraphIntoSubprocesses } from '../../../lib/formalia/schema';
+import { computeStepColumns } from '../../../lib/formalia/laneLayout';
 import { exportDiagramAsPNG, exportDiagramAsPDF } from '../../../lib/formalia/diagramExport';
 import FormalIAEngineeringModal from './FormalIAEngineeringModal';
 import ProcessDetailList from './ProcessDetailList';
@@ -264,6 +265,8 @@ const NODE_TYPES = {
 
 // ── Componente Principal del Lienzo Multi-Vista ───────────────────────────────
 
+const READABLE_ZOOM = 0.55;
+
 export default function FormalIACanvasPanel({
   graph,
   messages = [],
@@ -291,6 +294,7 @@ export default function FormalIACanvasPanel({
   const [isExporting, setIsExporting] = useState(false);
   const [isEngineeringOpen, setIsEngineeringOpen] = useState(false);
   const [modalInitialTab, setModalInitialTab] = useState('plantuml');
+  const canvasBoxRef = useRef(null);
   const [isClientMounted, setIsClientMounted] = useState(false);
   const [copiedBacklog, setCopiedBacklog] = useState(false);
   const [manualMode, setManualMode] = useState(null); // null | 'role' | 'step' | 'edit_step'
@@ -357,52 +361,7 @@ export default function FormalIACanvasPanel({
     const leftColumnWidth = 220;
     const laneGap = 12;
 
-    const visibleStepIds = new Set(visibleSteps.map((s) => s.id));
-    const colMap = new Map();
-    visibleSteps.forEach((s, i) => colMap.set(s.id, i));
-
-    // Calcular profundidad topológica para evitar estiramientos innecesarios cuando hay ramas paralelas
-    if (visibleTransitions.length > 0) {
-      const incomingCount = new Map(visibleSteps.map((s) => [s.id, 0]));
-      const outgoingMap = new Map();
-      visibleTransitions.forEach((t) => {
-        if (!visibleStepIds.has(t.from) || !visibleStepIds.has(t.to)) return;
-        incomingCount.set(t.to, (incomingCount.get(t.to) || 0) + 1);
-        if (!outgoingMap.has(t.from)) outgoingMap.set(t.from, []);
-        outgoingMap.get(t.from).push(t.to);
-      });
-
-      const depth = new Map();
-      const roots = visibleSteps.filter((s) => (incomingCount.get(s.id) || 0) === 0);
-      const queue = roots.length > 0 ? roots.map((r) => r.id) : visibleSteps.slice(0, 1).map((r) => r.id);
-      queue.forEach((id) => depth.set(id, 0));
-
-      let guard = 0;
-      while (queue.length > 0 && guard < visibleSteps.length * 4) {
-        guard += 1;
-        const curr = queue.shift();
-        const currD = depth.get(curr) || 0;
-        const nexts = outgoingMap.get(curr) || [];
-        nexts.forEach((nxt) => {
-          if ((depth.get(nxt) ?? -1) < currD + 1) {
-            depth.set(nxt, currD + 1);
-            queue.push(nxt);
-          }
-        });
-      }
-
-      if (depth.size > 0) {
-        let maxAssigned = Math.max(...depth.values());
-        visibleSteps.forEach((s) => {
-          if (depth.has(s.id)) {
-            colMap.set(s.id, depth.get(s.id));
-          } else {
-            maxAssigned += 1;
-            colMap.set(s.id, maxAssigned);
-          }
-        });
-      }
-    }
+    const colMap = computeStepColumns(visibleSteps, visibleTransitions);
 
     // Evitar colisiones en la misma (columna, carril) desplazando columnas posteriores o apilando suavemente
     const occupiedCellCount = new Map();
@@ -540,6 +499,19 @@ export default function FormalIACanvasPanel({
 
     return { flowNodes: nodes, flowEdges: edges };
   }, [visibleActors, visibleSteps, visibleTransitions, detectedSegments, activeSubprocessFilter, relatedProcesses, onOpenLinkedCanvas, onUnlinkSubprocess]);
+
+  // Un proceso largo centrado muestra su mitad vacía o ilegible: si no cabe, se abre por el principio.
+  const openAtStart = (instance) => {
+    const box = canvasBoxRef.current?.getBoundingClientRect();
+    const lanes = flowNodes.filter((n) => n.type === 'swimlaneBand');
+    if (!box || lanes.length === 0) return;
+    const width = 32 + lanes[0].data.laneWidth;
+    const height = 16 + Math.max(...lanes.map((n) => n.position.y + n.data.laneHeight));
+    const wholeZoom = Math.min(box.width / width, box.height / height, 1);
+    const fits = wholeZoom >= READABLE_ZOOM;
+    const zoom = fits ? wholeZoom : READABLE_ZOOM;
+    instance.setViewport({ x: fits ? (box.width - width * zoom) / 2 : 0, y: Math.max(0, (box.height - height * zoom) / 2), zoom });
+  };
 
   const selectableLinkTargets = linkableCanvases.filter((c) => !c.blocked_reason);
 
@@ -1063,14 +1035,15 @@ export default function FormalIACanvasPanel({
               )}
             </div>
           ) : isClientMounted ? (
-            <div className="w-full h-[460px] md:h-full">
+            <div ref={canvasBoxRef} className="w-full h-[460px] md:h-full">
               <ReactFlow
                 nodes={flowNodes}
                 edges={flowEdges}
                 nodeTypes={NODE_TYPES}
-                fitView
-                fitViewOptions={{ padding: 0.15 }}
-                minZoom={0.35}
+                key={`${graph?.session_id}:${activeSubprocessFilter}`}
+                onInit={openAtStart}
+                fitViewOptions={{ padding: 0.05 }}
+                minZoom={0.12}
                 maxZoom={1.5}
                 proOptions={{ hideAttribution: true }}
               >

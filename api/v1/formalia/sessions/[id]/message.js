@@ -107,6 +107,7 @@ export default async function handler(req, res) {
     content: extraction.assistant_message,
     quick_replies: extraction.quick_replies,
     ...(proposal ? { proposal } : {}),
+    ...(extraction.ai_unavailable ? { ai_unavailable: true } : {}),
     suggested_subprocesses: extraction.suggested_subprocesses || [],
     split_recommended: Boolean(extraction.split_recommended),
     phase: baseGraph.phase,
@@ -160,6 +161,7 @@ export default async function handler(req, res) {
     turns_count: nextTurn,
     max_turns: quotaAfter.daily_limit,
     quota: quotaAfter,
-    engine_source: extraction.engine_source
+    engine_source: extraction.engine_source,
+    ai_unavailable: Boolean(extraction.ai_unavailable)
   });
 }

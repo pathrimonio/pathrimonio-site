@@ -2,11 +2,11 @@ import React from 'react';
 import { CheckCircle2 } from 'lucide-react';
 
 function CoverageTile({ label, value, hint }) {
-  const tone = value >= 80 ? 'text-ok' : value >= 50 ? 'text-warn' : 'text-error';
+  const tone = value === null ? 'text-muted' : value >= 80 ? 'text-ok' : value >= 50 ? 'text-warn' : 'text-error';
   return (
     <div className="p-3 rounded-lg border border-rule bg-ground" title={hint}>
       <div className="text-xs font-mono text-ink-2">{label}</div>
-      <div className={`text-xl font-bold font-mono tabular-nums ${tone}`}>{value}%</div>
+      <div className={`text-xl font-bold font-mono tabular-nums ${tone}`}>{value === null ? '—' : `${value}%`}</div>
     </div>
   );
 }
