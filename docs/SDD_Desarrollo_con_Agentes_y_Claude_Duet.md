@@ -108,7 +108,7 @@ Se registrarán en el portal cuando se apruebe esta propuesta.
 
 ### Registro desde GitHub
 
-- Un webhook por repositorio hacia una función nueva, `api/v1/github.js`. El sitio usa 11 de las 12 funciones que permite su plan de Vercel, así que cabe, pero ocupa la última.
+- Una GitHub App de solo lectura, instalada en los repositorios elegidos, avisa a una función nueva, `api/v1/github.js` (pasos en `docs/Conexion_GitHub.md`). El sitio usa 11 de las 12 funciones que permite su plan de Vercel, así que cabe, pero ocupa la última.
 - Se valida la firma del aviso, se ignoran repetidos por su identificador y se responde sin guardar el contenido completo.
 - Eventos: pull request, resultado de CI, push a la rama principal y despliegue.
 - Se usa webhook y no GitHub Actions porque Pathway tuvo despliegues bloqueados por la facturación de Actions.
