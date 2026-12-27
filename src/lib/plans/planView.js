@@ -1,5 +1,6 @@
 // Reglas de presentación de la vista Planes. Las reglas que deciden (quién aprueba, qué falta, versiones)
 // viven en la base (20261224001000_development_plans.sql) y en planModel.js; aquí solo se ordena y se explica.
+import { compareTaskPhase } from '../agentTasks/agentTaskModel.js';
 import {
   PLAN_POINTS,
   PLAN_STATUSES,
@@ -181,18 +182,6 @@ export function taskPlanNotice(task, plans = []) {
   };
 }
 
-const phaseNumber = (task) => {
-  const match = /\bfase\s+(\d+)/i.exec(task.title || '');
-  return match ? Number(match[1]) : null;
-};
-
-// Entre tareas sin número de fase se respeta el orden de la cola con el que llegan.
-const byPhase = (a, b) => {
-  const [first, second] = [phaseNumber(a), phaseNumber(b)];
-  if (first === null || second === null) return (first === null) - (second === null);
-  return first - second;
-};
-
 /**
  * Agrupa las tareas visibles por su plan. Los grupos siguen el orden de la cola y las tareas sin plan van al final.
  * El avance cuenta todas las tareas del plan, también las que oculta el filtro; las canceladas no suman.
@@ -207,7 +196,7 @@ export function groupTasksByPlan(visible = [], tasks = visible, plans = []) {
     return {
       planId,
       title: notice.title || planId,
-      tasks: [...own].sort(byPhase),
+      tasks: [...own].sort(compareTaskPhase),
       statusLabel: PLAN_STATUSES[notice.status] || '',
       notice,
       done: progress.done,
