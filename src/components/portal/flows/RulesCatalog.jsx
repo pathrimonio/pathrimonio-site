@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { RULE_CATEGORIES, RULE_STATUSES } from '../../../lib/flows/flowModel';
+import { rulesNarration } from '../../../lib/flows/catalogNarration';
+import NarrationBrief from '../narration/NarrationBrief';
 import { inputClass } from './flowUi';
 import Icon from '../../ui/Icon';
 
@@ -36,6 +38,8 @@ export default function RulesCatalog({ rules, flows, labels, canEdit, onEdit, on
           ))}
         </select>
       </div>
+
+      {visible.length > 0 && <NarrationBrief narration={rulesNarration(visible, usage)} groupLabel="Narración de las reglas" fullLabel="Narrar reglas" />}
 
       {visible.length === 0 ? (
         <div className="p-8 rounded-2xl border border-dashed border-outline-variant text-center text-xs text-on-surface-variant">

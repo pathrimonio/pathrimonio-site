@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { storyNarrationText } from '../../lib/portal/storyNarration';
+import NarrationControls from './narration/NarrationControls';
 import Icon from '../ui/Icon';
 
 export default function StoryDetailModal({ 
@@ -45,6 +47,14 @@ export default function StoryDetailModal({
             className="p-1.5 rounded-lg text-on-surface-variant hover:text-ink hover:bg-surface-container-high transition-colors" aria-label="Cerrar">
             <Icon name="close" className="text-[20px]" />
           </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <NarrationControls
+            groupLabel="Narración de la historia"
+            contentKey={storyNarrationText(formData)}
+            scripts={[{ id: 'story', label: 'Narrar historia', getText: () => storyNarrationText(formData) }]}
+          />
         </div>
 
         <form onSubmit={handleSave} className="flex flex-col gap-4">

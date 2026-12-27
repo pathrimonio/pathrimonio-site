@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { FLOW_KINDS } from '../../../lib/flows/flowModel';
 import { VERSION_STATUSES, describeDiff, diffFlows, formatFieldValue, stepTypeLabel, versionToFlow } from '../../../lib/flows/flowVersions';
+import { versionNarration } from '../../../lib/flows/catalogNarration';
+import NarrationBrief from '../narration/NarrationBrief';
 import FlowDiagram from './FlowDiagram';
 import Icon from '../../ui/Icon';
 
@@ -38,6 +40,7 @@ export default function FlowVersionCompare({ version, currentFlow, maps, flowsBy
   const [error, setError] = useState(null);
   const candidate = useMemo(() => versionToFlow(version, currentFlow), [version, currentFlow]);
   const diff = useMemo(() => diffFlows(currentFlow, candidate), [currentFlow, candidate]);
+  const narration = useMemo(() => versionNarration(version, currentFlow, { actors: maps.actors, flowsById }), [version, currentFlow, maps, flowsById]);
   const isCurrent = currentFlow && version.status === 'adopted' && currentFlow.version === version.versionNumber;
   const fmt = (field, value) => formatFieldValue(field, value, { actorsById: maps.actors, flowsById });
 
@@ -78,6 +81,8 @@ export default function FlowVersionCompare({ version, currentFlow, maps, flowsBy
           <div className="text-xs text-ink font-semibold">
             {isCurrent ? 'Esta es la versión vigente.' : `Frente a la vigente${currentFlow ? ` (versión ${currentFlow.version})` : ''}: ${describeDiff(diff)}`}
           </div>
+
+          {!isCurrent && <NarrationBrief narration={narration} groupLabel="Narración de los cambios" fullLabel="Narrar cambios" />}
 
           {!isCurrent && diff.fields.length > 0 && (
             <div className="overflow-x-auto rounded-xl border border-outline-variant">

@@ -14,6 +14,8 @@ const SPOKEN_SYMBOLS = [
   [/«|»|"|“|”/g, ''],
   [/\[([^\]]+)\]\(([^)]+)\)/g, '$1'],
   [/https?:\/\/\S+/g, 'enlace'],
+  // Un nombre técnico como agent_tasks se lee como dos palabras, no pegado.
+  [/(?<=[\p{L}\p{N}])_+(?=[\p{L}\p{N}])/gu, ' '],
   [/[*_`#>|]+/g, ''],
   [/^\s*[-•]\s*/gm, ''],
   [/\[(Crítico|Alto|Medio|Bajo)\]/gi, 'Riesgo $1:'],
@@ -21,7 +23,7 @@ const SPOKEN_SYMBOLS = [
 ];
 
 /** Texto de una respuesta listo para la voz: sin markdown, símbolos ni emojis, y con un tope razonable. */
-export function toSpeechText(text) {
+export function toSpeechText(text, maxChars = MAX_NARRATED_CHARS) {
   let out = String(text || '');
   for (const [pattern, replacement] of SPOKEN_SYMBOLS) out = out.replace(pattern, replacement);
   out = out
@@ -34,8 +36,8 @@ export function toSpeechText(text) {
     .replace(/([,.;:]){2,}/g, '$1')
     .replace(/\s{2,}/g, ' ')
     .trim();
-  if (out.length > MAX_NARRATED_CHARS) {
-    const cut = out.slice(0, MAX_NARRATED_CHARS);
+  if (out.length > maxChars) {
+    const cut = out.slice(0, maxChars);
     out = `${cut.slice(0, Math.max(cut.lastIndexOf('. '), cut.lastIndexOf(' ')))}. El resto está en pantalla.`;
   }
   return out;

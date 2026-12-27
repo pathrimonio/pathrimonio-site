@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useMemo } from 'react';
+import { traceabilityNarration } from '../../../lib/flows/catalogNarration';
+import NarrationBrief from '../narration/NarrationBrief';
 
 function Metric({ label, value, hint }) {
   const tone = value >= 80 ? 'text-ok' : value >= 50 ? 'text-warn' : 'text-error';
@@ -34,8 +36,11 @@ function GapList({ title, items, render, empty }) {
 
 export default function TraceabilityPanel({ analysis, labels, onOpenFlow }) {
   const { coverage, trace } = analysis;
+  const narration = useMemo(() => traceabilityNarration(analysis, labels), [analysis, labels]);
   return (
     <div className="flex flex-col gap-4">
+      {analysis.hasData && <NarrationBrief narration={narration} groupLabel="Narración de la trazabilidad" />}
+
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
         <Metric label="Procesos implementados" value={coverage.businessImplementedPct} hint="Procesos de negocio con al menos un flujo de software que los implementa" />
         <Metric label="Historias cubiertas" value={coverage.storiesCoveragePct} hint="Historias de usuario enlazadas a algún flujo" />

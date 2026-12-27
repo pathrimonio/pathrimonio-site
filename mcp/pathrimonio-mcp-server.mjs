@@ -2827,7 +2827,7 @@ server.registerTool(
   'create_tasks_from_plan',
   {
     title: 'Crear las tareas de un plan aprobado',
-    description: 'Divide un plan aprobado en tareas para agentes, enlazadas al plan, con el mismo prompt, riesgo y puertas de calidad que create_agent_task. Rechaza planes sin aprobar. Si el riesgo de una tarea pide confirmación, no la crea hasta recibir risk_confirmed: true de la persona.',
+    description: 'Agrega tareas para agentes a un plan aprobado. Al aprobarlo, el portal ya crea una por fase: revisa get_plan antes y usa esta herramienta si no tiene ninguna o falta alguna (add_to_existing: true). Las enlaza al plan con el mismo prompt, riesgo y puertas de calidad que create_agent_task. Rechaza planes sin aprobar. Si el riesgo de una tarea pide confirmación, no la crea hasta recibir risk_confirmed: true de la persona.',
     inputSchema: {
       plan_id: z.string().min(1),
       project_id: z.string().optional(),
@@ -2848,13 +2848,14 @@ server.registerTool(
         target_agent: z.enum(AGENT_TARGET_KEYS).optional(),
         risk_confirmed: z.boolean().optional()
       })).min(1),
+      add_to_existing: z.boolean().optional().describe('true para sumar tareas a un plan que ya tiene; sin él se rechaza para no duplicarlas'),
       agent_name: z.string().optional()
     }
   },
-  async ({ plan_id, tasks, agent_name }) => {
+  async ({ plan_id, tasks, add_to_existing, agent_name }) => {
     try {
       const { supabase } = await getSupabaseClient();
-      return okResult(await createTasksFromPlan(supabase, { planId: plan_id, tasks, agentName: agent_name, audit: planAudit(supabase, agent_name) }));
+      return okResult(await createTasksFromPlan(supabase, { planId: plan_id, tasks, addToExisting: add_to_existing, agentName: agent_name, audit: planAudit(supabase, agent_name) }));
     } catch (error) {
       return errResult(error);
     }

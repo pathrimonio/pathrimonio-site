@@ -59,6 +59,30 @@ export async function createAgentTask(record) {
   return data;
 }
 
+/**
+ * Crea juntas las tareas de un plan, o ninguna. Consulta antes la cola completa del plan porque la vista solo
+ * carga las 200 más recientes: si ya tiene tareas, no las duplica y devuelve una lista vacía.
+ */
+export async function createPlanTasks(planId, records) {
+  if (!remoteAvailable()) {
+    const local = readLocal();
+    if (local.some((t) => t.plan_id === planId && t.status !== 'cancelled')) return [];
+    writeLocal([...records, ...local]);
+    return records;
+  }
+  const { data: existing, error: readError } = await supabase
+    .from('agent_tasks')
+    .select('id')
+    .eq('plan_id', planId)
+    .neq('status', 'cancelled')
+    .limit(1);
+  if (readError) throw new Error(explainRemoteError(readError));
+  if (existing?.length) return [];
+  const { data, error } = await supabase.from('agent_tasks').insert(records).select('*');
+  if (error) throw new Error(explainRemoteError(error));
+  return data || [];
+}
+
 export async function cancelAgentTask(id) {
   const patch = { status: 'cancelled', completed_at: new Date().toISOString() };
   if (!remoteAvailable()) {

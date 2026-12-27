@@ -6,6 +6,7 @@ import usePlans from './usePlans';
 import useAgentTasks from '../agentTasks/useAgentTasks';
 import { PLAN_STATUSES, makePlanId } from '../../../lib/plans/planModel';
 import { PLAN_FILTERS, matchesPlanFilter, planMissingSummary, sortPlans, summarizePlans } from '../../../lib/plans/planView';
+import { buildPlanTaskRecords } from '../../../lib/plans/planTasks';
 import { recordSystemAudit } from '../../../services/platformService';
 import Icon from '../../ui/Icon';
 
@@ -63,7 +64,7 @@ export default function DevelopmentPlansView({
 }) {
   const scopeId = activeProjectId || 'all';
   const { plans, loading, error, source, create, update } = usePlans(scopeId, { enabled: isStaff });
-  const { tasks } = useAgentTasks(scopeId);
+  const { tasks, createForPlan } = useAgentTasks(scopeId);
   const [filter, setFilter] = useState('open');
   const [projectFilter, setProjectFilter] = useState('all');
   const [selectedId, setSelectedId] = useState(null);
@@ -91,7 +92,8 @@ export default function DevelopmentPlansView({
   const selected = plans.find((p) => p.id === selectedId) || null;
   const tasksByPlan = useMemo(() => {
     const map = new Map();
-    for (const task of tasks) if (task.plan_id) map.set(task.plan_id, [...(map.get(task.plan_id) || []), task]);
+    const oldestFirst = [...tasks].sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
+    for (const task of oldestFirst) if (task.plan_id) map.set(task.plan_id, [...(map.get(task.plan_id) || []), task]);
     return map;
   }, [tasks]);
 
@@ -145,13 +147,41 @@ export default function DevelopmentPlansView({
     return saved;
   };
 
+  const handleCreateTasks = async (plan) => {
+    const records = buildPlanTaskRecords(plan, {
+      project: projects.find((p) => String(p.id) === String(plan.project_id)),
+      workspace,
+      actor: currentUser || {}
+    });
+    const created = await createForPlan(plan.id, records);
+    if (created.length) {
+      const label = created.length === 1 ? '1 tarea' : `${created.length} tareas`;
+      audit(plan, 'development_plan_tasks_created', `Creó ${label} para agentes desde ${plan.id} · ${plan.title}.`);
+    }
+    return created;
+  };
+
+  const notifyApproval = async (plan) => {
+    try {
+      const created = await handleCreateTasks(plan);
+      onNotify?.(
+        created.length
+          ? `Plan ${plan.id} aprobado: ${created.length === 1 ? 'su tarea ya está' : `sus ${created.length} tareas ya están`} en la cola`
+          : `Plan ${plan.id} aprobado: conserva las tareas que ya tenía. Revisa si esta versión necesita otras`,
+        7000
+      );
+    } catch (err) {
+      onNotify?.(`Plan ${plan.id} aprobado, pero sus tareas no se crearon: ${err.message} Usa «Crear tareas» en el plan para reintentar.`, 10000);
+    }
+  };
+
   const handleDecide = async (plan, verdict, note) => {
     const patch = verdict === 'approved' ? { status: 'approved' } : { status: 'draft', review_note: note };
     const saved = await update(plan, patch, actor);
     if (!saved) return saved;
     if (verdict === 'approved') {
       audit(plan, 'development_plan_approved', `Aprobó ${plan.id} v${saved.approved_version || plan.version} · ${plan.title}.`);
-      onNotify?.(`Plan ${plan.id} aprobado: sus tareas ya se pueden tomar`);
+      await notifyApproval(saved);
     } else {
       audit(plan, 'development_plan_returned', `Devolvió ${plan.id} · ${plan.title}: ${note}`);
       onNotify?.(`Plan ${plan.id} devuelto con tu nota`);
@@ -184,7 +214,7 @@ export default function DevelopmentPlansView({
                   </h1>
                   <SectionInfoPopover
                     title="Planes de desarrollo"
-                    description="Antes de programar, cada cambio tiene un plan con once puntos: problema, resultado, alcance, contexto, criterios, decisión técnica, riesgos, datos y seguridad, pruebas, publicación y preguntas abiertas. El equipo lo prepara y una persona administradora lo aprueba aquí; sus tareas solo se pueden tomar cuando está aprobado."
+                    description="Antes de programar, cada cambio tiene un plan con once puntos: problema, resultado, alcance, contexto, criterios, decisión técnica, riesgos, datos y seguridad, pruebas, publicación y preguntas abiertas. El equipo lo prepara y una persona administradora lo aprueba aquí; al aprobarlo se crean sus tareas para agentes, una por cada fase del alcance."
                   />
                   {source === 'local' && (
                     <span className="px-2 py-0.5 rounded bg-warn/10 border border-warn/40 text-warn font-space text-xs">
@@ -320,6 +350,7 @@ export default function DevelopmentPlansView({
                   onSave={handleSave}
                   onTransition={handleTransition}
                   onDecide={handleDecide}
+                  onCreateTasks={handleCreateTasks}
                   onOpenTasks={onOpenTasks}
                   onClose={() => setSelectedId(null)}
                 />

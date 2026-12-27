@@ -11,6 +11,7 @@ import {
   taskBlockedByPlanMessage
 } from '../src/lib/plans/planModel.js';
 import { summarizeAgentTasks } from '../src/lib/agentTasks/agentTaskModel.js';
+import { activePlanTasks } from '../src/lib/plans/planTasks.js';
 import { createAgentTask } from './workQueues.mjs';
 
 export { PLAN_STATUS_IDS };
@@ -88,7 +89,7 @@ function nextStepFor(plan) {
       return 'Espera la revisión. Solo una persona administradora lo aprueba o lo devuelve, desde el portal.';
     case 'approved':
     case 'in_progress':
-      return 'Crea sus tareas con create_tasks_from_plan. Si lo editas, vuelve a revisión y hay que aprobarlo otra vez.';
+      return 'Al aprobarlo, el portal crea sus tareas, una por fase: míralas con get_plan. Si no tiene ninguna, créalas con create_tasks_from_plan. Si lo editas, vuelve a revisión y hay que aprobarlo otra vez.';
     default:
       return 'Este plan ya no recibe cambios ni tareas.';
   }
@@ -248,7 +249,7 @@ function planContextRefs(content = {}) {
 }
 
 /** Crea las tareas de un plan aprobado con el mismo prompt, riesgo y puertas de calidad que create_agent_task. */
-export async function createTasksFromPlan(supabase, { planId, tasks = [], agentName, audit = async () => null, now = new Date() }) {
+export async function createTasksFromPlan(supabase, { planId, tasks = [], addToExisting = false, agentName, audit = async () => null, now = new Date() }) {
   const plan = await readPlan(supabase, planId);
   if (!planAllowsTaskStart(plan.status)) {
     throw new Error(
@@ -256,6 +257,13 @@ export async function createTasksFromPlan(supabase, { planId, tasks = [], agentN
     );
   }
   if (!Array.isArray(tasks) || !tasks.length) throw new Error('Envía al menos una tarea en tasks.');
+  // El portal crea las tareas al aprobar: sin este freno, un agente que espera la aprobación las duplicaría.
+  const existing = activePlanTasks(await readPlanTasks(supabase, [planId]));
+  if (existing.length && !addToExisting) {
+    throw new Error(
+      `El plan ${planId} ya tiene ${existing.length === 1 ? 'una tarea' : `${existing.length} tareas`}: ${existing.map((task) => `${task.id} · ${task.title}`).join('; ')}. Trabaja esas. Si falta alguna que no está en la lista, repite la llamada solo con ella y add_to_existing: true.`
+    );
+  }
 
   const header = `Plan ${plan.id} · ${plan.title} (aprobado, versión ${plan.approved_version || plan.version}).`;
   const problem = clean(plan.content?.problem?.statement);
@@ -292,7 +300,7 @@ export async function createTasksFromPlan(supabase, { planId, tasks = [], agentN
     results,
     next_step: created.length === results.length
       ? 'Las tareas quedaron en cola enlazadas al plan.'
-      : 'Algunas tareas no se crearon: revisa results (riesgo que pide confirmación de la persona o datos que faltan).'
+      : 'Algunas tareas no se crearon: revisa results (riesgo que pide confirmación de la persona o datos que faltan). Para reintentar envía solo las que faltan, con add_to_existing: true.'
   };
 }
 

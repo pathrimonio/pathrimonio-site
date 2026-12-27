@@ -14,6 +14,8 @@ import {
   summarizeAgentTasks
 } from '../../../lib/agentTasks/agentTaskModel';
 import { buildApprovalPatch, buildChangeRequestPatch, countPendingReview, taskReviewState } from '../../../lib/agentTasks/qualityGates';
+import { taskNarration, taskQueueNarration } from '../../../lib/agentTasks/taskNarration';
+import NarrationBrief from '../narration/NarrationBrief';
 import { recordSystemAudit } from '../../../services/platformService';
 import Icon from '../../ui/Icon';
 
@@ -159,7 +161,8 @@ function TaskRow({ task, projectLabel, planNotice, onOpenPlan, onCancel, onReque
         </div>
       </button>
       {open && (
-        <div className="px-3 pb-3 pl-9 flex flex-col gap-2.5">
+        <div className="px-3 pb-3 sm:pl-9 flex flex-col gap-2.5">
+          <NarrationBrief narration={taskNarration(task)} groupLabel="Narración de la tarea" />
           {planNotice && <PlanLink notice={task.status === 'queued' ? planNotice : { ...planNotice, blocked: false }} onOpenPlan={onOpenPlan} />}
           {task.result_summary && (
             <div className={`rounded border p-2.5 ${task.status === 'failed' ? 'border-error/30 bg-error/5' : 'border-ok/30 bg-ok/5'}`}>
@@ -393,21 +396,24 @@ export default function AgentTasksView({
             </p>
           </div>
         ) : (
-          <ul className="flex flex-col gap-2">
-            {visible.map((task) => (
-              <TaskRow
-                key={task.id}
-                task={task}
-                projectLabel={projectLabel(task.project_id)}
-                planNotice={taskPlanNotice(task, plans)}
-                onOpenPlan={onOpenPlan}
-                onCancel={canDispatch ? handleCancel : null}
-                onRequeue={canDispatch ? handleRequeue : null}
-                onReview={canDispatch ? handleReview : null}
-                onNotify={onNotify}
-              />
-            ))}
-          </ul>
+          <>
+            <NarrationBrief narration={taskQueueNarration(tasks, visible, projectLabel)} groupLabel="Narración de la cola" fullLabel="Narrar tareas" />
+            <ul className="flex flex-col gap-2">
+              {visible.map((task) => (
+                <TaskRow
+                  key={task.id}
+                  task={task}
+                  projectLabel={projectLabel(task.project_id)}
+                  planNotice={taskPlanNotice(task, plans)}
+                  onOpenPlan={onOpenPlan}
+                  onCancel={canDispatch ? handleCancel : null}
+                  onRequeue={canDispatch ? handleRequeue : null}
+                  onReview={canDispatch ? handleReview : null}
+                  onNotify={onNotify}
+                />
+              ))}
+            </ul>
+          </>
         )}
       </div>
     </div>

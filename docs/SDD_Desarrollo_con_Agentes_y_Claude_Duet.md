@@ -52,7 +52,7 @@ Consultado el 24 de diciembre de 2026 en las páginas de Anthropic listadas al f
 | 1. Idea | Persona o Duet | Se describe el problema | Plan en `borrador` |
 | 2. Detalle | Duet o Claude, con la persona | Se completan alcance, criterios, riesgos y dudas | Plan, versión nueva por cada cambio |
 | 3. Aprobación | **Persona, en el portal** | Aprueba o devuelve con una nota | Quién, cuándo y qué versión |
-| 4. Tareas | Claude | Divide el plan aprobado en tareas con puertas de calidad | Tareas enlazadas al plan |
+| 4. Tareas | Portal | Al aprobar crea una tarea por fase del alcance, con puertas de calidad; un agente puede sumar las que falten | Tareas enlazadas al plan |
 | 5. Desarrollo | Claude Code | Toma la tarea y trabaja en su rama | Tarea en curso, con rama y commits |
 | 6. Integración | GitHub | Avisa del pull request, el CI y la fusión | Actividad del repositorio |
 | 7. Evidencia | Claude Code | Cierra con evidencia por puerta | Tarea por revisar |
@@ -121,7 +121,7 @@ Se registrarán en el portal cuando se apruebe esta propuesta.
 | `create_plan`, `update_plan` | Preparar y completar un borrador |
 | `list_plans`, `get_plan` | Consultar planes, qué les falta y su avance |
 | `submit_plan_for_review` | Enviarlo a revisión; responde qué falta si está incompleto |
-| `create_tasks_from_plan` | Crear las tareas de un plan aprobado |
+| `create_tasks_from_plan` | Sumar tareas a un plan aprobado, o crearlas si no tiene |
 | `get_development_status` | Avances, bloqueos, por revisar y sin plan, para el informe de Duet |
 
 - `record_project_change` suma campos fijos para rama, commit, pull request, plan y tarea.
@@ -131,7 +131,8 @@ Se registrarán en el portal cuando se apruebe esta propuesta.
 
 ### Portal
 
-- **Planes:** lista por estado, editor guiado con lo que falta, versiones y aprobación.
+- **Planes:** lista por estado, editor guiado con lo que falta, versiones y aprobación. «Narrar plan» lo lee en voz alta, con pausa, y dice qué falta.
+- **Narración:** «En breve» muestra lo esencial y lo lee en voz alta, o lee el contenido completo, en Planes, Procesos y Flujos, Tareas para Agentes, Actividad, Historias y Documentos. Se arma con lo registrado, sin IA. No está en Reclamos, porque leería datos personales en voz alta.
 - **Actividad del repositorio:** pull requests, CI y despliegues enlazados a su plan y tarea.
 - **Sin plan:** trabajo que llegó de GitHub sin enlace.
 - **Conexiones:** estado de cada repositorio, última señal recibida y qué falta configurar.
