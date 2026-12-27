@@ -181,6 +181,41 @@ export function taskPlanNotice(task, plans = []) {
   };
 }
 
+const phaseNumber = (task) => {
+  const match = /\bfase\s+(\d+)/i.exec(task.title || '');
+  return match ? Number(match[1]) : null;
+};
+
+// Entre tareas sin número de fase se respeta el orden de la cola con el que llegan.
+const byPhase = (a, b) => {
+  const [first, second] = [phaseNumber(a), phaseNumber(b)];
+  if (first === null || second === null) return (first === null) - (second === null);
+  return first - second;
+};
+
+/**
+ * Agrupa las tareas visibles por su plan. Los grupos siguen el orden de la cola y las tareas sin plan van al final.
+ * El avance cuenta todas las tareas del plan, también las que oculta el filtro; las canceladas no suman.
+ */
+export function groupTasksByPlan(visible = [], tasks = visible, plans = []) {
+  const planIds = [...new Set(visible.map((task) => task.plan_id || null))].sort((a, b) => (a === null) - (b === null));
+  return planIds.map((planId) => {
+    const own = visible.filter((task) => (task.plan_id || null) === planId);
+    if (!planId) return { planId: null, title: 'Sin plan', tasks: own, statusLabel: '', notice: null, done: 0, total: 0 };
+    const notice = taskPlanNotice(own[0], plans);
+    const progress = planTaskProgress(tasks.filter((task) => task.plan_id === planId));
+    return {
+      planId,
+      title: notice.title || planId,
+      tasks: [...own].sort(byPhase),
+      statusLabel: PLAN_STATUSES[notice.status] || '',
+      notice,
+      done: progress.done,
+      total: progress.total - progress.cancelled
+    };
+  });
+}
+
 const DRAFT_PREFIX = 'pathrimonio_plan_draft_v1:';
 const draftKey = (planId) => `${DRAFT_PREFIX}${planId || 'new'}`;
 const defaultStorage = () => (typeof localStorage === 'undefined' ? null : localStorage);

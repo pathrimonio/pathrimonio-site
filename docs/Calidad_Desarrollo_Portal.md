@@ -28,6 +28,29 @@ Con IA, escribir código es rápido. Lo lento es comprobarlo, desplegarlo y mant
 
 Para aprobar con puertas pendientes hay que escribir cómo se comprobaron. Las tareas creadas antes de este cambio no tienen puertas y se cierran como antes, pero también pasan por revisión.
 
+## Declarado y comprobado
+
+Un estado del portal dice lo que alguien declaró. El nivel comprobado dice hasta dónde lo demuestran los hechos. Se calculan por separado y el estado guardado nunca se modifica.
+
+**Lo declarado** se traduce a pendiente, en curso, hecho o descartado. Aprobar un diseño no es programarlo: lo aprobado cuenta como pendiente y se marca aparte. Una regla vigente cuenta como hecha. Un texto que no se reconoce queda «Sin clasificar».
+
+**Lo comprobado** sube con cada hecho:
+
+| Nivel | Qué lo demuestra |
+| :--- | :--- |
+| Sin prueba | No hay un cambio fusionado y enlazado |
+| En el código | Está en la rama principal |
+| Probado | Pasaron las pruebas automáticas |
+| Publicado | Está en la versión que hay ahora en producción |
+| Confirmado | Una persona comprobó que cumple, después del último cambio |
+
+- La fusión, las pruebas y la publicación solo valen si vienen de GitHub, y la confirmación, de una persona. Lo que informa un agente no cuenta.
+- Con las pruebas fallando no pasa de «En el código», aunque esté publicado.
+- Si hay varios cambios, manda el menos comprobado. Revertir uno o volver a una versión anterior baja el nivel.
+- Tras tres días sin señales del repositorio vuelve a «Sin prueba» y recuerda el último nivel conocido.
+
+Las pantallas y la conexión con GitHub llegan en las fases siguientes del plan `PLAN-MY5V3L46K3`. Código: `src/lib/verification/`.
+
 ## De dónde sale cada punto
 
 | Idea de los videos | Cómo se aplica |
@@ -50,5 +73,6 @@ Fuentes: resúmenes de [Forward Deployed Engineer](https://www.youtube.com/watch
 
 - Reglas: `src/lib/agentTasks/qualityGates.js`
 - Formulario y revisión: `src/components/portal/agentTasks/`
+- Agrupación por plan: `groupTasksByPlan` en `src/lib/plans/planView.js`. Ordena por fase lo que se ve; no cambia el orden en que los agentes toman la cola
 - Cierre por MCP: `mcp/workQueues.mjs` (`completeAgentTask`)
 - Datos: sin tablas ni columnas nuevas. Las puertas se guardan en `agent_tasks.context_refs`; la evidencia y las revisiones, en `agent_tasks.result_details`.
