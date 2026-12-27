@@ -1,3 +1,4 @@
+import { buildNarration, capitalize, firstSentence, joinNames } from '../narration/script.js';
 import { CONTEXT_KINDS, describeEntity } from '../agentTasks/agentTaskModel.js';
 import { PLAN_CONTEXT_KEYS, PLAN_POINTS, PLAN_STATUSES, missingPlanPoints } from './planModel.js';
 import { normalizePlanContent } from './planView.js';
@@ -6,7 +7,6 @@ const RISK_LEVEL_WORDS = { bajo: 'bajo', medio: 'medio', alto: 'alto', critico: 
 const CONTEXT_BY_KEY = Object.fromEntries(CONTEXT_KINDS.map((kind) => [kind.key, kind]));
 
 const clean = (value) => (typeof value === 'string' ? value.trim() : '');
-const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
 function contextLines(section, workspace) {
   const groups = PLAN_CONTEXT_KEYS.flatMap((key) => {
@@ -62,4 +62,24 @@ export function planNarrationText(plan, { workspace = {}, projectLabel = '' } = 
   ]);
 
   return [...intro, ...points, 'Fin del plan'].filter(Boolean).join('\n');
+}
+
+export function planNarration(plan, options = {}) {
+  const content = normalizePlanContent(plan.content);
+  const missing = missingPlanPoints(plan.content).map((item) => item.label);
+  const unanswered = content.open_questions.filter((item) => clean(item?.question) && !clean(item.answer)).length;
+  const level = RISK_LEVEL_WORDS[content.risks.level];
+  const { lines, briefText } = buildNarration({
+    heading: `Plan: ${clean(plan.title) || 'sin título'}, ${(PLAN_STATUSES[plan.status] || plan.status).toLowerCase()}`,
+    brief: [
+      { id: 'problem', label: 'Problema', text: firstSentence(content.problem.statement) },
+      { id: 'result', label: 'Resultado', text: firstSentence(content.expected_result.statement) },
+      { id: 'decision', label: 'Decisión', text: firstSentence(content.technical_decision.chosen) },
+      { id: 'risk', label: 'Riesgo', text: [level && capitalize(level), firstSentence(content.risks.summary)].filter(Boolean).join('. ') },
+      { id: 'missing', label: 'Falta', text: missing.length ? joinNames(missing, 4) : 'Nada: los once puntos están completos' },
+      unanswered > 0 && { id: 'questions', label: 'Preguntas', text: `${unanswered} sin responder` }
+    ],
+    full: []
+  });
+  return { lines, briefText, fullText: planNarrationText(plan, options) };
 }

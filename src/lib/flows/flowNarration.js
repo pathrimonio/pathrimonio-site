@@ -1,21 +1,13 @@
+import { clean, firstSentence, joinNames, plural, toScript } from '../narration/script.js';
 import { FLOW_KINDS, FLOW_STATUSES, STEP_TYPES, validateFlow } from './flowModel.js';
 
 const EMPTY = new Map();
 const SEVERITY_ORDER = ['alta', 'media', 'baja'];
-const MAX_PURPOSE_CHARS = 220;
 
 // La importación desde Formalia escribe esta frase cuando el lienzo no dice para qué sirve el proceso.
 const IMPORT_FILLER = /mapeado en Formalia\.$/;
 
-const clean = (value) => String(value || '').trim();
 const nameOf = (step) => clean(step.label) || STEP_TYPES[step.type].label;
-const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
-
-function joinNames(names, max = names.length) {
-  const shown = names.slice(0, max);
-  const parts = names.length > max ? [...shown, `${names.length - max} más`] : shown;
-  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} y ${parts.at(-1)}` : parts.join('');
-}
 
 const objectiveLines = (flow) =>
   clean(flow.objective)
@@ -23,13 +15,7 @@ const objectiveLines = (flow) =>
     .map(clean)
     .filter((line) => line && !IMPORT_FILLER.test(line));
 
-function shortPurpose(flow) {
-  const [first = ''] = objectiveLines(flow);
-  const sentence = /^.+?[.!?](?=\s|$)/.exec(first)?.[0] || first;
-  if (sentence.length <= MAX_PURPOSE_CHARS) return sentence;
-  const cut = sentence.slice(0, MAX_PURPOSE_CHARS);
-  return `${cut.slice(0, cut.lastIndexOf(' ')).replace(/[,;:]$/, '')}…`;
-}
+const shortPurpose = (flow) => firstSentence(objectiveLines(flow)[0]);
 
 function participants(flow, actors) {
   const names = flow.steps.map((step) => actors.get(step.actorId)?.name).filter(Boolean);
@@ -75,7 +61,6 @@ const boundaryLines = (flow) => [
 ];
 
 const heading = (flow) => `${FLOW_KINDS[flow.kind].label}: ${clean(flow.name) || 'sin nombre'}`;
-const toScript = (lines) => lines.filter(Boolean).join('\n');
 
 export function flowBriefText(flow, maps = {}) {
   const purpose = shortPurpose(flow);

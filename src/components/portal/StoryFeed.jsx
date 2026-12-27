@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { buildBacklogColumns, readStoryView, rememberStoryView } from '../../lib/portal/portalNavigation';
+import { storiesNarration } from '../../lib/portal/storyNarration';
+import NarrationBrief from './narration/NarrationBrief';
 import Icon from '../ui/Icon';
 
 export default function StoryFeed({ 
@@ -123,6 +125,10 @@ export default function StoryFeed({
           )}
         </div>
       </div>
+
+      {sortedStories.length > 0 && (
+        <NarrationBrief narration={storiesNarration(sortedStories)} groupLabel="Narración de las historias" fullLabel="Narrar historias" />
+      )}
 
       {/* Stories Feed List */}
       {sortedStories.length === 0 ? (

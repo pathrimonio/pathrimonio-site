@@ -132,6 +132,7 @@ Se registrarán en el portal cuando se apruebe esta propuesta.
 ### Portal
 
 - **Planes:** lista por estado, editor guiado con lo que falta, versiones y aprobación. «Narrar plan» lo lee en voz alta, con pausa, y dice qué falta.
+- **Narración:** «En breve» muestra lo esencial y lo lee en voz alta, o lee el contenido completo, en Planes, Procesos y Flujos, Tareas para Agentes, Actividad, Historias y Documentos. Se arma con lo registrado, sin IA. No está en Reclamos, porque leería datos personales en voz alta.
 - **Actividad del repositorio:** pull requests, CI y despliegues enlazados a su plan y tarea.
 - **Sin plan:** trabajo que llegó de GitHub sin enlace.
 - **Conexiones:** estado de cada repositorio, última señal recibida y qué falta configurar.

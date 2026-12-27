@@ -8,6 +8,8 @@ import {
   summarizeFindings
 } from '../../../lib/analysis/projectAnalysis';
 import { VERSION_STATUSES, describeDiff, diffFlows, versionToFlow } from '../../../lib/flows/flowVersions';
+import { analysisNarration } from '../../../lib/flows/catalogNarration';
+import NarrationBrief from '../narration/NarrationBrief';
 import { VERSION_STATUS_STYLE } from './FlowVersionCompare';
 import { inputClass } from './flowUi';
 import Icon from '../../ui/Icon';
@@ -99,6 +101,7 @@ export default function ProjectAnalysisPanel({ api, flows, canEdit, onNewAnalysi
   const selected = analyses.find((a) => a.id === selectedId) || null;
   const summary = useMemo(() => summarizeFindings(selected?.findings || []), [selected]);
   const visibleFindings = useMemo(() => filterFindings(selected?.findings || [], filters), [selected, filters]);
+  const narration = useMemo(() => selected && analysisNarration(selected, visibleFindings), [selected, visibleFindings]);
   const pending = versions.filter((v) => v.status === 'proposed');
   const linkedVersions = selected ? versions.filter((v) => v.analysisId === selected.id) : [];
   const setFilter = (key) => (e) => setFilters((prev) => ({ ...prev, [key]: e.target.value }));
@@ -218,6 +221,8 @@ export default function ProjectAnalysisPanel({ api, flows, canEdit, onNewAnalysi
                 ))}
               </div>
             </div>
+
+            <NarrationBrief narration={narration} groupLabel="Narración del análisis" />
 
             {linkedVersions.length > 0 && (
               <section className="flex flex-col gap-1.5">

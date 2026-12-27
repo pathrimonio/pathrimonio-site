@@ -7,13 +7,17 @@ import { fetchPathLogs } from '../../../services/pathcomService';
 import { fetchRoutineAuditLogs, fetchSystemAuditLogs } from '../../../services/platformService';
 import {
   ACTIVITY_VIEWS,
+  ROUTINE_AUDIT_TYPES,
   auditLogProjectId,
   buildActivityFeed,
   readActivityView,
   rememberActivityView
 } from '../../../lib/portal/activityFeed';
+import { activityNarration } from '../../../lib/portal/activityNarration';
+import NarrationBrief from '../narration/NarrationBrief';
 import Icon from '../../ui/Icon';
 
+const AUDIT_LIMIT = 200;
 const PATHWAY_SYNC_ROLES = ['partner', 'collaborator', 'admin'];
 
 const KIND_STYLE = {
@@ -103,7 +107,7 @@ export default function ActivityView({
   }, [currentUser]);
 
   const loadAudit = useCallback(async () => {
-    const [changes, fileSyncs] = await Promise.all([fetchSystemAuditLogs(200), fetchRoutineAuditLogs(100)]);
+    const [changes, fileSyncs] = await Promise.all([fetchSystemAuditLogs(AUDIT_LIMIT), fetchRoutineAuditLogs(100)]);
     setAuditLogs([...changes, ...fileSyncs]);
   }, []);
 
@@ -129,6 +133,17 @@ export default function ActivityView({
     () => buildActivityFeed({ inboxItems, pathLogs, auditLogs, projectId: scopeId }),
     [inboxItems, pathLogs, auditLogs, scopeId]
   );
+
+  const narration = useMemo(() => {
+    const names = new Map(projects.map((p) => [String(p.id), p.shortName || p.name]));
+    const changes = auditLogs.filter((log) => !ROUTINE_AUDIT_TYPES.includes(log.action_type));
+    const oldest = Math.min(...changes.map((log) => new Date(log.created_at).getTime()));
+    return activityNarration(buildActivityFeed({ inboxItems, pathLogs, auditLogs, projectId: scopeId, limit: Infinity }), {
+      projectName: (id) => names.get(String(id)) || id,
+      showProjects: scopeId === 'all',
+      incomplete: changes.length >= AUDIT_LIMIT && Date.now() - oldest < 7 * 86400000
+    });
+  }, [inboxItems, pathLogs, auditLogs, scopeId, projects]);
 
   const projectAudit = useMemo(
     () => auditLogs.filter((log) => scopeId === 'all' || auditLogProjectId(log) === scopeId),
@@ -214,7 +229,10 @@ export default function ActivityView({
       </section>
 
       {view === 'all' && (
-        <div className="w-full px-3 sm:px-4 lg:px-5 py-4">
+        <div className="w-full px-3 sm:px-4 lg:px-5 py-4 flex flex-col gap-3">
+          {feed.length > 0 && !loading && (
+            <NarrationBrief narration={narration} title="Ponme al día" groupLabel="Narración de la actividad" fullLabel="Narrar 7 días" />
+          )}
           <FeedList
             entries={feed}
             onOpenKind={setView}

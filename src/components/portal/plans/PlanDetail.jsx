@@ -506,6 +506,8 @@ export default function PlanDetail({
         </div>
       )}
 
+      {!editing && <PlanNarration plan={plan} projectLabel={projectLabel} workspace={workspace} />}
+
       {(actions.approve || actions.returnPlan) && !editing && <ReviewPanel plan={plan} tasks={tasks} workspace={workspace} actions={actions} onDecide={(verdict, note) => onDecide(plan, verdict, note)} />}
       {isStaff && !isAdmin && plan.status === 'in_review' && (
         <p className="text-xs font-inter text-on-surface-variant">
@@ -514,7 +516,6 @@ export default function PlanDetail({
       )}
 
       <div className="flex flex-wrap gap-2">
-        {!editing && <PlanNarration plan={plan} projectLabel={projectLabel} workspace={workspace} />}
         {canEdit && !editing && (
           <button type="button" onClick={() => setEditing(true)} className={buttonQuiet}>
             Editar
