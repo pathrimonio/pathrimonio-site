@@ -61,6 +61,13 @@ test('una tarea destructiva sale con riesgo crítico y exige confirmación antes
   assert.equal(assessment.requiresConfirmation, true);
 });
 
+test('las tareas creadas a la vez se toman por número de fase', () => {
+  const at = '2026-12-01T10:00:00Z';
+  const task = (id, title, created_at = at) => ({ id, title, priority: 'normal', created_at });
+  const queue = sortAgentTaskQueue([task('x', 'Suelta'), task('10', 'Fase 10: cierre'), task('2', 'Ventas fase 2: base'), task('0', 'Fase 0: preparar'), task('old', 'Fase 9: anterior', '2026-11-01T10:00:00Z')]);
+  assert.deepEqual(queue.map((t) => t.id), ['old', '0', '2', '10', 'x']);
+});
+
 test('la cola se ordena por prioridad y luego por antigüedad', () => {
   const queue = sortAgentTaskQueue([
     { id: 'a', priority: 'normal', created_at: '2026-12-01' },

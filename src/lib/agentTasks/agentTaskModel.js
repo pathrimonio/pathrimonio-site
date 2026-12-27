@@ -166,11 +166,25 @@ export function buildAgentTaskRecord({ draft, project, workspace = {}, actor = {
   };
 }
 
+export function taskPhaseNumber(task) {
+  const match = /\bfase\s+(\d+)/i.exec(task?.title || '');
+  return match ? Number(match[1]) : null;
+}
+
+/** Por número de fase; las tareas sin fase van después y conservan su orden. */
+export function compareTaskPhase(a, b) {
+  const [first, second] = [taskPhaseNumber(a), taskPhaseNumber(b)];
+  if (first === null || second === null) return (first === null) - (second === null);
+  return first - second;
+}
+
+// Las tareas de un plan se crean a la vez: sin la fase, un empate de fecha podía entregar la última antes que la primera.
 export function sortAgentTaskQueue(tasks = []) {
   return [...tasks].sort(
     (a, b) =>
       (PRIORITY_RANK[a.priority] ?? 2) - (PRIORITY_RANK[b.priority] ?? 2) ||
-      String(a.created_at || '').localeCompare(String(b.created_at || ''))
+      String(a.created_at || '').localeCompare(String(b.created_at || '')) ||
+      compareTaskPhase(a, b)
   );
 }
 

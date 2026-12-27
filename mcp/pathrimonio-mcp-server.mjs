@@ -31,6 +31,8 @@ import {
 } from './businessFlowsPayload.mjs';
 import { PROJECT_SECTIONS, loadProjectSections, redactRow } from './projectReadModels.mjs';
 import { excludeRoutineAudit } from '../src/lib/portal/activityFeed.js';
+import { DEFAULT_STATUS, buildStoryCriteriaRows } from './entityDefaults.mjs';
+import { sortAgentTaskQueue } from '../src/lib/agentTasks/agentTaskModel.js';
 import { DELETABLE_ENTITIES, deleteProjectEntity } from './entityDeletion.mjs';
 import {
   REPO_CONFIG_FILE,
@@ -1355,7 +1357,7 @@ async function saveInterfaceRecord(supabase, params) {
     title: resolvedTitle,
     full_name: resolvedFullName,
     module: module !== undefined ? module : (existingRow?.module ?? null),
-    status: status !== undefined ? status : (existingRow?.status || 'Aprobado por Cliente'),
+    status: status !== undefined ? status : (existingRow?.status || DEFAULT_STATUS.interface),
     platform: platform !== undefined ? platform : (existingRow?.platform || 'Web & Mobile'),
     image: serializedImage,
     image_placeholder: image_placeholder !== undefined ? image_placeholder : (existingRow?.image_placeholder ?? null),
@@ -2120,7 +2122,7 @@ server.registerTool(
       criteria: z.array(z.object({
         id: z.string().optional(),
         text: z.string().min(1),
-        checked: z.boolean().optional().default(true)
+        checked: z.boolean().optional().describe('Cumplido y comprobado. Sin enviarlo conserva el valor anterior; un criterio nuevo queda sin marcar')
       })).optional().describe('Solo reemplaza story_criteria si se envía explícitamente')
     }
   },
@@ -2154,7 +2156,7 @@ server.registerTool(
         project_id,
         module: module !== undefined ? module : (existing?.module ?? 'General'),
         priority: priority !== undefined ? priority : (existing?.priority ?? 'Alta'),
-        status: status !== undefined ? status : (existing?.status ?? 'Implementada'),
+        status: status !== undefined ? status : (existing?.status ?? DEFAULT_STATUS.story),
         role: role !== undefined ? role : existing.role,
         action: action !== undefined ? action : existing.action,
         benefit: benefit !== undefined ? benefit : (existing?.benefit ?? null),
@@ -2171,16 +2173,12 @@ server.registerTool(
 
       let savedCriteriaCount = null;
       if (Array.isArray(criteria)) {
+        const { data: previous, error: readErr } = await supabase.from('story_criteria').select('id, text, checked').eq('story_id', id);
+        if (readErr) throw readErr;
         const { error: delErr } = await supabase.from('story_criteria').delete().eq('story_id', id);
         if (delErr) throw delErr;
         if (criteria.length > 0) {
-          const rows = criteria.map((c, idx) => ({
-            story_id: id,
-            id: String(c.id || `crit-${idx + 1}`),
-            text: c.text,
-            checked: c.checked !== false,
-            position: idx
-          }));
+          const rows = buildStoryCriteriaRows(id, criteria, previous || []);
           const { error: insErr } = await supabase.from('story_criteria').insert(rows);
           if (insErr) throw insErr;
         }
@@ -2286,7 +2284,7 @@ server.registerTool(
         storage_target: storage_target !== undefined ? storage_target : (existing?.storage_target ?? 'PostgreSQL (Supabase)'),
         storage_location: storage_location !== undefined ? storage_location : (existing?.storage_location ?? `public.${table_name}`),
         sync_strategy: sync_strategy !== undefined ? sync_strategy : (existing?.sync_strategy ?? 'CRUD REST + Supabase Realtime'),
-        status: status !== undefined ? status : (existing?.status ?? 'Implementado'),
+        status: status !== undefined ? status : (existing?.status ?? DEFAULT_STATUS.dataModel),
         description: description !== undefined ? description : (existing?.description ?? null),
         linked_story_id: linked_story_id !== undefined ? linked_story_id : (existing?.linked_story_id ?? null),
         linked_interface_id: linked_interface_id !== undefined ? linked_interface_id : (existing?.linked_interface_id ?? null),
@@ -2560,15 +2558,6 @@ server.registerTool(
 );
 
 // 25-27. Cola de tareas para agentes: el portal despacha, el agente toma, ejecuta y cierra.
-const AGENT_TASK_PRIORITY_RANK = { urgent: 0, high: 1, normal: 2, low: 3 };
-
-const sortAgentTasks = (tasks) =>
-  [...tasks].sort(
-    (a, b) =>
-      (AGENT_TASK_PRIORITY_RANK[a.priority] ?? 2) - (AGENT_TASK_PRIORITY_RANK[b.priority] ?? 2) ||
-      String(a.created_at).localeCompare(String(b.created_at))
-  );
-
 server.registerTool(
   'list_agent_tasks',
   {
@@ -2594,7 +2583,7 @@ server.registerTool(
       }
       const { data, error } = await query;
       if (error) throw error;
-      const tasks = sortAgentTasks(data || []).slice(0, limit);
+      const tasks = sortAgentTaskQueue(data || []).slice(0, limit);
       return okResult({
         count: tasks.length,
         tasks,

@@ -73,6 +73,6 @@ Fuentes: resúmenes de [Forward Deployed Engineer](https://www.youtube.com/watch
 
 - Reglas: `src/lib/agentTasks/qualityGates.js`
 - Formulario y revisión: `src/components/portal/agentTasks/`
-- Agrupación por plan: `groupTasksByPlan` en `src/lib/plans/planView.js`. Ordena por fase lo que se ve; no cambia el orden en que los agentes toman la cola
+- Agrupación por plan: `groupTasksByPlan` en `src/lib/plans/planView.js`. La cola se toma por prioridad, antigüedad y, si empatan, número de fase
 - Cierre por MCP: `mcp/workQueues.mjs` (`completeAgentTask`)
 - Datos: sin tablas ni columnas nuevas. Las puertas se guardan en `agent_tasks.context_refs`; la evidencia y las revisiones, en `agent_tasks.result_details`.
