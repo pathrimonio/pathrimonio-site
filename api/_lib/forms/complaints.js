@@ -22,7 +22,7 @@ export default async function handleComplaint(req, res) {
   const complaintCode = payload.complaint_code || `LR-2026-${Math.floor(100000 + Math.random() * 900000)}`;
   const nowIso = new Date().toISOString();
 
-  const saved = await saveComplaintRecord({
+  const { saved, error } = await saveComplaintRecord({
     ...payload,
     complaint_code: complaintCode,
     privacy_policy_accepted: true,
@@ -30,9 +30,17 @@ export default async function handleComplaint(req, res) {
     accepted_at: payload.accepted_at || nowIso
   });
 
+  if (!saved) {
+    console.error('[complaints] no se guardó la hoja', complaintCode, error);
+    return res.status(503).json({
+      error: 'No pudimos registrar tu hoja de reclamación.',
+      code: 'COMPLAINT_NOT_SAVED'
+    });
+  }
+
   return res.status(201).json({
     status: 'ok',
-    complaint_code: saved.complaint_code,
+    complaint_code: complaintCode,
     registered_at: nowIso,
     response_deadline_business_days: 15
   });

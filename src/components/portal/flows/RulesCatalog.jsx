@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { RULE_CATEGORIES, RULE_STATUSES } from '../../../lib/flows/flowModel';
+import { rulesNarration } from '../../../lib/flows/catalogNarration';
+import NarrationBrief from '../narration/NarrationBrief';
 import { EmptyState, Select, TextInput } from '../../ui';
 import Icon from '../../ui/Icon';
 
@@ -23,12 +25,18 @@ export default function RulesCatalog({ rules, flows, labels, canEdit, onEdit, on
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
 
-  const usage = useMemo(() => {
-    const map = new Map();
+  const { stepsByRule, flowCodesByRule } = useMemo(() => {
+    const steps = new Map();
+    const codes = new Map();
     flows.forEach((flow) =>
-      flow.steps.forEach((step) => step.ruleIds.forEach((id) => map.set(id, (map.get(id) || new Set()).add(flow.code))))
+      flow.steps.forEach((step) =>
+        step.ruleIds.forEach((id) => {
+          steps.set(id, [...(steps.get(id) || []), `${flow.code} · ${step.label || step.type}`]);
+          codes.set(id, (codes.get(id) || new Set()).add(flow.code));
+        })
+      )
     );
-    return map;
+    return { stepsByRule: steps, flowCodesByRule: codes };
   }, [flows]);
 
   const visible = rules.filter(
@@ -57,12 +65,14 @@ export default function RulesCatalog({ rules, flows, labels, canEdit, onEdit, on
         </div>
       )}
 
+      {visible.length > 0 && <NarrationBrief narration={rulesNarration(visible, stepsByRule)} groupLabel="Narración de las reglas" fullLabel="Narrar reglas" />}
+
       {visible.length === 0 ? (
         <p className="py-6 text-ui text-muted">Ninguna regla coincide.</p>
       ) : (
         <ul className="divide-y divide-rule border-y border-rule">
           {visible.map((rule) => {
-            const usedIn = [...(usage.get(rule.id) || [])];
+            const usedIn = [...(flowCodesByRule.get(rule.id) || [])];
             const links = [
               ['Historias', rule.linkedStoryIds.join(', ')],
               ['Pantallas', rule.linkedInterfaceIds.map(labels.interface).join(', ')],

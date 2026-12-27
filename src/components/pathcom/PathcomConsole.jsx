@@ -118,7 +118,9 @@ export default function PathcomConsole({
     setMessages(history?.length ? history : [buildWelcomeMessage(historyActor)]);
   };
 
-  const clientTz = detectBrowserTimezone();
+  // El HTML prerenderizado sale con la zona del servidor de build: leerla al montar evita que la hidratación falle.
+  const [clientTz, setClientTz] = useState('America/Lima');
+  useEffect(() => setClientTz(detectBrowserTimezone()), []);
   const isStaff = isPathcomStaffRole(actor.roleCode);
   const canSyncPathway = ['partner', 'collaborator', 'admin'].includes(actor.roleCode);
   const pendingCount = approvals.filter((a) => a.status === 'PENDING').length;

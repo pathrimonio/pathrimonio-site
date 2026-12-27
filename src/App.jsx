@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { INITIAL_STORIES } from './data/initialStories';
 import { INITIAL_INTERFACES, INTERFACE_MODULE_OPTIONS } from './data/initialInterfaces';
 import { INITIAL_PROJECTS } from './data/initialProjects';
@@ -54,7 +54,6 @@ import CommunitySection from './components/landing/CommunitySection';
 import RolesSection from './components/landing/RolesSection';
 import FormalIAShowcaseSection from './components/landing/FormalIAShowcaseSection';
 import PartnershipSection from './components/landing/PartnershipSection';
-import FormalIAWorkspace from './components/landing/formalia/FormalIAWorkspace';
 import InteractiveEstimator from './components/estimator/InteractiveEstimator';
 import FAQSection from './components/landing/FAQSection';
 import Footer from './components/landing/Footer';
@@ -68,56 +67,16 @@ import { FORMALIA_ENABLED, getSeoForPath, normalizePathname } from './config/sit
 
 // Portal Components
 import LoginPage from './components/portal/LoginPage';
-import Sidebar from './components/portal/Sidebar';
+import usePortalViews from './components/portal/usePortalViews';
 import usePortalLayout, { MENU_WIDTH, PATHBOT_DOCK_MEDIA, PATHBOT_WIDTH, useMediaQuery } from './components/portal/usePortalLayout';
-import Header from './components/portal/Header';
-import ControlsBar from './components/portal/ControlsBar';
-import StoryBuilder from './components/portal/StoryBuilder';
-import StoryFeed from './components/portal/StoryFeed';
-import StoryDetailModal from './components/portal/StoryDetailModal';
-import InterfaceControlsBar from './components/portal/InterfaceControlsBar';
-import InterfaceBuilder from './components/portal/InterfaceBuilder';
-import InterfaceFeed from './components/portal/InterfaceFeed';
-import InterfaceDetailModal from './components/portal/InterfaceDetailModal';
-import DataModelControlsBar from './components/portal/DataModelControlsBar';
-import DataModelBuilder from './components/portal/DataModelBuilder';
-import DataModelFeed from './components/portal/DataModelFeed';
-import DataModelDetailModal from './components/portal/DataModelDetailModal';
-import DERModal from './components/portal/DERModal';
-import SQLScriptModal from './components/portal/SQLScriptModal';
-import ActorsControlsBar from './components/portal/ActorsControlsBar';
-import ActorBuilder from './components/portal/ActorBuilder';
-import ActorFeed from './components/portal/ActorFeed';
-import ActorDetailModal from './components/portal/ActorDetailModal';
-import ActorRoleMatrix from './components/portal/actors/ActorRoleMatrix';
 import { deriveSoftwareRoleFromActor, isSoftwareRole, toggleRoleForActor } from './lib/actors/actorKinds';
-import FilesControlsBar from './components/portal/FilesControlsBar';
-import FileUploader from './components/portal/FileUploader';
-import FileFeed from './components/portal/FileFeed';
-import FileDetailModal from './components/portal/FileDetailModal';
-import ProjectTreeView from './components/portal/ProjectTreeView';
-import FolderImportModal from './components/portal/FolderImportModal';
-import TreeFileDetailModal from './components/portal/TreeFileDetailModal';
-import SoftwareArchitectureView from './components/portal/SoftwareArchitectureView';
-import NewProjectModal from './components/portal/NewProjectModal';
-import InviteProjectMemberModal from './components/portal/InviteProjectMemberModal';
-import FormalIAPortalView from './components/portal/FormalIAPortalView';
 import PathcomConsole from './components/pathcom/PathcomConsole';
-import PathcomChatWidget from './components/pathcom/PathcomChatWidget';
 import { fetchPublishedSiteProjects } from './services/pathcomService';
 import { WORKSPACE_CHANGED_EVENT } from './lib/pathcom/workspaceChanges';
 import { splitInterfaceLinks } from './lib/dataModelInterfaceLinks';
 import { rememberArchitectureView, resolveRetiredTab, rememberStoryView } from './lib/portal/portalNavigation';
 import { findProjectRole, isProjectOwner, withProjectRoleTabs } from './lib/portal/projectRoles';
 import { rememberActivityView } from './lib/portal/activityFeed';
-import AdminUsersView from './components/portal/AdminUsersView';
-import ImplementationTrackerView from './components/portal/ImplementationTrackerView';
-import PartnerDashboardView from './components/portal/PartnerDashboardView';
-import CollaboratorPresalesView from './components/portal/CollaboratorPresalesView';
-import ProjectsManagementView from './components/portal/ProjectsManagementView';
-import ActivityView from './components/portal/activity/ActivityView';
-import AgentTasksView from './components/portal/agentTasks/AgentTasksView';
-import BusinessFlowsView from './components/portal/flows/BusinessFlowsView';
 import useProjectFlows from './components/portal/flows/useProjectFlows';
 import PublicProjectInboxPage from './components/portal/PublicProjectInboxPage';
 import { compileProcessToPortalBundle } from './lib/formalia/compilers';
@@ -152,9 +111,14 @@ import {
   isTabAllowedForRole,
   isActionAllowedForRole,
   getRoleDefinition,
-  isInternalStaffRole
+  isInternalStaffRole,
+  normalizeRoleCode
 } from './auth/permissionsConfig';
+import { fetchComplaintSummaries } from './services/complaintsService';
+import { DUE_SOON_BUSINESS_DAYS, summarizeComplaints } from './lib/complaints/complaintDeadline';
 import Icon from './components/ui/Icon';
+
+const FormalIAWorkspace = lazy(() => import('./components/landing/formalia/FormalIAWorkspace'));
 
 const STORAGE_KEY = 'pathrimonio_stories_v3';
 const INTERFACES_STORAGE_KEY = 'pathrimonio_interfaces_v3';
@@ -258,6 +222,7 @@ function AppContent({ initialPath = '/' }) {
 
   // ── Portal nav
   const [activePortalTab, setActivePortalTab] = useState('actors');
+  const [focusPlanId, setFocusPlanId] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const portalLayout = usePortalLayout();
   const pathbotDocked = useMediaQuery(PATHBOT_DOCK_MEDIA);
@@ -1762,8 +1727,34 @@ function AppContent({ initialPath = '/' }) {
     );
   };
 
+  // ── Libro de Reclamaciones: contador y aviso del menú, solo para administradores
+  const isPortalAdmin = normalizeRoleCode(currentUser?.role) === 'admin';
+  const isInPortal = currentView === 'portal';
+  const [complaintsSummary, setComplaintsSummary] = useState(null);
+  useEffect(() => {
+    if (!isPortalAdmin || !isInPortal) {
+      setComplaintsSummary(null);
+      return undefined;
+    }
+    let active = true;
+    const refresh = async () => {
+      const { complaints, error } = await fetchComplaintSummaries();
+      if (active && !error) setComplaintsSummary(summarizeComplaints(complaints));
+    };
+    refresh();
+    // Sin Realtime en complaints: una hoja nueva aparece en el contador en menos de 10 minutos.
+    const timer = setInterval(refresh, 10 * 60 * 1000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [isPortalAdmin, isInPortal, currentUser?.email]);
+
   // ── Project Handlers & Scoping por Rol (user/partner solo ven sus propios proyectos)
   const isStaffUser = isInternalStaffRole(currentUser?.role);
+  // Solo es una pista para la pantalla: quien aprueba de verdad lo decide is_portal_admin() en la base.
+  const isAdminUser = normalizeRoleCode(currentUser?.role) === 'admin';
+  const clearFocusPlan = useCallback(() => setFocusPlanId(null), []);
   const visibleProjects = useMemo(() => {
     if (!currentUser || isStaffUser) return projects;
     const cleanEmail = String(currentUser.email || '').trim().toLowerCase();
@@ -2765,8 +2756,56 @@ function AppContent({ initialPath = '/' }) {
     return matchMod && matchQ;
   });
 
+  const { views: portalViews, failed: portalViewsFailed } = usePortalViews(currentView === 'portal');
+  const {
+    Sidebar,
+    Header,
+    ControlsBar,
+    StoryBuilder,
+    StoryFeed,
+    StoryDetailModal,
+    InterfaceControlsBar,
+    InterfaceBuilder,
+    InterfaceFeed,
+    InterfaceDetailModal,
+    DataModelControlsBar,
+    DataModelBuilder,
+    DataModelFeed,
+    DataModelDetailModal,
+    DERModal,
+    SQLScriptModal,
+    ActorsControlsBar,
+    ActorBuilder,
+    ActorFeed,
+    ActorDetailModal,
+    ActorRoleMatrix,
+    FilesControlsBar,
+    FileUploader,
+    FileFeed,
+    FileDetailModal,
+    ProjectTreeView,
+    FolderImportModal,
+    TreeFileDetailModal,
+    SoftwareArchitectureView,
+    NewProjectModal,
+    InviteProjectMemberModal,
+    FormalIAPortalView,
+    PathcomChatWidget,
+    AdminUsersView,
+    ImplementationTrackerView,
+    PartnerDashboardView,
+    CollaboratorPresalesView,
+    ProjectsManagementView,
+    ActivityView,
+    AgentTasksView,
+    DevelopmentPlansView,
+    BusinessFlowsView,
+    ComplaintsView
+  } = portalViews || {};
+
   const showPortalChatWidget =
     currentView === 'portal' &&
+    Boolean(portalViews) &&
     authReady &&
     !showLogin &&
     Boolean(currentUser) &&
@@ -2874,20 +2913,22 @@ function AppContent({ initialPath = '/' }) {
           />
 
           <main className="w-full flex-1">
-            <FormalIAWorkspace
-              isStandalonePage
-              currentUser={currentUser}
-              portalProjects={visibleProjects}
-              activeProjectId={activeProjectId}
-              onBackHome={() => navigateToPath('/')}
-              onOpenInPortal={() => navigateToPortal('login', FORMALIA_ENABLED ? 'formalia' : 'flows')}
-              onSubmitImplementation={handleSubmitWebImplementation}
-              onPreloadQuote={(data) => {
-                setPreloadedFormaliaData(data);
-                notify('Configuración de roles y canales precargada desde FORMALIA.');
-                navigateToPath('/#cotizador');
-              }}
-            />
+            <Suspense fallback={<PortalLoader message="Cargando Formalia..." />}>
+              <FormalIAWorkspace
+                isStandalonePage
+                currentUser={currentUser}
+                portalProjects={visibleProjects}
+                activeProjectId={activeProjectId}
+                onBackHome={() => navigateToPath('/')}
+                onOpenInPortal={() => navigateToPortal('login', FORMALIA_ENABLED ? 'formalia' : 'flows')}
+                onSubmitImplementation={handleSubmitWebImplementation}
+                onPreloadQuote={(data) => {
+                  setPreloadedFormaliaData(data);
+                  notify('Configuración de roles y canales precargada desde FORMALIA.');
+                  navigateToPath('/#cotizador');
+                }}
+              />
+            </Suspense>
           </main>
 
           <Footer onOpenContact={() => setIsContactModalOpen(true)} onNavigate={navigateToPath} />
@@ -2979,14 +3020,23 @@ function AppContent({ initialPath = '/' }) {
         />
       )}
 
-      {currentView === 'portal' && authReady && !showLogin && currentUser && !workspaceReady && (
-        <PortalLoader message="Cargando workspace desde Supabase..." />
+      {currentView === 'portal' && authReady && !showLogin && currentUser && portalViewsFailed && (
+        <div className="min-h-screen flex flex-col items-center justify-center gap-4 px-4 text-center" role="alert">
+          <p className="text-ui text-ink">No se pudo cargar el portal. Revisa tu conexión y vuelve a intentarlo.</p>
+          <button type="button" onClick={() => window.location.reload()} className="btn-accent px-4 py-2">
+            Recargar
+          </button>
+        </div>
+      )}
+
+      {currentView === 'portal' && authReady && !showLogin && currentUser && !portalViewsFailed && (!workspaceReady || !portalViews) && (
+        <PortalLoader message="Cargando tu espacio de trabajo..." />
       )}
 
       {/* ══════════════════════════════════════════
           VIEW: PORTAL — AUTHENTICATED APP
       ══════════════════════════════════════════ */}
-      {currentView === 'portal' && authReady && !showLogin && currentUser && workspaceReady && (
+      {currentView === 'portal' && authReady && !showLogin && currentUser && workspaceReady && portalViews && (
         <div className="flex min-h-screen bg-surface">
           <Sidebar
             activeTab={activePortalTab}
@@ -3002,6 +3052,7 @@ function AppContent({ initialPath = '/' }) {
             roleDefinitions={roleDefinitions}
             outdatedProjectsCount={outdatedProjectsCount}
             implementationRequestCount={implementationRequests.length}
+            complaintsSummary={complaintsSummary}
             projectRole={activeProjectRole}
             collapsed={portalLayout.menuCollapsed}
             onToggleCollapsed={() => portalLayout.setMenuCollapsed(!portalLayout.menuCollapsed)}
@@ -3018,6 +3069,20 @@ function AppContent({ initialPath = '/' }) {
             />
 
             <main className="w-full pt-14 flex-1 min-w-0">
+              {isPortalAdmin && activePortalTab !== 'complaints' && complaintsSummary && (complaintsSummary.overdue > 0 || complaintsSummary.dueSoon > 0) && (
+                <div role="status" className="mx-3 sm:mx-4 lg:mx-5 mt-3 rounded-[4px] border border-error/50 bg-error/10 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-ui text-ink">
+                    <strong className="text-error">Libro de Reclamaciones:</strong>{' '}
+                    {[
+                      complaintsSummary.overdue > 0 ? `${complaintsSummary.overdue} ${complaintsSummary.overdue === 1 ? 'hoja vencida' : 'hojas vencidas'}` : null,
+                      complaintsSummary.dueSoon > 0 ? `${complaintsSummary.dueSoon} ${complaintsSummary.dueSoon === 1 ? 'vence' : 'vencen'} en ${DUE_SOON_BUSINESS_DAYS} días hábiles o menos` : null
+                    ].filter(Boolean).join(' y ')}.
+                  </p>
+                  <button type="button" onClick={() => setActivePortalTab('complaints')} className="btn-secondary-ghost min-h-[36px] px-3 text-ui">
+                    Ver reclamos
+                  </button>
+                </div>
+              )}
               {!isPortalTabAllowed(activePortalTab) ? (
                 <div className="flex flex-col items-center justify-center py-20 px-4 text-center max-w-lg mx-auto gap-4">
                   <div className="w-14 h-14 rounded-full bg-warn/10 border border-warn/30 flex items-center justify-center text-amber-text">
@@ -3418,8 +3483,32 @@ function AppContent({ initialPath = '/' }) {
                       workspace={agentTaskWorkspace}
                       currentUser={currentUser}
                       canDispatch={Boolean(currentUser) && isStaffUser}
+                      onOpenPlan={(planId) => {
+                        setFocusPlanId(planId);
+                        setActivePortalTab('plans');
+                      }}
                       onNotify={notify}
                     />
+                  )}
+                  {activePortalTab === 'plans' && DevelopmentPlansView && (
+                    <DevelopmentPlansView
+                      activeProject={activeProject}
+                      activeProjectId={pathcomScopeId}
+                      projects={visibleProjects}
+                      workspace={agentTaskWorkspace}
+                      currentUser={currentUser}
+                      isStaff={Boolean(currentUser) && isStaffUser}
+                      isAdmin={Boolean(currentUser) && isAdminUser}
+                      focusPlanId={focusPlanId}
+                      onFocusHandled={clearFocusPlan}
+                      onOpenTasks={() => setActivePortalTab('agentTasks')}
+                      onNotify={notify}
+                    />
+                  )}
+                  {activePortalTab === 'complaints' && isPortalAdmin && ComplaintsView && (
+                    <div className="w-full px-3 sm:px-4 lg:px-5 py-4 sm:py-5">
+                      <ComplaintsView currentUser={currentUser} onNotify={notify} onSummaryChange={setComplaintsSummary} />
+                    </div>
                   )}
                   {activePortalTab === 'implementationStatus' && (
                     <div className="w-full px-3 sm:px-4 lg:px-5 py-4 sm:py-5">

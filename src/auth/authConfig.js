@@ -1,10 +1,8 @@
-// Credenciales de demostración para el Portal Pathrimonio
-// En producción, estos usuarios serían validados contra Supabase Auth
+// Fichas de respaldo del equipo. Este archivo viaja al navegador: el acceso lo valida Supabase Auth.
 export const DEMO_USERS = [
   {
     id: "u1",
     email: "admin@pathrimonio.org",
-    password: "Pathrimonio2026!",
     name: "Administrador Sistémico",
     role: "Admin",
     avatar: "AS",
@@ -14,7 +12,6 @@ export const DEMO_USERS = [
   {
     id: "u2",
     email: "sofia@pathrimonio.org",
-    password: "FintechLead2026",
     name: "Sofía V.",
     role: "Fintech Lead",
     avatar: "SV",
@@ -24,7 +21,6 @@ export const DEMO_USERS = [
   {
     id: "u3",
     email: "carlos@pathrimonio.org",
-    password: "DevTeam2026",
     name: "Carlos D.",
     role: "Desarrollador",
     avatar: "CD",
@@ -34,7 +30,6 @@ export const DEMO_USERS = [
   {
     id: "u4",
     email: "elena@pathrimonio.org",
-    password: "Auditoria2026",
     name: "Elena Morales",
     role: "Auditora de Impacto",
     avatar: "EM",
@@ -44,16 +39,6 @@ export const DEMO_USERS = [
 ];
 
 export const AUTH_STORAGE_KEY = "pathrimonio_auth_session";
-
-export function authenticateUser(email, password) {
-  const user = DEMO_USERS.find(
-    u => u.email.toLowerCase() === email.toLowerCase().trim() && u.password === password
-  );
-  if (!user) return null;
-  // Don't store the password in the session
-  const { password: _pw, ...safeUser } = user;
-  return safeUser;
-}
 
 export function saveSession(user) {
   try {

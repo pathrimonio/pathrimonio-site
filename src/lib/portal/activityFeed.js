@@ -34,6 +34,10 @@ export const auditLogProjectId = (log) => log?.metadata?.project_id || log?.targ
 // Siguen visibles en la vista Bitácora.
 export const ROUTINE_AUDIT_TYPES = ['mcp_file_sync'];
 
+// Se filtra en la consulta y no después: con un tope de filas, una sesión larga de sincronizaciones dejaría fuera los cierres.
+export const excludeRoutineAudit = (query) =>
+  ROUTINE_AUDIT_TYPES.reduce((q, type) => q.neq('action_type', type), query);
+
 const timeOf = (iso) => {
   const t = new Date(iso || 0).getTime();
   return Number.isFinite(t) ? t : 0;

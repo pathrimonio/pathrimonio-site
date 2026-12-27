@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useMemo } from 'react';
+import { traceabilityNarration } from '../../../lib/flows/catalogNarration';
+import NarrationBrief from '../narration/NarrationBrief';
 import { EmptyState } from '../../ui';
 
 const VISIBLE_GAPS = 5;
@@ -57,6 +59,7 @@ const COLUMNS = [
 
 export default function TraceabilityPanel({ analysis, labels, onOpenFlow }) {
   const { coverage, trace } = analysis;
+  const narration = useMemo(() => traceabilityNarration(analysis, labels), [analysis, labels]);
   if (!analysis.hasData) {
     return <EmptyState title="Todavía no hay nada que conectar" description="Registra un proceso, un flujo de software o una regla." />;
   }
@@ -73,6 +76,8 @@ export default function TraceabilityPanel({ analysis, labels, onOpenFlow }) {
 
   return (
     <div className="flex flex-col gap-6">
+      <NarrationBrief narration={narration} groupLabel="Narración de la trazabilidad" />
+
       <dl className="flex flex-wrap gap-x-8 gap-y-3">
         <Metric label="Procesos con software" value={coverage.businessImplementedPct} />
         <Metric label="Historias en un flujo" value={coverage.storiesCoveragePct} />

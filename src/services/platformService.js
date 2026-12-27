@@ -2,6 +2,7 @@ import { supabase, isSupabaseConfigured } from '../lib/supabase.js';
 import { DEFAULT_PRICING_CONFIG } from '../data/pricingRules.js';
 import { getRoleQuotaPolicy, normalizeRoleCode, isInternalStaffRole } from '../auth/permissionsConfig.js';
 import { compileProcessToPortalBundle, generateEngineeringHandoff } from '../lib/formalia/compilers.js';
+import { ROUTINE_AUDIT_TYPES, excludeRoutineAudit } from '../lib/portal/activityFeed.js';
 
 const DAILY_USAGE_LOCAL_KEY = 'pathrimonio_daily_usage_v1';
 const SETTINGS_LOCAL_KEY = 'pathrimonio_platform_settings_v1';
@@ -957,7 +958,7 @@ export async function updateQuoteReviewStatus(quoteId, { status, techNotes, revi
   if (!isInternalStaffRole(reviewerUser)) {
     throw new Error('Solo el equipo técnico o Administrador puede actualizar cotizaciones.');
   }
-  if (!isSupabaseConfigured || !supabase) return null;
+  if (!isSupabaseConfigured || !supabase) throw new Error('Supabase no está configurado.');
   const { data, error } = await supabase
     .from('quotes')
     .update({
@@ -969,6 +970,8 @@ export async function updateQuoteReviewStatus(quoteId, { status, techNotes, revi
     .select()
     .maybeSingle();
   if (error) throw error;
+  // Sin permiso, RLS no devuelve error: responde cero filas.
+  if (!data) throw new Error('La cotización no se actualizó: no existe o tu cuenta no tiene permiso.');
   await recordSystemAudit({
     actorEmail: reviewerUser?.email,
     actorRole: reviewerUser?.role,
@@ -997,15 +1000,18 @@ export async function recordSystemAudit({ actorEmail, actorRole, actionType, tar
   return row;
 }
 
-export async function fetchSystemAuditLogs(limit = 60) {
+async function selectSystemAuditLogs(limit, applyFilter) {
   if (!isSupabaseConfigured || !supabase) return [];
   try {
-    const { data, error } = await supabase
-      .from('system_audit_logs')
-      .select('*')
+    const { data, error } = await applyFilter(supabase.from('system_audit_logs').select('*'))
       .order('created_at', { ascending: false })
       .limit(limit);
     if (!error && Array.isArray(data)) return data;
   } catch (_) {}
   return [];
 }
+
+export const fetchSystemAuditLogs = (limit = 60) => selectSystemAuditLogs(limit, excludeRoutineAudit);
+
+export const fetchRoutineAuditLogs = (limit = 60) =>
+  selectSystemAuditLogs(limit, (query) => query.in('action_type', ROUTINE_AUDIT_TYPES));

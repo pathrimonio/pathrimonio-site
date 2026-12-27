@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { executePathcomTool } from '../src/lib/pathcom/toolExecutor.js';
-import { findFlowByRef } from '../src/lib/pathcom/flowsTool.js';
+import { findFlowByRef } from '../src/lib/pathcom/flowRef.js';
 import { guardUnappliedClaims } from '../src/lib/pathcom/agent/replyFormatters.js';
 import { describeWorkspaceChanges, isAppliedChange } from '../src/lib/pathcom/workspaceChanges.js';
 
@@ -65,6 +65,32 @@ test('borrar un proceso queda pendiente y solo se aplica al confirmar', async ()
   assert.ok(!repo.ws.businessFlows.some((f) => f.id === 'F1'));
   assert.equal(repo.ws.businessFlows.find((f) => f.id === 'F3').implementsFlowId, null);
   assert.equal(isAppliedChange(confirmed), true);
+});
+
+test('citado por su id, se confirma el impacto del mismo proceso que se borra', async () => {
+  const repo = repoWith();
+  const pending = await run(repo, 'flows_tool', 'delete_flow', { flow: 'F1' });
+  assert.equal(pending.pending_confirmation, true);
+  assert.match(pending.summary, /impacta 2 procesos/);
+  const confirmed = await run(repo, 'change_risk_tool', 'confirm_change', {});
+  assert.equal(confirmed.data.deleted.id, 'F1');
+});
+
+test('con un nombre repetido no queda nada por confirmar y se piden los códigos', async () => {
+  for (const operation of ['delete_flow', 'move_flow']) {
+    const repo = repoWith();
+    const actorSinPendientes = { ...actor, userId: `U-${operation}` };
+    const call = (toolName, op, args) =>
+      executePathcomTool({ actor: actorSinPendientes, toolName, operation: op, args: { project_id: 'pathrimonio-site', ...args }, repo });
+    const result = await call('flows_tool', operation, { flow: 'Lienzo principal', target_project_id: 'SiHay' });
+    assert.equal(result.ok, false, operation);
+    assert.equal(result.code, 'AMBIGUOUS_TARGET', operation);
+    assert.match(result.error, /No apliqué el cambio.*PN-003 «Lienzo principal», PN-008 «Lienzo principal».*indica el código/, operation);
+    assert.doesNotMatch(result.error, /sin dependencias|confirmo/, operation);
+
+    assert.equal((await call('change_risk_tool', 'confirm_change', {})).code, 'NO_PENDING_DECISION', operation);
+    assert.equal(repo.ws.businessFlows.length, 4, operation);
+  }
 });
 
 test('mover un proceso lo saca del origen y lo deja en el destino con código nuevo', async () => {

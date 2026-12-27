@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { parseFlowText } from '../src/lib/flows/flowText.js';
 import { analyzeFlows } from '../src/lib/flows/flowAnalysis.js';
 import { normalizeFlow, normalizeRule } from '../src/lib/flows/flowModel.js';
+import { traceabilityNarration } from '../src/lib/flows/catalogNarration.js';
+import { flowBriefText, flowNarrationText } from '../src/lib/flows/flowNarration.js';
 import { isEmptyCanvas, pickProjectCanvas } from '../src/lib/formalia/canvasSelection.js';
 import { computeStepColumns } from '../src/lib/formalia/laneLayout.js';
 import { diffGraphs, describeDiff } from '../src/lib/formalia/changeProposal.js';
@@ -70,4 +72,20 @@ test('cada cambio se describe con su valor, no con el nombre del campo', () => {
   const [line] = describeDiff(diffGraphs(before, after));
   assert.equal(line.status, 'changed');
   assert.match(line.text, /«Elige la plantilla» — Responsable: Ventas → Diseño/);
+});
+
+test('la narración no lee como cobertura lo que no se pudo medir', () => {
+  const flow = normalizeFlow({ id: 'F1', code: 'PN-001', kind: 'business', name: 'Vender', steps: [{ id: 'S1', type: 'start', label: 'Llega' }] });
+  const narration = traceabilityNarration(analyzeFlows({ flows: [flow] }), { story: (id) => id });
+  const coverage = narration.lines.find((line) => line.id === 'coverage').text;
+  assert.match(coverage, /^0% de procesos implementados y \d+% de flujos consistentes$/);
+  assert.doesNotMatch(`${narration.briefText}\n${narration.fullText}`, /null|historias cubiertas/i);
+});
+
+test('un requisito no se lee como el para qué del proceso, pero sí en el guion completo', () => {
+  const objective = 'Implementa el proceso «Catálogo» mapeado en Formalia.\nRequisito: Ver contraseña';
+  const flow = normalizeFlow({ id: 'F2', code: 'FS-001', kind: 'software', name: 'Catálogo', objective });
+  assert.doesNotMatch(flowBriefText(flow), /Para qué/);
+  assert.match(flowNarrationText(flow), /^Requisito: Ver contraseña$/m);
+  assert.match(flowBriefText({ ...flow, objective: `${objective}\nAtender pedidos por mayor` }), /Para qué: Atender pedidos por mayor/);
 });

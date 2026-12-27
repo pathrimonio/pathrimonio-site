@@ -3,8 +3,10 @@ import {
   agentTaskSource,
   cancelAgentTask,
   createAgentTask,
+  createPlanTasks,
   listAgentTasks,
   requeueAgentTask,
+  reviewAgentTask,
   subscribeAgentTasks
 } from '../../../services/agentTaskService';
 
@@ -43,6 +45,12 @@ export default function useAgentTasks(projectId) {
     return saved;
   };
 
+  const createForPlan = async (planId, records) => {
+    const saved = await createPlanTasks(planId, records);
+    setTasks((prev) => saved.reduce(upsertById, prev));
+    return saved;
+  };
+
   return {
     tasks,
     loading,
@@ -50,7 +58,9 @@ export default function useAgentTasks(projectId) {
     source: agentTaskSource(),
     reload,
     create: (record) => run(() => createAgentTask(record)),
+    createForPlan,
     cancel: (id) => run(() => cancelAgentTask(id)),
-    requeue: (id) => run(() => requeueAgentTask(id))
+    requeue: (id) => run(() => requeueAgentTask(id)),
+    review: (task, patch) => run(() => reviewAgentTask(task, patch))
   };
 }

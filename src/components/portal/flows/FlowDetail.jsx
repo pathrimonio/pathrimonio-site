@@ -3,6 +3,7 @@ import { FLOW_STATUSES, validateFlow } from '../../../lib/flows/flowModel';
 import { VERSION_STATUSES } from '../../../lib/flows/flowVersions';
 import { ActionMenu, Button, Tabs } from '../../ui';
 import Icon from '../../ui/Icon';
+import FlowBrief from './FlowBrief';
 import { Facts, PlainText, textFacts } from './FlowFacts';
 import FlowDiagram from './FlowDiagram';
 import FlowStepList, { StepFacts, hasStepFacts } from './FlowStepList';
@@ -99,6 +100,8 @@ export default function FlowDetail({ flow, flows, versions, maps, view, onViewCh
           />
         </div>
       </header>
+
+      <FlowBrief flow={flow} maps={maps} />
 
       <Facts
         facts={[

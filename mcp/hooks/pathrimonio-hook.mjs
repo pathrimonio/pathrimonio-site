@@ -2,7 +2,7 @@
 // Hook de Claude Code para registrar en PATHrimonio todo el desarrollo de software.
 //
 //   node pathrimonio-hook.mjs post-edit   (PostToolUse: Edit|Write|MultiEdit|NotebookEdit, async + asyncRewake)
-//   node pathrimonio-hook.mjs post-mcp    (PostToolUse: mcp__pathrimonio-files__*)
+//   node pathrimonio-hook.mjs post-mcp    (PostToolUse: mcp__.+__(record_project_change|complete_agent_task|sync_modified_file))
 //   node pathrimonio-hook.mjs stop        (Stop)
 //
 // Solo actúa en repos con .pathrimonio.json. Sincroniza el archivo editado con la
@@ -16,7 +16,6 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const CONFIG_FILE = '.pathrimonio.json';
-const MCP_PREFIX = 'mcp__pathrimonio-files__';
 const SERVER_PATH = fileURLToPath(new URL('../pathrimonio-mcp-server.mjs', import.meta.url));
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'dist-ssr', 'dist-server', 'build', 'out', '.next', '.vercel', '.turbo', '.cache', 'coverage', '.archify-cache']);
 const SKIP_FILE = /(^\.env(\..*)?$)|(\.(log|lock|map|png|jpe?g|gif|webp|ico|pdf|zip|mp4|mp3|woff2?|ttf)$)|(^package-lock\.json$)/i;
@@ -56,6 +55,10 @@ export function shouldSkip(relPath) {
   if (name === CONFIG_FILE) return true;
   return SKIP_FILE.test(name);
 }
+
+// El conector de claude.ai registra las mismas herramientas con un id como nombre de servidor
+// (mcp__<uuid>__record_project_change), distinto en cada cuenta: solo sirve comparar la herramienta.
+export const mcpToolName = (toolName) => /^mcp__.+?__([a-z_]+)$/.exec(String(toolName || ''))?.[1] || '';
 
 export const editedFilePath = (input) =>
   input?.tool_input?.file_path || input?.tool_input?.notebook_path || input?.tool_response?.filePath || null;
@@ -177,7 +180,7 @@ async function onPostEdit(input) {
 }
 
 function onPostMcp(input) {
-  const tool = String(input.tool_name || '').slice(MCP_PREFIX.length);
+  const tool = mcpToolName(input.tool_name);
   const args = input.tool_input || {};
   const state = loadState(input.session_id);
   if (tool === 'record_project_change') {

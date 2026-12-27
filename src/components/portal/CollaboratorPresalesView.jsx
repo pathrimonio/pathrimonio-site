@@ -81,11 +81,17 @@ export default function CollaboratorPresalesView({
 
   const handleSaveQuoteReview = async (nextStatus) => {
     if (!selectedQuote) return;
-    const updated = await updateQuoteReviewStatus(selectedQuote.quote_id, {
-      status: nextStatus || selectedQuote.status,
-      techNotes: quoteNotesDraft,
-      reviewerUser: currentUser
-    });
+    let updated;
+    try {
+      updated = await updateQuoteReviewStatus(selectedQuote.quote_id, {
+        status: nextStatus || selectedQuote.status,
+        techNotes: quoteNotesDraft,
+        reviewerUser: currentUser
+      });
+    } catch (err) {
+      onNotify?.(err?.message || 'No se pudo actualizar la cotización.');
+      return;
+    }
     setQuotes((prev) => prev.map((q) => (q.quote_id === updated.quote_id ? updated : q)));
     setSelectedQuote(updated);
     onNotify?.(`Cotización ${updated.quote_id} actualizada.`);

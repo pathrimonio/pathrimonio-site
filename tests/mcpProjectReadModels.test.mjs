@@ -16,6 +16,7 @@ function fakeSupabase(tables, { failing = [] } = {}) {
       const builder = {
         select(_cols, opts) { state.head = Boolean(opts?.head); return builder; },
         eq(col, val) { state.filters.push((r) => r[col] === val); return builder; },
+        neq(col, val) { state.filters.push((r) => r[col] !== val); return builder; },
         in(col, vals) { state.filters.push((r) => vals.includes(r[col])); return builder; },
         or(expr) {
           const parts = expr.split(',').map((p) => p.split('.eq.'));
@@ -57,7 +58,10 @@ const TABLES = {
   canvases: [{ id: 'FIA-1', workspace_id: 'ws_proj_demo', title: 'Diseño', process_graph_json: { nodes: [{ id: 'n1', data: { label: 'Redactar' } }, { id: 'n2', label: 'Publicar' }], edges: [{ source: 'n1', target: 'n2' }] } }],
   formalia_sessions: [],
   web_blueprints: [],
-  system_audit_logs: [{ id: 'AUD-1', target_id: 'demo', actor_email: 'x@y.pe', summary: 'Alta', metadata: { project_id: 'demo' } }],
+  system_audit_logs: [
+    { id: 'AUD-0', target_id: 'demo', action_type: 'mcp_file_sync', summary: 'Sincronizó a.js', metadata: { project_id: 'demo' } },
+    { id: 'AUD-1', target_id: 'demo', actor_email: 'x@y.pe', summary: 'Alta', metadata: { project_id: 'demo' } }
+  ],
   agent_tasks: [{ id: 'T-1', project_id: 'demo', title: 'Hacer login', status: 'queued' }],
   project_members: [{ project_id: 'demo', role: 'owner' }, { project_id: 'demo', role: 'viewer' }]
 };
@@ -113,6 +117,7 @@ test('loadProjectSections trae todo el proyecto sin datos personales', async () 
   assert.deepEqual(formalia.canvases[0].graph_summary.node_labels, ['Redactar', 'Publicar']);
 
   assert.deepEqual(res.sections.members.items, { total: 2, by_role: { owner: 1, viewer: 1 } });
+  assert.deepEqual(res.sections.changes.items.map((row) => row.id), ['AUD-1']);
   assert.equal(res.sections.changes.items[0].actor_email, undefined);
 
   assert.deepEqual(res.pending.stories_open.map((s) => s.id), ['HU-1']);

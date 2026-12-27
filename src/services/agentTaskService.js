@@ -59,6 +59,30 @@ export async function createAgentTask(record) {
   return data;
 }
 
+/**
+ * Crea juntas las tareas de un plan, o ninguna. Consulta antes la cola completa del plan porque la vista solo
+ * carga las 200 más recientes: si ya tiene tareas, no las duplica y devuelve una lista vacía.
+ */
+export async function createPlanTasks(planId, records) {
+  if (!remoteAvailable()) {
+    const local = readLocal();
+    if (local.some((t) => t.plan_id === planId && t.status !== 'cancelled')) return [];
+    writeLocal([...records, ...local]);
+    return records;
+  }
+  const { data: existing, error: readError } = await supabase
+    .from('agent_tasks')
+    .select('id')
+    .eq('plan_id', planId)
+    .neq('status', 'cancelled')
+    .limit(1);
+  if (readError) throw new Error(explainRemoteError(readError));
+  if (existing?.length) return [];
+  const { data, error } = await supabase.from('agent_tasks').insert(records).select('*');
+  if (error) throw new Error(explainRemoteError(error));
+  return data || [];
+}
+
 export async function cancelAgentTask(id) {
   const patch = { status: 'cancelled', completed_at: new Date().toISOString() };
   if (!remoteAvailable()) {
@@ -89,6 +113,26 @@ export async function requeueAgentTask(id) {
     .maybeSingle();
   if (error) throw new Error(explainRemoteError(error));
   if (!data) throw new Error('Solo se pueden reenviar tareas fallidas o canceladas.');
+  return data;
+}
+
+/** Aprueba o devuelve una tarea; si alguien la cambió desde que se abrió, no pisa esa revisión. */
+export async function reviewAgentTask(task, patch) {
+  if (!remoteAvailable()) {
+    const next = readLocal().map((t) => (t.id === task.id ? { ...t, ...patch, updated_at: new Date().toISOString() } : t));
+    writeLocal(next);
+    return next.find((t) => t.id === task.id) || null;
+  }
+  const { data, error } = await supabase
+    .from('agent_tasks')
+    .update(patch)
+    .eq('id', task.id)
+    .eq('status', 'done')
+    .eq('updated_at', task.updated_at)
+    .select('*')
+    .maybeSingle();
+  if (error) throw new Error(explainRemoteError(error));
+  if (!data) throw new Error('Otra persona ya revisó o cambió esta tarea. Recarga para ver su estado.');
   return data;
 }
 

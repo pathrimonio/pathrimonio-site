@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildActivityFeed } from '../src/lib/portal/activityFeed.js';
+import { buildActivityFeed, excludeRoutineAudit } from '../src/lib/portal/activityFeed.js';
 import { dropDormantTabs, resolveRetiredTab } from '../src/lib/portal/portalNavigation.js';
 import { loadRoleDefinitions, ROLE_PERMISSIONS_STORAGE_KEY } from '../src/auth/permissionsConfig.js';
 
@@ -64,4 +64,11 @@ test('un rol guardado con el Buzón pasa a tener Actividad, y uno que lo había 
   } finally {
     delete globalThis.localStorage;
   }
+});
+
+test('la consulta de la bitácora excluye las sincronizaciones antes de aplicar el tope de filas', () => {
+  const excluded = [];
+  const query = { neq(column, value) { excluded.push([column, value]); return query; } };
+  assert.equal(excludeRoutineAudit(query), query);
+  assert.deepEqual(excluded, [['action_type', 'mcp_file_sync']]);
 });

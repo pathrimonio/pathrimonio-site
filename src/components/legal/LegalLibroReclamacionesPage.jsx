@@ -3,6 +3,8 @@ import { BookOpenCheck, CheckCircle2, AlertTriangle, Printer } from 'lucide-reac
 import LegalLayout from './LegalLayout';
 import { LEGAL_ENTITY, PRIVACY_POLICY_VERSION } from '../../config/siteConfig';
 
+const NOT_REGISTERED_MESSAGE = `No pudimos registrar tu hoja de reclamación. Tus datos siguen en el formulario: inténtalo de nuevo o escríbenos a ${LEGAL_ENTITY.email}.`;
+
 export default function LegalLibroReclamacionesPage({
   theme,
   onToggleTheme,
@@ -78,21 +80,21 @@ export default function LegalLibroReclamacionesPage({
       const data = await response.json().catch(() => ({}));
       if (!response.ok && response.status >= 400 && response.status < 500) {
         setErrorMsg(data.error || 'Verifica los datos ingresados.');
-        setSubmitting(false);
+        return;
+      }
+      // Solo hay constancia si el servidor devolvió el código: afirmar un registro que no existe incumple el plazo legal.
+      if (!response.ok || !data.complaint_code) {
+        setErrorMsg(NOT_REGISTERED_MESSAGE);
         return;
       }
 
       setSubmittedRecord({
-        complaint_code: data.complaint_code || localCode,
+        complaint_code: data.complaint_code,
         registered_at: data.registered_at || acceptedAt,
         ...formState
       });
     } catch (_) {
-      setSubmittedRecord({
-        complaint_code: localCode,
-        registered_at: acceptedAt,
-        ...formState
-      });
+      setErrorMsg(NOT_REGISTERED_MESSAGE);
     } finally {
       setSubmitting(false);
     }

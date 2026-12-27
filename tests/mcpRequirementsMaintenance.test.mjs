@@ -363,7 +363,11 @@ test('createAgentTask encola una tarea con el prompt del portal y la registra', 
   assert.equal(task.priority, 'high');
   assert.equal(task.created_by_name, 'Agente IA / MCP');
   assert.deepEqual(task.acceptance_criteria, ['Muestra el vuelto']);
-  assert.deepEqual(task.context_refs, { storyIds: ['HU-1', 'HU-404'], interfaceIds: ['INT-1'] });
+  assert.deepEqual(task.context_refs, {
+    storyIds: ['HU-1', 'HU-404'],
+    interfaceIds: ['INT-1'],
+    qualityGates: ['criterios', 'pruebas', 'decision', 'usuario']
+  });
   assert.match(task.prompt, /complete_agent_task/);
   assert.match(task.prompt, /HU-1: Como cajero quiero cobrar una venta/);
   assert.deepEqual(res.unknown_references, { story_ids: ['HU-404'] });
@@ -375,7 +379,8 @@ test('createAgentTask no crea una tarea riesgosa sin risk_confirmed', async () =
   const input = {
     project_id: P,
     title: 'Limpieza de ventas',
-    instructions: 'Elimina la tabla ventas, ya no se usa.'
+    instructions: 'Elimina la tabla ventas, ya no se usa.',
+    acceptance_criteria: ['Ninguna pantalla consulta ventas']
   };
   const first = await createAgentTask(sb, { input });
   assert.equal(first.created, false);
@@ -392,7 +397,7 @@ test('createAgentTask valida el borrador y el proyecto', async () => {
   const sb = memorySupabase(SEED);
   await assert.rejects(createAgentTask(sb, { input: { project_id: P, title: 'x', instructions: 'corta' } }), /título|Describe/);
   await assert.rejects(
-    createAgentTask(sb, { input: { project_id: 'nada', title: 'Tarea válida', instructions: 'Instrucciones suficientemente largas.' } }),
+    createAgentTask(sb, { input: { project_id: 'nada', title: 'Tarea válida', instructions: 'Instrucciones suficientemente largas.', acceptance_criteria: ['Se comprueba'] } }),
     /no existe/
   );
 });

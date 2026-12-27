@@ -62,11 +62,11 @@
     { "source": "/api/v1/quotes", "destination": "/api/v1/forms?form=quotes" },
     { "source": "/api/v1/complaints", "destination": "/api/v1/forms?form=complaints" },
     { "source": "/oauth/consent", "destination": "/" },
+    { "source": "/formalia", "destination": "/" },
     { "source": "/buzon", "destination": "/" },
     { "source": "/buzon/:path*", "destination": "/" },
     { "source": "/sihay", "destination": "/sihay/index.html" },
     { "source": "/sihay/", "destination": "/sihay/index.html" },
-    { "source": "/sihay/((?!assets/|brand/|manifest\\.webmanifest).*)", "destination": "/sihay/index.html" },
-    { "source": "/((?!api/|assets/|archify/|legal/|sihay(?:/|$)).*)", "destination": "/index.html" }
+    { "source": "/sihay/((?!assets/|brand/|manifest\\.webmanifest).*)", "destination": "/sihay/index.html" }
   ]
 }

@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import MarkdownDoc from './MarkdownDoc';
 import { fetchRepoDoc, fetchRepoDocs } from '../../../services/pathcomService';
 import { listProjectDocNodes } from '../../../lib/docs/projectDocs';
+import { docNarration } from '../../../lib/docs/docNarration';
+import NarrationBrief from '../narration/NarrationBrief';
 import Icon from '../../ui/Icon';
 
 // Solo el repositorio del sitio viaja con su docs/ en el despliegue; de los demás el MCP sincroniza
@@ -39,6 +41,7 @@ function SiteDocs() {
   const [doc, setDoc] = useState(null);
   const [docError, setDocError] = useState(null);
   const [docLoading, setDocLoading] = useState(false);
+  const narration = useMemo(() => doc && docNarration(doc), [doc]);
 
   useEffect(() => {
     let cancelled = false;
@@ -125,6 +128,9 @@ function SiteDocs() {
             {doc.truncated && (
               <p className="mb-2 text-xs text-warn">Documento largo: se muestra solo el comienzo.</p>
             )}
+            <div className="mb-4">
+              <NarrationBrief narration={narration} groupLabel="Narración del documento" />
+            </div>
             <MarkdownDoc markdown={doc.content} />
           </>
         )}

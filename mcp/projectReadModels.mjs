@@ -1,6 +1,10 @@
+import { excludeRoutineAudit } from '../src/lib/portal/activityFeed.js';
+
 // Lectura completa del contenido de un proyecto para agentes MCP.
 // Solo lee. Quita datos personales (correos, nombres de usuarios, IPs) y,
 // salvo que se pida, los cuerpos pesados (HTML, transcripciones, data URLs).
+
+import { taskReviewState } from '../src/lib/agentTasks/qualityGates.js';
 
 export const PROJECT_SECTIONS = [
   'project',
@@ -141,6 +145,9 @@ export function buildPendingSummary(sections) {
     pending.agent_tasks_open = tasks
       .filter((t) => ['queued', 'in_progress'].includes(t.status))
       .map((t) => ({ id: t.id, title: t.title || null, status: t.status }));
+    pending.agent_tasks_to_review = tasks
+      .filter((t) => taskReviewState(t) === 'pending')
+      .map((t) => ({ id: t.id, title: t.title || null }));
   }
   const inbox = sections.inbox?.items;
   if (Array.isArray(inbox)) {
@@ -224,7 +231,7 @@ export function buildSectionLoaders(supabase, projectId, { limit = 200, includeC
     changes: async () => {
       const pid = projectId.replace(/,/g, '');
       const { data } = await run(
-        supabase.from('system_audit_logs').select('*')
+        excludeRoutineAudit(supabase.from('system_audit_logs').select('*'))
           .or(`target_id.eq.${pid},metadata->>project_id.eq.${pid}`)
           .order('created_at', { ascending: false })
           .limit(Math.min(limit, 100))

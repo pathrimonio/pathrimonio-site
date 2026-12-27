@@ -1,5 +1,6 @@
 import { assessChangeRisk, changeFromProposal, formatRiskForChat } from '../pathcom/risk/changeRisk.js';
 import { parseChangeProposalText } from '../pathcom/risk/proposalParser.js';
+import { buildQualityPromptLines, resolveQualityGates, suggestQualityGates } from './qualityGates.js';
 
 export const AGENT_TASK_STATUSES = {
   queued: 'En cola',
@@ -90,12 +91,20 @@ export function assessAgentTaskRisk({ title = '', instructions = '', projectId =
   });
 }
 
+export function draftQualityGates(draft = {}, assessment = null) {
+  return resolveQualityGates(
+    suggestQualityGates({ title: draft.title, instructions: draft.instructions, contextRefs: draft.contextRefs, assessment }),
+    draft.gateChoices
+  );
+}
+
 export function buildAgentTaskPrompt({ taskId, project = {}, draft = {}, workspace = {}, assessment = null }) {
   const criteria = draft.acceptanceCriteria || [];
   const context = resolveContext(draft.contextRefs, workspace);
   const lines = [
     `# ${taskId} · ${draft.title}`,
     `Proyecto: ${project.name || project.id} (project_id: ${project.id}) · Prioridad: ${AGENT_TASK_PRIORITIES[draft.priority] || 'Normal'}`,
+    ...(String(draft.problem || '').trim() ? ['', '## Problema real que resuelve', String(draft.problem).trim()] : []),
     '',
     '## Instrucciones',
     String(draft.instructions || '').trim()
@@ -113,10 +122,11 @@ export function buildAgentTaskPrompt({ taskId, project = {}, draft = {}, workspa
     lines.push('', '## Riesgo evaluado en PATHrimonio', formatRiskForChat(assessment, { maxRisks: 5 }));
   }
   lines.push(
+    ...buildQualityPromptLines(draftQualityGates(draft, assessment)),
     '',
     '## Al terminar',
     '- Sincroniza cada archivo creado o editado con `sync_modified_file` del MCP pathrimonio-files.',
-    `- Cierra la tarea con \`complete_agent_task\` (task_id: ${taskId}) indicando resumen, archivos y tests ejecutados.`,
+    `- Cierra la tarea con \`complete_agent_task\` (task_id: ${taskId}) indicando resumen, archivos, tests ejecutados y la evidencia de cada puerta de calidad.`,
     '- No hagas commit, push ni despliegues salvo que estas instrucciones lo pidan.'
   );
   return lines.join('\n');
@@ -127,6 +137,7 @@ export function validateAgentTaskDraft(draft = {}) {
   if (!draft.projectId || draft.projectId === 'all') errors.projectId = 'Elige un proyecto concreto.';
   if (String(draft.title || '').trim().length < 4) errors.title = 'Ponle un título de al menos 4 caracteres.';
   if (String(draft.instructions || '').trim().length < 15) errors.instructions = 'Describe qué debe hacer el agente (mínimo 15 caracteres).';
+  if (!(draft.acceptanceCriteria || []).length) errors.acceptanceCriteria = 'Escribe al menos un criterio de aceptación: sin él nadie puede comprobar el resultado.';
   return { ok: Object.keys(errors).length === 0, errors };
 }
 
@@ -139,7 +150,7 @@ export function buildAgentTaskRecord({ draft, project, workspace = {}, actor = {
     title: String(draft.title).trim(),
     instructions: String(draft.instructions).trim(),
     acceptance_criteria: acceptanceCriteria,
-    context_refs: draft.contextRefs || {},
+    context_refs: { ...(draft.contextRefs || {}), qualityGates: draftQualityGates(draft, assessment) },
     prompt: buildAgentTaskPrompt({ taskId: id, project, draft: { ...draft, acceptanceCriteria }, workspace, assessment }),
     target_agent: draft.targetAgent || 'claude-code',
     priority: draft.priority || 'normal',

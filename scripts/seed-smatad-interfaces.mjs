@@ -9,11 +9,14 @@ export { SMATAD_INTERFACES };
 async function main() {
   console.log('--- Iniciando sincronización de SMATAD en Supabase (33 Interfaces & 4 Roles Canónicos) ---');
 
+  const email = process.env.PATHRIMONIO_SEED_EMAIL;
+  const password = process.env.PATHRIMONIO_SEED_PASSWORD;
+  if (!email || !password) {
+    throw new Error('Define PATHRIMONIO_SEED_EMAIL y PATHRIMONIO_SEED_PASSWORD para ejecutar este script.');
+  }
+
   const db = requireSupabase();
-  const { data: authData, error: authError } = await db.auth.signInWithPassword({
-    email: 'admin@pathrimonio.org',
-    password: 'Pathrimonio2026!'
-  });
+  const { data: authData, error: authError } = await db.auth.signInWithPassword({ email, password });
   if (authError) {
     throw new Error(`Error de autenticación: ${authError.message}`);
   }
