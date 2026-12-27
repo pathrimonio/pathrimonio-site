@@ -17,6 +17,7 @@ import FlowVersionCompare, { VERSION_STATUS_STYLE } from './FlowVersionCompare';
 import ProjectAnalysisPanel from './ProjectAnalysisPanel';
 import useProjectAnalyses from './useProjectAnalyses';
 import SectionInfoPopover from '../SectionInfoPopover';
+import FlowBrief from './FlowBrief';
 import FlowDiagram from './FlowDiagram';
 import FlowEditorModal from './FlowEditorModal';
 import FormaliaImportPanel from './FormaliaImportPanel';
@@ -524,6 +525,8 @@ export default function BusinessFlowsView({
                     )}
                   </div>
                 </div>
+
+                <FlowBrief flow={selectedFlow} maps={maps} />
 
                 {analysesApi.enabled && (
                   <div className="flex flex-wrap items-center gap-1.5 text-xs">

@@ -38,7 +38,7 @@ El servidor MCP **nunca sube el cuerpo ni la lógica interna** de los archivos:
 | **`create_plan`**, **`update_plan`** | Preparan y completan un plan de desarrollo en borrador con los once puntos de la sección 5 de `docs/SDD_Desarrollo_con_Agentes_y_Claude_Duet.md`. `update_plan` combina los puntos enviados con lo guardado y nunca cambia el estado: si el plan estaba aprobado, crea una versión nueva y lo devuelve a revisión. |
 | **`list_plans`**, **`get_plan`** | Consultan planes: estado, puntos que faltan, versiones y avance de sus tareas enlazadas. |
 | **`submit_plan_for_review`** | Envía un borrador completo a revisión. Si está incompleto, responde qué puntos faltan y lo deja en borrador. |
-| **`create_tasks_from_plan`** | Crea las tareas de un plan **aprobado**, enlazadas con `plan_id` y con el mismo prompt, riesgo y puertas de calidad que `create_agent_task`. Rechaza planes sin aprobar. |
+| **`create_tasks_from_plan`** | Crea las tareas de un plan **aprobado**, enlazadas con `plan_id` y con el mismo prompt, riesgo y puertas de calidad que `create_agent_task`. Rechaza planes sin aprobar. Al aprobar, el portal ya crea una tarea por fase; si el plan tiene tareas, pide `add_to_existing: true` para no duplicarlas. |
 | **`update_inbox_item_status`** | Cambia el estado de un reporte o sugerencia del buzón (`open`, `in_review`, `planned`, `resolved`, `dismissed`) y opcionalmente guarda la respuesta del equipo. |
 | **`update_implementation_request_status`** | Avanza una solicitud de implementación (`enviada` … `entregada`) y agrega la entrada a su historial, igual que el portal. |
 

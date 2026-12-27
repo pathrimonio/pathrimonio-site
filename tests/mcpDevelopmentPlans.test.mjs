@@ -199,6 +199,21 @@ test('con un plan aprobado crea tareas enlazadas, con prompt y puertas de calida
   assert.equal(listed.content, undefined);
 });
 
+test('un plan que ya tiene tareas no las duplica, salvo que se pida sumar una', async () => {
+  const supabase = fakeSupabase({
+    ...baseTables(),
+    development_plans: [{ id: 'PLAN-A', project_id: 'demo', title: 'Planes', status: 'approved', version: 1, content: COMPLETE_CONTENT }],
+    agent_tasks: [{ id: 'TASK-1', project_id: 'demo', plan_id: 'PLAN-A', title: 'Fase 1', status: 'queued' }]
+  });
+  const tasks = [{ title: 'Agregar otra lista', instructions: 'Agrega otra lista de planes al MCP.', acceptance_criteria: ['Se ve'] }];
+  await assert.rejects(createTasksFromPlan(supabase, { planId: 'PLAN-A', tasks }), /ya tiene una tarea: TASK-1 · Fase 1.*add_to_existing/);
+  assert.equal(supabase.db.agent_tasks.length, 1);
+  assert.equal((await createTasksFromPlan(supabase, { planId: 'PLAN-A', tasks, addToExisting: true })).created, 1);
+
+  supabase.db.agent_tasks.forEach((task) => (task.status = 'cancelled'));
+  assert.equal((await createTasksFromPlan(supabase, { planId: 'PLAN-A', tasks })).created, 1);
+});
+
 test('tomar una tarea de un plan sin aprobar falla con un mensaje que dice qué hacer', async () => {
   const supabase = fakeSupabase({
     ...baseTables(),

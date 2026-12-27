@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import PlanEditor from './PlanEditor';
+import PlanNarration from './PlanNarration';
 import { describeEntity, CONTEXT_KINDS, AGENT_TASK_STATUSES } from '../../../lib/agentTasks/agentTaskModel';
 import { PLAN_CONTEXT_KEYS, PLAN_POINTS, PLAN_STATUSES, missingPlanPoints } from '../../../lib/plans/planModel';
 import {
@@ -10,6 +11,7 @@ import {
   planTaskProgress,
   validateReturnNote
 } from '../../../lib/plans/planView';
+import { activePlanTasks, canCreatePlanTasks, previewPlanTasks } from '../../../lib/plans/planTasks';
 import {
   addDevelopmentPlanComment,
   listDevelopmentPlanComments,
@@ -40,6 +42,8 @@ const formatDateTime = (iso) => {
     return iso;
   }
 };
+
+const RISK_LABELS = { bajo: 'bajo', medio: 'medio', alto: 'alto', critico: 'crítico' };
 
 const CONTEXT_SOURCES = Object.fromEntries(CONTEXT_KINDS.map((kind) => [kind.key, kind]));
 
@@ -261,8 +265,23 @@ function PlanComments({ plan, actor, canComment }) {
   );
 }
 
-function PlanTasks({ plan, tasks, onOpenTasks }) {
+function PlanTasks({ plan, tasks, canCreate, onCreateTasks, onOpenTasks }) {
   const progress = planTaskProgress(tasks);
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState('');
+
+  const create = async () => {
+    setCreating(true);
+    setError('');
+    try {
+      await onCreateTasks(plan);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setCreating(false);
+    }
+  };
+
   return (
     <section aria-labelledby={`tasks-${plan.id}`} className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -278,8 +297,8 @@ function PlanTasks({ plan, tasks, onOpenTasks }) {
       {progress.total === 0 ? (
         <p className="text-xs font-inter text-on-surface-variant">
           {['approved', 'in_progress'].includes(plan.status)
-            ? 'Aún no tiene tareas. Se crean desde el plan aprobado y aparecen aquí con su avance.'
-            : 'Las tareas se crean cuando el plan esté aprobado.'}
+            ? 'Este plan está aprobado y no tiene tareas.'
+            : 'Las tareas se crean solas al aprobar el plan: una por cada fase del alcance.'}
         </p>
       ) : (
         <>
@@ -309,11 +328,48 @@ function PlanTasks({ plan, tasks, onOpenTasks }) {
           </ul>
         </>
       )}
+      {canCreate && canCreatePlanTasks(plan, tasks) && (
+        <button type="button" disabled={creating} onClick={create} className={`${buttonPrimary} self-start`}>
+          {creating ? 'Creando…' : 'Crear tareas'}
+        </button>
+      )}
+      {error && (
+        <p role="alert" className="text-xs font-inter text-error">
+          No se crearon las tareas: {error}
+        </p>
+      )}
     </section>
   );
 }
 
-function ReviewPanel({ plan, actions, onDecide }) {
+function ApprovalTasksPreview({ plan, tasks, workspace }) {
+  const existing = activePlanTasks(tasks).length;
+  const preview = useMemo(() => (existing ? [] : previewPlanTasks(plan, { workspace })), [plan, workspace, existing]);
+  if (existing) {
+    return (
+      <p className="text-xs font-inter text-on-surface-variant">
+        Al aprobar conserva {existing === 1 ? 'la tarea que ya tiene' : `las ${existing} tareas que ya tiene`}; no se crean otras.
+      </p>
+    );
+  }
+  return (
+    <div className="text-xs font-inter text-ink flex flex-col gap-1">
+      <p className="text-on-surface-variant">
+        Al aprobar {preview.length === 1 ? 'se crea esta tarea' : `se crean estas ${preview.length} tareas`} para agentes:
+      </p>
+      <ul className="list-disc pl-4 flex flex-col gap-0.5">
+        {preview.map((task) => (
+          <li key={task.title} className="break-words">
+            {task.title}
+            {task.needsConfirmation && <span className="text-warn"> · riesgo {RISK_LABELS[task.risk] || task.risk}: al aprobar lo aceptas</span>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function ReviewPanel({ plan, tasks, workspace, actions, onDecide }) {
   const [note, setNote] = useState('');
   const [noteError, setNoteError] = useState('');
   const [error, setError] = useState('');
@@ -343,6 +399,7 @@ function ReviewPanel({ plan, actions, onDecide }) {
       <p className="text-xs font-inter text-on-surface-variant">
         Apruebas la versión {plan.version} tal como se ve aquí. Si hay que cambiar algo, devuélvelo con una nota: quien lo prepara la verá en el historial.
       </p>
+      {actions.approve && <ApprovalTasksPreview plan={plan} tasks={tasks} workspace={workspace} />}
       <label className="flex flex-col gap-1">
         <span className="text-xs font-space font-medium text-on-surface-variant">Nota (obligatoria para devolver)</span>
         <textarea
@@ -392,6 +449,7 @@ export default function PlanDetail({
   onSave,
   onTransition,
   onDecide,
+  onCreateTasks,
   onOpenTasks,
   onClose
 }) {
@@ -448,7 +506,7 @@ export default function PlanDetail({
         </div>
       )}
 
-      {(actions.approve || actions.returnPlan) && !editing && <ReviewPanel plan={plan} actions={actions} onDecide={(verdict, note) => onDecide(plan, verdict, note)} />}
+      {(actions.approve || actions.returnPlan) && !editing && <ReviewPanel plan={plan} tasks={tasks} workspace={workspace} actions={actions} onDecide={(verdict, note) => onDecide(plan, verdict, note)} />}
       {isStaff && !isAdmin && plan.status === 'in_review' && (
         <p className="text-xs font-inter text-on-surface-variant">
           Está esperando la revisión de una persona administradora. Puedes seguir mejorándolo o dejar un comentario abajo.
@@ -456,6 +514,7 @@ export default function PlanDetail({
       )}
 
       <div className="flex flex-wrap gap-2">
+        {!editing && <PlanNarration plan={plan} projectLabel={projectLabel} workspace={workspace} />}
         {canEdit && !editing && (
           <button type="button" onClick={() => setEditing(true)} className={buttonQuiet}>
             Editar
@@ -516,7 +575,7 @@ export default function PlanDetail({
       )}
 
       <PlanComments plan={plan} actor={actor} canComment={isStaff} />
-      <PlanTasks plan={plan} tasks={tasks} onOpenTasks={onOpenTasks} />
+      <PlanTasks plan={plan} tasks={tasks} canCreate={isStaff && !editing} onCreateTasks={onCreateTasks} onOpenTasks={onOpenTasks} />
       <PlanHistory plan={plan} />
     </article>
   );
