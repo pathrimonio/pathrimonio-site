@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import PlanEditor from './PlanEditor';
 import PlanNarration from './PlanNarration';
-import VerificationDetail, { VerifiedBadge } from '../verification/Verification';
+import VerificationDetail, { DifferenceLink, VerifiedBadge } from '../verification/Verification';
 import { describeEntity, CONTEXT_KINDS, AGENT_TASK_STATUSES } from '../../../lib/agentTasks/agentTaskModel';
 import { PLAN_CONTEXT_KEYS, PLAN_POINTS, PLAN_STATUSES, missingPlanPoints } from '../../../lib/plans/planModel';
 import {
@@ -447,6 +447,8 @@ export default function PlanDetail({
   tasks = [],
   verification = null,
   taskVerifications = null,
+  difference = null,
+  onOpenDifference,
   isStaff,
   isAdmin,
   actor,
@@ -513,6 +515,7 @@ export default function PlanDetail({
 
       {!editing && <PlanNarration plan={plan} projectLabel={projectLabel} workspace={workspace} verification={verification} />}
       <VerificationDetail declared={PLAN_STATUSES[plan.status] || plan.status} verification={verification} />
+      <DifferenceLink difference={difference} onOpen={onOpenDifference} />
 
       {(actions.approve || actions.returnPlan) && !editing && <ReviewPanel plan={plan} tasks={tasks} workspace={workspace} actions={actions} onDecide={(verdict, note) => onDecide(plan, verdict, note)} />}
       {isStaff && !isAdmin && plan.status === 'in_review' && (

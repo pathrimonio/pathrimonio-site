@@ -24,6 +24,7 @@ Aplica, en este orden y con la confirmación habitual para producción:
 
 1. `supabase/migrations/20261227000100_github_repository_events.sql`
 2. `supabase/migrations/20261227000200_work_event_links.sql` (enlaces a mano y protección de la revisión de tareas)
+3. `supabase/migrations/20261227000300_status_decisions.sql` (decisiones sobre las diferencias; necesita la anterior)
 
 ### 2. Variables en Vercel (entorno Production)
 
@@ -106,7 +107,7 @@ El repaso corre una vez al día (`crons` en `vercel.json`, 08:00 UTC; en el plan
 1. Desactiva el webhook de la App (o desinstálala). Deja de entrar información; no afecta a los repositorios.
 2. En Vercel, **Disable Cron Jobs** o quita `crons` de `vercel.json`.
 3. Para retirar el código, revierte el commit. Las tablas pueden quedarse: nada más las usa.
-4. Para borrar también las tablas, primero `supabase/rollbacks/20261227000200_work_event_links.down.sql` y después `supabase/rollbacks/20261227000100_github_repository_events.down.sql`.
+4. Para borrar también las tablas, primero `supabase/rollbacks/20261227000300_status_decisions.down.sql` (se pierden las decisiones guardadas; los estados que cambiaron no se deshacen), luego `supabase/rollbacks/20261227000200_work_event_links.down.sql` y después `supabase/rollbacks/20261227000100_github_repository_events.down.sql`.
 
 ## Límites conocidos
 

@@ -7,6 +7,7 @@ import useAgentTasks from '../agentTasks/useAgentTasks';
 import useWorkVerification from '../verification/useWorkVerification';
 import { VerificationNotice, VerifiedBadge } from '../verification/Verification';
 import { planVerification, taskVerification } from '../../../lib/verification/workStatus';
+import { findDifferences } from '../../../lib/verification/differences';
 import { PLAN_STATUSES, makePlanId } from '../../../lib/plans/planModel';
 import { PLAN_FILTERS, matchesPlanFilter, planMissingSummary, sortPlans, summarizePlans } from '../../../lib/plans/planView';
 import { buildPlanTaskRecords } from '../../../lib/plans/planTasks';
@@ -64,6 +65,7 @@ export default function DevelopmentPlansView({
   focusPlanId = null,
   onFocusHandled,
   onOpenTasks,
+  onOpenDifference,
   onNotify
 }) {
   const scopeId = activeProjectId || 'all';
@@ -109,6 +111,12 @@ export default function DevelopmentPlansView({
   const selectedTaskVerifications = useMemo(
     () => new Map((tasksByPlan.get(selectedId) || []).map((task) => [task.id, taskVerification(task, repositoryData)])),
     [tasksByPlan, selectedId, repositoryData]
+  );
+
+  const selectedDifference = useMemo(
+    () =>
+      findDifferences({ tasks, plans, data: repositoryData })?.items.find((item) => item.itemType === 'plan' && item.itemId === selectedId),
+    [tasks, plans, repositoryData, selectedId]
   );
 
   const actor = { name: currentUser?.name || currentUser?.email, isAdmin };
@@ -363,6 +371,8 @@ export default function DevelopmentPlansView({
                   tasks={tasksByPlan.get(selected.id) || []}
                   verification={verifications.get(selected.id)}
                   taskVerifications={selectedTaskVerifications}
+                  difference={selectedDifference}
+                  onOpenDifference={onOpenDifference}
                   isStaff={isStaff}
                   isAdmin={isAdmin}
                   actor={actor}

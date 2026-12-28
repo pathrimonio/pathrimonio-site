@@ -19,13 +19,13 @@ export function safeUrl(url) {
   }
 }
 
-function scopeOf(projectId, data) {
+export function scopeOf(projectId, data) {
   const repositories = data.repositories.filter((repository) => String(repository.project_id) === String(projectId));
   const byId = new Map(repositories.map((repository) => [repository.id, repository]));
   return { repositories, byId, events: data.events.filter((event) => byId.has(event.repository_id)) };
 }
 
-const isRecent = (repository, now) => now - Date.parse(repository.last_signal_at) <= STALE_AFTER_DAYS * DAY_MS;
+export const isRecent = (repository, now) => now - Date.parse(repository.last_signal_at) <= STALE_AFTER_DAYS * DAY_MS;
 
 /** Suma a los cambios las reversiones que los alcanzan y las señales de sus repositorios. */
 function withRelated(scope, changes) {
@@ -42,11 +42,12 @@ function withRelated(scope, changes) {
   return [...changes, ...reverts, ...signals];
 }
 
-function evidenceOf(scope, events, links) {
+export function evidenceOf(scope, events, links) {
   const name = (event) => scope.byId.get(event.repository_id).github_full_name;
   const item = (event, text) => {
     const link = event.type === 'merge' ? links.get(event.id) : null;
     return {
+      id: event.id,
       key: `${event.type}-${event.id}`,
       text,
       repository: name(event),
@@ -95,7 +96,7 @@ function levelOf(scope, events, confirmation, now) {
 }
 
 /** Por qué no hay ningún cambio que mirar. No es lo mismo que comprobar que no existe. */
-function withoutEvidence(scope, now) {
+export function withoutEvidence(scope, now) {
   const active = scope.repositories.filter((repository) => repository.active);
   if (!active.length) return 'El proyecto no tiene un repositorio registrado, así que no hay dónde comprobarlo.';
   const silent = active.filter((repository) => !isRecent(repository, now));
@@ -110,19 +111,28 @@ const reviewOf = (task) => {
   return task.status === 'done' && review?.verdict === 'approved' ? review : null;
 };
 
-/** Devuelve null mientras no haya datos de GitHub: no saber no es «Sin prueba». */
-export function taskVerification(task, data, { now = Date.now() } = {}) {
-  if (data?.status !== 'ready') return null;
+/** Los cambios que citan la tarea o le enlazó una persona, con las reversiones y señales que los acompañan. */
+export function changesOfTask(task, data) {
   const scope = scopeOf(task.project_id, data);
   const links = new Map(
-    data.links
-      .filter((link) => link.task_id === task.id && !link.removed_at)
-      .map((link) => [link.event_id, link])
+    data.links.filter((link) => link.task_id === task.id && !link.removed_at).map((link) => [link.event_id, link])
   );
   const changes = scope.events.filter(
     (event) => (CHANGE_TYPES.includes(event.type) && event.task_ids.includes(task.id)) || (event.type === 'merge' && links.has(event.id))
   );
-  const events = withRelated(scope, changes);
+  return { scope, links, changes, events: withRelated(scope, changes) };
+}
+
+export function changesOfPlan(plan, data) {
+  const scope = scopeOf(plan.project_id, data);
+  const changes = scope.events.filter((event) => CHANGE_TYPES.includes(event.type) && event.plan_ids.includes(plan.id));
+  return { scope, links: new Map(), changes, events: withRelated(scope, changes) };
+}
+
+/** Devuelve null mientras no haya datos de GitHub: no saber no es «Sin prueba». */
+export function taskVerification(task, data, { now = Date.now() } = {}) {
+  if (data?.status !== 'ready') return null;
+  const { scope, links, changes, events } = changesOfTask(task, data);
   const review = reviewOf(task);
   // La confirmación sale de la revisión de una persona; lo que informa el agente no entra en el cálculo.
   const confirmation = review ? { type: 'confirmation', source: 'person', at: review.at } : null;
@@ -182,15 +192,14 @@ export function planVerification(plan, tasks = [], data, { now = Date.now() } = 
     };
   }
 
-  const scope = scopeOf(plan.project_id, data);
-  const changes = scope.events.filter((event) => CHANGE_TYPES.includes(event.type) && event.plan_ids.includes(plan.id));
-  const events = withRelated(scope, changes);
+  const { scope, changes, events } = changesOfPlan(plan, data);
   const result = levelOf(scope, events, null, now);
   return {
     level: result.level,
     label: result.label,
     reason: changes.length ? result.reason : withoutEvidence(scope, now) || 'Ningún cambio del repositorio cita el código del plan.',
     summary: '',
+    checks: result.checks,
     evidence: evidenceOf(scope, events, new Map())
   };
 }

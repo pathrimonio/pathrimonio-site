@@ -5,7 +5,7 @@ import { register } from 'node:module';
 
 register('./helpers/missingDepsLoader.mjs', import.meta.url);
 
-const GITHUB_TABLES = ['project_repositories', 'repository_events', 'work_event_links'];
+const GITHUB_TABLES = ['project_repositories', 'repository_events', 'work_event_links', 'status_decisions'];
 
 // Anota toda escritura y función llamada; el resto de la cadena de consultas responde vacío.
 function spySupabase() {
@@ -69,7 +69,7 @@ test('ninguna herramienta del MCP escribe los hechos de GitHub ni los repositori
         ? () => runWithRequestContext({ supabase, authMode: 'service_role' }, () => tool.handler(structuredClone(ATTEMPT), {}))
         : () => wrapToolForActor(tool, { actor: admin, supabase })(structuredClone(ATTEMPT), {});
       await withTimeout(Promise.resolve().then(run).catch(() => null));
-      const forbidden = supabase.writes.filter((write) => GITHUB_TABLES.includes(write.table) || write.rpc === 'record_repository_event');
+      const forbidden = supabase.writes.filter((write) => GITHUB_TABLES.includes(write.table) || ['record_repository_event', 'resolve_status_difference'].includes(write.rpc));
       assert.deepEqual(forbidden, [], `${tool.name} (${mode})`);
     }
   }
@@ -79,6 +79,6 @@ test('el código del MCP ni menciona esas tablas', () => {
   const dir = new URL('../mcp/', import.meta.url);
   for (const file of readdirSync(dir, { recursive: true }).filter((name) => /\.m?js$/.test(name))) {
     const source = readFileSync(new URL(file.replaceAll('\\', '/'), dir), 'utf8');
-    assert.doesNotMatch(source, /repository_events|record_repository_event|project_repositories|work_event_links/, file);
+    assert.doesNotMatch(source, /repository_events|record_repository_event|project_repositories|work_event_links|status_decisions|resolve_status_difference/, file);
   }
 });

@@ -5,7 +5,7 @@ const CI_PAGE = 100;
 const MAX_CI_PAGES = 10;
 
 const EVENT_COLUMNS =
-  'id,repository_id,type,source,commits,pr_number,branch,result,environment,url,plan_ids,task_ids,occurred_at';
+  'id,repository_id,type,source,commits,pr_number,branch,result,environment,url,plan_ids,task_ids,historical,occurred_at';
 
 export const UNAVAILABLE_MESSAGES = {
   inactive: 'La conexión con GitHub aún no está activa.',
@@ -71,6 +71,19 @@ async function activeLinks(client) {
   }
 }
 
+async function decisionsOf(client, projectId) {
+  try {
+    const decisions = await allPages(() => {
+      const query = client.from('status_decisions').select('*');
+      return (projectId && projectId !== 'all' ? query.eq('project_id', projectId) : query).order('id');
+    });
+    return { decisions, decisionsAvailable: true };
+  } catch (error) {
+    if (!isMissingTable(error)) throw error;
+    return { decisions: [], decisionsAvailable: false };
+  }
+}
+
 /** `projectId` «all» trae todos los proyectos. Nunca lanza: el portal tiene que seguir funcionando. */
 export async function loadRepositoryData(client, { projectId = 'all' } = {}) {
   if (!client) return { status: 'inactive', message: UNAVAILABLE_MESSAGES.inactive };
@@ -78,7 +91,9 @@ export async function loadRepositoryData(client, { projectId = 'all' } = {}) {
     let repositoryQuery = client.from('project_repositories').select('*').order('github_full_name');
     if (projectId && projectId !== 'all') repositoryQuery = repositoryQuery.eq('project_id', projectId);
     const repositories = await rows(repositoryQuery);
-    if (!repositories.length) return { status: 'ready', repositories, events: [], links: [], linksAvailable: true };
+    if (!repositories.length) {
+      return { status: 'ready', repositories, events: [], links: [], linksAvailable: true, ...(await decisionsOf(client, projectId)) };
+    }
 
     const ids = repositories.map((repository) => repository.id);
     const changes = await allPages(() =>
@@ -95,7 +110,13 @@ export async function loadRepositoryData(client, { projectId = 'all' } = {}) {
         return merges.length ? signalsOf(client, repository, merges) : [];
       })
     );
-    return { status: 'ready', repositories, events: [...changes, ...signals.flat()], ...(await activeLinks(client)) };
+    return {
+      status: 'ready',
+      repositories,
+      events: [...changes, ...signals.flat()],
+      ...(await activeLinks(client)),
+      ...(await decisionsOf(client, projectId))
+    };
   } catch (error) {
     const status = isMissingTable(error) ? 'inactive' : isNetworkError(error) ? 'network' : 'error';
     return { status, message: UNAVAILABLE_MESSAGES[status] };
