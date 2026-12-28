@@ -16,7 +16,8 @@ export function createRecorder({ store, github, repo, deliveryId = null, histori
     const signalled = fact.type === 'ci' || (fact.type === 'deployment' && fact.environment === 'production');
     if (!signalled || !covered) return fact;
     try {
-      const shas = (await storedMerges()).map((row) => row.commits[0]);
+      const anchored = (await store.anchorCommits?.(repo.id)) ?? [];
+      const shas = [...(await storedMerges()).map((row) => row.commits[0]), ...anchored];
       return { ...fact, commits: [...fact.commits, ...(await covered(fact.commits[0], shas))] };
     } catch (error) {
       // Se guarda la señal igual: el repaso diario vuelve a intentarlo y une los commits.

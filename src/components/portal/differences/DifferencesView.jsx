@@ -3,6 +3,7 @@ import Icon from '../../ui/Icon';
 import SectionInfoPopover from '../SectionInfoPopover';
 import NarrationBrief from '../narration/NarrationBrief';
 import { VerificationNotice } from '../verification/Verification';
+import ElementAnchors from '../verification/ElementAnchors';
 import { formatDateTime } from '../verification/formatDateTime';
 import useDifferences from './useDifferences';
 import DifferenceActions, { fieldClass, quietButton } from './DifferenceActions';
@@ -16,10 +17,69 @@ import {
 import { differencesNarration } from '../../../lib/verification/differenceNarration';
 import { isRecent } from '../../../lib/verification/workStatus';
 import { STALE_AFTER_DAYS } from '../../../lib/verification/verifiedLevel';
+import { ELEMENT_TYPES } from '../../../lib/verification/elements';
 import { auditManualLink, resolveDifference } from '../../../services/differenceService';
 import { linkTaskEvent } from '../../../services/verificationService';
 
 const UNPLANNED_PAGE = 20;
+const ITEM_LABELS = { task: 'Tarea', plan: 'Plan', ...Object.fromEntries(Object.entries(ELEMENT_TYPES).map(([type, config]) => [type, config.label])) };
+
+const findElement = (inputs, type, id) => inputs.elements?.[type]?.find((item) => item.id === id);
+
+function AnchorToggle({ type, item, data, onChanged, label }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex flex-col gap-2 min-w-0">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-label={`${label}: ${item.title}`}
+        onClick={() => setOpen(!open)}
+        className="self-start min-h-[44px] sm:min-h-0 text-xs font-space text-primary underline"
+      >
+        {label}
+      </button>
+      {open && <ElementAnchors type={type} item={item} data={data} onChanged={onChanged} />}
+    </div>
+  );
+}
+
+function GapGroup({ group, data, projectLabel, onChanged }) {
+  const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState(UNPLANNED_PAGE);
+  const config = ELEMENT_TYPES[group.type];
+  const count = group.items.length;
+  return (
+    <li className="rounded-lg border border-outline-variant bg-surface-container-lowest p-3 flex flex-col gap-2 min-w-0">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="min-h-[44px] sm:min-h-0 flex items-start gap-1.5 text-left min-w-0">
+        <Icon name={open ? 'expand_less' : 'expand_more'} className="text-[16px] shrink-0 text-on-surface-variant" />
+        <span className="text-xs font-inter text-ink break-words min-w-0">
+          <span className="font-space font-semibold">
+            {projectLabel(group.projectId)} · {count} {count === 1 ? config.label.toLowerCase() : config.plural} sin ancla
+          </span>
+          {group.proposed > 0 && <span className="text-warn"> ({group.proposed} con propuesta sin confirmar)</span>}
+        </span>
+      </button>
+      {open && (
+        <>
+          <ul className="flex flex-col gap-2">
+            {group.items.slice(0, shown).map((item) => (
+              <li key={item.id} className="border-t border-outline-variant pt-2 flex flex-col gap-1 min-w-0">
+                <span className="text-xs font-inter text-ink break-words">{item.title}</span>
+                <AnchorToggle type={group.type} item={item} data={data} onChanged={onChanged} label={item.proposed ? 'Revisar propuesta' : 'Anclar'} />
+              </li>
+            ))}
+          </ul>
+          {count > shown && (
+            <button type="button" onClick={() => setShown(shown + UNPLANNED_PAGE)} className={`${quietButton} self-start`}>
+              Mostrar más ({count - shown})
+            </button>
+          )}
+        </>
+      )}
+    </li>
+  );
+}
 
 function ProofList({ entries }) {
   if (!entries.length) return <p className="text-xs font-inter text-on-surface-variant">Sin prueba enlazable en GitHub.</p>;
@@ -36,7 +96,8 @@ function ProofList({ entries }) {
             entry.text
           )}{' '}
           <span className="text-on-surface-variant">
-            · {entry.repository} · {formatDateTime(entry.at)}
+            · {entry.repository}
+            {entry.at ? ` · ${formatDateTime(entry.at)}` : ''}
           </span>
         </li>
       ))}
@@ -44,7 +105,7 @@ function ProofList({ entries }) {
   );
 }
 
-function DifferenceCard({ difference, projectLabel, canDecide, focused, onSubmit, onOpenPlan }) {
+function DifferenceCard({ difference, projectLabel, canDecide, focused, onSubmit, onOpenPlan, onOpenFlow, element, data, onChanged }) {
   const ref = useRef(null);
   useEffect(() => {
     if (!focused) return;
@@ -78,13 +139,19 @@ function DifferenceCard({ difference, projectLabel, canDecide, focused, onSubmit
         <h3 className="text-xs font-space font-semibold text-ink break-words min-w-0">{difference.title}</h3>
       </div>
       <p className="text-xs font-mono text-on-surface-variant break-words">
-        {difference.itemType === 'plan' ? 'Plan' : 'Tarea'} {difference.itemId} · {projectLabel(difference.projectId)}
+        {ITEM_LABELS[difference.itemType]} {difference.itemId} · {projectLabel(difference.projectId)}
       </p>
       <p className="text-xs font-inter text-ink">{difference.sentence}</p>
       <ProofList entries={difference.evidence} />
       {difference.itemType === 'plan' && onOpenPlan && (
         <button type="button" onClick={() => onOpenPlan(difference.itemId)} className="self-start min-h-[44px] sm:min-h-0 text-xs font-space text-primary underline">
           Abrir el plan
+        </button>
+      )}
+      {element && <AnchorToggle type={difference.itemType} item={element} data={data} onChanged={onChanged} label="Ver anclas" />}
+      {difference.itemType === 'flow' && onOpenFlow && (
+        <button type="button" onClick={() => onOpenFlow(difference.itemId)} className="self-start min-h-[44px] sm:min-h-0 text-xs font-space text-primary underline">
+          Abrir en Procesos
         </button>
       )}
       {canDecide && <DifferenceActions difference={difference} actions={actions} onSubmit={(values) => onSubmit(difference, values)} />}
@@ -178,6 +245,7 @@ export default function DifferencesView({
   focusKey = null,
   onFocusHandled,
   onOpenPlan,
+  onOpenFlow,
   onCountChange,
   onNotify
 }) {
@@ -212,8 +280,9 @@ export default function DifferencesView({
   const items = (result?.items || []).filter((item) => inProject(item) && (typeFilter === 'all' || item.kind === typeFilter));
   const unplanned = (result?.unplanned || []).filter((group) => inProject(group) && ['all', 'unplanned_merge'].includes(typeFilter));
   const unverifiable = (result?.unverifiable || []).filter(inProject);
+  const gaps = typeFilter === 'all' ? (result?.gaps || []).filter(inProject) : [];
   const projectIds = result
-    ? [...new Set([...result.items, ...result.unplanned, ...result.unverifiable].map((entry) => String(entry.projectId)))]
+    ? [...new Set([...result.items, ...result.unplanned, ...result.unverifiable, ...result.gaps].map((entry) => String(entry.projectId)))]
     : [];
   const kinds = result ? [...new Set([...result.items.map((item) => item.kind), ...(result.unplanned.length ? ['unplanned_merge'] : [])])] : [];
 
@@ -358,6 +427,10 @@ export default function DifferencesView({
                         focused={focused === item.key}
                         onSubmit={submit}
                         onOpenPlan={onOpenPlan}
+                        onOpenFlow={onOpenFlow}
+                        element={findElement(inputs, item.itemType, item.itemId)}
+                        data={data}
+                        onChanged={reload}
                       />
                     ))}
                   </ul>
@@ -383,6 +456,26 @@ export default function DifferencesView({
                   </section>
                 )}
               </>
+            )}
+            {gaps.length > 0 && (
+              <section aria-labelledby="differences-gaps" className="flex flex-col gap-2">
+                <h2 id="differences-gaps" className="text-sm font-space font-semibold text-ink">
+                  Sin prueba
+                </h2>
+                <p className="text-xs font-inter text-on-surface-variant">
+                  Declarados como hechos sin ningún ancla confirmada. No cuentan como diferencias.
+                </p>
+                <ul className="flex flex-col gap-2">
+                  {gaps.map((group) => (
+                    <GapGroup key={group.key} group={group} data={data} projectLabel={projectLabel} onChanged={reload} />
+                  ))}
+                </ul>
+              </section>
+            )}
+            {!data.anchorsAvailable && (
+              <p role="status" className="text-xs font-inter text-on-surface-variant">
+                Historias, procesos, reglas y tablas no se comparan todavía: falta aplicar la migración de anclas.
+              </p>
             )}
             {result.justified > 0 && (
               <p className="text-xs font-inter text-on-surface-variant">

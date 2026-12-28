@@ -7,17 +7,21 @@ import {
   generateTableDDL 
 } from '../../data/initialDataModels';
 import Icon from '../ui/Icon';
+import ElementAnchors from './verification/ElementAnchors';
+import useWorkVerification from './verification/useWorkVerification';
 
 export default function DataModelDetailModal({
   table,
   isOpen,
   onClose,
   onUpdateTable,
+  isStaff = false,
   existingStories = [],
   existingInterfaces = []
 }) {
   const [activeTab, setActiveTab] = useState('attributes'); // 'attributes' | 'sql' | 'security'
   const [copiedSql, setCopiedSql] = useState(false);
+  const verification = useWorkVerification(table?.projectId, { enabled: isStaff && isOpen && Boolean(table) });
 
   // Form states
   const [formData, setFormData] = useState(null);
@@ -174,6 +178,12 @@ export default function DataModelDetailModal({
           {/* TAB 1: ATTRIBUTES */}
           {activeTab === 'attributes' && (
             <div className="flex flex-col gap-5">
+              <ElementAnchors
+                type="data_model"
+                item={{ id: table.id, project_id: table.projectId, status: table.status }}
+                data={verification.data}
+                onChanged={verification.reload}
+              />
               {/* Basic metadata */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="flex flex-col gap-1">
@@ -209,7 +219,7 @@ export default function DataModelDetailModal({
                     onChange={(e) => handleFieldChange('status', e.target.value)}
                     className="bg-surface-container-highest border border-outline-variant rounded-xl px-3 py-2 text-xs font-space text-ink focus:outline-none focus:border-primary"
                   >
-                    {TABLE_STATUS_OPTIONS.filter(s => s !== 'Todos').map(st => (
+                    {[...new Set([...TABLE_STATUS_OPTIONS.filter(s => s !== 'Todos'), formData.status].filter(Boolean))].map(st => (
                       <option key={st} value={st} className="bg-surface-container text-ink">{st}</option>
                     ))}
                   </select>

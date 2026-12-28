@@ -5,6 +5,7 @@ import {
   mainBranchFacts,
   workflowRunFacts
 } from '../../../src/lib/repository/events.js';
+import { checkAnchors, linkAnchorCommits } from './anchors.js';
 import { createRecorder } from './ingest.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -86,7 +87,22 @@ export async function reconcileRepository({ store, github, repo, now, since = nu
     }
   }
 
+  let anchorCounts = null;
+  if (!stop()) {
+    try {
+      const anchors = (await store.listAnchors?.(repo.id)) ?? [];
+      if (anchors.length) {
+        anchorCounts = await checkAnchors({ store, github, repo, anchors, now, outOfTime });
+        truncated ||= anchorCounts.pending > 0;
+        await linkAnchorCommits({ store, github, repo, outOfTime });
+      }
+    } catch (error) {
+      // Las anclas tienen su propia fecha de comprobación: su fallo no invalida el resto del repaso.
+      console.error('[github] anclas', repo.id, error.message);
+    }
+  }
+
   const complete = !truncated && !recorder.coverageFailed;
   if (complete) await store.touchRepository(repo.id, new Date(now).toISOString());
-  return { ...recorder.counts, complete };
+  return { ...recorder.counts, complete, ...(anchorCounts && { anchors: anchorCounts }) };
 }

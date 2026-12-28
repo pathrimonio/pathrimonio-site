@@ -1,5 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { deploymentFacts, mainBranchFacts, pushGroups, workflowRunFacts } from '../../../src/lib/repository/events.js';
+import { touchedPaths } from '../../../src/lib/repository/anchors.js';
+import { checkAnchors, linkAnchorCommits } from './anchors.js';
 import { createGitHubClient } from './client.js';
 import { createRecorder } from './ingest.js';
 import { reconcileRepository } from './reconcile.js';
@@ -69,19 +71,15 @@ async function handleWebhook(request, { env, now, ...deps }) {
   if (!repo) return reply(202, { ignored: true });
 
   const started = Date.now();
-  const recorder = createRecorder({
-    store,
-    github,
-    repo,
-    deliveryId: request.headers.get('x-github-delivery'),
-    outOfTime: () => Date.now() - started > WEBHOOK_BUDGET_MS
-  });
+  const outOfTime = () => Date.now() - started > WEBHOOK_BUDGET_MS;
+  const recorder = createRecorder({ store, github, repo, deliveryId: request.headers.get('x-github-delivery'), outOfTime });
 
   if (event === 'pull_request') {
     const { action, pull_request: pr } = payload;
     if (action === 'opened' || action === 'reopened' || (action === 'closed' && pr?.merged)) await recorder.savePullRequest(pr);
   } else if (event === 'push' && payload.ref === `refs/heads/${repo.default_branch}`) {
     await recorder.save(mainBranchFacts(repo, pushGroups(payload)));
+    await recheckAnchors({ store, github, repo, payload, now, outOfTime });
   } else if (event === 'workflow_run' && payload.action === 'completed') {
     await recorder.save(workflowRunFacts(repo, payload.workflow_run));
   } else if (event === 'deployment_status') {
@@ -90,6 +88,20 @@ async function handleWebhook(request, { env, now, ...deps }) {
 
   await store.touchRepository(repo.id, new Date(now).toISOString());
   return reply(200, { ok: true, ...recorder.counts });
+}
+
+/** Vuelve a mirar las anclas que el push tocó. Si falla, el repaso diario lo recupera. */
+async function recheckAnchors({ store, github, repo, payload, now, outOfTime }) {
+  try {
+    const anchors = (await store.listAnchors?.(repo.id)) ?? [];
+    const { paths, all } = touchedPaths(payload);
+    const affected = all ? anchors : anchors.filter((anchor) => paths.has(anchor.path));
+    if (!affected.length) return;
+    await checkAnchors({ store, github, repo, anchors: affected, now, outOfTime });
+    await linkAnchorCommits({ store, github, repo, outOfTime });
+  } catch (error) {
+    console.error('[github] anclas', repo.id, error.message);
+  }
 }
 
 async function handleReconcile(request, { env, now, ...deps }) {

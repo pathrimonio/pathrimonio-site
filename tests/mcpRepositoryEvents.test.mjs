@@ -5,7 +5,7 @@ import { register } from 'node:module';
 
 register('./helpers/missingDepsLoader.mjs', import.meta.url);
 
-const GITHUB_TABLES = ['project_repositories', 'repository_events', 'work_event_links', 'status_decisions'];
+const GITHUB_TABLES = ['project_repositories', 'repository_events', 'work_event_links', 'status_decisions', 'element_anchors', 'anchor_checks'];
 
 // Anota toda escritura y función llamada; el resto de la cadena de consultas responde vacío.
 function spySupabase() {
@@ -75,10 +75,36 @@ test('ninguna herramienta del MCP escribe los hechos de GitHub ni los repositori
   }
 });
 
+test('el MCP solo propone anclas: ni las confirma ni escribe su comprobación', async () => {
+  const { toolRegistry } = await import('../mcp/pathrimonio-mcp-server.mjs');
+  const { runWithRequestContext } = await import('../mcp/requestContext.mjs');
+  assert.deepEqual(toolRegistry.tools.map((tool) => tool.name).filter((name) => /anchor/.test(name)), ['propose_element_anchor']);
+  const tool = toolRegistry.tools.find((item) => item.name === 'propose_element_anchor');
+  const calls = [];
+  const supabase = {
+    ...spySupabase(),
+    async rpc(name, params) {
+      calls.push({ name, params });
+      return { data: { id: 7 }, error: null };
+    }
+  };
+  const run = (args) => runWithRequestContext({ supabase, authMode: 'service_role' }, () => tool.handler(args, {}));
+  const base = { project_id: 'demo', item_type: 'story', item_id: 'US-1', repository: 'demo-org/app', confirmed_at: 'ya' };
+
+  const ok = await run({ ...base, path: './src\\Demo.js', agent_name: 'Agente demo' });
+  assert.match(ok.content[0].text, /Propuesta, sin confirmar/);
+  assert.equal(calls[0].name, 'propose_element_anchor');
+  assert.equal(calls[0].params.p_path, 'src/Demo.js');
+  assert.ok(!Object.keys(calls[0].params).some((key) => /confirm|state|commit/.test(key)));
+
+  assert.equal((await run({ ...base, path: '../fuera.js' })).isError, true);
+  assert.equal(calls.length, 1);
+});
+
 test('el código del MCP ni menciona esas tablas', () => {
   const dir = new URL('../mcp/', import.meta.url);
   for (const file of readdirSync(dir, { recursive: true }).filter((name) => /\.m?js$/.test(name))) {
     const source = readFileSync(new URL(file.replaceAll('\\', '/'), dir), 'utf8');
-    assert.doesNotMatch(source, /repository_events|record_repository_event|project_repositories|work_event_links|status_decisions|resolve_status_difference/, file);
+    assert.doesNotMatch(source, /repository_events|record_repository_event|project_repositories|work_event_links|status_decisions|resolve_status_difference|element_anchors|anchor_checks/, file);
   }
 });

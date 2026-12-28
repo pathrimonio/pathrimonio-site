@@ -4,8 +4,12 @@ import { rulesNarration } from '../../../lib/flows/catalogNarration';
 import NarrationBrief from '../narration/NarrationBrief';
 import { inputClass } from './flowUi';
 import Icon from '../../ui/Icon';
+import ElementAnchors, { ElementBadge } from '../verification/ElementAnchors';
 
-export default function RulesCatalog({ rules, flows, labels, canEdit, onEdit, onDelete }) {
+const asItem = (rule) => ({ id: rule.id, project_id: rule.projectId, status: rule.status, source: rule.source });
+
+export default function RulesCatalog({ rules, flows, labels, canEdit, onEdit, onDelete, verification = null }) {
+  const [anchoring, setAnchoring] = useState(null);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
 
@@ -81,7 +85,24 @@ export default function RulesCatalog({ rules, flows, labels, canEdit, onEdit, on
                   )}
                 </div>
                 <p className="text-xs text-on-surface-variant leading-relaxed whitespace-pre-line">{rule.statement}</p>
-                {rule.source && <p className="text-xs text-on-surface-variant/80">Fuente: {rule.source}</p>}
+                {rule.source && <p className="text-xs text-on-surface-variant/80 break-all">Fuente: {rule.source}</p>}
+                {verification?.data && (
+                  <div className="flex flex-col gap-2 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <ElementBadge type="rule" item={asItem(rule)} data={verification.data} />
+                      <button
+                        type="button"
+                        aria-expanded={anchoring === rule.id}
+                        aria-label={`Anclas de ${rule.code}`}
+                        onClick={() => setAnchoring(anchoring === rule.id ? null : rule.id)}
+                        className="min-h-[44px] sm:min-h-0 text-xs font-space text-primary underline"
+                      >
+                        Anclas
+                      </button>
+                    </div>
+                    {anchoring === rule.id && <ElementAnchors type="rule" item={asItem(rule)} data={verification.data} onChanged={verification.reload} />}
+                  </div>
+                )}
                 <div className="flex flex-wrap gap-1 text-xs">
                   {rule.linkedStoryIds.map((id) => (
                     <span key={`s-${id}`} className="px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface-variant">US {labels.story(id)}</span>
