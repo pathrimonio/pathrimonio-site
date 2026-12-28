@@ -38,6 +38,13 @@ Pathcom opera mediante un router unificado serverless (`api/v1/pathcom.js`, mant
 
 ---
 
+### Respuestas sobre el estado de un proyecto
+
+* **`projects_ops_tool.get_project_status`** reúne historias, tareas para agentes, planes, cambios de la bitácora, pantallas y buzón del proyecto elegido (`api/_lib/projectStatusSources.js`) y los redacta en `src/lib/pathcom/projectStatus.js`. Tareas y planes solo se leen para `collaborator` y `admin`.
+* **Alcance:** con un proyecto elegido en el selector, las consultas se leen siempre de ese proyecto. Pedir otro devuelve `OUT_OF_PROJECT_SCOPE`; los demás se ven con «Todos los Proyectos».
+* **Si el modelo contesta sin consultar**, recibe los datos que reconoció el router y redacta él la respuesta.
+* **Si ningún modelo contesta**, se usa el resumen redactado por el portal, y el equipo ve en el chat la causa (`engine_notice`): clave rechazada, cuota agotada o falta de respuesta.
+
 ## 3. Modelo de Datos Relacional (`supabase/migrations/20261128020000_pathcom_v1.sql`)
 
 * `public.path_logs` — registros cronológicos con `recorded_at` (`TIMESTAMPTZ` sellado en servidor), `client_timezone`, `duration_minutes`, `progress_percent`, `source` (`WEB` | `PATHWAY`) y `market_path_id`.

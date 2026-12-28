@@ -46,6 +46,7 @@ export default function PathcomChatWidget({
   const [tokenUsageLoading, setTokenUsageLoading] = useState(false);
   const [lastTurnUsage, setLastTurnUsage] = useState(null);
   const [historyNotPersisted, setHistoryNotPersisted] = useState(false);
+  const [engineNotice, setEngineNotice] = useState(null);
 
   const loadTokenUsage = async () => {
     setTokenUsageLoading(true);
@@ -114,6 +115,8 @@ export default function PathcomChatWidget({
       return;
     }
     const projectId = activeProjectId;
+    // Mientras llega el historial nuevo, un mensaje rápido no debe viajar con la conversación del proyecto anterior.
+    setMessages([]);
     fetchPathcomChatHistory(currentUser, projectId).then((history) => applyChatHistory(history, actor, projectId));
   }, [activeProjectId]);
 
@@ -157,6 +160,7 @@ export default function PathcomChatWidget({
         history
       });
       setHistoryNotPersisted(res.history_persisted === false);
+      setEngineNotice(res.engine_notice || null);
       appendIfSameProject({
         id: `widget-a-${Date.now()}`,
         sender: 'assistant',
@@ -249,6 +253,7 @@ export default function PathcomChatWidget({
       onPromptChange={setPromptInput}
       onSendChat={handleSendChat}
       chatBusy={chatBusy}
+      engineNotice={engineNotice}
       historyNotice={historyNotPersisted ? 'El servidor no pudo guardar este historial; queda guardado solo en este navegador.' : null}
     />
   );

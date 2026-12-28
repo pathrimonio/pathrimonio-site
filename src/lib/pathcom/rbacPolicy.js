@@ -91,6 +91,11 @@ export const PATHCOM_TOOL_REGISTRY = {
         requiresApproval: false,
         description: 'Lista proyectos publicados (o todos/propios según rol RBAC).'
       },
+      get_project_status: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Resume el estado real del proyecto elegido: historias, tareas, planes, cambios recientes y buzón.'
+      },
       update_project_draft: {
         allowedRoles: ['collaborator', 'admin'],
         requiresApproval: false,

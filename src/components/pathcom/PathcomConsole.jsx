@@ -68,6 +68,7 @@ export default function PathcomConsole({
   const [featureFlags, setFeatureFlags] = useState(DEFAULT_PATHCOM_MODULE_FLAGS);
   const [messages, setMessages] = useState([]);
   const [historyNotPersisted, setHistoryNotPersisted] = useState(false);
+  const [engineNotice, setEngineNotice] = useState(null);
   const [logs, setLogs] = useState([]);
   const [marketPaths, setMarketPaths] = useState([]);
   const [siteProjects, setSiteProjects] = useState([]);
@@ -245,6 +246,8 @@ export default function PathcomConsole({
       return;
     }
     const projectId = selectedIntelProjectId;
+    // Mientras llega el historial nuevo, un mensaje rápido no debe viajar con la conversación del proyecto anterior.
+    setMessages([]);
     fetchPathcomChatHistory(currentUser, projectId).then((history) => applyChatHistory(history, actor, projectId));
   }, [selectedIntelProjectId]);
 
@@ -293,6 +296,7 @@ export default function PathcomConsole({
         history
       });
       setHistoryNotPersisted(res.history_persisted === false);
+      setEngineNotice(res.engine_notice || null);
       appendIfSameProject({
         id: `local-a-${Date.now()}`,
         sender: 'assistant',
@@ -571,6 +575,7 @@ export default function PathcomConsole({
                     onPromptChange={setPromptInput}
                     onSendChat={handleSendChat}
                     chatBusy={chatBusy}
+                    engineNotice={engineNotice}
                     historyNotice={
                       historyNotPersisted
                         ? 'El servidor no pudo guardar este historial; queda guardado solo en este navegador.'

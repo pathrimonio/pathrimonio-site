@@ -10,6 +10,7 @@ import {
   SlidersHorizontal
 } from 'lucide-react';
 import { NARRATION_RATES } from '../../lib/pathcom/narration';
+import { toolCardLabel, visibleToolCards } from '../../lib/pathcom/toolCards';
 import RiskAssessmentCard from './risk/RiskAssessmentCard';
 import PathcomThinkingIndicator from './PathcomThinkingIndicator';
 import usePathcomNarration from './usePathcomNarration';
@@ -27,7 +28,8 @@ export default function PathcomChatPanel({
   compact = false,
   fill = false,
   headerExtra = null,
-  historyNotice = null
+  historyNotice = null,
+  engineNotice = null
 }) {
   const scrollEndRef = useRef(null);
   const narration = usePathcomNarration(messages);
@@ -101,9 +103,9 @@ export default function PathcomChatPanel({
               </button>
             )}
 
-            {Array.isArray(msg.tool_executions) && msg.tool_executions.length > 0 && (
+            {visibleToolCards(msg.tool_executions).length > 0 && (
               <div className={`flex flex-col gap-1.5 ${compact ? 'max-w-[92%]' : 'max-w-[90%] sm:max-w-[82%]'}`}>
-                {msg.tool_executions.map((exec, idx) => (
+                {visibleToolCards(msg.tool_executions).map((exec, idx) => (
                   <div
                     key={`${msg.id}-tool-${idx}`}
                     className={`px-3 py-2 rounded-[8px] border text-xs flex items-start gap-2 ${
@@ -118,9 +120,7 @@ export default function PathcomChatPanel({
                       <AlertTriangle size={14} className="text-warn shrink-0 mt-0.5" />
                     )}
                     <div className="min-w-0 flex-1 flex flex-col gap-1.5">
-                      <span className="font-mono text-xs uppercase font-bold text-ink-2 block">
-                        {exec.tool_name} · {exec.operation}
-                      </span>
+                      <span className="text-xs font-bold text-ink-2 block">{toolCardLabel(exec)}</span>
                       <span>{exec.ok ? exec.summary : exec.error}</span>
                       {exec.data?.risk_assessment && (
                         <RiskAssessmentCard assessment={exec.data.risk_assessment} maxRisks={compact ? 3 : 5} />
@@ -155,6 +155,11 @@ export default function PathcomChatPanel({
       </div>
 
       <div className={`border-t border-rule bg-ground/60 flex flex-col gap-2.5 ${compact ? 'p-3' : 'p-4 gap-3 rounded-b-[12px]'}`}>
+        {engineNotice && (
+          <p role="status" className="text-xs leading-snug text-warn">
+            {engineNotice}
+          </p>
+        )}
         {historyNotice && (
           <p role="status" className="text-xs leading-snug text-warn">
             {historyNotice}

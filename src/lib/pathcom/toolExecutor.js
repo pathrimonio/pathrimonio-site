@@ -4,13 +4,13 @@ import { excludeSubprocessCanvases } from '../formalia/subprocessLinks.js';
 import {
   DEFAULT_PATHCOM_MODULE_FLAGS,
   canExecutePathcomTool,
-  filterVisibleSiteProjects,
   isPathcomStaffRole
 } from './rbacPolicy.js';
 import { runPathcomWorkspaceIntelligence } from './intelligenceAnalyzer.js';
 import { handleMemoryTool } from './memoryTool.js';
 import { handleLocalRepoTool } from './localRepoTool.js';
 import { handleFlowsTool } from './flowsTool.js';
+import { handleListProjects, handleProjectStatus } from './projectStatusTool.js';
 import { handleChangeRiskTool, runWithRiskGate } from './risk/riskGate.js';
 
 export function isValidIanaTimeZone(tz) {
@@ -237,7 +237,29 @@ export async function executePathcomTool({
   });
 }
 
-async function dispatchPathcomTool({ actor: safeActor, toolName, operation, args, repo, scopeProjectId = null }) {
+// Consultas cuyo alcance elige el modelo en project_id: con un proyecto seleccionado se leen siempre de ese.
+const PROJECT_READS = new Set(['sdd_intelligence_tool.analyze_workspace_intelligence', 'flows_tool.list_flows']);
+
+function scopeReadArgs({ toolName, operation, args, scopeProjectId }) {
+  if (isAllProjectsScope(scopeProjectId) || !PROJECT_READS.has(`${toolName}.${operation}`)) return { args };
+  const requested = String(args.project_id ?? '').trim();
+  if (requested && requested !== 'all' && requested.toLowerCase() !== String(scopeProjectId).toLowerCase()) {
+    return {
+      denied: {
+        ok: false,
+        code: 'OUT_OF_PROJECT_SCOPE',
+        tool_name: toolName,
+        operation,
+        error: `Solo puedo leer datos del proyecto seleccionado (${scopeProjectId}). Para revisar otro, elígelo en el selector de proyecto.`
+      }
+    };
+  }
+  return { args: { ...args, project_id: String(scopeProjectId) } };
+}
+
+async function dispatchPathcomTool({ actor: safeActor, toolName, operation, args: rawArgs, repo, scopeProjectId = null }) {
+  const { args, denied } = scopeReadArgs({ toolName, operation, args: rawArgs, scopeProjectId });
+  if (denied) return denied;
   if (toolName === 'path_log_tool') {
     return handlePathLogTool({ actor: safeActor, operation, args, repo });
   }
@@ -592,16 +614,12 @@ async function handleMarketCuratorTool({ actor, operation, args, repo }) {
 }
 
 async function handleProjectsOpsTool({ actor, operation, args, repo, scopeProjectId = null }) {
+  if (operation === 'get_project_status') {
+    return handleProjectStatus({ actor, operation, args, repo, scopeProjectId });
+  }
+
   if (operation === 'list_projects') {
-    const allProjects = await repo.listSiteProjects();
-    const visible = filterVisibleSiteProjects(allProjects, actor);
-    return {
-      ok: true,
-      tool_name: 'projects_ops_tool',
-      operation,
-      summary: `${visible.length} proyecto(s) accesible(s) para el rol ${actor.roleCode}.`,
-      data: { projects: visible }
-    };
+    return handleListProjects({ actor, operation, repo, scopeProjectId });
   }
 
   if (operation === 'update_project_draft') {
