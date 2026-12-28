@@ -3543,6 +3543,7 @@ function AppContent({ initialPath = '/' }) {
                       projects={visibleProjects}
                       currentUser={currentUser}
                       isStaff={Boolean(currentUser) && isStaffUser}
+                      isAdmin={Boolean(currentUser) && isAdminUser}
                       focusKey={focusDifference}
                       onFocusHandled={clearFocusDifference}
                       onOpenPlan={(planId) => {

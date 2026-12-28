@@ -125,6 +125,12 @@ Diferencias que salen de las anclas confirmadas:
 
 En los procesos solo se puede justificar o abrir «Procesos»: su estado cambia con propuestas de versión, que no se saltan. Una justificación deja de valer si cambia el commit, la presencia o la lista de anclas.
 
+## Estado del desarrollo
+
+El resumen de **Diferencias** y la herramienta `get_development_status` del MCP usan el mismo cálculo (`src/lib/verification/status.js`). Cada elemento no descartado cae en un solo grupo: publicado, en el código sin publicar, solo declarado hecho, hecho que no se puede comprobar, o pendiente. «Necesita una decisión» suma las diferencias abiertas y los cambios sin plan; las entregas por revisar se cuentan aparte.
+
+La herramienta es de solo lectura, en el MCP remoto es del equipo, y no entrega nombres ni motivos. Las listas se recortan con aviso; los totales van completos.
+
 ## De dónde sale cada punto
 
 | Idea de los videos | Cómo se aplica |

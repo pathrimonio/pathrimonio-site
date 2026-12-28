@@ -124,6 +124,9 @@ export function buildAgentTaskPrompt({ taskId, project = {}, draft = {}, workspa
   lines.push(
     ...buildQualityPromptLines(draftQualityGates(draft, assessment)),
     '',
+    '## Al empezar',
+    `- Consulta \`get_development_status\` (project_id: ${draft.projectId}) para saber qué está comprobado y qué solo declarado.`,
+    '',
     '## Al terminar',
     '- Sincroniza cada archivo creado o editado con `sync_modified_file` del MCP pathrimonio-files.',
     `- Cierra la tarea con \`complete_agent_task\` (task_id: ${taskId}) indicando resumen, archivos, tests ejecutados y la evidencia de cada puerta de calidad.`,

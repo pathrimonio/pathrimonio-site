@@ -55,3 +55,12 @@ export async function listProjectPaths(projectId) {
     .limit(1000);
   return [...new Set((data || []).map((node) => node.path))];
 }
+
+/** La base solo deja escribir a un administrador; un cambio filtrado por RLS no da error, solo no toca filas. */
+export async function saveRepository(id, value) {
+  const table = client().from('project_repositories');
+  const { data, error } = await (id ? table.update(value).eq('id', id) : table.insert(value)).select('id');
+  if (error?.code === '23505') throw new Error('Ese repositorio ya está registrado.');
+  if (error && !/row-level security|permission denied/i.test(error.message)) throw new Error(error.message);
+  if (error || !data?.length) throw new Error('Solo un administrador puede registrar o cambiar repositorios.');
+}
