@@ -40,7 +40,7 @@ function pointLines(point, section, workspace) {
 }
 
 /** Guion del plan para leerlo en voz alta: estado, los once puntos en orden y lo que falta en cada uno. */
-export function planNarrationText(plan, { workspace = {}, projectLabel = '' } = {}) {
+export function planNarrationText(plan, { workspace = {}, projectLabel = '', verification = null } = {}) {
   if (!plan) return '';
   const content = normalizePlanContent(plan.content);
   const missing = missingPlanPoints(plan.content);
@@ -50,6 +50,7 @@ export function planNarrationText(plan, { workspace = {}, projectLabel = '' } = 
     `Plan: ${clean(plan.title) || 'sin título'}`,
     projectLabel && `Proyecto: ${projectLabel}`,
     `Estado: ${PLAN_STATUSES[plan.status] || plan.status}, versión ${plan.version || 1}`,
+    verification && `Comprobado en GitHub: ${verification.label}. ${verification.summary ? `${verification.summary}. ` : ''}${verification.reason}`,
     plan.status === 'draft' && clean(plan.review_note) && `Devuelto con esta nota: ${clean(plan.review_note)}`,
     missing.length > 0 &&
       `${missing.length === 1 ? 'Falta completar un punto' : `Falta completar ${missing.length} puntos`}: ${missing.map((item) => item.label).join(', ')}`
@@ -72,6 +73,11 @@ export function planNarration(plan, options = {}) {
   const { lines, briefText } = buildNarration({
     heading: `Plan: ${clean(plan.title) || 'sin título'}, ${(PLAN_STATUSES[plan.status] || plan.status).toLowerCase()}`,
     brief: [
+      {
+        id: 'verified',
+        label: 'En GitHub',
+        text: options.verification ? [options.verification.label, options.verification.summary].filter(Boolean).join('. ') : ''
+      },
       { id: 'problem', label: 'Problema', text: firstSentence(content.problem.statement) },
       { id: 'result', label: 'Resultado', text: firstSentence(content.expected_result.statement) },
       { id: 'decision', label: 'Decisión', text: firstSentence(content.technical_decision.chosen) },

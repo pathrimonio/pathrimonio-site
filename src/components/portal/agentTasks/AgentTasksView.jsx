@@ -5,6 +5,9 @@ import AgentTaskComposer from './AgentTaskComposer';
 import TaskQualityReview from './TaskQualityReview';
 import useAgentTasks from './useAgentTasks';
 import usePlans from '../plans/usePlans';
+import useWorkVerification from '../verification/useWorkVerification';
+import VerificationDetail, { VerificationNotice, VerifiedBadge } from '../verification/Verification';
+import { planVerification, taskVerification } from '../../../lib/verification/workStatus';
 import { groupTasksByPlan } from '../../../lib/plans/planView';
 import {
   AGENT_TARGETS,
@@ -105,7 +108,7 @@ function ConnectPanel({ projectId, onNotify }) {
   );
 }
 
-function PlanGroup({ group, onOpenPlan, children }) {
+function PlanGroup({ group, verification, onOpenPlan, children }) {
   const [open, setOpen] = useState(true);
   const { planId, title, tasks, statusLabel, notice, done, total } = group;
   const listId = `tasks-${planId || 'no-plan'}`;
@@ -120,9 +123,15 @@ function PlanGroup({ group, onOpenPlan, children }) {
               <span className="font-space text-sm font-semibold text-ink break-words">{title}</span>
               <span className="text-xs font-inter text-on-surface-variant">
                 {planId
-                  ? [statusLabel && `Plan ${statusLabel.toLowerCase()}`, `${done} de ${total} completadas`].filter(Boolean).join(' · ')
+                  ? [statusLabel && `Declarado: plan ${statusLabel.toLowerCase()}`, `${done} de ${total} completadas`].filter(Boolean).join(' · ')
                   : `${tasks.length} ${tasks.length === 1 ? 'tarea' : 'tareas'}`}
               </span>
+              {verification && (
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-inter text-on-surface-variant">
+                  <VerifiedBadge verification={verification} />
+                  <span>{verification.summary}</span>
+                </span>
+              )}
             </span>
           </button>
         </h2>
@@ -140,7 +149,7 @@ function PlanGroup({ group, onOpenPlan, children }) {
   );
 }
 
-function TaskRow({ task, projectLabel, planBlocked, onCancel, onRequeue, onReview, onNotify }) {
+function TaskRow({ task, projectLabel, planBlocked, verification, repositoryData, onLink, onUnlink, onCancel, onRequeue, onReview, onNotify }) {
   const [open, setOpen] = useState(false);
   const files = task.result_files || [];
   const reviewState = taskReviewState(task);
@@ -151,8 +160,9 @@ function TaskRow({ task, projectLabel, planBlocked, onCancel, onRequeue, onRevie
         <div className="min-w-0 flex-1 flex flex-col gap-1">
           <div className="flex items-center gap-2 flex-wrap">
             <span className={`px-1.5 py-0.5 rounded border text-xs font-mono uppercase ${STATUS_STYLES[task.status] || ''}`}>
-              {AGENT_TASK_STATUSES[task.status] || task.status}
+              Declarado: {AGENT_TASK_STATUSES[task.status] || task.status}
             </span>
+            <VerifiedBadge verification={verification} />
             {reviewState && (
               <span
                 className={`px-1.5 py-0.5 rounded border text-xs font-mono uppercase ${
@@ -166,7 +176,7 @@ function TaskRow({ task, projectLabel, planBlocked, onCancel, onRequeue, onRevie
             {planBlocked && task.status === 'queued' && (
               <span className="px-1.5 py-0.5 rounded border text-xs font-mono uppercase bg-warn/10 border-warn/40 text-warn">Plan sin aprobar</span>
             )}
-            <span className="font-space text-xs font-semibold text-ink truncate">{task.title}</span>
+            <span className="font-space text-xs font-semibold text-ink truncate max-w-full">{task.title}</span>
           </div>
           <span className="text-xs font-mono text-on-surface-variant">
             {task.id} · {projectLabel} ·{' '}
@@ -178,7 +188,15 @@ function TaskRow({ task, projectLabel, planBlocked, onCancel, onRequeue, onRevie
       </button>
       {open && (
         <div className="px-3 pb-3 sm:pl-9 flex flex-col gap-2.5">
-          <NarrationBrief narration={taskNarration(task)} groupLabel="Narración de la tarea" />
+          <NarrationBrief narration={taskNarration(task, verification)} groupLabel="Narración de la tarea" />
+          <VerificationDetail
+            declared={AGENT_TASK_STATUSES[task.status] || task.status}
+            verification={verification}
+            task={task}
+            data={repositoryData}
+            onLink={onLink}
+            onUnlink={onUnlink}
+          />
           {task.result_summary && (
             <div className={`rounded border p-2.5 ${task.status === 'failed' ? 'border-error/30 bg-error/5' : 'border-ok/30 bg-ok/5'}`}>
               <p className="text-xs font-inter text-ink">
@@ -247,6 +265,7 @@ export default function AgentTasksView({
   const { tasks, loading, error, source, create, cancel, requeue, review } = useAgentTasks(scopeId);
   // Los planes los lee solo el equipo (RLS); sin permiso la cola se ve igual, sin el enlace al plan.
   const { plans } = usePlans(scopeId, { enabled: canDispatch });
+  const { data: repositoryData, link, unlink } = useWorkVerification(scopeId, { enabled: canDispatch });
   const [filter, setFilter] = useState('open');
   const [composerOpen, setComposerOpen] = useState(false);
   const [showConnect, setShowConnect] = useState(false);
@@ -254,6 +273,14 @@ export default function AgentTasksView({
   const stats = useMemo(() => summarizeAgentTasks(tasks), [tasks]);
   const visible = useMemo(() => sortAgentTaskQueue(tasks.filter((t) => matchesFilter(t, filter))), [tasks, filter]);
   const groups = useMemo(() => groupTasksByPlan(visible, tasks, plans), [visible, tasks, plans]);
+  const verifications = useMemo(
+    () => new Map(tasks.map((task) => [task.id, taskVerification(task, repositoryData)])),
+    [tasks, repositoryData]
+  );
+  const planVerifications = useMemo(
+    () => new Map(plans.map((plan) => [plan.id, planVerification(plan, tasks, repositoryData)])),
+    [plans, tasks, repositoryData]
+  );
   const projectLabel = (id) => {
     const p = projects.find((x) => String(x.id) === String(id));
     return p?.shortName || p?.name || id;
@@ -398,6 +425,8 @@ export default function AgentTasksView({
           ))}
         </div>
 
+        <VerificationNotice data={repositoryData} />
+
         {loading && tasks.length === 0 ? (
           <p className="text-xs font-inter text-on-surface-variant">Cargando la cola…</p>
         ) : visible.length === 0 ? (
@@ -413,16 +442,20 @@ export default function AgentTasksView({
           </div>
         ) : (
           <>
-            <NarrationBrief narration={taskQueueNarration(tasks, visible, projectLabel, groups)} groupLabel="Narración de la cola" fullLabel="Narrar tareas" />
+            <NarrationBrief narration={taskQueueNarration(tasks, visible, projectLabel, groups, (task) => verifications.get(task.id))} groupLabel="Narración de la cola" fullLabel="Narrar tareas" />
             <div className="flex flex-col gap-6">
               {groups.map((group) => (
-                <PlanGroup key={group.planId || 'no-plan'} group={group} onOpenPlan={onOpenPlan}>
+                <PlanGroup key={group.planId || 'no-plan'} group={group} verification={planVerifications.get(group.planId)} onOpenPlan={onOpenPlan}>
                   {group.tasks.map((task) => (
                     <TaskRow
                       key={task.id}
                       task={task}
                       projectLabel={projectLabel(task.project_id)}
                       planBlocked={Boolean(group.notice?.blocked)}
+                      verification={verifications.get(task.id)}
+                      repositoryData={repositoryData}
+                      onLink={canDispatch ? link : null}
+                      onUnlink={canDispatch ? unlink : null}
                       onCancel={canDispatch ? handleCancel : null}
                       onRequeue={canDispatch ? handleRequeue : null}
                       onReview={canDispatch ? handleReview : null}

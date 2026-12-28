@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import PlanEditor from './PlanEditor';
 import PlanNarration from './PlanNarration';
+import VerificationDetail, { VerifiedBadge } from '../verification/Verification';
 import { describeEntity, CONTEXT_KINDS, AGENT_TASK_STATUSES } from '../../../lib/agentTasks/agentTaskModel';
 import { PLAN_CONTEXT_KEYS, PLAN_POINTS, PLAN_STATUSES, missingPlanPoints } from '../../../lib/plans/planModel';
 import {
@@ -265,7 +266,7 @@ function PlanComments({ plan, actor, canComment }) {
   );
 }
 
-function PlanTasks({ plan, tasks, canCreate, onCreateTasks, onOpenTasks }) {
+function PlanTasks({ plan, tasks, verifications, canCreate, onCreateTasks, onOpenTasks }) {
   const progress = planTaskProgress(tasks);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
@@ -321,8 +322,9 @@ function PlanTasks({ plan, tasks, canCreate, onCreateTasks, onOpenTasks }) {
             {tasks.map((task) => (
               <li key={task.id} className="text-xs font-inter text-ink flex flex-wrap gap-x-2">
                 <span className="font-mono text-on-surface-variant">{task.id}</span>
-                <span className="font-semibold">{AGENT_TASK_STATUSES[task.status] || task.status}</span>
-                <span className="break-words">{task.title}</span>
+                <span className="font-semibold">Declarado: {AGENT_TASK_STATUSES[task.status] || task.status}</span>
+                <VerifiedBadge verification={verifications?.get(task.id)} />
+                <span className="break-words min-w-0">{task.title}</span>
               </li>
             ))}
           </ul>
@@ -443,6 +445,8 @@ export default function PlanDetail({
   projects,
   workspace,
   tasks = [],
+  verification = null,
+  taskVerifications = null,
   isStaff,
   isAdmin,
   actor,
@@ -478,8 +482,9 @@ export default function PlanDetail({
         <div className="min-w-0 flex flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className={`px-1.5 py-0.5 rounded border text-xs font-mono uppercase ${PLAN_STATUS_STYLES[plan.status] || ''}`}>
-              {PLAN_STATUSES[plan.status] || plan.status}
+              Declarado: {PLAN_STATUSES[plan.status] || plan.status}
             </span>
+            <VerifiedBadge verification={verification} />
             <h2 id={`plan-title-${plan.id}`} className="text-sm font-space font-semibold text-ink break-words">
               {plan.title}
             </h2>
@@ -506,7 +511,8 @@ export default function PlanDetail({
         </div>
       )}
 
-      {!editing && <PlanNarration plan={plan} projectLabel={projectLabel} workspace={workspace} />}
+      {!editing && <PlanNarration plan={plan} projectLabel={projectLabel} workspace={workspace} verification={verification} />}
+      <VerificationDetail declared={PLAN_STATUSES[plan.status] || plan.status} verification={verification} />
 
       {(actions.approve || actions.returnPlan) && !editing && <ReviewPanel plan={plan} tasks={tasks} workspace={workspace} actions={actions} onDecide={(verdict, note) => onDecide(plan, verdict, note)} />}
       {isStaff && !isAdmin && plan.status === 'in_review' && (
@@ -576,7 +582,7 @@ export default function PlanDetail({
       )}
 
       <PlanComments plan={plan} actor={actor} canComment={isStaff} />
-      <PlanTasks plan={plan} tasks={tasks} canCreate={isStaff && !editing} onCreateTasks={onCreateTasks} onOpenTasks={onOpenTasks} />
+      <PlanTasks plan={plan} tasks={tasks} verifications={taskVerifications} canCreate={isStaff && !editing} onCreateTasks={onCreateTasks} onOpenTasks={onOpenTasks} />
       <PlanHistory plan={plan} />
     </article>
   );
