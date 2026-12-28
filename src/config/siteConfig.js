@@ -23,8 +23,8 @@ export const LEGAL_ENTITY = {
   country: 'Perú',
   email: 'pathrimonio.contacto@gmail.com',
   privacyEmail: 'pathrimonio.contacto@gmail.com',
-  whatsappDisplay: '+51 950 293 223',
-  whatsappDigits: '51950293223',
+  whatsappDisplay: '+51 923 140 339',
+  whatsappDigits: '51923140339',
   website: SITE_URL,
   lastUpdated: '25 de noviembre de 2026'
 };

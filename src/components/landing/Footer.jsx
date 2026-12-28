@@ -53,7 +53,7 @@ export default function Footer({ onNavigate }) {
               <span className="sr-only">(abre en otra pestaña)</span>
             </a>
             <a
-              href="https://wa.me/51950293223?text=Hola,%20quisiera%20contactar%20al%20equipo%20de%20Pathrimonio"
+              href={`https://wa.me/${LEGAL_ENTITY.whatsappDigits}?text=Hola,%20quisiera%20contactar%20al%20equipo%20de%20Pathrimonio`}
               target="_blank"
               rel="noopener noreferrer"
               className="btn-accent h-11 px-4 text-ui self-start"
