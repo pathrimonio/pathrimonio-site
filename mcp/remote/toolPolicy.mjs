@@ -24,6 +24,10 @@ export const AGENT_TASK_MEMBER_ROLES = new Set(['developer']);
 // la tabla solo la lee el equipo, así que fuera de él no hay nada que mostrar ni preparar.
 export const PLAN_TOOLS = new Set(['create_plan', 'update_plan', 'list_plans', 'get_plan', 'submit_plan_for_review', 'create_tasks_from_plan']);
 
+// Lee tareas, planes y hechos de GitHub, que RLS solo muestra al equipo: a otra cuenta le saldría todo vacío,
+// que parecería «no hay nada».
+export const STAFF_ONLY_TOOLS = new Set(['get_development_status']);
+
 function hasAgentTaskRole(actor, projectId) {
   if (projectId) return AGENT_TASK_MEMBER_ROLES.has(actor.memberships.get(projectId));
   return [...actor.memberships.values()].some((role) => AGENT_TASK_MEMBER_ROLES.has(role));
@@ -60,6 +64,9 @@ export function authorizeToolCall(actor, toolName, args = {}) {
   }
   if (actor.isStaff) return { ok: true };
 
+  if (STAFF_ONLY_TOOLS.has(toolName)) {
+    return { ok: false, reason: 'El estado del desarrollo es del equipo de PATHrimonio (colaboradores y administradores).' };
+  }
   if (PLAN_TOOLS.has(toolName)) {
     return { ok: false, reason: 'Los planes de desarrollo son del equipo de PATHrimonio (colaboradores y administradores).' };
   }

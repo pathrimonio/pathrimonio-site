@@ -85,11 +85,14 @@ async function anchorsOf(client, projectId) {
   }
 }
 
-async function decisionsOf(client, projectId) {
+// A un agente la tabla le llega vacía sin error; la función dice además si la migración está aplicada.
+async function decisionsOf(client, projectId, viaFunction) {
+  const scoped = projectId && projectId !== 'all';
   try {
     const decisions = await allPages(() => {
+      if (viaFunction) return client.rpc('status_justifications', { p_project_id: scoped ? projectId : null });
       const query = client.from('status_decisions').select('*');
-      return (projectId && projectId !== 'all' ? query.eq('project_id', projectId) : query).order('id');
+      return (scoped ? query.eq('project_id', projectId) : query).order('id');
     });
     return { decisions, decisionsAvailable: true };
   } catch (error) {
@@ -99,7 +102,7 @@ async function decisionsOf(client, projectId) {
 }
 
 /** `projectId` «all» trae todos los proyectos. Nunca lanza: el portal tiene que seguir funcionando. */
-export async function loadRepositoryData(client, { projectId = 'all' } = {}) {
+export async function loadRepositoryData(client, { projectId = 'all', justificationsViaFunction = false } = {}) {
   if (!client) return { status: 'inactive', message: UNAVAILABLE_MESSAGES.inactive };
   try {
     let repositoryQuery = client.from('project_repositories').select('*').order('github_full_name');
@@ -113,7 +116,7 @@ export async function loadRepositoryData(client, { projectId = 'all' } = {}) {
         links: [],
         linksAvailable: true,
         ...(await anchorsOf(client, projectId)),
-        ...(await decisionsOf(client, projectId))
+        ...(await decisionsOf(client, projectId, justificationsViaFunction))
       };
     }
 
@@ -144,7 +147,7 @@ export async function loadRepositoryData(client, { projectId = 'all' } = {}) {
       events: [...changes, ...signals.flat()],
       ...(await activeLinks(client)),
       ...anchored,
-      ...(await decisionsOf(client, projectId))
+      ...(await decisionsOf(client, projectId, justificationsViaFunction))
     };
   } catch (error) {
     const status = isMissingTable(error) ? 'inactive' : isNetworkError(error) ? 'network' : 'error';

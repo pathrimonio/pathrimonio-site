@@ -1,6 +1,6 @@
 # Conexión con GitHub
 
-PATHrimonio anota lo que GitHub comprueba (pull requests, cambios en la rama principal, CI y publicaciones) para contrastarlo con lo que alguien marcó como hecho. Es la fase 1 del plan: todavía no hay pantallas.
+PATHrimonio anota lo que GitHub comprueba (pull requests, cambios en la rama principal, CI y publicaciones) para contrastarlo con lo que alguien marcó como hecho. Se ve en el portal, en **Diferencias** (resumen «Estado del desarrollo», diferencias y repositorios), y los agentes lo consultan con `get_development_status`. Cómo se calcula: `docs/Calidad_Desarrollo_Portal.md`.
 
 ## Qué se guarda y qué no
 
@@ -16,16 +16,21 @@ El código (`TASK-…` o `PLAN-…`, completo) puede ir en el nombre de la rama,
 
 ## Puesta en marcha
 
-Estos pasos los hace una persona. El orden importa: primero la base y las variables, después la App.
+Estos pasos los hace una persona, en este orden: base de datos, variables, App, código, repositorios, carga histórica y prueba.
 
 ### 1. Base de datos
 
-Aplica, en este orden y con la confirmación habitual para producción:
+En el editor SQL de Supabase, con la confirmación habitual para producción, en este orden (antes deben estar las de tareas y planes, `20261206000100` y `20261224001000`, y las que les siguen):
 
-1. `supabase/migrations/20261227000100_github_repository_events.sql`
-2. `supabase/migrations/20261227000200_work_event_links.sql` (enlaces a mano y protección de la revisión de tareas)
-3. `supabase/migrations/20261227000300_status_decisions.sql` (decisiones sobre las diferencias; necesita la anterior)
-4. `supabase/migrations/20261227000400_element_anchors.sql` (anclas de historias, procesos, reglas y tablas; necesita la anterior, y hay que repetirla si se vuelve a aplicar la 3)
+| # | Archivo en `supabase/migrations/` | Para qué |
+| :--- | :--- | :--- |
+| 1 | `20261227000100_github_repository_events.sql` | Repositorios y hechos de GitHub |
+| 2 | `20261227000200_work_event_links.sql` | Enlaces a mano y protección de la revisión de tareas |
+| 3 | `20261227000300_status_decisions.sql` | Decisiones sobre las diferencias |
+| 4 | `20261227000400_element_anchors.sql` | Anclas de historias, procesos, reglas y tablas. Repetirla si se vuelve a aplicar la 3 |
+| 5 | `20261227000500_agent_justifications.sql` | Los agentes ven qué diferencias ya están justificadas (sin el motivo ni quién) |
+
+Sin la 2 a la 5 el portal funciona y avisa de qué falta.
 
 ### 2. Variables en Vercel (entorno Production)
 
@@ -52,29 +57,28 @@ En la organización: **Settings → Developer settings → GitHub Apps → New G
 
 Después de crearla: anota el App ID, genera la llave privada (en la App, **Credentials → Key pairs → New key**; GitHub la descarga una sola vez), pégala en Vercel, borra el archivo descargado e **instala** la App solo en los repositorios que se vayan a registrar. Si los repositorios son de cuentas distintas, una App «Only on this account» no alcanza.
 
-### 4. Registrar repositorios
+### 4. Desplegar
 
-Mientras no exista la pantalla, desde el editor SQL de Supabase (con datos reales, que no se guardan en este repositorio):
+Despliega el código con las variables ya puestas. El primer `ping` de la App debe responder 200 en **Advanced → Recent deliveries**.
 
-```sql
-insert into public.project_repositories
-  (project_id, github_full_name, default_branch, root_name, ci_workflows, deploy_signal, deploy_environments)
-values
-  ('<id-del-proyecto>', '<organizacion>/<repositorio>', 'main', '<raíz del árbol>',
-   '{"<nombre del flujo de CI>"}', 'deployment_status', '{production}');
-```
+### 5. Registrar repositorios
 
-- `ci_workflows`: el `name:` de los flujos de Actions que prueban el código. Vacío significa que ninguno cuenta. Con varios, manda el que termine último, así que conviene registrar el que reúne las pruebas.
-- `deploy_signal`:
-  - `deployment_status`: la publicación llega como despliegue de GitHub. `deploy_environments` dice qué entornos son producción, sin distinguir mayúsculas.
-  - `workflow_run`: la publica un flujo de Actions; su nombre va en `deploy_workflows`.
-  - `none`: no hay señal de publicación.
-- `deploys = false`: repositorio que no se publica (documentación, herramientas).
-- Para dejar de escucharlo: `active = false`. No se borra, para no perder sus hechos.
+Portal → **Diferencias** → abajo, **Repositorios** → **Registrar repositorio**. Solo un administrador ve el botón. No se borran: se desactivan, para no perder sus hechos.
 
-Empieza con SiHay y el sitio. Tras el primer despliegue, comprueba en `repository_events` que `environment` diga `production`; si el servicio usa otro nombre, añádelo a `deploy_environments`.
+| Campo | Qué escribir |
+| :--- | :--- |
+| Repositorio | `organizacion/nombre` |
+| Rama principal | La rama donde se fusiona lo que cuenta |
+| Raíz en el portal | Opcional: nombre de la raíz del árbol de archivos |
+| Flujos de CI | El `name:` de cada flujo que prueba el código, uno por línea. Vacío: nada cuenta como probado. Con varios manda el que termine último, así que conviene el que reúne las pruebas |
+| Se publica en producción | Desmárcalo para documentación o herramientas |
+| Cómo se reconoce la publicación | **GitHub Deployments** (indica los entornos de producción, sin distinguir mayúsculas), **un flujo de Actions** (indica su nombre) o **no se puede reconocer** |
 
-### 5. Carga histórica
+Haz la carga histórica justo después de registrar: un repositorio activo sin señales deja todo su proyecto como «no se puede comprobar».
+
+Empieza por uno o dos repositorios. Tras el primer despliegue, comprueba en `repository_events` que `environment` coincida con los entornos escritos.
+
+### 6. Carga histórica
 
 Una vez, después de registrar los repositorios. Marca lo nuevo con `historical = true`; lo ya recibido en vivo no cambia. Guarda el secreto en una variable de la terminal para que no quede en el historial:
 
@@ -84,6 +88,15 @@ curl -H "Authorization: Bearer $CRON_SECRET" \
 ```
 
 Admite fechas desde el 1 de diciembre de 2026. La función tiene 60 s: si responde `"complete": false`, repite la llamada (no duplica y salta los PR ya leídos). Si sigue incompleta, hay más datos de los que alcanza a leer (10 páginas de 100 por consulta): usa una fecha más reciente.
+
+### 7. Comprobar con un PR real
+
+1. Elige una tarea en curso y abre un PR pequeño con su código `TASK-…` en el título.
+2. En **Diferencias**, el repositorio muestra una última señal reciente.
+3. Fusiona. La tarea sube a «En el código» y aparece como diferencia «en el código, pero sigue abierta».
+4. Con CI en verde y el despliegue terminado, sube a «Probado» y luego a «Publicado».
+5. Compara número de PR, commit y fecha del portal con los de GitHub.
+6. Pide a un agente `get_development_status` del proyecto: las cifras deben ser las del resumen.
 
 ## Comprobación de las anclas
 
@@ -116,7 +129,7 @@ El repaso corre una vez al día (`crons` en `vercel.json`, 08:00 UTC; en el plan
 1. Desactiva el webhook de la App (o desinstálala). Deja de entrar información; no afecta a los repositorios.
 2. En Vercel, **Disable Cron Jobs** o quita `crons` de `vercel.json`.
 3. Para retirar el código, revierte el commit. Las tablas pueden quedarse: nada más las usa.
-4. Para borrar también las tablas, primero `supabase/rollbacks/20261227000400_element_anchors.down.sql` (se pierden las anclas), luego `supabase/rollbacks/20261227000300_status_decisions.down.sql` (se pierden las decisiones guardadas; los estados que cambiaron no se deshacen), luego `supabase/rollbacks/20261227000200_work_event_links.down.sql` y después `supabase/rollbacks/20261227000100_github_repository_events.down.sql`.
+4. Para borrar también lo de la base, en orden inverso, los archivos de `supabase/rollbacks/` del 5 al 1. El 5 no pierde datos; el 4 pierde las anclas; el 3, las decisiones guardadas (los estados que cambiaron no se deshacen); el 2 los enlaces a mano y el 1 los repositorios y hechos.
 
 ## Límites conocidos
 
@@ -127,12 +140,11 @@ El repaso corre una vez al día (`crons` en `vercel.json`, 08:00 UTC; en el plan
 
 ## Pendiente de comprobar en real
 
-- Que el árbol, el último commit por ruta y el contenido respondan como se supone con la App instalada, y cuántas anclas caben en los 50 segundos del repaso.
-
 Nada de esto se pudo probar sin la App ni un despliegue:
 
-- Que la función reciba en Vercel el cuerpo sin alterar (usa la firma web `Request`). Prueba: tras configurar, el primer `ping` debe responder 200 en «Recent deliveries»; con un 401 y el secreto bien copiado, revisar esto.
+- Que la función reciba en Vercel el cuerpo sin alterar (usa la firma web `Request`). Si el `ping` responde 401 con el secreto bien copiado, revisar esto.
 - Qué nombre de entorno envía cada servicio de publicación.
+- Que el árbol, el último commit por ruta y el contenido respondan como se supone, y cuántas anclas caben en los 50 segundos del repaso.
 - Cuánto tarda la carga histórica real.
 - Que el guardado simultáneo del PR y su push una los códigos en el Postgres de producción (la función usa `ON CONFLICT`, pero la base de prueba tiene una sola conexión).
 

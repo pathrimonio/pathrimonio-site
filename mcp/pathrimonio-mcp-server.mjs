@@ -68,6 +68,8 @@ import { RISK_LEVELS } from '../src/lib/plans/planModel.js';
 import { createToolRegistry, installTools } from './toolRegistry.mjs';
 import { buildFlowVersionRow, buildProjectAnalysisRow } from './projectAnalysisPayload.mjs';
 import { isValidSymbol, normalizePath } from '../src/lib/repository/anchors.js';
+import { developmentStatus, statusReport } from '../src/lib/verification/status.js';
+import { loadStatusInputs } from '../src/lib/verification/loadStatus.js';
 
 export const SERVER_NAME = 'pathrimonio-files';
 export const SERVER_VERSION = '1.9.0';
@@ -2929,7 +2931,7 @@ server.registerTool(
   'get_project_overview',
   {
     title: 'Leer toda la información de un proyecto',
-    description: 'Devuelve en una sola llamada todo lo registrado para un proyecto: ficha, raíces y conteos del árbol, actores, historias con criterios, interfaces, modelos de datos con atributos, flujos y reglas de negocio, diagramas de arquitectura, tareas para agentes, bitácora, buzón, archivos, espacios y lienzos de FormalIA, solicitudes de implementación y miembros por rol. Incluye conteos y un resumen de pendientes. Solo lectura. Omite correos, nombres de usuarios e IPs; los cuerpos pesados (HTML, transcripciones, grafos completos) solo con include_content=true.',
+    description: 'Devuelve en una sola llamada todo lo registrado para un proyecto: ficha, raíces y conteos del árbol, actores, historias con criterios, interfaces, modelos de datos con atributos, flujos y reglas de negocio, diagramas de arquitectura, tareas para agentes, bitácora, buzón, archivos, espacios y lienzos de FormalIA, solicitudes de implementación y miembros por rol. Incluye conteos y un resumen de pendientes. Para saber qué está comprobado y no solo declarado, usa get_development_status. Solo lectura. Omite correos, nombres de usuarios e IPs; los cuerpos pesados (HTML, transcripciones, grafos completos) solo con include_content=true.',
     inputSchema: {
       project_id: z.string().min(1).describe('ID del proyecto (ej. crearticulo, sihay)'),
       sections: z.array(sectionEnum).optional().describe('Secciones a incluir (default: todas)'),
@@ -3018,6 +3020,27 @@ async function resolveAnalysisId(supabase, projectId, { analysis_id, analysis_co
   if (!row) throw new Error(`El análisis ${analysis_id || analysis_code} no existe en "${projectId}".`);
   return row.id;
 }
+
+server.registerTool(
+  'get_development_status',
+  {
+    title: 'Estado del desarrollo: declarado frente a comprobado',
+    description: 'Úsala al empezar a trabajar en un proyecto. Devuelve el avance declarado y el comprobado en GitHub de planes, tareas, historias, procesos, reglas y tablas, las diferencias abiertas, lo hecho sin prueba, los cambios fusionados sin plan, la última señal de cada repositorio y lo que no se puede comprobar. Solo lectura: las diferencias las resuelve una persona en el portal.',
+    inputSchema: {
+      project_id: z.string().min(1).describe('ID del proyecto'),
+      max_items: z.number().int().min(1).max(50).optional().default(10).describe('Máximo de elementos por lista; los totales van completos')
+    }
+  },
+  async ({ project_id, max_items = 10 }) => {
+    try {
+      const { supabase } = await getSupabaseClient();
+      const inputs = await loadStatusInputs(supabase, project_id);
+      return okResult(statusReport(developmentStatus(inputs), project_id, { maxItems: max_items }));
+    } catch (error) {
+      return errResult(error);
+    }
+  }
+);
 
 server.registerTool(
   'upsert_project_analysis',

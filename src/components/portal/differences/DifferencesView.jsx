@@ -4,6 +4,8 @@ import SectionInfoPopover from '../SectionInfoPopover';
 import NarrationBrief from '../narration/NarrationBrief';
 import { VerificationNotice } from '../verification/Verification';
 import ElementAnchors from '../verification/ElementAnchors';
+import DevelopmentStatus from './DevelopmentStatus';
+import RepositoryStatus from './RepositoryStatus';
 import { formatDateTime } from '../verification/formatDateTime';
 import useDifferences from './useDifferences';
 import DifferenceActions, { fieldClass, quietButton } from './DifferenceActions';
@@ -15,8 +17,7 @@ import {
   unplannedDifference
 } from '../../../lib/verification/differences';
 import { differencesNarration } from '../../../lib/verification/differenceNarration';
-import { isRecent } from '../../../lib/verification/workStatus';
-import { STALE_AFTER_DAYS } from '../../../lib/verification/verifiedLevel';
+import { developmentStatus } from '../../../lib/verification/status';
 import { ELEMENT_TYPES } from '../../../lib/verification/elements';
 import { auditManualLink, resolveDifference } from '../../../services/differenceService';
 import { linkTaskEvent } from '../../../services/verificationService';
@@ -202,46 +203,13 @@ function UnplannedGroup({ group, tasks, projectLabel, canDecide, canLink, onSubm
   );
 }
 
-function RepositoryStatus({ repositories, projectLabel, now }) {
-  return (
-    <section aria-labelledby="differences-repos" className="flex flex-col gap-2">
-      <h2 id="differences-repos" className="text-sm font-space font-semibold text-ink">
-        Repositorios
-      </h2>
-      {repositories.length === 0 ? (
-        <p className="text-xs font-inter text-on-surface-variant">No hay repositorios registrados.</p>
-      ) : (
-        <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-          {repositories.map((repository) => {
-            const silent = !isRecent(repository, now);
-            return (
-              <li key={repository.id} className="rounded border border-outline-variant bg-surface-container-low px-3 py-2 flex flex-col gap-0.5 min-w-0">
-                <span className="text-xs font-space font-semibold text-ink break-words">{repository.github_full_name}</span>
-                <span className="text-xs font-inter text-on-surface-variant">
-                  {projectLabel(repository.project_id)} · {repository.last_signal_at ? `Última señal: ${formatDateTime(repository.last_signal_at)}` : 'Sin ninguna señal'}
-                </span>
-                {!repository.active && <span className="text-xs font-inter text-on-surface-variant">Inactivo</span>}
-                {silent && (
-                  <span className="inline-flex items-center gap-1 text-xs font-inter text-warn">
-                    <Icon name="warning" className="text-[13px]" />
-                    Más de {STALE_AFTER_DAYS} días sin señal
-                  </span>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
-  );
-}
-
 export default function DifferencesView({
   activeProject,
   activeProjectId,
   projects = [],
   currentUser,
   isStaff = false,
+  isAdmin = false,
   focusKey = null,
   onFocusHandled,
   onOpenPlan,
@@ -269,6 +237,28 @@ export default function DifferencesView({
     if (focusKey) setFocused(focusKey);
   }, [focusKey]);
 
+  const status = useMemo(() => (inputs ? developmentStatus({ ...inputs, now }) : null), [inputs, now]);
+
+  // Al anclar, la fila puede desaparecer con el foco dentro: entonces se lleva al aviso. La espera deja que
+  // la fila que sigue en pantalla lo coloque primero.
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (!refocus.current) return undefined;
+    refocus.current = false;
+    const timer = setTimeout(() => {
+      const active = document.activeElement;
+      if (!active || active === document.body || active.disabled) {
+        setMessage('Anclas actualizadas.');
+        statusRef.current?.focus();
+      }
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [inputs]);
+  const anchorsChanged = async () => {
+    refocus.current = true;
+    await reload();
+  };
+
   const projectLabel = (id) => {
     const p = projects.find((x) => String(x.id) === String(id));
     return p?.shortName || p?.name || id;
@@ -282,7 +272,7 @@ export default function DifferencesView({
   const unverifiable = (result?.unverifiable || []).filter(inProject);
   const gaps = typeFilter === 'all' ? (result?.gaps || []).filter(inProject) : [];
   const projectIds = result
-    ? [...new Set([...result.items, ...result.unplanned, ...result.unverifiable, ...result.gaps].map((entry) => String(entry.projectId)))]
+    ? [...new Set([...status.projects, ...result.items, ...result.unplanned, ...result.unverifiable, ...result.gaps].map((entry) => String(entry.projectId)))]
     : [];
   const kinds = result ? [...new Set([...result.items.map((item) => item.kind), ...(result.unplanned.length ? ['unplanned_merge'] : [])])] : [];
 
@@ -361,8 +351,6 @@ export default function DifferencesView({
                 Se pueden ver las diferencias, pero aún no guardar decisiones: falta aplicar la migración de decisiones.
               </p>
             )}
-            <NarrationBrief narration={differencesNarration(result, projectLabel)} groupLabel="Narración de las diferencias" />
-
             <div className="flex flex-wrap gap-2">
               <label className="flex flex-col gap-1 min-w-0 flex-1 sm:flex-none sm:w-64">
                 <span className="text-xs font-space font-medium text-on-surface-variant">Proyecto</span>
@@ -387,6 +375,9 @@ export default function DifferencesView({
                 </select>
               </label>
             </div>
+
+            <DevelopmentStatus projects={status.projects.filter(inProject)} projectLabel={projectLabel} />
+            <NarrationBrief narration={differencesNarration(result, projectLabel)} groupLabel="Narración de las diferencias" />
 
             {unverifiable.length > 0 && (
               <section aria-labelledby="differences-blind" className="rounded border border-warn/40 bg-warn/5 px-3 py-2 flex flex-col gap-1">
@@ -430,7 +421,7 @@ export default function DifferencesView({
                         onOpenFlow={onOpenFlow}
                         element={findElement(inputs, item.itemType, item.itemId)}
                         data={data}
-                        onChanged={reload}
+                        onChanged={anchorsChanged}
                       />
                     ))}
                   </ul>
@@ -467,7 +458,7 @@ export default function DifferencesView({
                 </p>
                 <ul className="flex flex-col gap-2">
                   {gaps.map((group) => (
-                    <GapGroup key={group.key} group={group} data={data} projectLabel={projectLabel} onChanged={reload} />
+                    <GapGroup key={group.key} group={group} data={data} projectLabel={projectLabel} onChanged={anchorsChanged} />
                   ))}
                 </ul>
               </section>
@@ -482,7 +473,18 @@ export default function DifferencesView({
                 {result.justified === 1 ? '1 diferencia justificada no se muestra.' : `${result.justified} diferencias justificadas no se muestran.`} Vuelven a avisar si aparece un hecho nuevo.
               </p>
             )}
-            <RepositoryStatus repositories={data.repositories.filter(inProject)} projectLabel={projectLabel} now={now} />
+            <RepositoryStatus
+              repositories={data.repositories.filter(inProject)}
+              projects={projects}
+              projectId={projectFilter !== 'all' ? projectFilter : scopeId !== 'all' ? scopeId : ''}
+              projectLabel={projectLabel}
+              now={now}
+              canManage={isAdmin}
+              onSaved={async (value) => {
+                await reload();
+                setMessage(`Repositorio guardado: ${value.github_full_name}.`);
+              }}
+            />
           </>
         )}
       </div>

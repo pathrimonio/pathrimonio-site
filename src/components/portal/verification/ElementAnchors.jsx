@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import Icon from '../../ui/Icon';
 import VerificationDetail, { VerificationNotice, VerifiedBadge } from './Verification';
 import { ANCHOR_LIMIT, elementStatusLabel, elementVerification } from '../../../lib/verification/elements';
@@ -167,6 +167,8 @@ function AnchorForm({ type, item, data, onAdded }) {
 export default function ElementAnchors({ type, item, data, onChanged }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const messageRef = useRef(null);
   if (!data) return null;
   if (data.status !== 'ready') return <VerificationNotice data={data} />;
   if (!data.anchorsAvailable) {
@@ -184,6 +186,9 @@ export default function ElementAnchors({ type, item, data, onChanged }) {
     try {
       await updateElementAnchor(anchor.id, action);
       await onChanged();
+      // El botón pulsado desaparece: el foco pasa al aviso y no al principio de la página.
+      setMessage(`Ancla ${action === 'remove' ? 'quitada' : 'confirmada'}: ${anchor.file}.`);
+      setTimeout(() => messageRef.current?.focus(), 0);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -193,6 +198,9 @@ export default function ElementAnchors({ type, item, data, onChanged }) {
 
   return (
     <div className="flex flex-col gap-2 min-w-0">
+      <p ref={messageRef} tabIndex={-1} role="status" className={message ? 'text-xs font-inter text-ok break-words' : 'sr-only'}>
+        {message}
+      </p>
       <VerificationDetail declared={elementStatusLabel(type, item.status)} verification={verification} />
       <p className="flex items-start gap-1.5 text-xs font-inter text-on-surface-variant">
         <Icon name="info" className="text-[14px] shrink-0" />

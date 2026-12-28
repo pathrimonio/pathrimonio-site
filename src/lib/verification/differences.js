@@ -225,7 +225,7 @@ function unplannedMerges(data, projectIds, decisions, now) {
 }
 
 /** Por qué en un proyecto no se puede afirmar que no haya diferencias. */
-function blindReason(projectId, data, now) {
+export function blindReason(projectId, data, now) {
   const { repositories } = scopeOf(projectId, data);
   const active = repositories.filter((repository) => repository.active);
   if (!active.length) return 'No tiene un repositorio registrado y activo.';
@@ -249,6 +249,7 @@ export function findDifferences({ tasks = [], plans = [], elements = null, data,
     // Lo que solo espera revisión pesa menos y va al final.
     items: open.sort((a, b) => Number(a.review) - Number(b.review)),
     justified: all.length - open.length,
+    justifiedItems: all.filter((difference) => !open.includes(difference)),
     gaps: anchorGaps(elements, data),
     unplanned: unplannedMerges(data, projectIds, decisions, now),
     unverifiable: projectIds.map((projectId) => ({ projectId, reason: blindReason(projectId, data, now) })).filter((entry) => entry.reason)

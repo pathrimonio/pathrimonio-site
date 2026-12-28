@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { register } from 'node:module';
 
 register('./helpers/missingDepsLoader.mjs', import.meta.url);
@@ -99,6 +100,28 @@ test('el MCP solo propone anclas: ni las confirma ni escribe su comprobación', 
 
   assert.equal((await run({ ...base, path: '../fuera.js' })).isError, true);
   assert.equal(calls.length, 1);
+});
+
+// El MCP lee esas tablas a través de src/lib: se revisa todo lo que importa, no solo su carpeta.
+test('nada de lo que ejecuta el MCP escribe esas tablas', () => {
+  const root = new URL('../mcp/', import.meta.url);
+  const queue = readdirSync(root, { recursive: true })
+    .filter((name) => /\.m?js$/.test(name))
+    .map((name) => new URL(name.replaceAll('\\', '/'), root).href);
+  const seen = new Set();
+  while (queue.length) {
+    const file = queue.pop();
+    if (seen.has(file)) continue;
+    seen.add(file);
+    const source = readFileSync(new URL(file), 'utf8');
+    for (const [, specifier] of source.matchAll(/(?:from|import\()\s*'(\.[^']+)'/g)) queue.push(new URL(specifier, file).href);
+    const name = fileURLToPath(file);
+    for (const table of GITHUB_TABLES) {
+      assert.doesNotMatch(source, new RegExp(`from\\(\\s*'${table}'\\s*\\)[^;]*\\.(insert|upsert|update|delete)\\(`), name);
+    }
+    assert.doesNotMatch(source, /rpc\(\s*'(record_repository_event|resolve_status_difference)'/, name);
+  }
+  assert.ok([...seen].some((file) => file.endsWith('/src/lib/verification/loadFacts.js')), 'recorre también src/lib');
 });
 
 test('el código del MCP ni menciona esas tablas', () => {
