@@ -39,7 +39,7 @@ function buildStructuredData(seo) {
               '@type': 'ContactPoint',
               contactType: 'customer support',
               email: LEGAL_ENTITY.email,
-              telephone: '+51950293223',
+              telephone: `+${LEGAL_ENTITY.whatsappDigits}`,
               areaServed: 'PE',
               availableLanguage: ['es']
             }

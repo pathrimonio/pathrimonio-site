@@ -9,7 +9,7 @@ import {
   formatWhatsAppMessage
 } from '../../data/pricingRules';
 import { submitQuoteWithFormaliaHandoff } from '../../services/formaliaService';
-import { FORMALIA_ENABLED, PRIVACY_POLICY_VERSION } from '../../config/siteConfig';
+import { FORMALIA_ENABLED, LEGAL_ENTITY, PRIVACY_POLICY_VERSION } from '../../config/siteConfig';
 import EstimatorStepper from './EstimatorStepper';
 import EstimatorSummary from './EstimatorSummary';
 import MobileSummaryBar from './MobileSummaryBar';
@@ -19,7 +19,6 @@ import StepChannels from './steps/StepChannels';
 import StepConfirm from './steps/StepConfirm';
 
 const STORAGE_KEY = 'pathrimonio_quote_wizard_v2';
-const PATHRIMONIO_WHATSAPP_NUMBER = '51950293223';
 
 export default function InteractiveEstimator({
   onOpenContact,
@@ -163,7 +162,7 @@ export default function InteractiveEstimator({
     setSuccessQuote(payload);
     setMobileSummaryOpen(false);
     try { confetti({ particleCount: 70, spread: 60, origin: { y: 0.7 } }); } catch (_) {}
-    window.open(`https://wa.me/${PATHRIMONIO_WHATSAPP_NUMBER}?text=${encodeURIComponent(formatWhatsAppMessage(payload))}`, '_blank');
+    window.open(`https://wa.me/${LEGAL_ENTITY.whatsappDigits}?text=${encodeURIComponent(formatWhatsAppMessage(payload))}`, '_blank');
   };
 
   const handleFormaliaLink = (e) => {
