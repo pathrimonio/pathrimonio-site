@@ -1,6 +1,6 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { loadRepositoryData } from '../lib/verification/loadFacts';
-import { loadWorkItems } from '../lib/verification/loadWork';
+import { loadElements, loadWorkItems } from '../lib/verification/loadWork';
 import { findDifferences, countDifferences, DIFFERENCE_KINDS } from '../lib/verification/differences';
 import { recordSystemAudit } from './platformService';
 
@@ -9,12 +9,15 @@ const client = () => (isSupabaseConfigured ? supabase : null);
 export async function loadDifferenceInputs(projectId = 'all') {
   const data = await loadRepositoryData(client(), { projectId });
   if (data.status !== 'ready') return { data, tasks: [], plans: [] };
-  return { ...(await loadWorkItems(client(), { projectId })), data };
+  const [work, elements] = await Promise.all([
+    loadWorkItems(client(), { projectId }),
+    data.anchorsAvailable ? loadElements(client(), { projectId }) : null
+  ]);
+  return { ...work, elements, data };
 }
 
 export async function fetchDifferenceCount(projectId = 'all') {
-  const { data, tasks, plans } = await loadDifferenceInputs(projectId);
-  return countDifferences(findDifferences({ tasks, plans, data }));
+  return countDifferences(findDifferences(await loadDifferenceInputs(projectId)));
 }
 
 const audit = (actor, projectId, actionType, summary, metadata) =>

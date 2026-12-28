@@ -2,14 +2,18 @@ import React, { useState, useEffect } from 'react';
 import { storyNarrationText } from '../../lib/portal/storyNarration';
 import NarrationControls from './narration/NarrationControls';
 import Icon from '../ui/Icon';
+import ElementAnchors from './verification/ElementAnchors';
+import useWorkVerification from './verification/useWorkVerification';
 
 export default function StoryDetailModal({ 
   story, 
   isOpen, 
   onClose, 
   onUpdateStory,
-  projectActors = []
+  projectActors = [],
+  isStaff = false
 }) {
+  const verification = useWorkVerification(story?.projectId, { enabled: isStaff && isOpen && Boolean(story) });
   const [formData, setFormData] = useState(null);
   const [isCustomRole, setIsCustomRole] = useState(false);
 
@@ -56,6 +60,13 @@ export default function StoryDetailModal({
             scripts={[{ id: 'story', label: 'Narrar historia', getText: () => storyNarrationText(formData) }]}
           />
         </div>
+
+        <ElementAnchors
+          type="story"
+          item={{ id: story.id, project_id: story.projectId, status: story.status }}
+          data={verification.data}
+          onChanged={verification.reload}
+        />
 
         <form onSubmit={handleSave} className="flex flex-col gap-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -182,6 +193,7 @@ export default function StoryDetailModal({
                 <option>Under Review</option>
                 <option>Draft</option>
                 <option>Approved</option>
+                {!['Aprobado por PO', 'Under Review', 'Draft', 'Approved'].includes(formData.status) && <option>{formData.status}</option>}
               </select>
             </div>
             <div className="flex flex-col gap-1">

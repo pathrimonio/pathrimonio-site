@@ -55,3 +55,18 @@ set search_path = public as $$
   );
 $$;
 grant execute on function public.current_portal_user_id(), public.is_portal_admin() to anon, authenticated, service_role;
+
+-- Elementos que se anclan (solo las columnas que usan las migraciones de comprobación).
+create table if not exists public.stories (id text primary key, project_id text, status text);
+create table if not exists public.data_models (id text primary key, project_id text, status text);
+create table if not exists public.business_flows (id text primary key, project_id text, status text);
+create table if not exists public.business_rules (id text primary key, project_id text, status text);
+
+-- is_portal_staff() la define la migración de agent_tasks; plpgsql no la busca hasta llamarla.
+create or replace function public.can_write_project(target_project_id text) returns boolean language plpgsql stable
+security definer set search_path = public as $$
+begin
+  return public.is_portal_staff();
+end;
+$$;
+grant execute on function public.can_write_project(text) to authenticated, service_role;

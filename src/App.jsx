@@ -1758,6 +1758,8 @@ function AppContent({ initialPath = '/' }) {
   const isAdminUser = normalizeRoleCode(currentUser?.role) === 'admin';
   const clearFocusPlan = useCallback(() => setFocusPlanId(null), []);
   const clearFocusDifference = useCallback(() => setFocusDifference(null), []);
+  const [focusFlowId, setFocusFlowId] = useState(null);
+  const clearFocusFlow = useCallback(() => setFocusFlowId(null), []);
   const openDifference = useCallback((key) => {
     setFocusDifference(key);
     setActivePortalTab('differences');
@@ -3465,6 +3467,9 @@ function AppContent({ initialPath = '/' }) {
                       flowsApi={flowsApi}
                       canEdit={Boolean(currentUser) && canManageFlows}
                       currentUser={currentUser}
+                      isStaff={Boolean(currentUser) && isStaffUser}
+                      focusFlowId={focusFlowId}
+                      onFocusHandled={clearFocusFlow}
                       formaliaView={
                         <FormalIAPortalView
                           currentUser={currentUser}
@@ -3543,6 +3548,10 @@ function AppContent({ initialPath = '/' }) {
                       onOpenPlan={(planId) => {
                         setFocusPlanId(planId);
                         setActivePortalTab('plans');
+                      }}
+                      onOpenFlow={(flowId) => {
+                        setFocusFlowId(flowId);
+                        setActivePortalTab('flows');
                       }}
                       onCountChange={setDifferencesCount}
                       onNotify={notify}
@@ -3682,6 +3691,7 @@ function AppContent({ initialPath = '/' }) {
             onClose={() => { setIsDetailModalOpen(false); setSelectedStory(null); }}
             onUpdateStory={handleUpdateStory}
             projectActors={projectActors}
+            isStaff={Boolean(currentUser) && isStaffUser}
           />
 
           <ActorDetailModal
@@ -3713,6 +3723,7 @@ function AppContent({ initialPath = '/' }) {
             isOpen={isTableModalOpen}
             onClose={() => { setIsTableModalOpen(false); setSelectedTable(null); }}
             onUpdateTable={handleUpdateTable}
+            isStaff={Boolean(currentUser) && isStaffUser}
             existingStories={projectStories}
             existingInterfaces={projectInterfaces}
           />

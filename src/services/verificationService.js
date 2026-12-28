@@ -22,3 +22,36 @@ export async function unlinkTaskEvent(linkId) {
   const { error } = await client().from('work_event_links').update({ removed_at: new Date().toISOString() }).eq('id', linkId);
   if (error) throw new Error(explain(error));
 }
+
+export async function addElementAnchor(anchor) {
+  // Enviar `confirmed_at` pide confirmarla a la vez; la base pone quién y cuándo.
+  const { error } = await client().from('element_anchors').insert({ ...anchor, confirmed_at: new Date().toISOString() });
+  if (error) throw new Error(explainAnchor(error));
+}
+
+export async function updateElementAnchor(anchorId, change) {
+  const { error } = await client()
+    .from('element_anchors')
+    .update({ [change === 'remove' ? 'removed_at' : 'confirmed_at']: new Date().toISOString() })
+    .eq('id', anchorId);
+  if (error) throw new Error(explainAnchor(error));
+}
+
+function explainAnchor(error) {
+  const message = error?.message || String(error);
+  if (error?.code === '23505') return 'Ese elemento ya tiene un ancla a ese archivo.';
+  if (/row-level security|permission denied/i.test(message)) return 'Solo una persona del equipo puede confirmar o quitar anclas.';
+  return message;
+}
+
+/** Sugerencias para la ruta: los archivos ya registrados en el portal. Sin ellas se escribe a mano. */
+export async function listProjectPaths(projectId) {
+  const { data } = await client()
+    .from('project_tree_nodes')
+    .select('path')
+    .eq('project_id', projectId)
+    .eq('is_directory', false)
+    .order('path')
+    .limit(1000);
+  return [...new Set((data || []).map((node) => node.path))];
+}

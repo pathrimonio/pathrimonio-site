@@ -4,6 +4,7 @@ export function differencesNarration(result, projectLabel) {
   const open = result.items.filter((item) => !item.review);
   const reviews = result.items.length - open.length;
   const loose = result.unplanned.reduce((sum, group) => sum + group.changes.length, 0);
+  const unanchored = (result.gaps || []).reduce((sum, group) => sum + group.items.length, 0);
   const blind = result.unverifiable.map((entry) => projectLabel(entry.projectId));
 
   return buildNarration({
@@ -16,6 +17,7 @@ export function differencesNarration(result, projectLabel) {
       },
       { id: 'review', label: 'Por revisar', text: reviews ? plural(reviews, 'entrega', 'entregas') : '' },
       { id: 'loose', label: 'Sin plan', text: loose ? plural(loose, 'cambio fusionado', 'cambios fusionados') : '' },
+      { id: 'gaps', label: 'Sin prueba', text: unanchored ? plural(unanchored, 'elemento hecho sin ancla', 'elementos hechos sin ancla') : '' },
       { id: 'blind', label: 'No se pudo comprobar', text: joinNames(blind, 3) }
     ],
     full: [

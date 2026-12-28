@@ -26,6 +26,8 @@ import RulesCatalog from './RulesCatalog';
 import TraceabilityPanel from './TraceabilityPanel';
 import { FLOW_STATUS_STYLE, ISSUE_STYLE, STEP_STYLE, inputClass } from './flowUi';
 import Icon from '../../ui/Icon';
+import ElementAnchors from '../verification/ElementAnchors';
+import useWorkVerification from '../verification/useWorkVerification';
 
 const SECTIONS = [
   { id: 'business', label: 'Procesos de negocio', icon: 'storefront' },
@@ -98,6 +100,9 @@ export default function BusinessFlowsView({
   canEdit = false,
   currentUser = null,
   formaliaView = null,
+  isStaff = false,
+  focusFlowId = null,
+  onFocusHandled,
   onNotify
 }) {
   const { flows, rules, loading, source, remoteError, saveFlow, deleteFlow, saveRule, deleteRule } = flowsApi;
@@ -117,6 +122,7 @@ export default function BusinessFlowsView({
   const author = currentUser?.email || currentUser?.name || null;
   const analysesApi = useProjectAnalyses(isConsolidated ? null : activeProjectId);
   const { analyses, versions } = analysesApi;
+  const verification = useWorkVerification(activeProjectId, { enabled: isStaff });
 
   const maps = useMemo(
     () => ({
@@ -200,6 +206,13 @@ export default function BusinessFlowsView({
     setSelectedFlowId(flow.id);
     setSelectedStepId(null);
   };
+
+  useEffect(() => {
+    const flow = focusFlowId && flows.find((f) => f.id === focusFlowId);
+    if (!flow) return;
+    openFlow(flow);
+    onFocusHandled?.();
+  }, [focusFlowId, flows, onFocusHandled]);
 
   const handleNewFlow = (kind) => setEditingFlow(createFlow({ projectId: activeProjectId, kind, flows, author }));
 
@@ -401,7 +414,7 @@ export default function BusinessFlowsView({
         ) : loading ? (
           <div className="p-10 text-center text-xs font-space text-on-surface-variant">Cargando procesos y reglas…</div>
         ) : section === 'rules' ? (
-          <RulesCatalog rules={rules} flows={flows} labels={labels} canEdit={canEdit && !isConsolidated} onEdit={setEditingRule} onDelete={handleDeleteRule} />
+          <RulesCatalog verification={verification} rules={rules} flows={flows} labels={labels} canEdit={canEdit && !isConsolidated} onEdit={setEditingRule} onDelete={handleDeleteRule} />
         ) : section === 'trace' ? (
           <TraceabilityPanel analysis={analysis} labels={labels} onOpenFlow={openFlow} />
         ) : (
@@ -527,6 +540,14 @@ export default function BusinessFlowsView({
                 </div>
 
                 <FlowBrief flow={selectedFlow} maps={maps} />
+
+                <ElementAnchors
+                  key={selectedFlow.id}
+                  type="flow"
+                  item={{ id: selectedFlow.id, project_id: selectedFlow.projectId, status: selectedFlow.status }}
+                  data={verification.data}
+                  onChanged={verification.reload}
+                />
 
                 {analysesApi.enabled && (
                   <div className="flex flex-wrap items-center gap-1.5 text-xs">

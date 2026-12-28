@@ -25,6 +25,7 @@ Aplica, en este orden y con la confirmación habitual para producción:
 1. `supabase/migrations/20261227000100_github_repository_events.sql`
 2. `supabase/migrations/20261227000200_work_event_links.sql` (enlaces a mano y protección de la revisión de tareas)
 3. `supabase/migrations/20261227000300_status_decisions.sql` (decisiones sobre las diferencias; necesita la anterior)
+4. `supabase/migrations/20261227000400_element_anchors.sql` (anclas de historias, procesos, reglas y tablas; necesita la anterior, y hay que repetirla si se vuelve a aplicar la 3)
 
 ### 2. Variables en Vercel (entorno Production)
 
@@ -84,6 +85,14 @@ curl -H "Authorization: Bearer $CRON_SECRET" \
 
 Admite fechas desde el 1 de diciembre de 2026. La función tiene 60 s: si responde `"complete": false`, repite la llamada (no duplica y salta los PR ya leídos). Si sigue incompleta, hay más datos de los que alcanza a leer (10 páginas de 100 por consulta): usa una fecha más reciente.
 
+## Comprobación de las anclas
+
+Los archivos anclados (ver `docs/Calidad_Desarrollo_Portal.md`) se comprueban con el permiso **Contents: Read-only** ya pedido; sin las credenciales de la App no se comprueba nada.
+
+- **Repaso diario:** lee el árbol de la rama principal en una llamada (`git/trees?recursive=1`); si GitHub lo devuelve recortado, pregunta por cada ruta que no aparezca. Para cada archivo presente pide su último commit y une ese commit a la publicación vigente y a las 5 ejecuciones de CI más recientes que lo contengan, así un ancla creada después también sube.
+- **Aviso de push:** repasa las anclas cuyas rutas aparecen como añadidas, cambiadas o borradas. GitHub limita `commits` a 2048; con ese tope, con un push forzado o sin rutas, se repasan todas. Lo que no dé tiempo lo recupera el repaso diario.
+- Un ancla recién creada queda «Aún sin comprobar» hasta el siguiente push que la toque o el repaso diario; para no esperar, se puede lanzar el repaso a mano.
+
 ## Cómo saber si falla
 
 - **GitHub → la App → Advanced → Recent deliveries:** cada aviso con su respuesta. GitHub **no reintenta solo**; se puede reenviar a mano durante 3 días.
@@ -107,7 +116,7 @@ El repaso corre una vez al día (`crons` en `vercel.json`, 08:00 UTC; en el plan
 1. Desactiva el webhook de la App (o desinstálala). Deja de entrar información; no afecta a los repositorios.
 2. En Vercel, **Disable Cron Jobs** o quita `crons` de `vercel.json`.
 3. Para retirar el código, revierte el commit. Las tablas pueden quedarse: nada más las usa.
-4. Para borrar también las tablas, primero `supabase/rollbacks/20261227000300_status_decisions.down.sql` (se pierden las decisiones guardadas; los estados que cambiaron no se deshacen), luego `supabase/rollbacks/20261227000200_work_event_links.down.sql` y después `supabase/rollbacks/20261227000100_github_repository_events.down.sql`.
+4. Para borrar también las tablas, primero `supabase/rollbacks/20261227000400_element_anchors.down.sql` (se pierden las anclas), luego `supabase/rollbacks/20261227000300_status_decisions.down.sql` (se pierden las decisiones guardadas; los estados que cambiaron no se deshacen), luego `supabase/rollbacks/20261227000200_work_event_links.down.sql` y después `supabase/rollbacks/20261227000100_github_repository_events.down.sql`.
 
 ## Límites conocidos
 
@@ -117,6 +126,8 @@ El repaso corre una vez al día (`crons` en `vercel.json`, 08:00 UTC; en el plan
 - Una fusión hecha en la PC (`git merge`) y subida con `push` se anota commit por commit hasta que el repaso la agrupa.
 
 ## Pendiente de comprobar en real
+
+- Que el árbol, el último commit por ruta y el contenido respondan como se supone con la App instalada, y cuántas anclas caben en los 50 segundos del repaso.
 
 Nada de esto se pudo probar sin la App ni un despliegue:
 

@@ -67,6 +67,7 @@ import { RISK_LEVELS } from '../src/lib/plans/planModel.js';
 
 import { createToolRegistry, installTools } from './toolRegistry.mjs';
 import { buildFlowVersionRow, buildProjectAnalysisRow } from './projectAnalysisPayload.mjs';
+import { isValidSymbol, normalizePath } from '../src/lib/repository/anchors.js';
 
 export const SERVER_NAME = 'pathrimonio-files';
 export const SERVER_VERSION = '1.9.0';
@@ -3116,6 +3117,44 @@ server.registerTool(
         metadata: { project_id: projectId, version_id: saved.id, flow_id: saved.flow_id, flow_code: saved.flow_code, version_number: saved.version_number, analysis_id: saved.analysis_id }
       });
       return okResult({ version: redactRow(saved, { includeContent: true }), is_new_flow: isNewFlow, issues, unknown_references: unknownReferences });
+    } catch (error) {
+      return errResult(error);
+    }
+  }
+);
+
+server.registerTool(
+  'propose_element_anchor',
+  {
+    title: 'Proponer el ancla de una historia, proceso, regla o tabla',
+    description: 'Propone qué archivo del repositorio implementa un elemento. Queda como «Propuesta, sin confirmar» y no sube su nivel comprobado hasta que una persona la confirme en el portal. No se envía contenido del archivo. Usa la ruta tal como está en GitHub (distingue mayúsculas).',
+    inputSchema: {
+      project_id: z.string().min(1),
+      item_type: z.enum(['story', 'flow', 'rule', 'data_model']),
+      item_id: z.string().min(1).describe('Id interno del elemento (el que devuelven list_stories, list_business_flows, list_business_rules o list_data_models)'),
+      repository: z.string().min(3).describe('Repositorio registrado del proyecto, como «organizacion/nombre»'),
+      path: z.string().min(1).describe('Ruta del archivo desde la raíz del repositorio'),
+      symbol: z.string().optional().describe('Función o nombre que debe seguir apareciendo en el archivo'),
+      agent_name: z.string().optional()
+    }
+  },
+  async ({ project_id, item_type, item_id, repository, path, symbol, agent_name }) => {
+    try {
+      const file = normalizePath(path);
+      if (!file) throw new Error('La ruta debe ser relativa al repositorio y sin «..».');
+      if (symbol?.trim() && !isValidSymbol(symbol.trim())) throw new Error('El nombre de la función no es válido.');
+      const { supabase } = await getSupabaseClient();
+      const { data, error } = await supabase.rpc('propose_element_anchor', {
+        p_project_id: project_id,
+        p_item_type: item_type,
+        p_item_id: item_id,
+        p_repository: repository,
+        p_path: file,
+        p_symbol: symbol?.trim() || null,
+        p_agent: agent_name || null
+      });
+      if (error) throw error;
+      return okResult({ anchor: { id: data?.id, path: file, confirmed: false }, status: 'Propuesta, sin confirmar' });
     } catch (error) {
       return errResult(error);
     }

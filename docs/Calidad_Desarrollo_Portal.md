@@ -101,7 +101,29 @@ Cada decisión queda en `status_decisions` (quién, cuándo, estado anterior y n
 
 La función respeta las reglas de estados: desde aquí no se aprueba un plan y un plan terminado solo se puede justificar. Una tarea que pasa a hecha así no recibe evidencia de puertas de calidad: queda «por revisar», con el origen anotado en `result_details.closed_by_difference`.
 
-La fila de la tarea y el plan enlazan a su diferencia. Historias, procesos, reglas y tablas son la fase siguiente del plan `PLAN-MY5V3L46K3`.
+La fila de la tarea y el plan enlazan a su diferencia.
+
+## Anclas: historias, procesos, reglas y tablas
+
+Un **ancla** dice qué archivo de un repositorio registrado implementa un elemento (y, si se quiere, qué función debe seguir apareciendo en él). Se ven y se editan en el detalle de la historia, de la tabla, del proceso y de cada regla, junto a las etiquetas «Declarado» y «Comprobado». Las reglas que ya guardan su origen como `ruta#función` lo ofrecen para rellenar el ancla. No se guarda contenido de archivos.
+
+**Qué demuestra y qué no:** un ancla demuestra que el archivo existe, pasó las pruebas y está publicado; no que cumpla la historia o la regla.
+
+- **Proponer y confirmar:** un agente propone por MCP (`propose_element_anchor`); se ve como «Propuesta, sin confirmar» y no cuenta. Solo cuenta cuando una persona del equipo la confirma en el portal. La base pone quién y cuándo. Una ancla no se edita: se quita (queda el rastro) y se crea otra.
+- **Existencia:** la comprueba solo el servidor y la guarda en `anchor_checks`, que ninguna cuenta del portal puede escribir. Un fallo de la API de GitHub nunca la da por desaparecida: queda como «No se pudo comprobar». La ruta distingue mayúsculas, así que un renombrado cuenta como desaparecida.
+- **Nivel:** cada archivo anclado y presente vale como un cambio fusionado con el último commit que lo tocó; las pruebas y publicaciones que contienen ese commit lo suben. Con varias anclas manda la menos comprobada. Una ausente, sin comprobar o comprobada hace más de 3 días deja el elemento «Sin prueba», con el motivo. Un ancla no da el nivel «Confirmado».
+- **Migraciones:** una tabla anclada a su migración dice si consta aplicada. Solo se afirma cuando su nombre figura en el registro de migraciones de la base del portal; si no figura (otra base, o aplicada a mano) se dice que el archivo no lo prueba. No baja el nivel.
+- **Sin ancla:** dice «Sin prueba». No entra como diferencia: la vista «Diferencias» resume por proyecto y tipo cuántos elementos declarados como hechos no tienen ancla y permite anclarlos ahí mismo.
+
+Diferencias que salen de las anclas confirmadas:
+
+| Diferencia | Cuándo aparece |
+| --- | --- |
+| Hecho, pero el archivo desapareció | Declarado hecho y un archivo (o su función) ya no está en la rama principal |
+| Anclado, con la CI fallida | Declarado hecho y las pruebas de sus anclas fallan |
+| Anclas publicadas y aún pendiente | Pendiente, en curso o aprobado, con todas sus anclas publicadas (o en la rama principal si el repositorio no se publica). Propone «Implementada» en historias y tablas y «Vigente» en reglas |
+
+En los procesos solo se puede justificar o abrir «Procesos»: su estado cambia con propuestas de versión, que no se saltan. Una justificación deja de valer si cambia el commit, la presencia o la lista de anclas.
 
 ## De dónde sale cada punto
 
@@ -130,3 +152,4 @@ Fuentes: resúmenes de [Forward Deployed Engineer](https://www.youtube.com/watch
 - Datos: las puertas se guardan en `agent_tasks.context_refs`; la evidencia, las revisiones y lo que el agente dice haber subido, en `agent_tasks.result_details`.
 - Nivel comprobado: `src/lib/verification/` (cálculo y lectura) y `src/components/portal/verification/` (pantallas). Enlaces a mano: `supabase/migrations/20261227000200_work_event_links.sql`
 - Diferencias: `src/components/portal/differences/`, `src/services/differenceService.js` y `supabase/migrations/20261227000300_status_decisions.sql`.
+- Anclas: `src/lib/verification/elements.js`, `src/components/portal/verification/ElementAnchors.jsx`, `api/_lib/github/anchors.js` y `supabase/migrations/20261227000400_element_anchors.sql`.

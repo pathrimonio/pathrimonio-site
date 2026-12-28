@@ -71,6 +71,20 @@ async function activeLinks(client) {
   }
 }
 
+async function anchorsOf(client, projectId) {
+  try {
+    const anchors = await allPages(() => {
+      const query = client.from('element_anchors').select('*').is('removed_at', null);
+      return (projectId && projectId !== 'all' ? query.eq('project_id', projectId) : query).order('id');
+    });
+    const anchorChecks = anchors.length ? await allPages(() => client.from('anchor_checks').select('*').order('anchor_id')) : [];
+    return { anchors, anchorChecks, anchorsAvailable: true };
+  } catch (error) {
+    if (!isMissingTable(error)) throw error;
+    return { anchors: [], anchorChecks: [], anchorsAvailable: false };
+  }
+}
+
 async function decisionsOf(client, projectId) {
   try {
     const decisions = await allPages(() => {
@@ -92,7 +106,15 @@ export async function loadRepositoryData(client, { projectId = 'all' } = {}) {
     if (projectId && projectId !== 'all') repositoryQuery = repositoryQuery.eq('project_id', projectId);
     const repositories = await rows(repositoryQuery);
     if (!repositories.length) {
-      return { status: 'ready', repositories, events: [], links: [], linksAvailable: true, ...(await decisionsOf(client, projectId)) };
+      return {
+        status: 'ready',
+        repositories,
+        events: [],
+        links: [],
+        linksAvailable: true,
+        ...(await anchorsOf(client, projectId)),
+        ...(await decisionsOf(client, projectId))
+      };
     }
 
     const ids = repositories.map((repository) => repository.id);
@@ -104,9 +126,15 @@ export async function loadRepositoryData(client, { projectId = 'all' } = {}) {
         .in('type', ['pull_request_opened', 'merge', 'revert'])
         .order('id')
     );
+    const anchored = await anchorsOf(client, projectId);
+    // El archivo anclado cuenta como un cambio fusionado: sus señales también hay que traerlas.
+    const anchorMerges = anchored.anchors.flatMap((anchor) => {
+      const check = anchored.anchorChecks.find((entry) => entry.anchor_id === anchor.id && entry.state === 'present');
+      return check ? [{ type: 'merge', repository_id: anchor.repository_id, commits: [check.commit_sha], occurred_at: check.committed_at }] : [];
+    });
     const signals = await Promise.all(
       repositories.map((repository) => {
-        const merges = changes.filter((event) => event.type === 'merge' && event.repository_id === repository.id);
+        const merges = [...changes, ...anchorMerges].filter((event) => event.type === 'merge' && event.repository_id === repository.id);
         return merges.length ? signalsOf(client, repository, merges) : [];
       })
     );
@@ -115,6 +143,7 @@ export async function loadRepositoryData(client, { projectId = 'all' } = {}) {
       repositories,
       events: [...changes, ...signals.flat()],
       ...(await activeLinks(client)),
+      ...anchored,
       ...(await decisionsOf(client, projectId))
     };
   } catch (error) {

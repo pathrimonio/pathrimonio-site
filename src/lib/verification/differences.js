@@ -2,6 +2,7 @@
 import { AGENT_TASK_STATUSES } from '../agentTasks/agentTaskModel.js';
 import { joinNames } from '../narration/script.js';
 import { PLAN_STATUSES } from '../plans/planModel.js';
+import { ELEMENT_TYPES, anchorGaps, elementDifferences, elementStatusLabel } from './elements.js';
 import { VERIFIED_LEVELS, VERIFIED_LEVEL_IDS } from './verifiedLevel.js';
 import { changesOfPlan, changesOfTask, evidenceOf, isRecent, planVerification, scopeOf, taskVerification } from './workStatus.js';
 
@@ -12,7 +13,10 @@ export const DIFFERENCE_KINDS = {
   done_not_submitted: 'Entregada sin subir',
   cancelled_merged: 'Descartado con cambios fusionados',
   done_unreviewed: 'Por revisar',
-  unplanned_merge: 'PR sin plan'
+  unplanned_merge: 'PR sin plan',
+  anchor_missing: 'Hecho, pero el archivo desapareció',
+  anchor_ci_failed: 'Anclado, con la CI fallida',
+  anchor_published: 'Anclas publicadas y aún pendiente'
 };
 
 export const MIN_REASON_LENGTH = 10;
@@ -29,7 +33,9 @@ const PLAN_CHOICES = {
 };
 
 export const statusLabel = (itemType, status) =>
-  (itemType === 'plan' ? PLAN_STATUSES : AGENT_TASK_STATUSES)[status] || status;
+  ELEMENT_TYPES[itemType]
+    ? elementStatusLabel(itemType, status)
+    : (itemType === 'plan' ? PLAN_STATUSES : AGENT_TASK_STATUSES)[status] || status;
 
 const time = (value) => Date.parse(value) || 0;
 
@@ -70,6 +76,7 @@ export function justificationFor(difference, decisions) {
         (decision.old_status ?? null) === (difference.declaredStatus ?? null) &&
         decision.verified_level === difference.level &&
         difference.determiningIds.every((id) => decision.event_ids.map(Number).includes(id)) &&
+        (difference.fingerprint === undefined || (decision.anchor_fingerprint ?? '') === difference.fingerprint) &&
         !(time(difference.redeliveredAt) > time(decision.decided_at))
     ) || null
   );
@@ -227,12 +234,13 @@ function blindReason(projectId, data, now) {
 }
 
 /** Devuelve null mientras no haya datos de GitHub: eso no es «No hay diferencias». */
-export function findDifferences({ tasks = [], plans = [], data, now = Date.now() }) {
+export function findDifferences({ tasks = [], plans = [], elements = null, data, now = Date.now() }) {
   if (data?.status !== 'ready') return null;
   const decisions = data.decisions || [];
   const all = [
     ...tasks.map((task) => taskDifference(task, data, now)),
-    ...plans.map((plan) => planDifference(plan, tasks, data, now))
+    ...plans.map((plan) => planDifference(plan, tasks, data, now)),
+    ...elementDifferences(elements, data, now)
   ].filter(Boolean);
   const open = all.filter((difference) => !justificationFor(difference, decisions));
   const projectIds = [...new Set([...tasks, ...plans].map((item) => item.project_id).concat(data.repositories.map((repo) => repo.project_id)))];
@@ -241,6 +249,7 @@ export function findDifferences({ tasks = [], plans = [], data, now = Date.now()
     // Lo que solo espera revisión pesa menos y va al final.
     items: open.sort((a, b) => Number(a.review) - Number(b.review)),
     justified: all.length - open.length,
+    gaps: anchorGaps(elements, data),
     unplanned: unplannedMerges(data, projectIds, decisions, now),
     unverifiable: projectIds.map((projectId) => ({ projectId, reason: blindReason(projectId, data, now) })).filter((entry) => entry.reason)
   };

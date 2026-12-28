@@ -55,6 +55,9 @@ export function memoryStore(repositories = [demoRepo()]) {
     async mergeRows(repositoryId) {
       return this.rows('merge').filter((row) => row.repository_id === repositoryId);
     },
+    async signalRows(repositoryId) {
+      return [...this.rows('deployment'), ...this.rows('ci')].filter((row) => row.repository_id === repositoryId);
+    },
     async touchRepository(id, at) {
       repositories.find((repo) => repo.id === id).last_signal_at = at;
     }
