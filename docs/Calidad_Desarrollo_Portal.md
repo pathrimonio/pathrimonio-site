@@ -49,7 +49,32 @@ Un estado del portal dice lo que alguien declaró. El nivel comprobado dice hast
 - Si hay varios cambios, manda el menos comprobado. Revertir uno o volver a una versión anterior baja el nivel.
 - Tras tres días sin señales del repositorio vuelve a «Sin prueba» y recuerda el último nivel conocido.
 
-Las pantallas y la conexión con GitHub llegan en las fases siguientes del plan `PLAN-MY5V3L46K3`. Código: `src/lib/verification/`.
+### En las tareas y los planes
+
+Tareas para Agentes y Planes muestran, para el equipo, dos etiquetas: «Declarado» y «Comprobado», con el motivo y los enlaces (solo `https`) al PR, la ejecución o la publicación.
+
+- **Tarea:** cuentan los cambios que citan su código, los enlazados a mano y las pruebas y publicaciones de esos repositorios. Un PR que cita solo el plan se avisa en la tarea, pero no sube su nivel.
+- **Plan:** manda su tarea menos comprobada, sin contar las canceladas. Sin tareas, cuentan los cambios que citan el código del plan.
+- **Confirmado:** sale de la aprobación de la tarea en la revisión, hecha después del último cambio.
+- **Entregada sin subir:** tarea completada, con archivos declarados, repositorio registrado con señal reciente y ningún cambio que la cite. Puede haberse subido sin citar el código: para eso está el enlace a mano. Sin alguna de esas condiciones dice «Sin prueba» con el motivo.
+- **Sin datos:** si las tablas no existen dice «La conexión con GitHub aún no está activa»; un fallo de red se dice como tal. En ambos casos no se muestra ningún nivel.
+
+### Enlace a mano
+
+Una persona del equipo une un cambio ya fusionado (por número de PR o commit) a una tarea, desde su detalle. No crea hechos ni cambia `repository_events`. La base exige que sea del mismo proyecto, fija quién y cuándo, y al quitarlo conserva el rastro (`work_event_links`).
+
+La base rechaza el enlace, y también la escritura de una revisión de tarea, si la sesión usa la llave de servicio o un token de cliente OAuth (`client_id`), que es como entran los agentes por el conector remoto. El MCP no tiene herramienta para enlazar.
+
+### Al cerrar una tarea por MCP
+
+`complete_agent_task` admite `branch`, `commit` y `pull_request`. Se muestran como «El agente dice» y no entran en el cálculo.
+
+### Límites conocidos
+
+- Si una tarea tiene cambios en varios repositorios y solo alguno publica, se exige publicación a todos.
+- De las pruebas se leen como mucho 1000 ejecuciones recientes por repositorio; un cambio más antiguo puede quedar en «En el código».
+
+La pantalla de diferencias es la fase siguiente del plan `PLAN-MY5V3L46K3`.
 
 ## De dónde sale cada punto
 
@@ -75,4 +100,5 @@ Fuentes: resúmenes de [Forward Deployed Engineer](https://www.youtube.com/watch
 - Formulario y revisión: `src/components/portal/agentTasks/`
 - Agrupación por plan: `groupTasksByPlan` en `src/lib/plans/planView.js`. La cola se toma por prioridad, antigüedad y, si empatan, número de fase
 - Cierre por MCP: `mcp/workQueues.mjs` (`completeAgentTask`)
-- Datos: sin tablas ni columnas nuevas. Las puertas se guardan en `agent_tasks.context_refs`; la evidencia y las revisiones, en `agent_tasks.result_details`.
+- Datos: las puertas se guardan en `agent_tasks.context_refs`; la evidencia, las revisiones y lo que el agente dice haber subido, en `agent_tasks.result_details`.
+- Nivel comprobado: `src/lib/verification/` (cálculo y lectura) y `src/components/portal/verification/` (pantallas). Enlaces a mano: `supabase/migrations/20261227000200_work_event_links.sql`

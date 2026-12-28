@@ -4,6 +4,9 @@ import PlanDetail, { PLAN_STATUS_STYLES } from './PlanDetail';
 import PlanEditor from './PlanEditor';
 import usePlans from './usePlans';
 import useAgentTasks from '../agentTasks/useAgentTasks';
+import useWorkVerification from '../verification/useWorkVerification';
+import { VerificationNotice, VerifiedBadge } from '../verification/Verification';
+import { planVerification, taskVerification } from '../../../lib/verification/workStatus';
 import { PLAN_STATUSES, makePlanId } from '../../../lib/plans/planModel';
 import { PLAN_FILTERS, matchesPlanFilter, planMissingSummary, sortPlans, summarizePlans } from '../../../lib/plans/planView';
 import { buildPlanTaskRecords } from '../../../lib/plans/planTasks';
@@ -19,7 +22,7 @@ const formatDate = (iso) => {
   }
 };
 
-function PlanRow({ plan, projectLabel, taskCount, selected, onOpen }) {
+function PlanRow({ plan, projectLabel, taskCount, verification, selected, onOpen }) {
   const summary = planMissingSummary(plan);
   return (
     <li>
@@ -33,8 +36,9 @@ function PlanRow({ plan, projectLabel, taskCount, selected, onOpen }) {
       >
         <span className="flex flex-wrap items-center gap-2">
           <span className={`px-1.5 py-0.5 rounded border text-xs font-mono uppercase ${PLAN_STATUS_STYLES[plan.status] || ''}`}>
-            {PLAN_STATUSES[plan.status] || plan.status}
+            Declarado: {PLAN_STATUSES[plan.status] || plan.status}
           </span>
+          <VerifiedBadge verification={verification} />
           <span className="font-space text-xs font-semibold text-ink break-words">{plan.title}</span>
         </span>
         <span className="text-xs font-mono text-on-surface-variant break-words">
@@ -65,6 +69,7 @@ export default function DevelopmentPlansView({
   const scopeId = activeProjectId || 'all';
   const { plans, loading, error, source, create, update } = usePlans(scopeId, { enabled: isStaff });
   const { tasks, createForPlan } = useAgentTasks(scopeId);
+  const { data: repositoryData } = useWorkVerification(scopeId, { enabled: isStaff });
   const [filter, setFilter] = useState('open');
   const [projectFilter, setProjectFilter] = useState('all');
   const [selectedId, setSelectedId] = useState(null);
@@ -96,6 +101,15 @@ export default function DevelopmentPlansView({
     for (const task of oldestFirst) if (task.plan_id) map.set(task.plan_id, [...(map.get(task.plan_id) || []), task]);
     return map;
   }, [tasks]);
+
+  const verifications = useMemo(
+    () => new Map(plans.map((plan) => [plan.id, planVerification(plan, tasks, repositoryData)])),
+    [plans, tasks, repositoryData]
+  );
+  const selectedTaskVerifications = useMemo(
+    () => new Map((tasksByPlan.get(selectedId) || []).map((task) => [task.id, taskVerification(task, repositoryData)])),
+    [tasksByPlan, selectedId, repositoryData]
+  );
 
   const actor = { name: currentUser?.name || currentUser?.email, isAdmin };
 
@@ -266,6 +280,8 @@ export default function DevelopmentPlansView({
               </div>
             )}
 
+            <VerificationNotice data={repositoryData} />
+
             {creating && (
               <section className="bg-surface-container-lowest border border-primary/35 rounded-lg p-3 sm:p-4 flex flex-col gap-3">
                 <h2 className="font-space text-sm font-semibold text-ink">Nuevo plan</h2>
@@ -326,6 +342,7 @@ export default function DevelopmentPlansView({
                       plan={plan}
                       projectLabel={projectLabel(plan.project_id)}
                       taskCount={(tasksByPlan.get(plan.id) || []).length}
+                      verification={verifications.get(plan.id)}
                       selected={plan.id === selectedId}
                       onOpen={(id) => {
                         setSelectedId(id);
@@ -344,6 +361,8 @@ export default function DevelopmentPlansView({
                   projects={projects}
                   workspace={workspace}
                   tasks={tasksByPlan.get(selected.id) || []}
+                  verification={verifications.get(selected.id)}
+                  taskVerifications={selectedTaskVerifications}
                   isStaff={isStaff}
                   isAdmin={isAdmin}
                   actor={actor}

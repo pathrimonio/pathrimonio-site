@@ -173,7 +173,7 @@ export const claimedTaskGuide = (task) => {
 /** Cierra una tarea tomada. "done" exige evidencia de cada puerta; aprobarla sigue siendo de una persona en el portal. */
 export async function completeAgentTask(
   supabase,
-  { taskId, outcome = 'done', summary, files = [], evidence = [], agentName, actionType = 'agent_change', details = {}, audit = async () => null, now = new Date() }
+  { taskId, outcome = 'done', summary, files = [], evidence = [], agentName, actionType = 'agent_change', details = {}, delivery = {}, audit = async () => null, now = new Date() }
 ) {
   const { data: task, error: readErr } = await supabase.from('agent_tasks').select('*').eq('id', taskId).maybeSingle();
   if (readErr) throw readErr;
@@ -200,6 +200,9 @@ export async function completeAgentTask(
   }
 
   const reportedBy = agentName || task.claimed_by || null;
+  // Lo que el agente dice haber subido se guarda para mostrarlo; el nivel comprobado solo mira lo que avisa GitHub.
+  const declared = Object.fromEntries(Object.entries(delivery).filter(([, value]) => String(value ?? '').trim()));
+  const ownDetails = Object.keys(declared).length ? { ...details, delivery: declared } : details;
   const auditRow = await audit({
     projectId: task.project_id,
     actorEmail: reportedBy || 'agente-mcp@pathrimonio.site',
@@ -207,7 +210,7 @@ export async function completeAgentTask(
     targetId: task.project_id,
     summary: `${task.id} · ${task.title}: ${summary}`,
     metadata: {
-      ...(details || {}),
+      ...(ownDetails || {}),
       task_id: task.id,
       outcome,
       ...(files.length ? { files } : {}),
@@ -224,7 +227,7 @@ export async function completeAgentTask(
       completed_at: now.toISOString(),
       result_summary: summary,
       result_files: files,
-      result_details: buildResultDetails(task, { details, rows: check.rows, reportedBy, now }),
+      result_details: buildResultDetails(task, { details: ownDetails, rows: check.rows, reportedBy, now }),
       audit_log_id: auditRow?.id || null
     })
     .eq('id', taskId)

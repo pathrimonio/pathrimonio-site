@@ -2650,10 +2650,13 @@ server.registerTool(
       })).optional().describe('Un elemento por puerta de calidad de la tarea (claim_agent_task las devuelve en quality_gates)'),
       agent_name: z.string().optional(),
       action_type: z.string().optional().default('agent_change').describe('feature, bugfix, refactor, ui_update, schema_update…'),
-      details: z.record(z.unknown()).optional().describe('Tests, commit, notas')
+      details: z.record(z.unknown()).optional().describe('Tests, commit, notas'),
+      branch: z.string().max(200).optional().describe('Rama que subiste, si subiste algo'),
+      commit: z.string().max(64).optional().describe('Commit que entregas'),
+      pull_request: z.string().max(200).optional().describe('Número o enlace del pull request. Rama, commit y PR se muestran como declarados: no comprueban nada')
     }
   },
-  async ({ task_id, outcome = 'done', summary, files = [], evidence = [], agent_name, action_type = 'agent_change', details = {} }) => {
+  async ({ task_id, outcome = 'done', summary, files = [], evidence = [], agent_name, action_type = 'agent_change', details = {}, branch, commit, pull_request }) => {
     try {
       const { supabase } = await getSupabaseClient();
       const result = await completeAgentTask(supabase, {
@@ -2665,6 +2668,7 @@ server.registerTool(
         agentName: agent_name,
         actionType: action_type,
         details,
+        delivery: { branch, commit, pull_request },
         audit: (entry) => safeAppendProjectAuditLog(supabase, entry)
       });
       return okResult({

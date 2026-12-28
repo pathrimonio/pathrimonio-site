@@ -127,7 +127,8 @@ export function buildAgentTaskPrompt({ taskId, project = {}, draft = {}, workspa
     '## Al terminar',
     '- Sincroniza cada archivo creado o editado con `sync_modified_file` del MCP pathrimonio-files.',
     `- Cierra la tarea con \`complete_agent_task\` (task_id: ${taskId}) indicando resumen, archivos, tests ejecutados y la evidencia de cada puerta de calidad.`,
-    '- No hagas commit, push ni despliegues salvo que estas instrucciones lo pidan.'
+    '- No hagas commit, push ni despliegues salvo que estas instrucciones lo pidan.',
+    `- Para poder comprobar la entrega, cita ${taskId} en la rama, el título o la descripción del PR, o en el mensaje del commit. Si subiste algo, indica al cerrar \`branch\`, \`commit\` o \`pull_request\`.`
   );
   return lines.join('\n');
 }

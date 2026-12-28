@@ -11,7 +11,7 @@ const statusOf = (task) => {
   return `${AGENT_TASK_STATUSES[task.status] || task.status}${review ? `, ${review}` : ''}`;
 };
 
-export function taskNarration(task) {
+export function taskNarration(task, verification = null) {
   const evidence = new Map(taskEvidence(task).map((row) => [row.gate, row]));
   const confirmed = new Set(task.result_details?.review?.confirmed_gates || []);
   const criteria = list(task.acceptance_criteria);
@@ -26,6 +26,7 @@ export function taskNarration(task) {
     heading: `Tarea: ${clean(task.title)}`,
     brief: [
       { id: 'status', label: 'Estado', text: statusOf(task) },
+      { id: 'github', label: 'En GitHub', text: verification?.label || '' },
       { id: 'ask', label: 'Se pidió', text: firstSentence(task.problem) || firstSentence(task.instructions) },
       { id: 'result', label: 'Se hizo', text: firstSentence(task.result_summary) },
       { id: 'proven', label: 'Comprobado', text: gateNames(proven) },
@@ -34,6 +35,7 @@ export function taskNarration(task) {
     ],
     full: [
       `Estado: ${statusOf(task)}, prioridad ${(AGENT_TASK_PRIORITIES[task.priority] || clean(task.priority)).toLowerCase()}`,
+      verification && `Comprobado en GitHub: ${verification.label}. ${verification.reason}`,
       clean(task.claimed_by) && `La tomó ${clean(task.claimed_by)}`,
       clean(task.problem) && `Problema: ${clean(task.problem)}`,
       clean(task.instructions) && 'Lo que se pidió',
@@ -60,7 +62,13 @@ export function taskNarration(task) {
  * `visible` son las tareas que deja ver el filtro, en el orden de la cola; el resumen cuenta todas.
  * `groups` las trae agrupadas por plan, en el orden en que se ven.
  */
-export function taskQueueNarration(tasks, visible, projectLabel = (id) => id, groups = [{ planId: null, tasks: visible }]) {
+export function taskQueueNarration(
+  tasks,
+  visible,
+  projectLabel = (id) => id,
+  groups = [{ planId: null, tasks: visible }],
+  verificationOf = () => null
+) {
   const withStatus = (status) => tasks.filter((task) => task.status === status);
   const count = (status, one, many) => withStatus(status).length > 0 && plural(withStatus(status).length, one, many);
   const next = visible.find((task) => task.status === 'queued');
@@ -86,6 +94,7 @@ export function taskQueueNarration(tasks, visible, projectLabel = (id) => id, gr
         ...group.tasks.flatMap((task) => [
           `${clean(task.title)}, de ${projectLabel(task.project_id)}`,
           statusOf(task),
+          verificationOf(task) && `En GitHub: ${verificationOf(task).label}`,
           firstSentence(task.result_summary) && `Resultado: ${firstSentence(task.result_summary)}`
         ])
       ])
