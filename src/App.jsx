@@ -223,6 +223,8 @@ function AppContent({ initialPath = '/' }) {
   // ── Portal nav
   const [activePortalTab, setActivePortalTab] = useState('actors');
   const [focusPlanId, setFocusPlanId] = useState(null);
+  const [focusDifference, setFocusDifference] = useState(null);
+  const [differencesCount, setDifferencesCount] = useState(0);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const portalLayout = usePortalLayout();
   const pathbotDocked = useMediaQuery(PATHBOT_DOCK_MEDIA);
@@ -1755,6 +1757,11 @@ function AppContent({ initialPath = '/' }) {
   // Solo es una pista para la pantalla: quien aprueba de verdad lo decide is_portal_admin() en la base.
   const isAdminUser = normalizeRoleCode(currentUser?.role) === 'admin';
   const clearFocusPlan = useCallback(() => setFocusPlanId(null), []);
+  const clearFocusDifference = useCallback(() => setFocusDifference(null), []);
+  const openDifference = useCallback((key) => {
+    setFocusDifference(key);
+    setActivePortalTab('differences');
+  }, []);
   const visibleProjects = useMemo(() => {
     if (!currentUser || isStaffUser) return projects;
     const cleanEmail = String(currentUser.email || '').trim().toLowerCase();
@@ -2113,6 +2120,21 @@ function AppContent({ initialPath = '/' }) {
   // Pathcom audita solo el proyecto activo del portal; los elementos legados sin projectId
   // ya fueron asignados a su proyecto por los filtros project*, por eso se normalizan aquí.
   const pathcomScopeId = effectiveScopedProjectId === '__none__' ? activeProject.id : effectiveScopedProjectId;
+
+  // Contador del menú: al entrar y al cambiar de proyecto; la propia vista lo corrige tras cada decisión.
+  useEffect(() => {
+    setDifferencesCount(0);
+    if (!isStaffUser || !isInPortal) return undefined;
+    let active = true;
+    // Importación diferida: la portada no carga el cálculo.
+    import('./services/differenceService')
+      .then(({ fetchDifferenceCount }) => fetchDifferenceCount(pathcomScopeId))
+      .then((count) => active && setDifferencesCount(count))
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isStaffUser, isInPortal, pathcomScopeId, currentUser?.email]);
   const flowsApi = useProjectFlows(pathcomScopeId, { onError: notify });
   const agentTaskWorkspace = useMemo(
     () => ({
@@ -2799,6 +2821,7 @@ function AppContent({ initialPath = '/' }) {
     ActivityView,
     AgentTasksView,
     DevelopmentPlansView,
+    DifferencesView,
     BusinessFlowsView,
     ComplaintsView
   } = portalViews || {};
@@ -3053,6 +3076,7 @@ function AppContent({ initialPath = '/' }) {
             outdatedProjectsCount={outdatedProjectsCount}
             implementationRequestCount={implementationRequests.length}
             complaintsSummary={complaintsSummary}
+            differencesCount={differencesCount}
             projectRole={activeProjectRole}
             collapsed={portalLayout.menuCollapsed}
             onToggleCollapsed={() => portalLayout.setMenuCollapsed(!portalLayout.menuCollapsed)}
@@ -3487,6 +3511,7 @@ function AppContent({ initialPath = '/' }) {
                         setFocusPlanId(planId);
                         setActivePortalTab('plans');
                       }}
+                      onOpenDifference={openDifference}
                       onNotify={notify}
                     />
                   )}
@@ -3502,6 +3527,24 @@ function AppContent({ initialPath = '/' }) {
                       focusPlanId={focusPlanId}
                       onFocusHandled={clearFocusPlan}
                       onOpenTasks={() => setActivePortalTab('agentTasks')}
+                      onOpenDifference={openDifference}
+                      onNotify={notify}
+                    />
+                  )}
+                  {activePortalTab === 'differences' && DifferencesView && (
+                    <DifferencesView
+                      activeProject={activeProject}
+                      activeProjectId={pathcomScopeId}
+                      projects={visibleProjects}
+                      currentUser={currentUser}
+                      isStaff={Boolean(currentUser) && isStaffUser}
+                      focusKey={focusDifference}
+                      onFocusHandled={clearFocusDifference}
+                      onOpenPlan={(planId) => {
+                        setFocusPlanId(planId);
+                        setActivePortalTab('plans');
+                      }}
+                      onCountChange={setDifferencesCount}
                       onNotify={notify}
                     />
                   )}

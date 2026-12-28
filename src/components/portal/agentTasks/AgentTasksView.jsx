@@ -6,7 +6,8 @@ import TaskQualityReview from './TaskQualityReview';
 import useAgentTasks from './useAgentTasks';
 import usePlans from '../plans/usePlans';
 import useWorkVerification from '../verification/useWorkVerification';
-import VerificationDetail, { VerificationNotice, VerifiedBadge } from '../verification/Verification';
+import VerificationDetail, { DifferenceLink, VerificationNotice, VerifiedBadge } from '../verification/Verification';
+import { findDifferences } from '../../../lib/verification/differences';
 import { planVerification, taskVerification } from '../../../lib/verification/workStatus';
 import { groupTasksByPlan } from '../../../lib/plans/planView';
 import {
@@ -149,7 +150,7 @@ function PlanGroup({ group, verification, onOpenPlan, children }) {
   );
 }
 
-function TaskRow({ task, projectLabel, planBlocked, verification, repositoryData, onLink, onUnlink, onCancel, onRequeue, onReview, onNotify }) {
+function TaskRow({ task, projectLabel, planBlocked, verification, repositoryData, difference, onOpenDifference, onLink, onUnlink, onCancel, onRequeue, onReview, onNotify }) {
   const [open, setOpen] = useState(false);
   const files = task.result_files || [];
   const reviewState = taskReviewState(task);
@@ -197,6 +198,7 @@ function TaskRow({ task, projectLabel, planBlocked, verification, repositoryData
             onLink={onLink}
             onUnlink={onUnlink}
           />
+          <DifferenceLink difference={difference} onOpen={onOpenDifference} />
           {task.result_summary && (
             <div className={`rounded border p-2.5 ${task.status === 'failed' ? 'border-error/30 bg-error/5' : 'border-ok/30 bg-ok/5'}`}>
               <p className="text-xs font-inter text-ink">
@@ -259,6 +261,7 @@ export default function AgentTasksView({
   currentUser,
   canDispatch = false,
   onOpenPlan,
+  onOpenDifference,
   onNotify
 }) {
   const scopeId = activeProjectId || 'all';
@@ -280,6 +283,13 @@ export default function AgentTasksView({
   const planVerifications = useMemo(
     () => new Map(plans.map((plan) => [plan.id, planVerification(plan, tasks, repositoryData)])),
     [plans, tasks, repositoryData]
+  );
+  const differences = useMemo(
+    () =>
+      new Map(
+        (findDifferences({ tasks, plans, data: repositoryData })?.items || []).map((item) => [`${item.itemType}:${item.itemId}`, item])
+      ),
+    [tasks, plans, repositoryData]
   );
   const projectLabel = (id) => {
     const p = projects.find((x) => String(x.id) === String(id));
@@ -454,6 +464,8 @@ export default function AgentTasksView({
                       planBlocked={Boolean(group.notice?.blocked)}
                       verification={verifications.get(task.id)}
                       repositoryData={repositoryData}
+                      difference={differences.get(`task:${task.id}`)}
+                      onOpenDifference={onOpenDifference}
                       onLink={canDispatch ? link : null}
                       onUnlink={canDispatch ? unlink : null}
                       onCancel={canDispatch ? handleCancel : null}

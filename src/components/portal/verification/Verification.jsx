@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import Icon from '../../ui/Icon';
 import { findMerge } from '../../../lib/verification/workStatus';
+import { formatDateTime as formatDate } from './formatDateTime';
 
 const LEVEL_STYLES = {
   none: { icon: 'radio_button_unchecked', tone: 'bg-surface-container border-outline-variant text-on-surface-variant' },
@@ -9,15 +10,6 @@ const LEVEL_STYLES = {
   published: { icon: 'rocket_launch', tone: 'bg-ok/10 border-ok/40 text-ok' },
   confirmed: { icon: 'verified', tone: 'bg-ok/10 border-ok/40 text-ok' },
   notSubmitted: { icon: 'warning', tone: 'bg-warn/10 border-warn/40 text-warn' }
-};
-
-const formatDate = (iso) => {
-  if (!iso) return '';
-  try {
-    return new Intl.DateTimeFormat('es-PE', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(iso));
-  } catch {
-    return iso;
-  }
 };
 
 export function VerifiedBadge({ verification }) {
@@ -163,6 +155,15 @@ function declaredDelivery(task) {
   ]
     .filter(Boolean)
     .join(', ');
+}
+
+export function DifferenceLink({ difference, onOpen }) {
+  if (!difference || !onOpen) return null;
+  return (
+    <button type="button" onClick={() => onOpen(difference.key)} className="self-start min-h-[44px] sm:min-h-0 text-xs font-space text-primary underline">
+      {difference.review ? 'Ver en Diferencias (por revisar)' : 'Ver la diferencia'}
+    </button>
+  );
 }
 
 export default function VerificationDetail({ declared, verification, task = null, data = null, onLink, onUnlink }) {

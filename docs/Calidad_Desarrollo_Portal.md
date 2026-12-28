@@ -74,7 +74,34 @@ La base rechaza el enlace, y también la escritura de una revisión de tarea, si
 - Si una tarea tiene cambios en varios repositorios y solo alguno publica, se exige publicación a todos.
 - De las pruebas se leen como mucho 1000 ejecuciones recientes por repositorio; un cambio más antiguo puede quedar en «En el código».
 
-La pantalla de diferencias es la fase siguiente del plan `PLAN-MY5V3L46K3`.
+## Diferencias
+
+La vista «Diferencias» del portal (solo equipo) muestra cada choque entre lo declarado y lo comprobado, con sus pruebas en GitHub. Las diferencias se calculan cada vez (`src/lib/verification/differences.js`); lo único que se guarda es la decisión.
+
+| Diferencia | Cuándo aparece |
+| --- | --- |
+| Fusionado y aún sin cerrar | Hay trabajo fusionado o publicado y la tarea sigue en cola o en curso. Un plan en curso solo se propone como terminado cuando está publicado, o fusionado si su repositorio no se publica |
+| Entregada sin subir | Declarada hecha y ningún cambio la cita |
+| Cambio revertido | Declarada hecha y su cambio se revirtió |
+| Última CI fallida | Declarada hecha y la última CI falló |
+| Descartado con cambios fusionados | Cancelada o fallida, pero con cambios fusionados |
+| Por revisar | Hecha y comprobada sin revisión de una persona. Va aparte y no cuenta en el menú |
+| PR sin plan | Cambio fusionado que no cita plan ni tarea, agrupado por repositorio; los de la carga histórica van marcados |
+
+Sin conexión, sin repositorio registrado o sin señal en 3 días no hay diferencia: se dice que no se puede comprobar.
+
+### Decidir
+
+- **Aceptar:** lo declarado pasa a coincidir con lo comprobado.
+- **Corregir:** la persona elige otro estado permitido.
+- **Justificar:** el estado no cambia y la diferencia deja de avisar; exige un motivo de 10 caracteres o más. No sube el nivel comprobado. Vuelve a avisar si cambia la clase, el estado, el nivel o aparece un hecho nuevo, o si la tarea se entrega otra vez.
+- **PR sin plan:** se enlaza a una tarea (enlace a mano) o se justifica.
+
+Cada decisión queda en `status_decisions` (quién, cuándo, estado anterior y nuevo, nivel visto y hechos usados) y en la bitácora de auditoría. La tabla solo admite añadir, y solo mediante `resolve_status_difference`, que exige una sesión de persona del equipo y comprueba que el estado no haya cambiado desde que se mostró. El MCP no tiene herramienta para escribirla.
+
+La función respeta las reglas de estados: desde aquí no se aprueba un plan y un plan terminado solo se puede justificar. Una tarea que pasa a hecha así no recibe evidencia de puertas de calidad: queda «por revisar», con el origen anotado en `result_details.closed_by_difference`.
+
+La fila de la tarea y el plan enlazan a su diferencia. Historias, procesos, reglas y tablas son la fase siguiente del plan `PLAN-MY5V3L46K3`.
 
 ## De dónde sale cada punto
 
@@ -102,3 +129,4 @@ Fuentes: resúmenes de [Forward Deployed Engineer](https://www.youtube.com/watch
 - Cierre por MCP: `mcp/workQueues.mjs` (`completeAgentTask`)
 - Datos: las puertas se guardan en `agent_tasks.context_refs`; la evidencia, las revisiones y lo que el agente dice haber subido, en `agent_tasks.result_details`.
 - Nivel comprobado: `src/lib/verification/` (cálculo y lectura) y `src/components/portal/verification/` (pantallas). Enlaces a mano: `supabase/migrations/20261227000200_work_event_links.sql`
+- Diferencias: `src/components/portal/differences/`, `src/services/differenceService.js` y `supabase/migrations/20261227000300_status_decisions.sql`.

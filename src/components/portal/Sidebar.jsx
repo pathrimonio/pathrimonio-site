@@ -34,6 +34,7 @@ export default function Sidebar({
   outdatedProjectsCount = 0,
   implementationRequestCount = 0,
   complaintsSummary = null,
+  differencesCount = 0,
   projectRole = null,
   collapsed = false,
   onToggleCollapsed
@@ -62,6 +63,13 @@ export default function Sidebar({
     { id: 'activity', label: 'Actividad', icon: 'timeline' },
     { id: 'plans', label: 'Planes', icon: 'checklist' },
     { id: 'agentTasks', label: 'Tareas para Agentes', icon: 'smart_toy' },
+    {
+      id: 'differences',
+      label: 'Diferencias',
+      icon: 'difference',
+      badge: differencesCount > 0 ? `${differencesCount}` : null,
+      badgeLabel: differencesCount > 0 ? `${differencesCount} por resolver` : null
+    },
     {
       id: 'complaints',
       label: 'Reclamos',
