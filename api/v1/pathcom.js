@@ -133,6 +133,7 @@ export default async function handler(req, res) {
       tool_executions: turnResult.tool_executions,
       rbac_denied: Boolean(turnResult.rbac_denied),
       engine_source: turnResult.engine_source,
+      engine_notice: turnResult.engine_notice || null,
       usage: sumTurnUsage(turnResult.attempt_logs),
       history_persisted: historyPersisted
     });

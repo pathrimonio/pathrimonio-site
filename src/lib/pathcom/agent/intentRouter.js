@@ -1,4 +1,5 @@
 import { isPathcomStaffRole } from '../rbacPolicy.js';
+import { parseStatusQuestion } from '../projectStatus.js';
 import { parseChangeProposalText, parseRiskConfirmation } from '../risk/proposalParser.js';
 
 export function parseDeterministicIntent(message = '', clientTimezone = 'America/Lima', actor = {}, contextProjectId = null) {
@@ -155,6 +156,19 @@ export function parseDeterministicIntent(message = '', clientTimezone = 'America
     };
   }
 
+  // Va antes de Pathway y de los avances: «cómo va Pathway» o «qué avances hay» preguntan, no piden importar ni registrar.
+  const statusFocus = parseStatusQuestion(text);
+  if (statusFocus && actor?.roleCode === 'guest') {
+    return { toolName: 'projects_ops_tool', operation: 'list_projects', args: {} };
+  }
+  if (statusFocus) {
+    return {
+      toolName: 'projects_ops_tool',
+      operation: 'get_project_status',
+      args: { focus: statusFocus, question: text, client_timezone: clientTimezone }
+    };
+  }
+
   if (/(pathway|hito|sincroniz)/i.test(lower)) {
     return {
       toolName: 'pathway_bridge_tool',
@@ -197,7 +211,7 @@ export function parseDeterministicIntent(message = '', clientTimezone = 'America
     };
   }
 
-  if (/(proyectos?|site_projects|portafolio)/i.test(lower)) {
+  if (/(proyectos|site_projects|portafolio)/i.test(lower)) {
     return {
       toolName: 'projects_ops_tool',
       operation: 'list_projects',
@@ -213,7 +227,9 @@ export function parseDeterministicIntent(message = '', clientTimezone = 'America
     };
   }
 
-  if (/(registrar|anotar|guardar|log|avance|hoy\s+comple)/i.test(lower)) {
+  // Registrar escribe en la línea de tiempo: «log» suelto aparece en «catálogo» y una pregunta no es un registro.
+  const isQuestion = /[?¿]|^\s*(qu[eé]|c[oó]mo|cu[aá]l|cu[aá]nt|d[oó]nde|por\s+qu[eé])/i.test(text);
+  if (!isQuestion && /(registrar|anotar|guardar|\blog\b|avance|hoy\s+comple)/i.test(lower)) {
     const minMatch = text.match(/(\d+)\s*(?:min|minutos)/i);
     const pctMatch = text.match(/(\d+)\s*%/);
     const cleanedTitle = text
@@ -247,6 +263,8 @@ export function parseDeterministicIntent(message = '', clientTimezone = 'America
 }
 
 function argsProjectMatch(text = '', contextProjectId = null) {
+  // Con un proyecto elegido manda el selector: «el proyecto tiene…» no nombra un proyecto llamado «tiene».
+  if (contextProjectId && contextProjectId !== 'all') return contextProjectId;
   const lower = String(text || '').toLowerCase();
   if (/todos\s+los\s+proyectos|consolidado/i.test(lower)) return 'all';
   const m = String(text || '').match(/proyecto\s+["']?([a-zA-Z0-9_-]+)/i);

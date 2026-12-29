@@ -7,6 +7,7 @@ import { CHAT_HISTORY_LIMIT, filterChatHistory, normalizeChatProjectId } from '.
 import { flowFromRow, flowToRow, ruleFromRow, ruleToRow } from '../../src/lib/flows/flowRows.js';
 import { MEMORY_SEARCH_LIMIT, searchMemoriesInList, upsertMemoryInList } from '../../src/lib/pathcom/memory.js';
 import { filterDecisions, toDecisionRow, upsertDecisionInList } from '../../src/lib/pathcom/risk/decisionStore.js';
+import { listAccessibleProjects, readProjectStatusSources } from './projectStatusSources.js';
 import { getSession, listFormaliaSessionsArchive, saveSession } from './store.js';
 
 function getSupabaseServerClient() {
@@ -1496,28 +1497,15 @@ export function getServerPathcomRepo({ accessToken = null } = {}) {
       return true;
     },
 
+    async listProjectStatusSources({ projectId = 'all', actor = null } = {}) {
+      return readProjectStatusSources(sb, { projectId, actor });
+    },
+
     async listPortalWorkspaceSnapshot({ projectId = 'all', actor = null } = {}) {
       const isStaff = isPathcomStaffRole(actor?.roleCode);
-      const cleanEmail = actor?.userEmail ? String(actor.userEmail).trim().toLowerCase() : '';
 
       try {
-        const [projRes, membersRes] = await Promise.all([
-          sb.from('projects').select('*').order('name', { ascending: true }),
-          actor?.userId
-            ? sb.from('project_members').select('project_id, user_id, role').eq('user_id', actor.userId)
-            : Promise.resolve({ data: [] })
-        ]);
-
-        const allProjects = projRes.data || [];
-        const memberSet = new Set((membersRes.data || []).map((m) => String(m.project_id)));
-        const accessibleProjects = isStaff
-          ? allProjects
-          : allProjects.filter(
-              (p) =>
-                memberSet.has(String(p.id)) ||
-                (cleanEmail && String(p.owner_email || '').toLowerCase() === cleanEmail) ||
-                (cleanEmail && String(p.client || '').toLowerCase() === cleanEmail)
-            );
+        const { projects: accessibleProjects, memberships } = await listAccessibleProjects(sb, actor);
 
         const targetProjectIds =
           projectId && projectId !== 'all'
@@ -1633,7 +1621,7 @@ export function getServerPathcomRepo({ accessToken = null } = {}) {
               }));
           } catch (_) {}
         }
-        const viewerMembership = (membersRes.data || []).find(
+        const viewerMembership = memberships.find(
           (m) => projectId && projectId !== 'all' && String(m.project_id) === String(projectId)
         );
         const viewer = actor?.userEmail

@@ -41,15 +41,20 @@ export const GEMINI_FUNCTION_DECLARATIONS = [
   {
     name: 'projects_ops_tool',
     description:
-      'Lista proyectos activos, actualiza borradores e inspecciona lienzos y expedientes de Formalia con su flujo completo de roles, pasos, conexiones y métricas.',
+      'Da el estado real del proyecto elegido (get_project_status), lista proyectos, actualiza borradores e inspecciona lienzos y expedientes de Formalia con su flujo completo de roles, pasos, conexiones y métricas.',
     parameters: {
       type: 'OBJECT',
       properties: {
         operation: {
           type: 'STRING',
-          enum: ['list_projects', 'update_project_draft', 'get_formalia_summary', 'get_my_formalia_canvases'],
+          enum: ['get_project_status', 'list_projects', 'update_project_draft', 'get_formalia_summary', 'get_my_formalia_canvases'],
           description:
-            'Usa get_formalia_summary (admin/collaborator) para inspeccionar los lienzos raíz del proyecto activo o get_my_formalia_canvases (user/partner) para los propios. Los lienzos ya vinculados como subproceso no se listan como independientes.'
+            'Usa get_project_status para «cómo va», avances, novedades, tareas o qué falta en el proyecto. Usa list_projects solo si preguntan qué proyectos hay. Usa get_formalia_summary (admin/collaborator) para inspeccionar los lienzos raíz del proyecto activo o get_my_formalia_canvases (user/partner) para los propios. Los lienzos ya vinculados como subproceso no se listan como independientes.'
+        },
+        focus: {
+          type: 'STRING',
+          enum: ['general', 'pending', 'changes'],
+          description: 'Enfoque de get_project_status: general, lo pendiente o los cambios recientes.'
         },
         sort_by: {
           type: 'STRING',

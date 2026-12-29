@@ -215,6 +215,8 @@ function buildSddIntelligenceReply(toolResult) {
   return lines.join('\n').trim();
 }
 
+const STATUS_OPERATIONS = new Set(['get_project_status', 'list_projects']);
+
 export function summarizeToolExecutions(toolResults = [], actor) {
   if (!toolResults.length) {
     return actor.roleCode === 'guest'
@@ -240,6 +242,8 @@ export function summarizeToolExecutions(toolResults = [], actor) {
     .map((r) => {
       const risk = describeRiskForReply(r);
       if (risk) return [r.ok ? r.summary : `No se pudo completar (${r.tool_name}): ${r.error}`, risk].join('\n');
+      // Estos avisos ya están escritos para quien pregunta («ahora estamos en…»): no llevan el nombre de la herramienta.
+      if (!r.ok && STATUS_OPERATIONS.has(r.operation)) return r.error;
       if (!r.ok) return `No se pudo completar (${r.tool_name}): ${r.error}`;
       if (
         r.tool_name === 'projects_ops_tool' &&
