@@ -45,6 +45,17 @@ Pathcom opera mediante un router unificado serverless (`api/v1/pathcom.js`, mant
 * **Si el modelo contesta sin consultar**, recibe los datos que reconoció el router y redacta él la respuesta.
 * **Si ningún modelo contesta**, se usa el resumen redactado por el portal, y el equipo ve en el chat la causa (`engine_notice`): clave rechazada, cuota agotada o falta de respuesta.
 
+### Confirmación, límites y registro de la IA
+
+* **Confirmar un cambio:** el servidor lo lee del mensaje de la persona (`risk/riskGate.js`), no de lo que pida el modelo. Una decisión creada en el mismo mensaje no se puede confirmar. Con varias pendientes hay que escribir el código `DEC-…`.
+* **Respuestas inservibles:** `agent/llmResponse.js` revisa `finishReason` y `blockReason`. Vacía, cortada o mal formada: un reintento y luego el siguiente modelo. Bloqueada: siguiente modelo. Si ya se aplicó un cambio no se prueba otro modelo.
+* **Modelos:** la cadena, el nivel de razonamiento y la espera de cada uno están en `agent/geminiModels.js`. `PATHCOM_GEMINI_MODEL` antepone otro.
+* **Tiempo:** 50 s por turno (`agent/turnBudget.js`), dentro de los 60 s de `vercel.json`.
+* **Topes:** mensajes diarios por rol (`USER_ROLE_LIMITS`), 12.000 caracteres por mensaje y, si se define `PATHCOM_DAILY_TOKEN_CAP`, tokens diarios de todo el chat. Al llegar al tope se responde con los datos del portal, sin IA.
+* **Clave:** solo en el servidor (`GEMINI_API_KEY`), enviada en el encabezado. `npm run check:bundle` falla si el sitio compilado contiene una clave.
+* **Registro:** `api_usage_logs.call_details` guarda motivo de fin, tokens de razonamiento y en caché, herramientas y versiones de prompt y código. No guarda mensajes ni argumentos.
+* **Evaluaciones:** `npm run eval:pathcom` corre los casos de `evals/pathcom/cases.mjs` contra el modelo real. Úsalo antes de cambiar de modelo o de reglas, y sube `PROMPT_VERSION` al cambiar las reglas.
+
 ## 3. Modelo de Datos Relacional (`supabase/migrations/20261128020000_pathcom_v1.sql`)
 
 * `public.path_logs` — registros cronológicos con `recorded_at` (`TIMESTAMPTZ` sellado en servidor), `client_timezone`, `duration_minutes`, `progress_percent`, `source` (`WEB` | `PATHWAY`) y `market_path_id`.

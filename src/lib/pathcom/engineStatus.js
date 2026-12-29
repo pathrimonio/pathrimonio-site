@@ -7,6 +7,7 @@ export const isCredentialRejected = (log) =>
   log?.http_status === 401 || ([400, 403].includes(log?.http_status) && /api key/i.test(String(log?.error_message || '')));
 
 function describeCause(log) {
+  if (log.unusable_reason) return `${PROVIDER_NAMES[log.provider] || log.provider} respondió, pero su respuesta no se pudo usar (${log.error_message})`;
   const provider = PROVIDER_NAMES[log.provider] || log.provider;
   if (isCredentialRejected(log)) return `${provider} rechazó la clave de acceso configurada en el portal`;
   if (log.http_status === 429) return `se agotó la cuota de ${provider}`;
@@ -14,12 +15,19 @@ function describeCause(log) {
 }
 
 /** Aviso para el equipo cuando ningún modelo contestó. Sin intentos (sin proveedor configurado) no hay nada que avisar. */
-export function buildEngineNotice(attemptLogs = [], actor = {}) {
+export function buildEngineNotice(attemptLogs = [], actor = {}, { answeredWithData = false } = {}) {
   const failed = attemptLogs.filter((l) => !l.success);
-  if (!failed.length || !isPathcomStaffRole(actor?.roleCode)) return null;
+  if (!failed.length) return null;
+  if (!isPathcomStaffRole(actor?.roleCode)) {
+    return answeredWithData ? 'La IA de Pathcom no está disponible ahora: esta respuesta sale directo de los datos del portal.' : null;
+  }
   const log = failed.find(isCredentialRejected) || failed[failed.length - 1];
   return `La IA de Pathcom no está respondiendo: ${describeCause(log)}. Mientras tanto contesto solo con los datos del portal.`;
 }
+
+/** Las herramientas ya corrieron, pero el modelo no llegó a redactar: se muestra el resultado sin su explicación. */
+export const buildUnfinishedNotice = () =>
+  'La IA no terminó de redactar esta respuesta: te muestro el resultado directo de lo que se hizo en el portal.';
 
 export function buildEngineDownReply({ actor = {}, contextProject = null }) {
   if (actor.roleCode === 'guest') {

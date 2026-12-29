@@ -6,10 +6,9 @@ import ConsentGatedScript from './ConsentGatedScript';
  * Por diseño (SDD Pilar 2), ninguno se descarga ni ejecuta hasta que el usuario otorga opt-in.
  */
 export default function ConsentTrackers() {
-  const env = (typeof import.meta !== 'undefined' && import.meta.env) || {};
-  const gaMeasurementId = (env.VITE_GA_MEASUREMENT_ID || '').trim();
-  const clarityId = (env.VITE_CLARITY_ID || '').trim();
-  const metaPixelId = (env.VITE_META_PIXEL_ID || '').trim();
+  const gaMeasurementId = (import.meta.env?.VITE_GA_MEASUREMENT_ID || '').trim();
+  const clarityId = (import.meta.env?.VITE_CLARITY_ID || '').trim();
+  const metaPixelId = (import.meta.env?.VITE_META_PIXEL_ID || '').trim();
 
   return (
     <>

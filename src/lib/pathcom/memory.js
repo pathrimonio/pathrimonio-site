@@ -1,3 +1,4 @@
+import { redactSecrets } from '../security/redactSecrets.js';
 import { normalizeChatProjectId } from './chatHistory.js';
 
 export const MEMORY_TYPES = ['decision', 'preference', 'fact', 'requirement', 'risk', 'todo', 'summary'];
@@ -40,8 +41,8 @@ export function normalizeTopicKey(value) {
 const memoryId = (now) => `MEM-${now}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
 
 export function buildMemoryRecord({ actor, projectId = null, args = {}, now = Date.now() }) {
-  const title = String(args.title || '').trim().slice(0, MAX_TITLE);
-  const content = String(args.content || args.title || '').trim().slice(0, MAX_CONTENT);
+  const title = redactSecrets(args.title || '').trim().slice(0, MAX_TITLE);
+  const content = redactSecrets(args.content || args.title || '').trim().slice(0, MAX_CONTENT);
   if (!actor?.userId) return { ok: false, error: 'Inicia sesión para que Pathcom guarde memoria.' };
   if (!title || !content) return { ok: false, error: 'La memoria necesita título y contenido.' };
 
@@ -128,7 +129,7 @@ export function buildMemoryContextBlock(memories = [], { maxChars = 2400 } = {})
   for (const m of memories) {
     const scopeTag = m.scope === 'personal' ? 'personal' : 'proyecto';
     const line = `• [${MEMORY_TYPE_LABELS[m.type] || m.type} · ${scopeTag}${m.topic_key ? ` · ${m.topic_key}` : ''}] ${m.title}: ${String(m.content).replace(/\s+/g, ' ')}`;
-    if (used + line.length > maxChars) break;
+    if (used + line.length > maxChars) continue;
     lines.push(line);
     used += line.length;
   }

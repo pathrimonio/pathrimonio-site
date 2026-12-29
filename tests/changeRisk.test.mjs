@@ -128,15 +128,15 @@ test('un cambio de riesgo crítico queda pendiente y solo su autor puede confirm
   const iface = (await repo.listPortalWorkspaceSnapshot({ projectId: 'P1', actor: admin })).interfaces.find((i) => i.id === 'I1');
   assert.equal(iface.dataUsage.some((u) => u.attribute === 'password_hash'), false, 'no se aplicó antes de confirmar');
 
-  const stolen = await executePathcomTool({ actor: other, toolName: 'change_risk_tool', operation: 'confirm_change', args: { decision_id: pending.data.decision_id }, repo });
+  const stolen = await executePathcomTool({ actor: other, toolName: 'change_risk_tool', operation: 'confirm_change', args: { decision_id: pending.data.decision_id }, repo, userTurn: { message: 'confirmo' } });
   assert.equal(stolen.rbac_denied, true);
 
-  const confirmed = await executePathcomTool({ actor: admin, toolName: 'change_risk_tool', operation: 'confirm_change', args: {}, repo });
+  const confirmed = await executePathcomTool({ actor: admin, toolName: 'change_risk_tool', operation: 'confirm_change', args: {}, repo, userTurn: { message: 'confirmo' } });
   assert.equal(confirmed.ok, true);
   assert.equal(confirmed.confirmed_decision_id, pending.data.decision_id);
   assert.equal((await repo.getChangeDecision(pending.data.decision_id)).status, 'confirmed_executed');
 
-  const again = await executePathcomTool({ actor: admin, toolName: 'change_risk_tool', operation: 'confirm_change', args: {}, repo });
+  const again = await executePathcomTool({ actor: admin, toolName: 'change_risk_tool', operation: 'confirm_change', args: {}, repo, userTurn: { message: 'confirmo' } });
   assert.equal(again.code, 'NO_PENDING_DECISION');
 });
 

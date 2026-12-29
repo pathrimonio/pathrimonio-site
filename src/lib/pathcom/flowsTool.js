@@ -12,6 +12,7 @@ import { findFlowByRef } from './flowRef.js';
 
 const TOOL = 'flows_tool';
 const MAX_STEPS = 40;
+const FLOWS_PAGE_SIZE = 40;
 
 export const FLOWS_CHANGED_EVENT = 'pathrimonio:flows-changed';
 
@@ -206,6 +207,7 @@ export async function handleFlowsTool({ actor, operation, args = {}, repo }) {
   const author = actor?.userName || actor?.userEmail || 'Pathcom';
 
   if (operation === 'list_flows') {
+    const start = Math.max(0, Math.floor(Number(args.offset) || 0));
     const flows = (workspace.businessFlows || []).filter((f) => String(f.projectId) === projectId);
     const rules = (workspace.businessRules || []).filter((r) => String(r.projectId) === projectId);
     const byId = new Map(flows.map((f) => [f.id, f]));
@@ -225,7 +227,9 @@ export async function handleFlowsTool({ actor, operation, args = {}, repo }) {
         `Reglas: ${rules.length ? rules.map((r) => `${r.code} ${r.name}`).join('; ') : 'ninguna'}.`,
       data: {
         project_id: projectId,
-        flows: flows.map((f) => ({
+        total: flows.length,
+        next_offset: start + FLOWS_PAGE_SIZE < flows.length ? start + FLOWS_PAGE_SIZE : null,
+        flows: flows.slice(start, start + FLOWS_PAGE_SIZE).map((f) => ({
           code: f.code,
           kind: f.kind,
           name: f.name,

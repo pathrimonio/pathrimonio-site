@@ -1,3 +1,4 @@
+import { parseRiskConfirmation } from './proposalParser.js';
 import { assessChangeRisk, buildDecisionRecord, changeFromProposal, changeFromToolCall, formatRiskForChat } from './changeRisk.js';
 
 export const DECISION_CONFIRMATION_TTL_MS = 30 * 60 * 1000;
@@ -57,7 +58,7 @@ function withRisk(result, assessment, decisionId) {
  * decisión pendiente para que el usuario la confirme con change_risk_tool.confirm_change.
  * `confirmedDecision` solo llega desde confirm_change; nunca desde los argumentos del modelo.
  */
-export async function runWithRiskGate({ actor, toolName, operation, args, repo, execute, confirmedDecision = null, source = 'chat' }) {
+export async function runWithRiskGate({ actor, toolName, operation, args, repo, execute, confirmedDecision = null, source = 'chat', userTurn = null }) {
   const assessment = await assessToolCall({ repo, actor, toolName, operation, args });
   if (!assessment) return execute();
 
@@ -71,6 +72,7 @@ export async function runWithRiskGate({ actor, toolName, operation, args, repo, 
 
   if (assessment.requiresConfirmation && !confirmedDecision) {
     const decision = await saveDecision(repo, buildDecisionRecord({ ...base, status: 'pending_confirmation' }));
+    userTurn?.createdDecisionIds?.add(decisionId);
     return {
       ok: true,
       pending_confirmation: true,
@@ -94,15 +96,20 @@ export async function runWithRiskGate({ actor, toolName, operation, args, repo, 
   return result?.ok ? withRisk(result, assessment, decisionId) : { ...result, data: { ...(result?.data || {}), risk_assessment: assessment, decision_id: decisionId } };
 }
 
-async function findPendingDecision({ repo, actor, decisionId, projectId }) {
-  if (decisionId) return getDecision(repo, decisionId);
-  const pending = await listDecisions(repo, { userId: actor.userId, status: 'pending_confirmation', projectId: projectId || null, limit: 5 });
-  return pending[0] || null;
-}
-
 const isExpired = (decision, now = Date.now()) => now - new Date(decision.created_at).getTime() > DECISION_CONFIRMATION_TTL_MS;
 
-export async function handleChangeRiskTool({ actor, operation, args, repo, executeTool }) {
+// `userCode` lo escribió la persona; `modelCode` lo eligió el modelo y no alcanza para decidir entre varias.
+async function findPendingDecision({ repo, actor, userCode, modelCode, projectId }) {
+  if (userCode) return { decision: await getDecision(repo, userCode) };
+  const pending = (await listDecisions(repo, { userId: actor.userId, status: 'pending_confirmation', limit: 50 }))
+    .filter((d) => !projectId || !d.project_id || d.project_id === projectId);
+  const active = pending.filter((d) => !isExpired(d));
+  if (active.length > 1) return { decision: null, candidates: active };
+  if (modelCode) return { decision: await getDecision(repo, modelCode) };
+  return { decision: active[0] || pending[0] || null };
+}
+
+export async function handleChangeRiskTool({ actor, operation, args, repo, executeTool, userTurn = null, scopeProjectId = null }) {
   const tool = 'change_risk_tool';
   if (!actor?.userId) {
     return { ok: false, code: 'AUTH_REQUIRED', tool_name: tool, operation, error: 'Inicia sesión para evaluar o confirmar cambios.' };
@@ -127,7 +134,26 @@ export async function handleChangeRiskTool({ actor, operation, args, repo, execu
   }
 
   if (operation === 'confirm_change' || operation === 'cancel_change') {
-    const decision = await findPendingDecision({ repo, actor, decisionId: args.decision_id, projectId });
+    // La confirmación se lee del mensaje de la persona: el modelo no puede confirmar por ella.
+    const userDecision = parseRiskConfirmation(userTurn?.message);
+    if (operation === 'confirm_change' && userDecision?.operation !== 'confirm_change') {
+      return { ok: false, code: 'USER_CONFIRMATION_REQUIRED', tool_name: tool, operation, error: 'No apliqué nada: el último mensaje no es una confirmación. Si hay un cambio pendiente, se aplica cuando la persona responde «confirmo».' };
+    }
+    const { decision, candidates } = await findPendingDecision({
+      repo,
+      actor,
+      userCode: userDecision?.decisionId || null,
+      modelCode: args.decision_id || null,
+      projectId: scopeProjectId && scopeProjectId !== 'all' ? String(scopeProjectId) : projectId
+    });
+    if (candidates) {
+      const verb = operation === 'confirm_change' ? 'confirmo' : 'cancelar';
+      const list = candidates.map((d) => `${d.id} (${d.change_label} «${d.target_label || ''}»)`).join('; ');
+      return { ok: false, code: 'AMBIGUOUS_DECISION', tool_name: tool, operation, error: `Tienes ${candidates.length} cambios esperando confirmación: ${list}. Responde «${verb}» seguido del código, por ejemplo «${verb} ${candidates[0].id}».` };
+    }
+    if (operation === 'confirm_change' && userTurn?.createdDecisionIds?.has(decision?.id)) {
+      return { ok: false, code: 'USER_CONFIRMATION_REQUIRED', tool_name: tool, operation, error: `La decisión ${decision.id} se creó en este mismo mensaje: la persona debe ver sus riesgos y responder «confirmo».` };
+    }
     if (!decision || decision.status !== 'pending_confirmation') {
       // Sin el estado real, el modelo inventa por qué no hubo nada que confirmar.
       const prior = decision

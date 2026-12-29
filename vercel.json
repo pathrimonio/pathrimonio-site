@@ -1,7 +1,7 @@
 {
   "cleanUrls": true,
   "functions": {
-    "api/v1/pathcom.js": { "includeFiles": "docs/**" },
+    "api/v1/pathcom.js": { "includeFiles": "docs/**", "maxDuration": 60 },
     "api/mcp.js": { "maxDuration": 60 }
   },
   "trailingSlash": false,

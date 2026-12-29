@@ -44,7 +44,7 @@ export default function UserUsageTable({ userLimits }) {
                 : 'bg-surface-container text-on-surface-variant border-outline-variant'
             }`}
           >
-            {userLimits.enforced ? 'Tope aplicado' : 'Tope informativo · no bloquea'}
+            {userLimits.enforced ? 'Tope aplicado' : 'Pathcom y Formalia aplican su tope por separado'}
           </span>
         </div>
         <p className="font-jakarta text-xs text-on-surface-variant">

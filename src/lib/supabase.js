@@ -1,10 +1,12 @@
 import { createClient } from '@supabase/supabase-js';
 
-const viteEnv = (typeof import.meta !== 'undefined' && import.meta.env) || {};
+// Cada variable se lee por su nombre: leer import.meta.env entero incrusta en el bundle todas las VITE_*.
+const viteUrl = import.meta.env?.VITE_SUPABASE_URL;
+const viteAnonKey = import.meta.env?.VITE_SUPABASE_ANON_KEY;
 const nodeEnv = (typeof process !== 'undefined' && process.env) || {};
 
-const supabaseUrl = viteEnv.VITE_SUPABASE_URL || nodeEnv.VITE_SUPABASE_URL || '';
-const supabaseAnonKey = viteEnv.VITE_SUPABASE_ANON_KEY || nodeEnv.VITE_SUPABASE_ANON_KEY || '';
+const supabaseUrl = viteUrl || nodeEnv.VITE_SUPABASE_URL || '';
+const supabaseAnonKey = viteAnonKey || nodeEnv.VITE_SUPABASE_ANON_KEY || '';
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
 

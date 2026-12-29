@@ -1,3 +1,5 @@
+import { canExecutePathcomTool } from '../rbacPolicy.js';
+
 export const GEMINI_FUNCTION_DECLARATIONS = [
   {
     name: 'path_log_tool',
@@ -234,7 +236,7 @@ export const GEMINI_FUNCTION_DECLARATIONS = [
         foreign_key: { type: 'STRING', description: 'Referencia tabla(columna) para data.set_foreign_key.' },
         new_value: { type: 'STRING', description: 'Nuevo nombre, tipo o nivel de permiso propuesto.' },
         description: { type: 'STRING', description: 'El cambio tal como lo pidió el usuario.' },
-        decision_id: { type: 'STRING', description: 'confirm_change/cancel_change: id de la decisión pendiente (si se omite, la más reciente).' },
+        decision_id: { type: 'STRING', description: 'confirm_change/cancel_change: id de la decisión pendiente (si hay varias pendientes, el usuario debe escribir el código).' },
         status: { type: 'STRING', description: 'list_decisions: filtrar por estado.' },
         project_id: { type: 'STRING' }
       },
@@ -250,6 +252,7 @@ export const GEMINI_FUNCTION_DECLARATIONS = [
       properties: {
         operation: { type: 'STRING', enum: ['list_flows', 'create_flow', 'create_rule', 'delete_flow', 'move_flow'] },
         project_id: { type: 'STRING', description: 'Proyecto donde está hoy el proceso o flujo.' },
+        offset: { type: 'NUMBER', description: 'list_flows: desde qué posición seguir (next_offset del resultado anterior).' },
         flow: { type: 'STRING', description: 'delete_flow/move_flow: código del proceso o flujo (PN-003, FS-001). Usa el código: los nombres se repiten.' },
         target_project_id: { type: 'STRING', description: 'move_flow: proyecto destino.' },
         kind: { type: 'STRING', enum: ['business', 'software'], description: 'create_flow: business = proceso de negocio; software = flujo del sistema.' },
@@ -332,6 +335,7 @@ export const GEMINI_FUNCTION_DECLARATIONS = [
       properties: {
         operation: { type: 'STRING', enum: ['list_stories', 'create_stories'] },
         project_id: { type: 'STRING', description: 'Solo con "Todos los Proyectos" activo: proyecto de las historias.' },
+        offset: { type: 'NUMBER', description: 'list_stories: desde qué posición seguir (next_offset del resultado anterior).' },
         stories: {
           type: 'ARRAY',
           description: 'create_stories: historias en formato Como <role> quiero <action> para <benefit>.',
@@ -391,7 +395,22 @@ function convertSchemaTypesToLowercase(schema) {
   return out;
 }
 
-export const OPENAI_TOOLS = GEMINI_FUNCTION_DECLARATIONS.map((decl) => ({
+/** Solo las herramientas y operaciones que el rol puede ejecutar. El servidor vuelve a comprobarlo al ejecutarlas. */
+export function toolDeclarationsFor({ actor, featureFlags, hasLocalRepos = false }) {
+  return GEMINI_FUNCTION_DECLARATIONS.flatMap((decl) => {
+    if (decl.name === 'local_repo_tool' && !hasLocalRepos) return [];
+    const operation = decl.parameters.properties.operation;
+    const allowed = operation.enum.filter(
+      (op) => canExecutePathcomTool({ roleCode: actor?.roleCode, toolName: decl.name, operation: op, featureFlags, actorUserId: actor?.userId || null }).allowed
+    );
+    if (!allowed.length) return [];
+    if (allowed.length === operation.enum.length) return [decl];
+    const properties = { ...decl.parameters.properties, operation: { ...operation, enum: allowed } };
+    return [{ ...decl, parameters: { ...decl.parameters, properties } }];
+  });
+}
+
+export const toOpenAiTools = (declarations) => declarations.map((decl) => ({
   type: 'function',
   function: {
     name: decl.name,

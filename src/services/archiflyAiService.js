@@ -6,15 +6,11 @@ import { getProjectArchitecture } from '../data/initialArchitectures';
 import { supabase, isSupabaseConfigured } from '../lib/supabase.js';
 
 export const AI_CONFIG_STORAGE_KEY = 'pathrimonio_archifly_ai_config_v1';
-const getEnvApiKey = () => {
-  const viteEnv = (typeof import.meta !== 'undefined' && import.meta.env) || {};
-  return (viteEnv.VITE_GEMINI_API_KEY || viteEnv.VITE_AI_API_KEY || '').trim();
-};
 
 export const AI_PROVIDERS = [
   {
     id: 'gemini',
-    name: 'Google Gemini API (Conectado)',
+    name: 'Google Gemini API',
     models: [
       { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash Lite (Recomendado / Activo)' },
       { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash (Alta Precisión)' },
@@ -22,7 +18,7 @@ export const AI_PROVIDERS = [
       { id: 'gemini-3.1-pro-preview', name: 'Gemini 3.1 Pro Preview (Razonamiento Complejo)' }
     ],
     defaultModel: 'gemini-3.5-flash-lite',
-    endpoint: (model, key) => `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`,
+    endpoint: (model) => `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
     placeholder: 'AQ.Ab8... o AIzaSy...'
   },
   {
@@ -49,12 +45,11 @@ export const AI_PROVIDERS = [
 ];
 
 export function loadArchiflyAiConfig() {
-  const envKey = getEnvApiKey();
   try {
     const raw = localStorage.getItem(AI_CONFIG_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      const key = (parsed.apiKey || envKey || '').trim();
+      const key = (parsed.apiKey || '').trim();
       return {
         provider: parsed.provider || 'gemini',
         model: (parsed.model === 'gemini-2.0-flash' || parsed.model === 'gemini-1.5-pro' || !parsed.model)
@@ -69,8 +64,8 @@ export function loadArchiflyAiConfig() {
   return {
     provider: 'gemini',
     model: 'gemini-3.5-flash-lite',
-    apiKey: envKey,
-    isAiEnabled: Boolean(envKey)
+    apiKey: '',
+    isAiEnabled: false
   };
 }
 
@@ -117,7 +112,7 @@ async function reportArchiflyApiTelemetry(event) {
 
 // Probar conexión con la API
 export async function testAiConnection({ provider = 'gemini', apiKey, model }) {
-  const cleanKey = (apiKey || getEnvApiKey()).trim();
+  const cleanKey = (apiKey || '').trim();
 
   if (!cleanKey) {
     return { success: false, error: 'Por favor ingresa una clave de API válida.' };
@@ -138,10 +133,10 @@ export async function testAiConnection({ provider = 'gemini', apiKey, model }) {
       for (const m of candidateModels) {
         const t0 = Date.now();
         try {
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${cleanKey}`;
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`;
           const res = await fetch(url, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cleanKey },
             body: JSON.stringify({
               contents: [{ parts: [{ text: 'Responde únicamente con la palabra: PONG' }] }]
             })
@@ -270,7 +265,7 @@ export async function analyzeArchitectureWithAi({
   aiConfig
 }) {
   const fallbackArch = getProjectArchitecture(project?.id || 'pathway');
-  const cleanKey = (aiConfig?.apiKey || getEnvApiKey()).trim();
+  const cleanKey = (aiConfig?.apiKey || '').trim();
 
   if (!cleanKey) {
     return {
@@ -418,10 +413,10 @@ Devuelve ÚNICAMENTE un objeto JSON válido con esta estructura (sin texto markd
       for (const m of candidateModels) {
         const t0 = Date.now();
         try {
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${cleanKey}`;
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`;
           const res = await fetch(url, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cleanKey },
             body: JSON.stringify({
               contents: [
                 {

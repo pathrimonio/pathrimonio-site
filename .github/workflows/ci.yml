@@ -32,3 +32,6 @@ jobs:
       # Mismo comando que corre Vercel: atrapa errores de compilación y de prerender antes del despliegue.
       - name: Build
         run: npm run build
+
+      - name: Sin claves en el sitio compilado
+        run: npm run check:bundle

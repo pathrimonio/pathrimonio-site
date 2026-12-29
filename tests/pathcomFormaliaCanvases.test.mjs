@@ -4,7 +4,7 @@ import { applyGraphPatches, createInitialProcessGraph } from '../src/lib/formali
 import { buildLinkSubprocessPatches, withParentLink } from '../src/lib/formalia/subprocessLinks.js';
 import { executePathcomTool, normalizeFormaliaCanvasSummary } from '../src/lib/pathcom/toolExecutor.js';
 import { canvasProjectId, scopeCanvases } from '../src/lib/pathcom/formaliaCanvasTool.js';
-import { GEMINI_FUNCTION_DECLARATIONS, OPENAI_TOOLS } from '../src/lib/pathcom/agent/toolDeclarations.js';
+import { GEMINI_FUNCTION_DECLARATIONS, toOpenAiTools } from '../src/lib/pathcom/agent/toolDeclarations.js';
 
 const owner = { userId: 'u-1', userEmail: 'dueno@example.com' };
 
@@ -121,7 +121,7 @@ test('analyze_canvas reporta hallazgos, el padre y el detalle de los subprocesos
 
 test('la herramienta está declarada para el modelo', () => {
   const decl = GEMINI_FUNCTION_DECLARATIONS.find((t) => t.name === 'formalia_canvas_tool');
-  assert.ok(OPENAI_TOOLS.some((t) => t.function?.name === 'formalia_canvas_tool'));
+  assert.ok(toOpenAiTools(GEMINI_FUNCTION_DECLARATIONS).some((t) => t.function?.name === 'formalia_canvas_tool'));
   assert.ok(decl);
 });
 
@@ -145,7 +145,7 @@ function groupingRepo() {
 }
 
 const exec = (repo, operation, args, scopeProjectId = 'crearticulo', toolName = 'formalia_canvas_tool') =>
-  executePathcomTool({ actor: editor, toolName, operation, args, repo, scopeProjectId });
+  executePathcomTool({ actor: editor, toolName, operation, args, repo, scopeProjectId, userTurn: { message: operation === 'confirm_change' ? 'confirmo' : '' } });
 
 const graphOf = async (repo, id) => (await repo.listFormaliaSessionsSummary()).find((s) => s.session_id === id).process_graph;
 

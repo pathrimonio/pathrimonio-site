@@ -919,8 +919,7 @@ function getGeminiApiKey() {
   return (
     readServerEnv('GEMINI_API_KEY') ||
     readServerEnv('GOOGLE_API_KEY') ||
-    readServerEnv('GOOGLE_GENERATIVE_AI_API_KEY') ||
-    readServerEnv('VITE_GEMINI_API_KEY')
+    readServerEnv('GOOGLE_GENERATIVE_AI_API_KEY')
   );
 }
 
@@ -1242,7 +1241,7 @@ async function callGeminiConversational({ apiKey, userMessage, currentGraph, tur
   let lastErr = null;
 
   for (const { model, extraConfig } of candidates) {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8500);
     const t0 = Date.now();
@@ -1250,7 +1249,7 @@ async function callGeminiConversational({ apiKey, userMessage, currentGraph, tur
     try {
       const response = await fetch(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         signal: controller.signal,
         body: JSON.stringify({
           system_instruction: {

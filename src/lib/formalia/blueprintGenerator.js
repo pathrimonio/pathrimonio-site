@@ -14,8 +14,7 @@ function getAiCredentials() {
   const geminiKey =
     getServerEnv('GEMINI_API_KEY') ||
     getServerEnv('GOOGLE_API_KEY') ||
-    getServerEnv('GOOGLE_GENERATIVE_AI_API_KEY') ||
-    getServerEnv('VITE_GEMINI_API_KEY');
+    getServerEnv('GOOGLE_GENERATIVE_AI_API_KEY');
   if (geminiKey) return { provider: 'gemini', apiKey: geminiKey };
 
   const openAiKey = getServerEnv('OPENAI_API_KEY');
@@ -56,10 +55,10 @@ async function requestStructuredJsonFromLlm({ systemPrompt, userPrompt }) {
       const timer = setTimeout(() => ctrl.abort(), 9000);
       try {
         const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(creds.apiKey)}`,
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
           {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': creds.apiKey },
             signal: ctrl.signal,
             body: JSON.stringify({
               system_instruction: { parts: [{ text: systemPrompt }] },

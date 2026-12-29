@@ -19,6 +19,7 @@ import {
   summarizeKeyLimits,
   summarizeUsersUsage
 } from '../../src/lib/apiUsage/usageBreakdown.js';
+import { redactSecrets } from '../../src/lib/security/redactSecrets.js';
 
 export {
   ANON_SESSION_AI_LIMIT,
@@ -614,8 +615,7 @@ export function inspectServerKeysStatus() {
   const geminiMatch = readServerSecret([
     'GEMINI_API_KEY',
     'GOOGLE_API_KEY',
-    'GOOGLE_GENERATIVE_AI_API_KEY',
-    'VITE_GEMINI_API_KEY'
+    'GOOGLE_GENERATIVE_AI_API_KEY'
   ]);
   const openAiMatch = readServerSecret(['OPENAI_API_KEY']);
   const deepseekMatch = readServerSecret(['DEEPSEEK_API_KEY']);
@@ -695,6 +695,86 @@ function omitUsageAttribution(row) {
   return Object.fromEntries(Object.entries(row).filter(([k]) => !USAGE_ATTRIBUTION_COLUMNS.includes(k)));
 }
 
+const omitCallDetails = ({ call_details: _details, ...row }) => row;
+
+async function insertUsageRow(sb, row) {
+  let { error } = await sb.from('api_usage_logs').insert(row);
+  // Sin la migración 20261228000100 el registro se guarda igual, solo que sin el detalle de la llamada.
+  let attempted = row;
+  if (error && row.call_details && String(error.message || '').includes('call_details')) {
+    attempted = omitCallDetails(row);
+    ({ error } = await sb.from('api_usage_logs').insert(attempted));
+  }
+  if (error && USAGE_ATTRIBUTION_COLUMNS.some((c) => String(error.message || '').includes(c))) {
+    ({ error } = await sb.from('api_usage_logs').insert(omitUsageAttribution(attempted)));
+  }
+  return error;
+}
+
+const CHAT_USAGE_MODULE = 'pathcom';
+const TOKEN_SUM_PAGE = 1000;
+const TOKEN_SUM_MAX_PAGES = 10;
+
+async function sumChatTokensToday(sb, today) {
+  let total = 0;
+  for (let page = 0; page < TOKEN_SUM_MAX_PAGES; page++) {
+    const { data, error } = await sb
+      .from('api_usage_logs')
+      .select('total_tokens')
+      .eq('usage_date', today)
+      .eq('source_module', CHAT_USAGE_MODULE)
+      .order('id')
+      .range(page * TOKEN_SUM_PAGE, (page + 1) * TOKEN_SUM_PAGE - 1);
+    if (error) return null;
+    total += data.reduce((acc, r) => acc + (Number(r.total_tokens) || 0), 0);
+    if (data.length < TOKEN_SUM_PAGE) break;
+  }
+  return total;
+}
+
+/**
+ * Turnos de chat con IA usados hoy por esta cuenta (o por esta IP, si es visitante) frente al tope de su rol, y
+ * tokens del día frente al tope general PATHCOM_DAILY_TOKEN_CAP. Si la base no responde cuenta lo que hay en
+ * memoria: una caída del registro no debe dejar sin chat a todos.
+ */
+export async function getChatQuota({ userId = null, roleCode = 'guest', ip = 'unknown' } = {}) {
+  const today = getPeruDateString();
+  const [column, value] = userId ? ['user_id', String(userId)] : ['ip_hash', hashClientIp(ip)];
+  const memoryToday = memoryApiUsageLogs.filter((l) => l.usage_date === today && l.source_module === CHAT_USAGE_MODULE);
+  let mine = memoryToday.filter((l) => l[column] === value);
+  let tokensToday = memoryToday.reduce((acc, l) => acc + (Number(l.total_tokens) || 0), 0);
+  const tokenCap = Math.max(0, Number(process.env.PATHCOM_DAILY_TOKEN_CAP) || 0);
+
+  const sb = getSupabaseServerClient();
+  if (sb) {
+    try {
+      const { data, error } = await sb
+        .from('api_usage_logs')
+        .select('id, turn_id')
+        .eq('usage_date', today)
+        .eq('source_module', CHAT_USAGE_MODULE)
+        .eq(column, value)
+        .order('created_at', { ascending: false })
+        .limit(TOKEN_SUM_PAGE);
+      if (!error && Array.isArray(data)) mine = data;
+      if (tokenCap) tokensToday = (await sumChatTokensToday(sb, today)) ?? tokensToday;
+    } catch (_) {}
+  }
+
+  const turns = new Set(mine.map((l) => l.turn_id || l.id)).size;
+  const limit = dailyLimitForRole(roleCode);
+  return {
+    turns,
+    limit,
+    remaining: Math.max(0, limit - turns),
+    user_exceeded: turns >= limit,
+    tokens_today: tokensToday,
+    token_cap: tokenCap || null,
+    cap_exceeded: Boolean(tokenCap) && tokensToday >= tokenCap,
+    cap_pct: tokenCap ? Math.round((tokensToday / tokenCap) * 100) : null
+  };
+}
+
 export async function recordApiUsageEvent(event) {
   if (!event) return null;
   const nowIso = event.created_at || new Date().toISOString();
@@ -720,8 +800,9 @@ export async function recordApiUsageEvent(event) {
       ),
     latency_ms: Math.max(0, Number(event.latency_ms) || 0),
     rate_limit_info: event.rate_limit_info || {},
-    error_message: event.error_message ? String(event.error_message).slice(0, 280) : null,
+    error_message: event.error_message ? redactSecrets(event.error_message).slice(0, 280) : null,
     created_at: nowIso,
+    ...(event.call_details ? { call_details: event.call_details } : {}),
     ...pickUsageAttribution(event)
   };
 
@@ -731,10 +812,7 @@ export async function recordApiUsageEvent(event) {
   const sb = getSupabaseServerClient();
   if (sb) {
     try {
-      let { error } = await sb.from('api_usage_logs').insert(row);
-      if (error && USAGE_ATTRIBUTION_COLUMNS.some((c) => String(error.message || '').includes(c))) {
-        ({ error } = await sb.from('api_usage_logs').insert(omitUsageAttribution(row)));
-      }
+      const error = await insertUsageRow(sb, row);
       if (!error) return row;
     } catch (_) {}
 
@@ -810,16 +888,14 @@ export async function probeConnectedServerKeys() {
 
     const secret = readServerSecret(
       k.key_id === 'server_gemini'
-        ? ['GEMINI_API_KEY', 'GOOGLE_API_KEY', 'GOOGLE_GENERATIVE_AI_API_KEY', 'VITE_GEMINI_API_KEY']
+        ? ['GEMINI_API_KEY', 'GOOGLE_API_KEY', 'GOOGLE_GENERATIVE_AI_API_KEY']
         : k.env_names
     ).value;
 
     const t0 = Date.now();
     try {
       if (k.provider === 'gemini') {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(secret)}`
-        );
+        const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models', { headers: { 'x-goog-api-key': secret } });
         const latencyMs = Date.now() - t0;
         const json = await res.json().catch(() => ({}));
         const availableModels = Array.isArray(json.models)
