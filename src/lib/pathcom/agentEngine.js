@@ -2,12 +2,21 @@ import { DEFAULT_PATHCOM_MODULE_FLAGS } from './rbacPolicy.js';
 import { executePathcomTool } from './toolExecutor.js';
 import { parseDeterministicIntent } from './agent/intentRouter.js';
 import { compactToolResultForLlm, finalizeReplyText, summarizeToolExecutions } from './agent/replyFormatters.js';
-import { buildSystemPrompt } from './agent/systemPrompt.js';
+import { PROMPT_VERSION, buildSystemPrompt } from './agent/systemPrompt.js';
+import { geminiModelChain } from './agent/geminiModels.js';
+import { INCOMPLETE_REPLY_NOTICE, UNUSABLE_LABELS, readGeminiResponse, readOpenAiResponse } from './agent/llmResponse.js';
+import { createTurnBudget } from './agent/turnBudget.js';
+import { redactSecrets } from '../security/redactSecrets.js';
 import { MEMORY_CONTEXT_LIMIT, buildMemoryContextBlock } from './memory.js';
-import { GEMINI_FUNCTION_DECLARATIONS, OPENAI_TOOLS } from './agent/toolDeclarations.js';
-import { buildEngineDownReply, buildEngineNotice, isCredentialRejected } from './engineStatus.js';
+import { toOpenAiTools, toolDeclarationsFor } from './agent/toolDeclarations.js';
+import { withToolNotes } from './chatHistory.js';
+import { buildEngineDownReply, buildEngineNotice, buildUnfinishedNotice, isCredentialRejected } from './engineStatus.js';
 import { describeRateLimit, parseProviderRateLimit, readOpenAiRateHeaders } from './rateLimits.js';
 
+// El razonamiento del modelo también consume este tope.
+const MAX_OUTPUT_TOKENS = 8_192;
+const MAX_OUTPUT_TOKENS_RETRY = 16_384;
+const OPENAI_TIMEOUT_MS = 11_000;
 const MAX_TOOL_HOPS = 3;
 // Explorar código (buscar, ubicar, leer) o modelar procesos (consultar, crear reglas, crear PN y FS) encadena
 // más llamadas antes de poder responder; el resto de turnos mantiene el tope corto por el tiempo de Vercel.
@@ -31,8 +40,7 @@ function getAiProviderChain() {
   const geminiKey =
     getServerEnv('GEMINI_API_KEY') ||
     getServerEnv('GOOGLE_API_KEY') ||
-    getServerEnv('GOOGLE_GENERATIVE_AI_API_KEY') ||
-    getServerEnv('VITE_GEMINI_API_KEY');
+    getServerEnv('GOOGLE_GENERATIVE_AI_API_KEY');
   if (geminiKey) {
     providers.push({ provider: 'gemini', apiKey: geminiKey });
   }
@@ -64,7 +72,7 @@ function maskApiKey(key) {
   return key.length <= 10 ? `${key.slice(0, 3)}••••` : `${key.slice(0, 5)}••••${key.slice(-4)}`;
 }
 
-function buildAttemptLog({ creds, model, httpStatus, latencyMs, usage = null, errorMessage = null, rateLimitInfo = null }) {
+function buildAttemptLog({ creds, model, httpStatus, latencyMs, usage = null, errorMessage = null, rateLimitInfo = null, problem = null, details = {} }) {
   const isGemini = creds.provider === 'gemini';
   return {
     key_id: `server_${creds.provider}`,
@@ -75,7 +83,7 @@ function buildAttemptLog({ creds, model, httpStatus, latencyMs, usage = null, er
     source_module: 'pathcom',
     scope: 'server',
     http_status: httpStatus,
-    success: httpStatus === 200,
+    success: httpStatus === 200 && !problem,
     ...(usage
       ? {
           prompt_tokens: Number(usage.prompt) || 0,
@@ -85,11 +93,13 @@ function buildAttemptLog({ creds, model, httpStatus, latencyMs, usage = null, er
       : {}),
     latency_ms: latencyMs,
     ...(rateLimitInfo ? { rate_limit_info: rateLimitInfo } : {}),
-    ...(errorMessage ? { error_message: errorMessage } : {})
+    ...(problem ? { unusable_reason: problem } : {}),
+    ...(errorMessage || problem ? { error_message: redactSecrets(errorMessage || UNUSABLE_LABELS[problem]) } : {}),
+    call_details: { prompt_version: PROMPT_VERSION, usable: httpStatus === 200 && !problem, ...details }
   };
 }
 
-function buildFailedAttemptLog({ creds, model, res, latencyMs }) {
+function buildFailedAttemptLog({ creds, model, res, latencyMs, details }) {
   const rateLimitInfo = parseProviderRateLimit({ provider: creds.provider, status: res.status, body: res.errorBody, headers: res.headers, model });
   const providerMessage = res.errorBody?.error?.message;
   return buildAttemptLog({
@@ -98,11 +108,12 @@ function buildFailedAttemptLog({ creds, model, res, latencyMs }) {
     httpStatus: res.status,
     latencyMs,
     rateLimitInfo,
-    errorMessage: rateLimitInfo ? describeRateLimit(rateLimitInfo) : providerMessage ? String(providerMessage).slice(0, 200) : null
+    details,
+    errorMessage: rateLimitInfo ? describeRateLimit(rateLimitInfo) : providerMessage ? redactSecrets(providerMessage).slice(0, 200) : null
   });
 }
 
-function buildTurnResult({ replyText, toolExecutions, engineSource, model, attemptLogs }) {
+function buildTurnResult({ replyText, toolExecutions, engineSource, model, attemptLogs, engineNotice = null }) {
   return {
     ok: true,
     reply_text: replyText,
@@ -110,11 +121,12 @@ function buildTurnResult({ replyText, toolExecutions, engineSource, model, attem
     rbac_denied: toolExecutions.some((t) => t.rbac_denied),
     engine_source: engineSource,
     llm_model: model,
-    attempt_logs: attemptLogs
+    attempt_logs: attemptLogs,
+    engine_notice: engineNotice
   };
 }
 
-async function runDeterministicTool({ message, clientTimezone, actor, repo, featureFlags, contextProjectId = null }) {
+async function runDeterministicTool({ message, clientTimezone, actor, repo, featureFlags, contextProjectId = null, userTurn }) {
   const intent = parseDeterministicIntent(message, clientTimezone, actor, contextProjectId);
   if (!intent) return null;
   return executePathcomTool({
@@ -124,7 +136,8 @@ async function runDeterministicTool({ message, clientTimezone, actor, repo, feat
     args: intent.args,
     repo,
     featureFlags,
-    scopeProjectId: contextProjectId
+    scopeProjectId: contextProjectId,
+    userTurn
   });
 }
 
@@ -136,15 +149,16 @@ const isActionableDeterministicResult = (execResult) =>
   // list_flows es solo contexto: la respuesta del modelo es mejor. Borrar o mover sí deben quedar pendientes.
   !(execResult.tool_name === 'flows_tool' && execResult.operation === 'list_flows');
 
-function runLlmToolCall({ toolName, rawArgs, actor, repo, featureFlags, clientTimezone, contextProjectId = null }) {
+function runLlmToolCall({ toolName, rawArgs, actor, repo, featureFlags, clientTimezone, contextProjectId = null, userTurn }) {
   return executePathcomTool({
     actor,
     toolName,
-    operation: rawArgs?.operation || 'list_market',
+    operation: rawArgs?.operation || '',
     args: { ...(rawArgs || {}), client_timezone: clientTimezone },
     repo,
     featureFlags,
-    scopeProjectId: contextProjectId
+    scopeProjectId: contextProjectId,
+    userTurn
   });
 }
 
@@ -163,7 +177,7 @@ async function fetchJsonWithTimeout(url, options, timeoutMs) {
 
 function buildGeminiHistoryContents(history = [], message) {
   const contents = [];
-  const recent = Array.isArray(history) ? history.slice(-8) : [];
+  const recent = Array.isArray(history) ? history.slice(-8).map(withToolNotes) : [];
 
   for (const m of recent) {
     if (!m || !m.content) continue;
@@ -188,27 +202,8 @@ function buildGeminiHistoryContents(history = [], message) {
   return contents;
 }
 
-function getGeminiModelCandidates() {
-  const override = getServerEnv('PATHCOM_GEMINI_MODEL');
-  const raw = [
-    override
-      ? {
-          model: override,
-          extraConfig: override.startsWith('gemini-3') ? { thinkingConfig: { thinkingLevel: 'minimal' } } : {}
-        }
-      : null,
-    { model: 'gemini-3-flash-preview', extraConfig: { thinkingConfig: { thinkingLevel: 'minimal' } } },
-    { model: 'gemini-3.5-flash-lite', extraConfig: {} },
-    { model: 'gemini-flash-lite-latest', extraConfig: {} }
-  ].filter(Boolean);
-
-  const seen = new Set();
-  return raw.filter((entry) => {
-    if (seen.has(entry.model) || isModelUnavailable(entry.model)) return false;
-    seen.add(entry.model);
-    return true;
-  });
-}
+const getGeminiModelCandidates = () =>
+  geminiModelChain(getServerEnv('PATHCOM_GEMINI_MODEL')).filter(({ model }) => !isModelUnavailable(model));
 
 // Por instancia del servidor: un modelo con la cuota diaria agotada (o retirado) se salta hasta su reinicio
 // en vez de gastar una llamada fallida en cada mensaje.
@@ -239,114 +234,154 @@ function buildGroundingMessage(execResult) {
   ].join('\n');
 }
 
-// Un turno LLM puede encadenar hasta MAX_TOOL_HOPS llamadas a herramientas antes de responder.
-// Si el modelo no pide herramientas en el primer salto, se prueba el router determinista para no
-// perder intenciones claras (p. ej. "limpia tablas redundantes") por una respuesta solo de texto.
-async function runGeminiToolTurn({ message, actor, repo, featureFlags, clientTimezone, history, creds, contextProjectId = null, contextProject = null, memoryContext = '' }) {
-  const attemptLogs = [];
-  const baseContents = buildGeminiHistoryContents(history, message);
-  const systemText = buildSystemPrompt(actor, clientTimezone, contextProjectId, contextProject, memoryContext, repo?.localRepos?.projects?.() || null);
+const describeExecution = (t) => ({ tool: t?.tool_name || null, operation: t?.operation || null, ok: Boolean(t?.ok) });
 
-  for (const { model, extraConfig } of getGeminiModelCandidates()) {
-    const contents = baseContents.map((c) => ({ role: c.role, parts: c.parts.map((p) => ({ ...p })) }));
-    const toolExecutions = [];
-    const finish = (replyText) =>
-      buildTurnResult({ replyText, toolExecutions, engineSource: 'gemini_tool_calling', model, attemptLogs });
-
-    for (let hop = 0; hop < maxToolHops(repo, toolExecutions); hop++) {
-      const t0 = Date.now();
-      let res;
-      try {
-        res = await fetchJsonWithTimeout(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(creds.apiKey)}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              system_instruction: { parts: [{ text: systemText }] },
-              contents,
-              tools: [{ functionDeclarations: GEMINI_FUNCTION_DECLARATIONS }],
-              generationConfig: { temperature: 0.25, ...extraConfig }
-            })
-          },
-          10000
-        );
-      } catch (err) {
-        attemptLogs.push(
-          buildAttemptLog({
-            creds,
-            model,
-            httpStatus: err?.name === 'AbortError' ? 504 : 500,
-            latencyMs: Date.now() - t0,
-            errorMessage: err?.message || 'Gemini error'
-          })
-        );
-        break;
-      }
-
-      if (!res.ok) {
-        const failed = buildFailedAttemptLog({ creds, model, res, latencyMs: Date.now() - t0 });
-        rememberUnavailableModel(failed);
-        attemptLogs.push(failed);
-        if (isCredentialRejected(failed) && !toolExecutions.length) return { ok: false, attempt_logs: attemptLogs };
-        break;
-      }
-
-      const json = res.json;
-      const usage = json?.usageMetadata || {};
+/**
+ * Una llamada al modelo con un reintento si la respuesta llegó cortada, vacía o mal formada. Repetirla es seguro:
+ * las herramientas se ejecutan después, con la respuesta ya aceptada.
+ */
+async function requestUsableResponse({ send, read, creds, model, budget, attemptLogs, hop, readUsage, readRateLimit = () => null }) {
+  let partial = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (!budget.canCall()) break;
+    const t0 = Date.now();
+    const details = { hop, attempt };
+    let res;
+    try {
+      res = await send(attempt === 0 ? MAX_OUTPUT_TOKENS : MAX_OUTPUT_TOKENS_RETRY);
+    } catch (err) {
       attemptLogs.push(
         buildAttemptLog({
           creds,
           model,
-          httpStatus: 200,
+          httpStatus: err?.name === 'AbortError' ? 504 : 500,
           latencyMs: Date.now() - t0,
-          usage: { prompt: usage.promptTokenCount, output: usage.candidatesTokenCount, total: usage.totalTokenCount }
+          errorMessage: err?.message || `${creds.provider} error`,
+          details
         })
       );
+      break;
+    }
+    const latencyMs = Date.now() - t0;
+    if (!res.ok) {
+      const failed = buildFailedAttemptLog({ creds, model, res, latencyMs, details });
+      rememberUnavailableModel(failed);
+      attemptLogs.push(failed);
+      return { response: partial, credentialRejected: isCredentialRejected(failed) };
+    }
 
-      const parts = json?.candidates?.[0]?.content?.parts || [];
-      const fnCalls = parts.filter((p) => p.functionCall).map((p) => p.functionCall);
+    const response = read(res.json);
+    const { usage, extra } = readUsage(res.json);
+    const log = buildAttemptLog({
+      creds,
+      model,
+      httpStatus: 200,
+      latencyMs,
+      usage,
+      problem: response.problem,
+      rateLimitInfo: readRateLimit(res),
+      details: { ...details, finish_reason: response.finishReason, ...extra }
+    });
+    attemptLogs.push(log);
+    if (response.usable) return { response, log };
+    if (response.partialText) partial = { ...response, text: `${response.partialText}\n\n${INCOMPLETE_REPLY_NOTICE}`, incomplete: true };
+    if (!response.retryable) break;
+  }
+  return { response: partial };
+}
 
-      if (fnCalls.length > 0) {
-        // Se reenvían las partes exactas del modelo: Gemini exige su thoughtSignature en el siguiente salto.
-        contents.push({ role: 'model', parts });
-        const responseParts = [];
-        for (const call of fnCalls) {
-          const execResult = await runLlmToolCall({ toolName: call.name, rawArgs: call.args, actor, repo, featureFlags, clientTimezone, contextProjectId });
-          toolExecutions.push(execResult);
-          responseParts.push({ functionResponse: { name: call.name, response: compactToolResultForLlm(execResult) } });
+// Un turno LLM puede encadenar hasta MAX_TOOL_HOPS llamadas a herramientas antes de responder.
+// Si el modelo no pide herramientas en el primer salto, se prueba el router determinista para no
+// perder intenciones claras (p. ej. "limpia tablas redundantes") por una respuesta solo de texto.
+async function runGeminiToolTurn({ message, actor, repo, featureFlags, clientTimezone, history, creds, systemText, tools, budget, userTurn, contextProjectId = null }) {
+  const attemptLogs = [];
+  const baseContents = buildGeminiHistoryContents(history, message);
+
+  for (const { model, thinkingLevel, timeoutMs } of getGeminiModelCandidates()) {
+    const contents = baseContents.map((c) => ({ role: c.role, parts: c.parts.map((p) => ({ ...p })) }));
+    const toolExecutions = [];
+    const finish = (replyText, engineNotice = null) =>
+      buildTurnResult({ replyText, toolExecutions, engineSource: 'gemini_tool_calling', model, attemptLogs, engineNotice });
+    const send = (maxOutputTokens) =>
+      fetchJsonWithTimeout(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': creds.apiKey },
+          body: JSON.stringify({
+            system_instruction: { parts: [{ text: systemText }] },
+            contents,
+            tools: [{ functionDeclarations: tools }],
+            generationConfig: { maxOutputTokens, ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}) }
+          })
+        },
+        budget.timeoutFor(timeoutMs)
+      );
+
+    for (let hop = 0; hop < maxToolHops(repo, toolExecutions); hop++) {
+      const { response, log, credentialRejected } = await requestUsableResponse({
+        send,
+        read: readGeminiResponse,
+        creds,
+        model,
+        budget,
+        attemptLogs,
+        hop,
+        readUsage: (json) => {
+          const u = json?.usageMetadata || {};
+          const thinking = Number(u.thoughtsTokenCount) || 0;
+          return {
+            usage: { prompt: u.promptTokenCount, output: (Number(u.candidatesTokenCount) || 0) + thinking, total: u.totalTokenCount },
+            extra: { thinking_tokens: thinking, cached_tokens: Number(u.cachedContentTokenCount) || 0 }
+          };
         }
+      });
+      if (credentialRejected && !toolExecutions.length) return { ok: false, attempt_logs: attemptLogs };
+      if (!response) break;
+
+      if (response.calls.length > 0) {
+        // Se reenvían las partes exactas del modelo: Gemini exige su thoughtSignature en el siguiente salto.
+        contents.push({ role: 'model', parts: response.parts });
+        const responseParts = [];
+        for (const call of response.calls) {
+          const execResult = await runLlmToolCall({ toolName: call.name, rawArgs: call.args, actor, repo, featureFlags, clientTimezone, contextProjectId, userTurn });
+          toolExecutions.push(execResult);
+          responseParts.push({
+            functionResponse: { ...(call.id ? { id: call.id } : {}), name: call.name, response: compactToolResultForLlm(execResult) }
+          });
+        }
+        log.call_details.tools = toolExecutions.slice(-response.calls.length).map(describeExecution);
         contents.push({ role: 'user', parts: responseParts });
         continue;
       }
 
       if (hop === 0) {
-        const execResult = await runDeterministicTool({ message, clientTimezone, actor, repo, featureFlags, contextProjectId });
+        const execResult = await runDeterministicTool({ message, clientTimezone, actor, repo, featureFlags, contextProjectId, userTurn });
         if (isActionableDeterministicResult(execResult)) {
           toolExecutions.push(execResult);
           if (!canGroundReply(execResult)) return finish(summarizeToolExecutions(toolExecutions, actor));
-          contents.push({ role: 'model', parts: parts.length ? parts : [{ text: 'Reviso los datos del portal.' }] });
+          contents.push({ role: 'model', parts: response.parts.length ? response.parts : [{ text: 'Reviso los datos del portal.' }] });
           contents.push({ role: 'user', parts: [{ text: buildGroundingMessage(execResult) }] });
           continue;
         }
       }
 
-      const textParts = parts.filter((p) => p.text).map((p) => p.text).join('\n').trim();
-      return finish(finalizeReplyText(textParts, toolExecutions, actor));
+      return finish(finalizeReplyText(response.text, toolExecutions, actor));
     }
 
     // Con cambios ya aplicados no se prueba otro modelo: repetiría mutaciones reales. Si solo hubo consultas,
     // otro modelo puede rehacerlas y completar el pedido.
     if (toolExecutions.some(isMutatingExecution)) {
-      return finish(summarizeToolExecutions(toolExecutions, actor));
+      return finish(summarizeToolExecutions(toolExecutions, actor), buildUnfinishedNotice());
     }
+    if (!budget.canCall()) break;
   }
 
   return { ok: false, attempt_logs: attemptLogs };
 }
 
 function buildOpenAiMessages({ history, message, systemText }) {
-  const recentMsgs = (Array.isArray(history) ? history.slice(-8) : [])
+  const recentMsgs = (Array.isArray(history) ? history.slice(-8).map(withToolNotes) : [])
     .filter((m) => m && m.content)
     .map((m) => ({
       role: m.sender === 'user' || m.role === 'user' ? 'user' : 'assistant',
@@ -360,92 +395,87 @@ function buildOpenAiMessages({ history, message, systemText }) {
   return [{ role: 'system', content: systemText }, ...recentMsgs];
 }
 
-async function runOpenAiCompatibleToolTurn({ message, actor, repo, featureFlags, clientTimezone, history, creds, contextProjectId = null, contextProject = null, memoryContext = '' }) {
+function parseToolArguments(raw) {
+  if (!raw) return { args: {} };
+  try {
+    return { args: JSON.parse(raw) };
+  } catch {
+    return { error: 'Los argumentos no son JSON válido. No se ejecutó nada: vuelve a llamar la herramienta con los argumentos completos.' };
+  }
+}
+
+async function runOpenAiCompatibleToolTurn({ message, actor, repo, featureFlags, clientTimezone, history, creds, systemText, tools, budget, userTurn, contextProjectId = null }) {
   const attemptLogs = [];
   const model = creds.model;
-  const messages = buildOpenAiMessages({
-    history,
-    message,
-    systemText: buildSystemPrompt(actor, clientTimezone, contextProjectId, contextProject, memoryContext, repo?.localRepos?.projects?.() || null)
-  });
+  const messages = buildOpenAiMessages({ history, message, systemText });
+  const openAiTools = toOpenAiTools(tools);
   const toolExecutions = [];
-  const finish = (replyText) =>
-    buildTurnResult({ replyText, toolExecutions, engineSource: `${creds.provider}_tool_calling`, model, attemptLogs });
-
-  for (let hop = 0; hop < maxToolHops(repo, toolExecutions); hop++) {
-    const t0 = Date.now();
-    let res;
-    try {
-      res = await fetchJsonWithTimeout(
-        creds.endpoint,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${creds.apiKey}` },
-          body: JSON.stringify({ model, temperature: 0.25, messages, tools: OPENAI_TOOLS, tool_choice: 'auto' })
-        },
-        11000
-      );
-    } catch (err) {
-      attemptLogs.push(
-        buildAttemptLog({
-          creds,
-          model,
-          httpStatus: err?.name === 'AbortError' ? 504 : 500,
-          latencyMs: Date.now() - t0,
-          errorMessage: err?.message || `${creds.provider} error`
-        })
-      );
-      break;
-    }
-
-    if (!res.ok) {
-      attemptLogs.push(buildFailedAttemptLog({ creds, model, res, latencyMs: Date.now() - t0 }));
-      break;
-    }
-
-    const json = res.json;
-    const usage = json?.usage || {};
-    attemptLogs.push(
-      buildAttemptLog({
-        creds,
-        model,
-        httpStatus: 200,
-        latencyMs: Date.now() - t0,
-        usage: { prompt: usage.prompt_tokens, output: usage.completion_tokens, total: usage.total_tokens },
-        rateLimitInfo: readOpenAiRateHeaders(res.headers)
-      })
+  const finish = (replyText, engineNotice = null) =>
+    buildTurnResult({ replyText, toolExecutions, engineSource: `${creds.provider}_tool_calling`, model, attemptLogs, engineNotice });
+  // Sin tope propio de salida: cada proveedor compatible admite un máximo distinto y rechaza uno mayor.
+  const send = () =>
+    fetchJsonWithTimeout(
+      creds.endpoint,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${creds.apiKey}` },
+        body: JSON.stringify({ model, temperature: 0.25, messages, tools: openAiTools, tool_choice: 'auto' })
+      },
+      budget.timeoutFor(OPENAI_TIMEOUT_MS)
     );
 
-    const choiceMsg = json?.choices?.[0]?.message || {};
-    const toolCalls = Array.isArray(choiceMsg.tool_calls) ? choiceMsg.tool_calls : [];
+  for (let hop = 0; hop < maxToolHops(repo, toolExecutions); hop++) {
+    const { response, log } = await requestUsableResponse({
+      send,
+      read: readOpenAiResponse,
+      creds,
+      model,
+      budget,
+      attemptLogs,
+      hop,
+      readRateLimit: (res) => readOpenAiRateHeaders(res.headers),
+      readUsage: (json) => {
+        const u = json?.usage || {};
+        return {
+          usage: { prompt: u.prompt_tokens, output: u.completion_tokens, total: u.total_tokens },
+          extra: { cached_tokens: Number(u.prompt_tokens_details?.cached_tokens) || 0 }
+        };
+      }
+    });
+    if (!response) break;
 
-    if (toolCalls.length > 0) {
-      messages.push({ role: 'assistant', content: choiceMsg.content || null, tool_calls: toolCalls });
-      for (const tc of toolCalls) {
-        let parsedArgs = {};
-        try {
-          parsedArgs = tc.function?.arguments ? JSON.parse(tc.function.arguments) : {};
-        } catch (_) {}
-        const execResult = await runLlmToolCall({ toolName: tc.function?.name, rawArgs: parsedArgs, actor, repo, featureFlags, clientTimezone, contextProjectId });
+    if (response.calls.length > 0) {
+      messages.push({ role: 'assistant', content: response.message.content || null, tool_calls: response.calls });
+      const executed = [];
+      for (const tc of response.calls) {
+        const { args, error } = parseToolArguments(tc.function?.arguments);
+        if (error) {
+          executed.push({ tool_name: tc.function?.name, operation: null, ok: false });
+          messages.push({ role: 'tool', tool_call_id: tc.id, content: JSON.stringify({ ok: false, code: 'INVALID_ARGUMENTS', error }) });
+          continue;
+        }
+        const execResult = await runLlmToolCall({ toolName: tc.function?.name, rawArgs: args, actor, repo, featureFlags, clientTimezone, contextProjectId, userTurn });
         toolExecutions.push(execResult);
+        executed.push(execResult);
         messages.push({ role: 'tool', tool_call_id: tc.id, content: JSON.stringify(compactToolResultForLlm(execResult)) });
       }
+      log.call_details.tools = executed.map(describeExecution);
       continue;
     }
 
     if (hop === 0) {
-      const execResult = await runDeterministicTool({ message, clientTimezone, actor, repo, featureFlags, contextProjectId });
+      const execResult = await runDeterministicTool({ message, clientTimezone, actor, repo, featureFlags, contextProjectId, userTurn });
       if (isActionableDeterministicResult(execResult)) {
         toolExecutions.push(execResult);
         return finish(summarizeToolExecutions(toolExecutions, actor));
       }
     }
 
-    return finish(finalizeReplyText(choiceMsg.content, toolExecutions, actor));
+    return finish(finalizeReplyText(response.text, toolExecutions, actor));
   }
 
   if (toolExecutions.some(isMutatingExecution)) {
-    return finish(summarizeToolExecutions(toolExecutions, actor));
+    return finish(summarizeToolExecutions(toolExecutions, actor), buildUnfinishedNotice());
   }
   return { ok: false, attempt_logs: attemptLogs };
 }
@@ -468,6 +498,7 @@ async function loadMemoryContext({ repo, actor, contextProjectId }) {
 /**
  * Ejecuta un turno conversacional de Pathcom: prueba la cadena de proveedores LLM con tool calling
  * y, si ninguno responde, usa el router determinista con el mismo enforcement RBAC.
+ * Con `aiBlockedNotice` (tope de uso alcanzado) no se llama a ningún proveedor.
  */
 export async function runPathcomAgentTurn({
   message,
@@ -477,22 +508,42 @@ export async function runPathcomAgentTurn({
   clientTimezone = 'America/Lima',
   history = [],
   contextProjectId = null,
-  contextProject = null
+  contextProject = null,
+  aiBlockedNotice = null,
+  budget = createTurnBudget()
 }) {
   const cleanMsg = String(message || '').trim();
   const attemptLogs = [];
-  const memoryContext = await loadMemoryContext({ repo, actor, contextProjectId });
-  const turnArgs = { message: cleanMsg, actor, repo, featureFlags, clientTimezone, history, contextProjectId, contextProject, memoryContext };
+  const userTurn = { message: cleanMsg, createdDecisionIds: new Set() };
+  const providers = aiBlockedNotice ? [] : getAiProviderChain();
 
-  for (const creds of getAiProviderChain()) {
-    const llmResult =
-      creds.provider === 'gemini'
-        ? await runGeminiToolTurn({ ...turnArgs, creds })
-        : await runOpenAiCompatibleToolTurn({ ...turnArgs, creds });
+  if (providers.length) {
+    const memoryContext = await loadMemoryContext({ repo, actor, contextProjectId });
+    const localRepoProjects = repo?.localRepos?.projects?.() || null;
+    const turnArgs = {
+      message: cleanMsg,
+      actor,
+      repo,
+      featureFlags,
+      clientTimezone,
+      history,
+      contextProjectId,
+      budget,
+      userTurn,
+      systemText: buildSystemPrompt(actor, clientTimezone, contextProjectId, contextProject, memoryContext, localRepoProjects),
+      tools: toolDeclarationsFor({ actor, featureFlags, hasLocalRepos: Boolean(localRepoProjects?.length) })
+    };
 
-    attemptLogs.push(...(llmResult.attempt_logs || []));
-    if (llmResult.ok) {
-      return { ...llmResult, attempt_logs: attemptLogs };
+    for (const creds of providers) {
+      const llmResult =
+        creds.provider === 'gemini'
+          ? await runGeminiToolTurn({ ...turnArgs, creds })
+          : await runOpenAiCompatibleToolTurn({ ...turnArgs, creds });
+
+      attemptLogs.push(...(llmResult.attempt_logs || []));
+      if (llmResult.ok) {
+        return { ...llmResult, attempt_logs: attemptLogs };
+      }
     }
   }
 
@@ -502,18 +553,23 @@ export async function runPathcomAgentTurn({
     actor,
     repo,
     featureFlags,
-    contextProjectId
+    contextProjectId,
+    userTurn
   });
   const toolExecutions = execResult ? [execResult] : [];
   const engineFailed = attemptLogs.some((log) => !log.success);
-  return {
-    ...buildTurnResult({
-      replyText: engineFailed && !execResult ? buildEngineDownReply({ actor, contextProject }) : summarizeToolExecutions(toolExecutions, actor),
-      toolExecutions,
-      engineSource: 'deterministic_tool_router',
-      model: null,
-      attemptLogs
-    }),
-    engine_notice: buildEngineNotice(attemptLogs, actor)
-  };
+  if (attemptLogs.length) attemptLogs.at(-1).call_details.fallback_reply = true;
+
+  let replyText = summarizeToolExecutions(toolExecutions, actor);
+  if (!execResult && aiBlockedNotice) replyText = aiBlockedNotice;
+  else if (!execResult && engineFailed) replyText = buildEngineDownReply({ actor, contextProject });
+
+  return buildTurnResult({
+    replyText,
+    toolExecutions,
+    engineSource: 'deterministic_tool_router',
+    model: null,
+    attemptLogs,
+    engineNotice: execResult && aiBlockedNotice ? aiBlockedNotice : buildEngineNotice(attemptLogs, actor, { answeredWithData: Boolean(execResult) })
+  });
 }

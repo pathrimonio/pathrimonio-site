@@ -107,7 +107,7 @@ function MyQuotaRow({ me, enforced }) {
       </div>
       <span className="text-xs leading-snug text-muted">
         {enforced
-          ? 'Al llegar al tope Pathcom deja de responder con IA hasta el reinicio diario.'
+          ? 'Al llegar al tope, Pathcom responde solo con los datos del portal hasta el reinicio diario.'
           : 'Referencial: por ahora no se bloquea al llegar al tope. Cada mensaje puede usar varias llamadas a la IA.'}
       </span>
     </div>

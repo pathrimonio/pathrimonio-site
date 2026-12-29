@@ -491,7 +491,8 @@ test('Fuera del equipo técnico la limpieza de tablas pasa por la Bandeja de Apr
     toolName: 'change_risk_tool',
     operation: 'confirm_change',
     args: { decision_id: pending.data.decision_id },
-    repo
+    repo,
+    userTurn: { message: 'confirmo' }
   });
   assert.equal(res.ok, true);
   assert.ok(res.data.queued_action);

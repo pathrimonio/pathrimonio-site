@@ -43,7 +43,7 @@ function repoWith() {
 
 const actor = { roleCode: 'admin', userId: 'U1', userName: 'Ana', authenticated: true };
 const run = (repo, toolName, operation, args) =>
-  executePathcomTool({ actor, toolName, operation, args: { project_id: 'pathrimonio-site', ...args }, repo });
+  executePathcomTool({ actor, toolName, operation, args: { project_id: 'pathrimonio-site', ...args }, repo, userTurn: { message: operation === 'confirm_change' ? 'confirmo' : '' } });
 
 test('el código manda al identificar un proceso y un nombre repetido se informa como ambiguo', () => {
   const flows = repoWith().ws.businessFlows;
@@ -81,7 +81,7 @@ test('con un nombre repetido no queda nada por confirmar y se piden los códigos
     const repo = repoWith();
     const actorSinPendientes = { ...actor, userId: `U-${operation}` };
     const call = (toolName, op, args) =>
-      executePathcomTool({ actor: actorSinPendientes, toolName, operation: op, args: { project_id: 'pathrimonio-site', ...args }, repo });
+      executePathcomTool({ actor: actorSinPendientes, toolName, operation: op, args: { project_id: 'pathrimonio-site', ...args }, repo, userTurn: { message: op === 'confirm_change' ? 'confirmo' : '' } });
     const result = await call('flows_tool', operation, { flow: 'Lienzo principal', target_project_id: 'SiHay' });
     assert.equal(result.ok, false, operation);
     assert.equal(result.code, 'AMBIGUOUS_TARGET', operation);

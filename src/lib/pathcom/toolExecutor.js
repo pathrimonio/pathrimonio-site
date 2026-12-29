@@ -179,6 +179,14 @@ function makeId(prefix) {
   return `${prefix}-${new Date().getUTCFullYear()}-${stamp}${rand}`;
 }
 
+const PROJECT_BOUND_TOOLS = new Set(['flows_tool', 'sdd_intelligence_tool', 'change_risk_tool']);
+
+// Se completa al proponer, no al aplicar: la decisión pendiente queda atada al proyecto donde se pidió.
+function withActiveProject({ toolName, args, scopeProjectId }) {
+  if (isAllProjectsScope(scopeProjectId) || args.project_id || !PROJECT_BOUND_TOOLS.has(toolName)) return args;
+  return { ...args, project_id: String(scopeProjectId) };
+}
+
 /**
  * Ejecuta una herramienta de Pathcom validando estrictamente RBAC antes de acceder al repositorio.
  */
@@ -186,14 +194,16 @@ export async function executePathcomTool({
   actor,
   toolName,
   operation,
-  args = {},
+  args: requestedArgs = {},
   repo,
   featureFlags = DEFAULT_PATHCOM_MODULE_FLAGS,
   confirmedDecision = null,
   riskSource = 'chat',
-  scopeProjectId = null
+  scopeProjectId = null,
+  userTurn = null
 }) {
   const safeActor = actor || { roleCode: 'guest', userId: null, userEmail: null, userName: 'Visitante' };
+  const args = withActiveProject({ toolName, args: requestedArgs, scopeProjectId });
   const authCheck = canExecutePathcomTool({
     roleCode: safeActor.roleCode,
     toolName,
@@ -220,8 +230,10 @@ export async function executePathcomTool({
       operation,
       args,
       repo,
+      userTurn,
+      scopeProjectId,
       // El alcance es el del selector al confirmar: si el usuario cambió de proyecto, la herramienta vuelve a filtrar.
-      executeTool: (call) => executePathcomTool({ actor: safeActor, repo, featureFlags, riskSource, scopeProjectId, ...call })
+      executeTool: (call) => executePathcomTool({ actor: safeActor, repo, featureFlags, riskSource, scopeProjectId, userTurn, ...call })
     });
   }
 
@@ -233,6 +245,7 @@ export async function executePathcomTool({
     repo,
     confirmedDecision,
     source: riskSource,
+    userTurn,
     execute: () => dispatchPathcomTool({ actor: safeActor, toolName, operation, args, repo, scopeProjectId })
   });
 }

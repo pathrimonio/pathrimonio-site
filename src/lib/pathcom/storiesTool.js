@@ -22,6 +22,9 @@ export function normalizeStoryDrafts(raw = []) {
     .filter((s) => s.role && s.action);
 }
 
+const PAGE_SIZE = 40;
+const pageStart = (args) => Math.max(0, Math.floor(Number(args.offset) || 0));
+
 /**
  * Las historias se escriben en la sección «Historias de usuario» del proyecto del selector, nunca en otro.
  * Solo se informan como creadas las que se releen de la base después de guardar.
@@ -41,12 +44,15 @@ export async function handleStoriesTool({ actor, operation, args = {}, repo, sco
   const existing = await repo.listProjectStories({ projectId });
 
   if (operation === 'list_stories') {
+    const start = pageStart(args);
+    const page = existing.slice(start, start + PAGE_SIZE);
+    const nextOffset = start + page.length < existing.length ? start + page.length : null;
     return {
       ok: true,
       tool_name: TOOL,
       operation,
-      summary: `${existing.length} historia(s) de usuario en ${projectId}.`,
-      data: { project_id: projectId, stories: existing.slice(0, 40) }
+      summary: `${existing.length} historia(s) de usuario en ${projectId}.${page.length < existing.length ? ` Se muestran ${page.length}, desde la ${start + 1}.` : ''}`,
+      data: { project_id: projectId, stories: page, total: existing.length, next_offset: nextOffset }
     };
   }
 

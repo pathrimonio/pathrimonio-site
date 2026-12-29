@@ -262,6 +262,55 @@ export function summarizeToolExecutions(toolResults = [], actor) {
     .join('\n\n');
 }
 
+const MAX_LLM_DATA_CHARS = 28_000;
+const MAX_LLM_TEXT_CHARS = 4_000;
+const fitText = (text) => {
+  const value = text ? String(text) : null;
+  return value && value.length > MAX_LLM_TEXT_CHARS ? `${value.slice(0, MAX_LLM_TEXT_CHARS)}… (texto recortado)` : value;
+};
+const TRIM_STEPS = [
+  { items: 40, chars: 2_000 },
+  { items: 20, chars: 800 },
+  { items: 10, chars: 300 },
+  { items: 5, chars: 150 },
+  { items: 2, chars: 80 }
+];
+
+function trimDeep(value, { items, chars }, path, trimmed) {
+  if (typeof value === 'string') return value.length > chars ? `${value.slice(0, chars)}…` : value;
+  if (Array.isArray(value)) {
+    if (value.length > items) trimmed[path || 'data'] = { total: value.length, sent: items };
+    return value.slice(0, items).map((v) => trimDeep(v, { items, chars }, `${path}[]`, trimmed));
+  }
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, trimDeep(v, { items, chars }, path ? `${path}.${k}` : k, trimmed)]));
+  }
+  return value;
+}
+
+/** Recorta cualquier resultado hasta que entre y anota cuánto falta, para que el modelo no presente una parte como el total. */
+export function fitDataForLlm(data) {
+  if (JSON.stringify(data ?? null).length <= MAX_LLM_DATA_CHARS) return data;
+  for (const step of TRIM_STEPS) {
+    const trimmed = {};
+    const out = trimDeep(data, step, '', trimmed);
+    const result = { ...(Array.isArray(out) ? { items: out } : out), truncated: true, trimmed };
+    if (JSON.stringify(result).length <= MAX_LLM_DATA_CHARS) return result;
+  }
+  return { truncated: true, trimmed: { data: { sent: 0 } }, note: 'El resultado es demasiado grande: pide un filtro más acotado.' };
+}
+
+// Las listas que el recorte específico ya acortó también declaran su total.
+function withListTotals(sent, original) {
+  const trimmed = { ...(sent.trimmed || {}) };
+  for (const key of ['sessions', 'logs', 'paths']) {
+    const total = Array.isArray(original[key]) ? original[key].length : 0;
+    const count = Array.isArray(sent[key]) ? sent[key].length : 0;
+    if (total > count) trimmed[key] = { total, sent: count };
+  }
+  return Object.keys(trimmed).length ? { ...sent, trimmed } : sent;
+}
+
 export function compactToolResultForLlm(execResult) {
   if (!execResult || typeof execResult !== 'object') return execResult;
   const compact = {
@@ -270,13 +319,13 @@ export function compactToolResultForLlm(execResult) {
     code: execResult.code || null,
     tool_name: execResult.tool_name,
     operation: execResult.operation,
-    summary: execResult.summary || null,
-    error: execResult.error || null,
+    summary: fitText(execResult.summary),
+    error: fitText(execResult.error),
     pending_confirmation: Boolean(execResult.pending_confirmation)
   };
   if (execResult.data !== undefined) {
     const rawStr = JSON.stringify(execResult.data);
-    if (rawStr.length <= 28000) {
+    if (rawStr.length <= MAX_LLM_DATA_CHARS) {
       compact.data = execResult.data;
     } else if (execResult.data && typeof execResult.data === 'object') {
       const d = execResult.data;
@@ -329,6 +378,7 @@ export function compactToolResultForLlm(execResult) {
         ...(Array.isArray(d.logs) ? { logs: d.logs.slice(0, 15) } : {}),
         ...(Array.isArray(d.paths) ? { paths: d.paths.slice(0, 10) } : {})
       };
+      compact.data = withListTotals(fitDataForLlm(compact.data), d);
     }
   }
   return compact;

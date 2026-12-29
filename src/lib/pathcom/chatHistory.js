@@ -41,6 +41,22 @@ export function buildChatTurnMessages({ actor, projectId, message, turnResult, n
   ];
 }
 
+const TOOL_NOTE_MAX_CHARS = 600;
+
+/** Códigos y resultados de un turno, para que el siguiente entienda «borra el segundo» sin repetir la consulta. */
+export function describeTurnTools(toolExecutions) {
+  const notes = (Array.isArray(toolExecutions) ? toolExecutions : [])
+    .map((t) => String((t?.ok ? t.summary : t?.error) || '').replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+  return notes.join(' | ').slice(0, TOOL_NOTE_MAX_CHARS);
+}
+
+export function withToolNotes(message) {
+  if (!message || message.sender === 'user' || message.role === 'user') return message;
+  const note = message.tool_note || describeTurnTools(message.tool_executions);
+  return note ? { ...message, content: `${message.content}\n(Datos consultados en ese turno: ${note})` } : message;
+}
+
 export const CLIENT_HISTORY_MAX_MESSAGES = 12;
 const CLIENT_HISTORY_MAX_CHARS = 4000;
 
@@ -51,7 +67,10 @@ export function sanitizeClientHistory(raw, { max = CLIENT_HISTORY_MAX_MESSAGES }
   return raw
     .filter((m) => m && (m.sender === 'user' || m.sender === 'assistant') && typeof m.content === 'string' && m.content.trim())
     .slice(-max)
-    .map((m) => ({ sender: m.sender, content: m.content.slice(0, CLIENT_HISTORY_MAX_CHARS) }));
+    .map((m) => {
+      const note = m.sender === 'assistant' ? String(m.tool_note || describeTurnTools(m.tool_executions)).slice(0, TOOL_NOTE_MAX_CHARS) : '';
+      return { sender: m.sender, content: m.content.slice(0, CLIENT_HISTORY_MAX_CHARS), ...(note ? { tool_note: note } : {}) };
+    });
 }
 
 export function pickTurnHistory({ clientHistory = [], storedHistory = [] } = {}) {

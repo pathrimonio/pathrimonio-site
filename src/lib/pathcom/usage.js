@@ -60,6 +60,36 @@ export function summarizePathcomUsage(apiUsageSummary) {
   };
 }
 
+/** El tope que se aplica cuenta solo los mensajes a Pathcom, no los de otros módulos de IA. */
+export function withChatQuota(usage, quota) {
+  return {
+    ...usage,
+    me: {
+      ...(usage.me || {}),
+      turns: quota.turns,
+      daily_limit: quota.limit,
+      remaining_turns: quota.remaining,
+      turn_pct: Math.min(100, Math.round((quota.turns / Math.max(1, quota.limit)) * 100)),
+      over_limit: quota.user_exceeded
+    },
+    user_limits_enforced: true
+  };
+}
+
+const CAP_WARNING_PCT = 80;
+
+export function describeChatQuota(quota, { isStaff = false } = {}) {
+  const portalOnly = 'Mientras tanto respondo solo con los datos del portal.';
+  if (quota.user_exceeded) {
+    return { blockedNotice: `Llegaste a tu tope de ${quota.limit} mensajes con IA por hoy; se renueva a medianoche (hora de Lima). ${portalOnly}`, warning: null };
+  }
+  if (quota.cap_exceeded) {
+    return { blockedNotice: `Pathcom alcanzó el tope de uso de IA del día; se renueva a medianoche (hora de Lima). ${portalOnly}`, warning: null };
+  }
+  const warning = isStaff && quota.cap_pct >= CAP_WARNING_PCT ? `Pathcom ya usó ${quota.cap_pct}% del tope diario de tokens del portal.` : null;
+  return { blockedNotice: null, warning };
+}
+
 export function formatTokenCount(value) {
   const n = Number(value) || 0;
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1)}M`;

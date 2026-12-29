@@ -1,5 +1,8 @@
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { basename, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { redactSecrets } from '../../src/lib/security/redactSecrets.js';
+
+export { redactSecrets };
 
 export const LOCAL_REPOS_CONFIG_FILE = 'pathcom.local.json';
 
@@ -28,20 +31,6 @@ const TEXT_EXTENSIONS = new Set([
 ]);
 const TEXT_FILENAMES = new Set(['Dockerfile', 'Makefile', 'Procfile', '.gitignore', 'README', 'LICENSE']);
 
-const REDACTED = '[REDACTADO]';
-const SECRET_VALUE_PATTERNS = [
-  [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, REDACTED],
-  [/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g, REDACTED],
-  [/\b(?:sk|pk|rk)_(?:live|test)_[A-Za-z0-9]{12,}\b/g, REDACTED],
-  [/\bsk-[A-Za-z0-9_-]{20,}\b/g, REDACTED],
-  [/\bAIza[0-9A-Za-z_-]{30,}\b/g, REDACTED],
-  [/\bgh[pousr]_[A-Za-z0-9]{30,}\b/g, REDACTED],
-  [/\bsbp_[A-Za-z0-9]{30,}\b/g, REDACTED],
-  [/\bxox[abpr]-[A-Za-z0-9-]{10,}\b/g, REDACTED],
-  // `_key` y no `key` a secas: `primaryKey: 'id_cliente'` es modelado de datos, no un secreto.
-  [/([A-Za-z0-9_]*(?:api_?key|secret|password|passwd|token|service_?role|_key)\s*[:=]\s*)(['"`])[^'"`\s]{8,}\2/gi, `$1$2${REDACTED}$2`]
-];
-
 export const READ_LIMITS = { maxBytes: 24_000, maxLines: 300, treeEntries: 400, treeDepth: 3, searchFiles: 5000, searchMatches: 40 };
 
 export class LocalRepoError extends Error {
@@ -49,10 +38,6 @@ export class LocalRepoError extends Error {
     super(message);
     this.code = code;
   }
-}
-
-export function redactSecrets(text) {
-  return SECRET_VALUE_PATTERNS.reduce((out, [pattern, replacement]) => out.replace(pattern, replacement), String(text ?? ''));
 }
 
 export const isSecretPath = (relPath) => relPath.split(/[\\/]/).some((part) => SECRET_NAME_PATTERNS.some((p) => p.test(part)));

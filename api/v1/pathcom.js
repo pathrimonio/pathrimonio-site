@@ -11,14 +11,17 @@ import {
   loadPathcomFeatureFlags,
   resolveServerActor
 } from '../_lib/pathcomStore.js';
-import { getApiUsageSummary, getClientIp, hashClientIp, recordApiUsageEvent } from '../_lib/store.js';
+import { getApiUsageSummary, getChatQuota, getClientIp, hashClientIp, recordApiUsageEvent } from '../_lib/store.js';
 import { handleMemoryTool } from '../../src/lib/pathcom/memoryTool.js';
 import { assessToolCall, listDecisions, saveDecision } from '../../src/lib/pathcom/risk/riskGate.js';
 import { buildDecisionRecord } from '../../src/lib/pathcom/risk/changeRisk.js';
-import { sumTurnUsage, summarizePathcomUsage } from '../../src/lib/pathcom/usage.js';
+import { describeChatQuota, sumTurnUsage, summarizePathcomUsage, withChatQuota } from '../../src/lib/pathcom/usage.js';
 import { createLocalRepoReader, isLocalRepoAccessAllowed } from '../_lib/localRepoFiles.js';
 import { hasDocsDir, listRepoDocs, readRepoDoc } from '../_lib/repoDocs.js';
 import { buildChatTurnMessages, normalizeChatProjectId, pickTurnHistory, sanitizeClientHistory } from '../../src/lib/pathcom/chatHistory.js';
+
+const MAX_CHAT_MESSAGE_CHARS = 12_000;
+const CODE_VERSION = String(process.env.VERCEL_GIT_COMMIT_SHA || 'local').slice(0, 12);
 
 function resolveRouteAction(req) {
   if (req.query?.action) return String(req.query.action);
@@ -74,6 +77,12 @@ export default async function handler(req, res) {
     if (!message) {
       return res.status(400).json({ error: 'El mensaje para Pathcom no puede estar vacío.' });
     }
+    if (message.length > MAX_CHAT_MESSAGE_CHARS) {
+      return res.status(400).json({
+        error: `El mensaje tiene ${message.length.toLocaleString('es-PE')} caracteres y el máximo es ${MAX_CHAT_MESSAGE_CHARS.toLocaleString('es-PE')}. Divídelo en partes.`,
+        code: 'MESSAGE_TOO_LONG'
+      });
+    }
 
     const clientTimezone = body.client_timezone || actor.timezone || 'America/Lima';
     const rawProjectId = String(body.project_id ?? '').trim();
@@ -85,7 +94,11 @@ export default async function handler(req, res) {
       storedHistory: actor.userId && !clientHistory.length ? await repo.listChatMessages(actor.userId, { projectId: chatProjectId }) : []
     });
 
+    const quota = await getChatQuota({ userId: actor.userId, roleCode: actor.roleCode, ip: getClientIp(req) });
+    const { blockedNotice, warning } = describeChatQuota(quota, { isStaff: isPathcomStaffRole(actor.roleCode) });
+
     const turnResult = await runPathcomAgentTurn({
+      aiBlockedNotice: blockedNotice,
       message,
       actor,
       repo,
@@ -110,7 +123,7 @@ export default async function handler(req, res) {
         ip_hash: actor.userId ? null : hashClientIp(getClientIp(req)),
         turn_id: `turn_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
       };
-      await Promise.all(turnResult.attempt_logs.map((ev) => recordApiUsageEvent({ ...ev, ...attribution }).catch(() => null)));
+      await Promise.all(turnResult.attempt_logs.map((ev) => recordApiUsageEvent({ ...ev, ...attribution, call_details: { ...ev.call_details, code_version: CODE_VERSION } }).catch(() => null)));
     }
 
     let historyPersisted = null;
@@ -133,7 +146,7 @@ export default async function handler(req, res) {
       tool_executions: turnResult.tool_executions,
       rbac_denied: Boolean(turnResult.rbac_denied),
       engine_source: turnResult.engine_source,
-      engine_notice: turnResult.engine_notice || null,
+      engine_notice: turnResult.engine_notice || warning,
       usage: sumTurnUsage(turnResult.attempt_logs),
       history_persisted: historyPersisted
     });
@@ -429,7 +442,11 @@ export default async function handler(req, res) {
     if (!actor.authenticated) return res.status(401).json({ error: 'Inicia sesión para ver el consumo de tokens.' });
     res.setHeader('Cache-Control', 'no-store');
     try {
-      return res.status(200).json(summarizePathcomUsage(await getApiUsageSummary({ days: 1, me: actor })));
+      const [summary, quota] = await Promise.all([
+        getApiUsageSummary({ days: 1, me: actor }),
+        getChatQuota({ userId: actor.userId, roleCode: actor.roleCode, ip: getClientIp(req) })
+      ]);
+      return res.status(200).json(withChatQuota(summarizePathcomUsage(summary), quota));
     } catch (err) {
       return res.status(500).json({ error: err?.message || 'No se pudo calcular el consumo.' });
     }

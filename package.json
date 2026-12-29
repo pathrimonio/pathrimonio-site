@@ -7,6 +7,8 @@
     "dev": "vite",
     "build": "vite build && vite build --ssr src/entry-server.jsx --outDir dist-ssr && node scripts/prerender.mjs",
     "build:spa": "vite build",
+    "check:bundle": "node scripts/check-bundle-secrets.mjs dist",
+    "eval:pathcom": "node evals/pathcom/run.mjs",
     "preview": "vite preview",
     "mcp": "node mcp/pathrimonio-mcp-server.mjs"
   },
