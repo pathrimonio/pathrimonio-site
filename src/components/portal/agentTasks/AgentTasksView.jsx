@@ -5,7 +5,7 @@ import AgentTaskComposer from './AgentTaskComposer';
 import TaskQualityReview from './TaskQualityReview';
 import useAgentTasks from './useAgentTasks';
 import usePlans from '../plans/usePlans';
-import { taskPlanNotice } from '../../../lib/plans/planView';
+import { groupTasksByPlan } from '../../../lib/plans/planView';
 import {
   AGENT_TARGETS,
   AGENT_TASK_PRIORITIES,
@@ -105,26 +105,42 @@ function ConnectPanel({ projectId, onNotify }) {
   );
 }
 
-function PlanLink({ notice, onOpenPlan }) {
-  const label = notice.title ? `${notice.planId} · ${notice.title}` : notice.planId;
+function PlanGroup({ group, onOpenPlan, children }) {
+  const [open, setOpen] = useState(true);
+  const { planId, title, tasks, statusLabel, notice, done, total } = group;
+  const listId = `tasks-${planId || 'no-plan'}`;
+  const blocked = notice?.blocked && tasks.some((task) => task.status === 'queued');
   return (
-    <div className={`rounded border px-2.5 py-2 text-xs font-inter flex flex-col gap-1 ${notice.blocked ? 'border-warn/40 bg-warn/5' : 'border-outline-variant'}`}>
-      <span className="text-ink">
-        Plan:{' '}
-        {onOpenPlan ? (
-          <button type="button" onClick={() => onOpenPlan(notice.planId)} className="font-mono text-primary hover:underline break-words text-left">
-            {label}
+    <section className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 border-b border-outline-variant pb-2">
+        <h2 className="min-w-0 flex-1 basis-60">
+          <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls={listId} className="w-full flex items-start gap-2 text-left">
+            <Icon name={open ? 'expand_more' : 'chevron_right'} className="text-[18px] text-on-surface-variant mt-0.5 shrink-0" />
+            <span className="min-w-0 flex flex-col gap-0.5">
+              <span className="font-space text-sm font-semibold text-ink break-words">{title}</span>
+              <span className="text-xs font-inter text-on-surface-variant">
+                {planId
+                  ? [statusLabel && `Plan ${statusLabel.toLowerCase()}`, `${done} de ${total} completadas`].filter(Boolean).join(' · ')
+                  : `${tasks.length} ${tasks.length === 1 ? 'tarea' : 'tareas'}`}
+              </span>
+            </span>
           </button>
-        ) : (
-          <span className="font-mono">{label}</span>
+        </h2>
+        {planId && onOpenPlan && (
+          <button type="button" onClick={() => onOpenPlan(planId)} aria-label={`Abrir el plan ${title}`} className="ml-[26px] sm:ml-0 py-1 text-xs font-space text-primary hover:underline">
+            Abrir plan
+          </button>
         )}
-      </span>
-      {notice.blocked && <span className="text-warn">{notice.message}</span>}
-    </div>
+      </div>
+      {blocked && <p className="text-xs font-inter text-warn">{notice.message}</p>}
+      <ul id={listId} hidden={!open} className={open ? 'flex flex-col gap-2' : undefined}>
+        {children}
+      </ul>
+    </section>
   );
 }
 
-function TaskRow({ task, projectLabel, planNotice, onOpenPlan, onCancel, onRequeue, onReview, onNotify }) {
+function TaskRow({ task, projectLabel, planBlocked, onCancel, onRequeue, onReview, onNotify }) {
   const [open, setOpen] = useState(false);
   const files = task.result_files || [];
   const reviewState = taskReviewState(task);
@@ -147,7 +163,7 @@ function TaskRow({ task, projectLabel, planNotice, onOpenPlan, onCancel, onReque
               </span>
             )}
             {task.risk_level && <RiskLevelBadge level={task.risk_level} score={task.risk_score} />}
-            {planNotice?.blocked && task.status === 'queued' && (
+            {planBlocked && task.status === 'queued' && (
               <span className="px-1.5 py-0.5 rounded border text-xs font-mono uppercase bg-warn/10 border-warn/40 text-warn">Plan sin aprobar</span>
             )}
             <span className="font-space text-xs font-semibold text-ink truncate">{task.title}</span>
@@ -163,7 +179,6 @@ function TaskRow({ task, projectLabel, planNotice, onOpenPlan, onCancel, onReque
       {open && (
         <div className="px-3 pb-3 sm:pl-9 flex flex-col gap-2.5">
           <NarrationBrief narration={taskNarration(task)} groupLabel="Narración de la tarea" />
-          {planNotice && <PlanLink notice={task.status === 'queued' ? planNotice : { ...planNotice, blocked: false }} onOpenPlan={onOpenPlan} />}
           {task.result_summary && (
             <div className={`rounded border p-2.5 ${task.status === 'failed' ? 'border-error/30 bg-error/5' : 'border-ok/30 bg-ok/5'}`}>
               <p className="text-xs font-inter text-ink">
@@ -238,6 +253,7 @@ export default function AgentTasksView({
 
   const stats = useMemo(() => summarizeAgentTasks(tasks), [tasks]);
   const visible = useMemo(() => sortAgentTaskQueue(tasks.filter((t) => matchesFilter(t, filter))), [tasks, filter]);
+  const groups = useMemo(() => groupTasksByPlan(visible, tasks, plans), [visible, tasks, plans]);
   const projectLabel = (id) => {
     const p = projects.find((x) => String(x.id) === String(id));
     return p?.shortName || p?.name || id;
@@ -397,22 +413,25 @@ export default function AgentTasksView({
           </div>
         ) : (
           <>
-            <NarrationBrief narration={taskQueueNarration(tasks, visible, projectLabel)} groupLabel="Narración de la cola" fullLabel="Narrar tareas" />
-            <ul className="flex flex-col gap-2">
-              {visible.map((task) => (
-                <TaskRow
-                  key={task.id}
-                  task={task}
-                  projectLabel={projectLabel(task.project_id)}
-                  planNotice={taskPlanNotice(task, plans)}
-                  onOpenPlan={onOpenPlan}
-                  onCancel={canDispatch ? handleCancel : null}
-                  onRequeue={canDispatch ? handleRequeue : null}
-                  onReview={canDispatch ? handleReview : null}
-                  onNotify={onNotify}
-                />
+            <NarrationBrief narration={taskQueueNarration(tasks, visible, projectLabel, groups)} groupLabel="Narración de la cola" fullLabel="Narrar tareas" />
+            <div className="flex flex-col gap-6">
+              {groups.map((group) => (
+                <PlanGroup key={group.planId || 'no-plan'} group={group} onOpenPlan={onOpenPlan}>
+                  {group.tasks.map((task) => (
+                    <TaskRow
+                      key={task.id}
+                      task={task}
+                      projectLabel={projectLabel(task.project_id)}
+                      planBlocked={Boolean(group.notice?.blocked)}
+                      onCancel={canDispatch ? handleCancel : null}
+                      onRequeue={canDispatch ? handleRequeue : null}
+                      onReview={canDispatch ? handleReview : null}
+                      onNotify={onNotify}
+                    />
+                  ))}
+                </PlanGroup>
               ))}
-            </ul>
+            </div>
           </>
         )}
       </div>

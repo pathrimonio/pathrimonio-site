@@ -56,8 +56,11 @@ export function taskNarration(task) {
   });
 }
 
-/** `visible` son las tareas que deja ver el filtro, en el orden de la cola; el resumen cuenta todas. */
-export function taskQueueNarration(tasks, visible, projectLabel = (id) => id) {
+/**
+ * `visible` son las tareas que deja ver el filtro, en el orden de la cola; el resumen cuenta todas.
+ * `groups` las trae agrupadas por plan, en el orden en que se ven.
+ */
+export function taskQueueNarration(tasks, visible, projectLabel = (id) => id, groups = [{ planId: null, tasks: visible }]) {
   const withStatus = (status) => tasks.filter((task) => task.status === status);
   const count = (status, one, many) => withStatus(status).length > 0 && plural(withStatus(status).length, one, many);
   const next = visible.find((task) => task.status === 'queued');
@@ -78,10 +81,13 @@ export function taskQueueNarration(tasks, visible, projectLabel = (id) => id) {
     ],
     full: [
       plural(visible.length, 'tarea en pantalla', 'tareas en pantalla'),
-      ...visible.flatMap((task) => [
-        `${clean(task.title)}, de ${projectLabel(task.project_id)}`,
-        statusOf(task),
-        firstSentence(task.result_summary) && `Resultado: ${firstSentence(task.result_summary)}`
+      ...groups.flatMap((group) => [
+        group.planId ? `Plan: ${clean(group.title)}, ${group.done} de ${group.total} completadas` : groups.length > 1 && 'Tareas sin plan',
+        ...group.tasks.flatMap((task) => [
+          `${clean(task.title)}, de ${projectLabel(task.project_id)}`,
+          statusOf(task),
+          firstSentence(task.result_summary) && `Resultado: ${firstSentence(task.result_summary)}`
+        ])
       ])
     ]
   });
