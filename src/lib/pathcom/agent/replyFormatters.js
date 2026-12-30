@@ -199,13 +199,16 @@ export function summarizeToolExecutions(toolResults = [], actor) {
       !(!r.ok && toolResults.slice(i + 1).some((o) => o.ok && o.tool_name === r.tool_name && o.operation === r.operation))
   );
 
+  // Varios cambios seguidos con el mismo riesgo lo muestran una sola vez, tras el último.
+  const risks = meaningful.map(describeRiskForReply);
   return meaningful
-    .map((r) => {
-      const risk = describeRiskForReply(r);
-      if (risk) return [r.ok ? r.summary : `No se pudo completar (${r.tool_name}): ${r.error}`, risk].join('\n');
+    .map((r, i) => {
+      const risk = risks[i];
+      if (risk && risks.indexOf(risk, i + 1) !== -1) return r.ok ? r.summary : `No se pudo completar: ${r.error}`;
+      if (risk) return [r.ok ? r.summary : `No se pudo completar: ${r.error}`, risk].join('\n');
       // Estos avisos ya están escritos para quien pregunta («ahora estamos en…»): no llevan el nombre de la herramienta.
       if (!r.ok && STATUS_OPERATIONS.has(r.operation)) return r.error;
-      if (!r.ok) return `No se pudo completar (${r.tool_name}): ${r.error}`;
+      if (!r.ok) return `No se pudo completar: ${r.error}`;
       if (
         r.tool_name === 'projects_ops_tool' &&
         (r.operation === 'get_formalia_summary' || r.operation === 'get_my_formalia_canvases')
@@ -370,7 +373,7 @@ export function finalizeReplyText(rawText, toolExecutions, actor, { pendingDecis
   if (!cleanText) return summarizeToolExecutions(toolExecutions, actor);
   const checkedText = guardUnappliedClaims(cleanText, toolExecutions, pendingDecisions);
   // Si el modelo omitió los riesgos de un cambio, se agregan: el usuario siempre debe verlos.
-  const riskBlocks = toolExecutions.map(describeRiskForReply).filter(Boolean);
+  const riskBlocks = [...new Set(toolExecutions.map(describeRiskForReply).filter(Boolean))];
   const withRisks = riskBlocks.length && !/riesgo/i.test(cleanText) ? [checkedText, ...riskBlocks].join('\n\n') : checkedText;
   return [withRisks, describePendingStep(withRisks, toolExecutions)].filter(Boolean).join('\n\n');
 }

@@ -1676,6 +1676,8 @@ export function getServerPathcomRepo({ accessToken = null } = {}) {
             projectId: a.project_id,
             name: a.name,
             category: a.category,
+            avatarIcon: a.avatar_icon,
+            color: a.color,
             description: a.description,
             permissionLevel: a.permission_level,
             systemAreas: a.system_areas || [],

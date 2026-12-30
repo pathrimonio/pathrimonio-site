@@ -178,7 +178,8 @@ test('si nadie redacta la respuesta tras un cambio, no se repite el cambio y se 
     (n) => (n === 1 ? calls('flows_tool', { operation: 'create_rule', name: 'Tope', statement: 'Máximo 10%' }) : { status: 503, body: {} }),
     async (requests) => {
       const res = await turn('crea la regla tope', repo);
-      assert.equal(requests.length, 2);
+      assert.equal(requests.length, 4, 'los otros dos modelos intentan solo redactar');
+      assert.ok(requests.slice(2).every((r) => !r.body.tools));
       assert.equal(res.tool_executions.length, 1);
       assert.match(res.engine_notice, /no terminó de redactar/);
     }
