@@ -1086,7 +1086,7 @@ async function handleSddIntelligenceTool({ actor, operation, args, repo }) {
   }
 
   if (operation === 'register_missing_actor') {
-    return handleRegisterRole({ actor, args, repo, makeActorId: () => makeId('ACT').slice(0, 14) });
+    return handleRegisterRole({ actor, args, repo });
   }
 
   if (operation === 'bind_data_to_interface') {

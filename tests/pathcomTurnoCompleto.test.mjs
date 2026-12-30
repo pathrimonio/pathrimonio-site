@@ -162,3 +162,13 @@ test('si ningún modelo puede redactar, el resumen directo no repite riesgos ni 
     }
   );
 });
+
+test('roles creados en el mismo instante no comparten ficha', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 30) });
+  const repo = makeRepo();
+  const names = Array.from({ length: 20 }, (_, i) => `rol ${i}`);
+  for (const name of names) await register(repo, { name });
+  const actors = await actorsOf(repo);
+  assert.deepEqual(actors.map((a) => a.name), names);
+  assert.equal(new Set(actors.map((a) => a.id)).size, names.length);
+});

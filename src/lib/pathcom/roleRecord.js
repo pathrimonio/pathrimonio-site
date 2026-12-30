@@ -21,10 +21,13 @@ function missingFields(existing, args) {
   return patch;
 }
 
+// La ficha se guarda con upsert: un id repetido no falla, reemplaza el rol de otro.
+const makeActorId = () => `ACT-${new Date().getUTCFullYear()}-${globalThis.crypto.randomUUID().slice(0, 13).toUpperCase()}`;
+
 const FIELD_LABELS = { description: 'descripción', systemAreas: 'áreas', permissionLevel: 'nivel de permiso' };
 
 /** Registra la ficha de un rol. Si ya existe no crea otra: solo completa lo que tenía vacío. */
-export async function handleRegisterRole({ actor, args = {}, repo, makeActorId }) {
+export async function handleRegisterRole({ actor, args = {}, repo }) {
   const name = String(args.name || args.role_name || '').trim();
   const projectId = String(args.project_id || '').trim();
   if (!name || !projectId) return fail('VALIDATION_ERROR', 'Se requieren project_id y name para registrar la ficha formal del rol.');
