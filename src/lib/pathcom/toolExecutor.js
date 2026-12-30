@@ -12,6 +12,8 @@ import { handleLocalRepoTool } from './localRepoTool.js';
 import { handleFlowsTool } from './flowsTool.js';
 import { handleListProjects, handleProjectStatus } from './projectStatusTool.js';
 import { handleChangeRiskTool, runWithRiskGate } from './risk/riskGate.js';
+import { findSameActor, pickPrimaryActor } from './actorMerge.js';
+import { handleMergeDuplicateActors } from './actorsTool.js';
 
 export function isValidIanaTimeZone(tz) {
   if (!tz || typeof tz !== 'string') return 'America/Lima';
@@ -1079,6 +1081,10 @@ async function handleSddIntelligenceTool({ actor, operation, args, repo }) {
     };
   }
 
+  if (operation === 'merge_duplicate_actors') {
+    return handleMergeDuplicateActors({ actor, args, repo });
+  }
+
   if (operation === 'register_missing_actor') {
     const name = String(args.name || args.role_name || '').trim();
     const projectId = String(args.project_id || '').trim();
@@ -1102,20 +1108,38 @@ async function handleSddIntelligenceTool({ actor, operation, args, repo }) {
       };
     }
 
-    const saved = await repo.upsertActorRecord(
-      {
-        id: args.id || makeId('ACT').slice(0, 14),
-        projectId,
-        name,
-        kind: args.kind === 'software_role' ? 'software_role' : 'business',
-        category: args.category || 'Operativo',
-        permissionLevel: args.permission_level || 'Operación Estándar',
-        systemAreas: Array.isArray(args.system_areas) ? args.system_areas : [],
-        description: args.description || `Rol formalizado desde auditoría Pathcom (${name}).`,
-        status: 'Activo'
-      },
-      actor
-    );
+    const snapshot = !args.id && repo.listPortalWorkspaceSnapshot ? await repo.listPortalWorkspaceSnapshot({ projectId, actor }) : null;
+    const same = findSameActor(snapshot?.actors, { name, kind: args.kind, projectId });
+    if (same.length) {
+      const existing = pickPrimaryActor(same, snapshot.businessFlows);
+      return {
+        ok: true,
+        tool_name: 'sdd_intelligence_tool',
+        operation,
+        summary: `El rol «${existing.name}» ya tenía ficha (${same.map((a) => a.id).join(', ')}): no creé otra.${same.length > 1 ? ' Está repetido: puedo unificar sus fichas.' : ''}`,
+        data: { actor: existing, already_applied: true, duplicate_ids: same.length > 1 ? same.map((a) => a.id) : [] }
+      };
+    }
+
+    let saved;
+    try {
+      saved = await repo.upsertActorRecord(
+        {
+          id: args.id || makeId('ACT').slice(0, 14),
+          projectId,
+          name,
+          kind: args.kind === 'software_role' ? 'software_role' : 'business',
+          category: args.category || 'Operativo',
+          permissionLevel: args.permission_level || 'Operación Estándar',
+          systemAreas: Array.isArray(args.system_areas) ? args.system_areas : [],
+          description: args.description || `Rol formalizado desde auditoría Pathcom (${name}).`,
+          status: 'Activo'
+        },
+        actor
+      );
+    } catch (err) {
+      return { ok: false, code: 'SAVE_FAILED', tool_name: 'sdd_intelligence_tool', operation, error: `No registré el rol «${name}». ${err?.message || ''}`.trim() };
+    }
 
     if (saved?.rbac_denied) {
       return {

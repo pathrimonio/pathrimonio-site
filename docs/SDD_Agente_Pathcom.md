@@ -47,7 +47,11 @@ Pathcom opera mediante un router unificado serverless (`api/v1/pathcom.js`, mant
 
 ### Confirmación, límites y registro de la IA
 
-* **Confirmar un cambio:** el servidor lo lee del mensaje de la persona (`risk/riskGate.js`), no de lo que pida el modelo. Una decisión creada en el mismo mensaje no se puede confirmar. Con varias pendientes hay que escribir el código `DEC-…`.
+* **Confirmar un cambio:** el servidor lo lee del mensaje de la persona (`risk/riskGate.js`), no de lo que pida el modelo. Una decisión creada en el mismo mensaje no se puede confirmar. Con varias pendientes hay que escribir el código `DEC-…` o «confirmo todos». Pedir otra vez el mismo cambio reemplaza la decisión anterior.
+* **Nada que confirmar:** si el objetivo no existe o no hay nada que cambiar, el servidor responde `CHANGE_NOT_POSSIBLE` y no deja una decisión pendiente.
+* **Respuestas que se contradicen:** `agent/replyGuard.js` detecta si la respuesta pide «confirmo» sin una decisión pendiente o afirma un cambio que ninguna herramienta aplicó. Se devuelve una vez al modelo para que llame a la herramienta que falta; si insiste, se quitan esas frases. Los avisos del sistema no vuelven al modelo en el historial.
+* **Roles repetidos:** `merge_duplicate_actors` une las fichas con el mismo nombre y tipo (`actorMerge.js`). Mueve procesos, pantallas y vínculos a la ficha que queda y al final elimina las demás. `register_missing_actor` no crea una ficha si el rol ya existe.
+* **Rol de un proceso:** `flows_tool.reassign_role` cambia el responsable de los pasos, también de los que solo nombran el rol en su texto (`flowRoles.js`).
 * **Respuestas inservibles:** `agent/llmResponse.js` revisa `finishReason` y `blockReason`. Vacía, cortada o mal formada: un reintento y luego el siguiente modelo. Bloqueada: siguiente modelo. Si ya se aplicó un cambio no se prueba otro modelo.
 * **Modelos:** la cadena, el nivel de razonamiento y la espera de cada uno están en `agent/geminiModels.js`. `PATHCOM_GEMINI_MODEL` antepone otro.
 * **Tiempo:** 50 s por turno (`agent/turnBudget.js`), dentro de los 60 s de `vercel.json`.

@@ -4,6 +4,7 @@ import { DEFAULT_PATHCOM_MODULE_FLAGS, isPathcomStaffRole } from '../../src/lib/
 import { normalizeFormaliaCanvasSummary } from '../../src/lib/pathcom/toolExecutor.js';
 import { applyApprovedPayloadToState, markQueueItemReviewed } from '../../src/lib/pathcom/approvalEffects.js';
 import { CHAT_HISTORY_LIMIT, filterChatHistory, normalizeChatProjectId } from '../../src/lib/pathcom/chatHistory.js';
+import { mergeActorRows } from './mergeActorRows.js';
 import { flowFromRow, flowToRow, ruleFromRow, ruleToRow } from '../../src/lib/flows/flowRows.js';
 import { MEMORY_SEARCH_LIMIT, searchMemoriesInList, upsertMemoryInList } from '../../src/lib/pathcom/memory.js';
 import { filterDecisions, toDecisionRow, upsertDecisionInList } from '../../src/lib/pathcom/risk/decisionStore.js';
@@ -606,6 +607,21 @@ export function createMemoryPathcomRepo(seed = {}) {
       if (idx >= 0) portalBusinessRules[idx] = rule;
       else portalBusinessRules.push(rule);
       return rule;
+    },
+    async mergeActorRecords({ projectId, keepId, removeIds, patch = {} }) {
+      const removed = new Set(removeIds);
+      const swap = (id) => (removed.has(String(id)) ? keepId : id);
+      portalBusinessFlows.forEach((f, i) => {
+        if (String(f.projectId) !== String(projectId)) return;
+        portalBusinessFlows[i] = { ...f, ownerActorId: swap(f.ownerActorId), steps: (f.steps || []).map((s) => ({ ...s, actorId: swap(s.actorId) })) };
+      });
+      for (let i = portalActors.length - 1; i >= 0; i--) {
+        const a = portalActors[i];
+        if (removed.has(String(a.id))) portalActors.splice(i, 1);
+        else if (String(a.id) === String(keepId)) portalActors[i] = { ...a, ...patch };
+        else if (a.softwareRoleIds?.some((id) => removed.has(String(id)))) portalActors[i] = { ...a, softwareRoleIds: [...new Set(a.softwareRoleIds.map(swap))] };
+      }
+      return { kept_id: keepId, removed_ids: [...removed] };
     },
     async upsertActorRecord(actorPayload) {
       const idx = portalActors.findIndex((a) => a.id === actorPayload.id);
@@ -1735,35 +1751,35 @@ export function getServerPathcomRepo({ accessToken = null } = {}) {
       }
 
       const memSaved = await fallbackMemoryRepo.upsertActorRecord(actorPayload);
-      try {
-        const row = {
-          id: actorPayload.id,
-          project_id: actorPayload.projectId,
-          name: actorPayload.name,
-          category: actorPayload.category || 'Operativo',
-          avatar_icon: actorPayload.avatarIcon || 'badge',
-          color: actorPayload.color || 'cyan',
-          description: actorPayload.description || '',
-          permission_level: actorPayload.permissionLevel || 'Operación Estándar',
-          system_areas: Array.isArray(actorPayload.systemAreas) ? actorPayload.systemAreas : [],
-          status: actorPayload.status || 'Activo'
-        };
-        const kindRow = actorPayload.kind === 'software_role' ? { ...row, kind: 'software_role' } : row;
-        let { data, error } = await sb.from('actors').upsert(kindRow, { onConflict: 'id' }).select('*').single();
-        // Sin la migración actor_kinds la columna no existe: se guarda igual, como actor del negocio.
-        if (error && kindRow !== row && isMissingColumnError(error, 'kind')) {
-          ({ data, error } = await sb.from('actors').upsert(row, { onConflict: 'id' }).select('*').single());
-        }
-        if (!error && data) {
-          return {
-            ...memSaved,
-            id: data.id,
-            projectId: data.project_id,
-            name: data.name
-          };
-        }
-      } catch (_) {}
-      return memSaved;
+      const row = {
+        id: actorPayload.id,
+        project_id: actorPayload.projectId,
+        name: actorPayload.name,
+        category: actorPayload.category || 'Operativo',
+        avatar_icon: actorPayload.avatarIcon || 'badge',
+        color: actorPayload.color || 'cyan',
+        description: actorPayload.description || '',
+        permission_level: actorPayload.permissionLevel || 'Operación Estándar',
+        system_areas: Array.isArray(actorPayload.systemAreas) ? actorPayload.systemAreas : [],
+        status: actorPayload.status || 'Activo'
+      };
+      const kindRow = actorPayload.kind === 'software_role' ? { ...row, kind: 'software_role' } : row;
+      let { data, error } = await sb.from('actors').upsert(kindRow, { onConflict: 'id' }).select('*').single();
+      // Sin la migración actor_kinds la columna no existe: se guarda igual, como actor del negocio.
+      if (error && kindRow !== row && isMissingColumnError(error, 'kind')) {
+        ({ data, error } = await sb.from('actors').upsert(row, { onConflict: 'id' }).select('*').single());
+      }
+      if (error) throw new Error(`No se pudo guardar en actors: ${error.message}`);
+      return { ...memSaved, id: data.id, projectId: data.project_id, name: data.name };
+    },
+
+    async mergeActorRecords({ projectId, keepId, removeIds, patch = {} }, actor) {
+      if (!(await canEditProjectModel(ownerSb, actor, projectId))) {
+        return { rbac_denied: true, error: 'Solo puedes unificar roles en proyectos donde eres dueño, editor o desarrollador.' };
+      }
+      await mergeActorRows(ownerSb, { projectId, keepId, removeIds, patch });
+      await fallbackMemoryRepo.mergeActorRecords({ projectId, keepId, removeIds, patch });
+      return { kept_id: keepId, removed_ids: removeIds };
     },
 
     async bindInterfaceDataUsage(binding, actor) {

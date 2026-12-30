@@ -13,6 +13,8 @@ import {
 } from '../intelligence/shared.js';
 import { getActorKind } from '../../actors/actorKinds.js';
 import { findFlowByRef } from '../flowRef.js';
+import { planActorMerge } from '../actorMerge.js';
+import { planRoleReassignment } from '../flowRoles.js';
 import { analyzeDataModelPillar } from '../intelligence/dataModelPillar.js';
 
 export const RISK_LEVELS = {
@@ -36,6 +38,7 @@ export const CHANGE_KINDS = {
   'actor.create': { label: 'Registrar actor o rol', reversible: true },
   'actor.delete': { label: 'Eliminar actor o rol', reversible: false },
   'actor.rename': { label: 'Renombrar actor o rol', reversible: true },
+  'actor.merge': { label: 'Unificar fichas repetidas de un rol', reversible: false },
   'actor.permissions': { label: 'Cambiar permisos de un rol', reversible: true },
   'interface.bind_field': { label: 'Mostrar un dato en una interfaz', reversible: true },
   'interface.delete': { label: 'Eliminar interfaz', reversible: false },
@@ -47,6 +50,7 @@ export const CHANGE_KINDS = {
   'data.rename': { label: 'Renombrar tabla o columna', reversible: true },
   'data.change_type': { label: 'Cambiar tipo de columna', reversible: false },
   'flow.delete': { label: 'Eliminar proceso o flujo', reversible: false },
+  'flow.reassign_role': { label: 'Cambiar el rol de un proceso', reversible: true },
   'flow.move': { label: 'Mover proceso o flujo a otro proyecto', reversible: true },
   'canvas.group_subprocesses': { label: 'Agrupar lienzos de Formalia como subprocesos', reversible: true },
   'rule.change': { label: 'Modificar regla de negocio', reversible: true },
@@ -266,6 +270,41 @@ function assessActorRename(ws, change, c) {
     c.add('medio', 'seguridad_acceso', 'Clave RBAC en uso', `Si cambia la clave «${actor.roleKey}», tokens, tablas de roles y guards deben actualizarse.`, 'Cambia solo el nombre visible y conserva la clave.');
   }
   return { found: actor };
+}
+
+function assessActorMerge(ws, change, c) {
+  const { groups, notDuplicated, notFound, error } = planActorMerge({ workspace: ws, projectId: change.projectId, args: change.details?.args });
+  if (error) return { found: null, blocked: error };
+  for (const { name, keep, remove } of groups) {
+    const ids = new Set([keep, ...remove].map((a) => String(a.id)));
+    c.touch('actors', [keep, ...remove], brief.actor);
+    c.touch('stories', storiesForRole(ws, name), brief.story);
+    c.touch('interfaces', interfacesForRole(ws, name), brief.iface);
+    c.touch('flows', ws.flows.filter((f) => ids.has(String(f.ownerActorId)) || (f.steps || []).some((s) => ids.has(String(s.actorId)))), brief.flow);
+    c.add('medio', 'reversibilidad', `«${name}»: de ${remove.length + 1} fichas a 1`, `Queda ${keep.id} y se eliminan ${remove.map((a) => a.id).join(', ')}; la eliminación no se puede deshacer.`, 'Sus procesos y pantallas pasan a la ficha que queda y se conservan todas las descripciones.');
+    const levels = [...new Set([keep, ...remove].map((a) => a.permissionLevel).filter(Boolean))];
+    if (levels.length > 1) {
+      c.add('medio', 'seguridad_acceso', `«${name}» tiene permisos distintos`, `Queda «${keep.permissionLevel || 'sin nivel'}» y se descarta ${levels.filter((l) => l !== keep.permissionLevel).map((l) => `«${l}»`).join(', ')}.`, 'Si no es el correcto, cámbialo después en Actores & Roles.');
+    }
+    const workers = new Set([keep, ...remove].map((a) => a.assignedWorker).filter(Boolean));
+    if (workers.size > 1) {
+      c.add('alto', 'continuidad', `«${name}» tiene más de una persona asignada`, 'Una ficha solo guarda un responsable: queda el de la ficha que se conserva.', 'Revisa el responsable en Actores & Roles después de unificar.');
+    }
+  }
+  const skipped = [...notDuplicated, ...notFound];
+  if (skipped.length) c.add('bajo', 'calidad_modelo', 'Sin fichas repetidas', `${skipped.map((n) => `«${n}»`).join(', ')} no se toca.`, 'Ninguna.');
+  return { found: { id: groups[0].keep.id, name: groups.map((g) => g.name).join(', ') } };
+}
+
+function assessFlowReassignRole(ws, change, c) {
+  const plan = planRoleReassignment({ workspace: ws, projectId: change.projectId, args: change.details?.args });
+  if (plan.ambiguous) return { found: null, ambiguous: plan.ambiguous };
+  if (plan.error) return { found: null, blocked: plan.error };
+  c.touch('flows', [plan.flow], brief.flow);
+  c.touch('actors', [plan.to], brief.actor);
+  const steps = plan.changedSteps.map((s) => `${s.number}. ${s.label}`).join('; ');
+  c.add('bajo', 'trazabilidad', `${plural(plan.changedSteps.length, 'paso cambia', 'pasos cambian')} a «${plan.to.name}»`, `${steps || 'Solo cambia el responsable del proceso'}.`, 'Puedes volver a cambiarlo desde Procesos & Flujos.');
+  return { found: plan.flow };
 }
 
 function assessActorPermissions(ws, change, c) {
@@ -553,6 +592,7 @@ const ASSESSORS = {
   'actor.create': assessActorCreate,
   'actor.delete': assessActorDelete,
   'actor.rename': assessActorRename,
+  'actor.merge': assessActorMerge,
   'actor.permissions': assessActorPermissions,
   'interface.bind_field': assessBindField,
   'interface.delete': assessInterfaceDelete,
@@ -565,6 +605,7 @@ const ASSESSORS = {
   'data.change_type': (ws, ch, c) => assessColumnChange(ws, ch, c, 'type'),
   'flow.delete': assessFlowDelete,
   'flow.move': assessFlowMove,
+  'flow.reassign_role': assessFlowReassignRole,
   'canvas.group_subprocesses': assessCanvasGrouping,
   'rule.change': (ws, ch, c) => assessRuleChange(ws, ch, c, { remove: false }),
   'rule.delete': (ws, ch, c) => assessRuleChange(ws, ch, c, { remove: true }),
@@ -575,7 +616,7 @@ const ASSESSORS = {
 };
 
 // Borrar o mover cambia lo que el usuario ve en otro lado: se pide confirmación aunque el riesgo sea bajo.
-const ALWAYS_CONFIRM_KINDS = new Set(['flow.delete', 'flow.move', 'canvas.group_subprocesses']);
+const ALWAYS_CONFIRM_KINDS = new Set(['flow.delete', 'flow.move', 'flow.reassign_role', 'actor.merge', 'canvas.group_subprocesses']);
 
 // Las altas no tienen objetivo previo; el resto necesita encontrar la entidad para medir impacto.
 const KINDS_WITHOUT_TARGET = new Set(['actor.create', 'interface.bind_field', 'content.draft', 'content.publish', 'canvas.group_subprocesses', 'other']);
@@ -592,12 +633,14 @@ export function assessChangeRisk({ change, workspace = {} } = {}) {
   const normalized = { ...change, kind };
   const ws = scopeWorkspace(workspace, normalized.projectId);
   const collector = createCollector();
-  const { found, ambiguous = [] } = ASSESSORS[kind](ws, normalized, collector) || {};
+  const { found, ambiguous = [], blocked = null } = ASSESSORS[kind](ws, normalized, collector) || {};
 
   const targetFound = KINDS_WITHOUT_TARGET.has(kind) || Boolean(found);
   const candidates = ambiguous.map((item) => `${item.code || item.id} «${item.name}»`).join(', ');
   if (ambiguous.length) {
     collector.add('medio', 'calidad_modelo', 'Nombre repetido', `Hay ${ambiguous.length} con ese nombre (${candidates}); no evalué ninguno.`, 'Indica el código para evaluar el correcto.');
+  } else if (blocked) {
+    collector.add('medio', 'calidad_modelo', 'No se puede preparar', blocked, 'Corrige los datos del cambio y vuelve a pedirlo.');
   } else if (!targetFound) {
     collector.add('medio', 'calidad_modelo', 'Entidad no encontrada', `No encontré «${describeTarget(normalized, null) || 'el objetivo'}» en el proyecto; el impacto real puede ser mayor.`, 'Revisa el nombre o el id antes de aplicar el cambio.');
   }
@@ -640,6 +683,8 @@ export function assessChangeRisk({ change, workspace = {} } = {}) {
     reversible: CHANGE_KINDS[kind].reversible,
     requiresConfirmation: levelRank(level) >= RISK_LEVELS.alto.rank || ALWAYS_CONFIRM_KINDS.has(kind),
     targetFound,
+    // Pedir «confirmo» sobre algo que no existe deja a la persona confirmando nada.
+    blockedReason: blocked || (!targetFound && !ambiguous.length && ALWAYS_CONFIRM_KINDS.has(kind) ? `No encontré «${targetLabel || 'el objetivo'}» en el proyecto.` : null),
     ambiguousTargets: ambiguous.map((item) => ({ id: item.id, code: item.code || null, name: item.name })),
     impact,
     impactCount,
@@ -660,6 +705,9 @@ export function changeFromToolCall(toolName, operation, args = {}) {
         target: { name: args.name || args.role_name, actorKind: args.kind },
         details: { permissionLevel: args.permission_level, systemAreas: args.system_areas || [] }
       };
+    }
+    if (operation === 'merge_duplicate_actors') {
+      return { kind: 'actor.merge', projectId, target: { name: [args.names || []].flat().join(', ') }, details: { args } };
     }
     if (operation === 'bind_data_to_interface') {
       return {
@@ -690,6 +738,9 @@ export function changeFromToolCall(toolName, operation, args = {}) {
       target: { name: args.flow || args.code || args.name || null },
       details: operation === 'move_flow' ? { newValue: args.target_project_id || null, description: `Mover a ${args.target_project_id || '¿?'}` } : {}
     };
+  }
+  if (toolName === 'flows_tool' && operation === 'reassign_role') {
+    return { kind: 'flow.reassign_role', projectId, target: { name: args.flow || args.code || null }, details: { args } };
   }
   if (toolName === 'formalia_canvas_tool' && operation === 'group_subprocesses') {
     const groups = Array.isArray(args.groups) && args.groups.length ? args.groups : [args];

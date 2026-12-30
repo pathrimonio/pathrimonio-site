@@ -1,3 +1,5 @@
+import { stripSystemNotices } from './agent/replyGuard.js';
+
 export const CHAT_HISTORY_LIMIT = 40;
 
 // 'all' es el alcance "Todos los proyectos" del selector: se guarda como conversación general (project_id null).
@@ -54,7 +56,8 @@ export function describeTurnTools(toolExecutions) {
 export function withToolNotes(message) {
   if (!message || message.sender === 'user' || message.role === 'user') return message;
   const note = message.tool_note || describeTurnTools(message.tool_executions);
-  return note ? { ...message, content: `${message.content}\n(Datos consultados en ese turno: ${note})` } : message;
+  const content = message.content ? stripSystemNotices(message.content) : message.content;
+  return { ...message, content: note ? `${content}\n(Datos consultados en ese turno: ${note})` : content };
 }
 
 export const CLIENT_HISTORY_MAX_MESSAGES = 12;
