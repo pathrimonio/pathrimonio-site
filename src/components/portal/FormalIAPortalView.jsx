@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   fetchFormaliaArchive,
-  loadLocalFormaliaSession,
   loadLocalWorkspaces,
   buildWorkspaceDirectory,
   normalizeSessionWorkspace,
@@ -11,8 +10,9 @@ import {
 } from '../../services/formaliaService';
 import { generateEngineeringHandoff } from '../../lib/formalia/compilers';
 import { excludeSubprocessCanvases } from '../../lib/formalia/subprocessLinks';
+import { isEmptyCanvas } from '../../lib/formalia/canvasSelection';
 import FormalIAWorkspace from '../landing/formalia/FormalIAWorkspace';
-import SectionInfoPopover from './SectionInfoPopover';
+import { EmptyState, Tabs } from '../ui';
 import Icon from '../ui/Icon';
 
 function formatBytes(bytes = 0) {
@@ -57,37 +57,6 @@ export default function FormalIAPortalView({
       if (list.length > 0 && !selectedSessionId) {
         setSelectedSessionId(list[0].session_id);
       }
-
-      // Si el usuario entra desde otro dispositivo o con sesión vacía sin espacio asignado,
-      // o si el borrador local pertenecía a otro usuario, retomar su propia sesión o crear una limpia.
-      const localSess = loadLocalFormaliaSession();
-      const localOwner = String(localSess?.user_email || '').trim().toLowerCase();
-      const activeEmail = String(currentUser?.email || '').trim().toLowerCase();
-      const isForeignLocal = Boolean(localSess && localOwner && activeEmail && localOwner !== activeEmail);
-      const localHasWork = !isForeignLocal && Boolean(
-        localSess &&
-          localSess.session_id &&
-          localSess.session_id !== 'FIA-2026-INIT' &&
-          ((localSess.turns_count || 0) > 0 ||
-            (localSess.messages || []).some((m) => m.role === 'user') ||
-            (localSess.process_graph?.actors || []).length > 0 ||
-            (localSess.process_graph?.steps || []).length > 0 ||
-            (localSess.versions || []).length > 0)
-      );
-      const hasExplicitWorkspaceCanvas = !isForeignLocal && Boolean(
-        localSess &&
-          localSess.session_id &&
-          localSess.session_id !== 'FIA-2026-INIT' &&
-          (localSess.saved_to_account || localSess.workspace_id || localSess.canvas_title)
-      );
-      if (!studioOverrideSession && !localHasWork && !hasExplicitWorkspaceCanvas && list.length > 0) {
-        const ownedSession =
-          list.find((s) => s.is_mine && ((s.turns_count || 0) > 0 || (s.messages || []).length > 1)) ||
-          list.find((s) => s.saved_to_account && ((s.turns_count || 0) > 0 || (s.messages || []).length > 1));
-        if (ownedSession) {
-          setStudioOverrideSession(ownedSession);
-        }
-      }
     } finally {
       setLoading(false);
     }
@@ -108,7 +77,7 @@ export default function FormalIAPortalView({
     const scoped = activeProjectId === 'all'
       ? sessions
       : sessions.filter((s) => String(s.project_id || '') === String(activeProjectId || ''));
-    return excludeSubprocessCanvases(scoped, sessions);
+    return excludeSubprocessCanvases(scoped, sessions).filter((s) => !isEmptyCanvas(s));
   }, [sessions, activeProjectId]);
 
   const workspaceDirectory = useMemo(
@@ -222,76 +191,23 @@ export default function FormalIAPortalView({
     onNotify?.(`Archivo "${file.file_name}" guardado en Archivos & Manifiestos.`);
   };
 
-  const totalFiles = scopedSessions.reduce((acc, s) => acc + (s.generated_files?.length || 0), 0);
-  const totalVersions = scopedSessions.reduce((acc, s) => acc + (s.versions?.length || 0), 0);
-
   return (
     <div className="flex flex-col w-full">
-      {/* Subheader FORMALIA integrado en Portal de Colaboradores */}
-      <section className="w-full bg-surface-container-lowest border-b border-outline-variant px-3 sm:px-4 lg:px-5 py-4">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-x-3.5 min-w-0">
-            <div className="w-10 h-10 rounded-[4px] bg-raised border border-rule flex items-center justify-center text-ink-2 shrink-0">
-              <Icon name="auto_awesome" className="text-[22px]" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-x-2 flex-wrap">
-                <h1 className="text-h2 text-ink truncate">
-                  FORMALIA — Flujos a Desarrollo SDD
-                </h1>
-                <SectionInfoPopover
-                  title="FORMALIA en Portal de Colaboradores"
-                  description="Conversa con FORMALIA para diagramar un proceso operativo en carriles, revisa en tiempo real sus Historias de Usuario e Interfaces sugeridas y materializa todo con un clic dentro del proyecto activo."
-                />
-                <span className="px-2 py-0.5 rounded bg-surface-container border border-outline-variant text-primary font-space text-xs font-medium">
-                  Comunidad &amp; Síntesis SDD
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2.5 flex-wrap">
-            {/* Switcher Estudio Vivo vs Archivo */}
-            <div className="flex items-center bg-surface-container-low p-1 rounded-xl border border-outline-variant">
-              <button
-                type="button"
-                onClick={() => setPortalMode('studio')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-space text-xs font-semibold transition cursor-pointer ${
-                  portalMode === 'studio'
-                    ? 'bg-ink text-ground font-semibold'
-                    : 'text-on-surface-variant hover:text-ink'
-                }`}
-              >
-                <Icon name="auto_awesome" className="text-[16px]" />
-                <span>Estudio en Vivo</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setPortalMode('archive');
-                  loadSessions();
-                }}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-space text-xs font-semibold transition cursor-pointer ${
-                  portalMode === 'archive'
-                    ? 'bg-ink text-ground font-semibold'
-                    : 'text-on-surface-variant hover:text-ink'
-                }`}
-              >
-                <Icon name="inventory_2" className="text-[16px]" />
-                <span>Sesiones &amp; Handoff</span>
-                <span className="px-1.5 py-0.2 rounded-full text-xs font-mono bg-current/15 text-current">
-                  {scopedSessions.length}
-                </span>
-              </button>
-            </div>
-
-            <div className="hidden xl:flex items-center gap-2 bg-surface-container-low border border-outline-variant px-3 py-1.5 rounded-xl">
-              <Icon name="history" className="text-[16px] text-ok" />
-              <span className="font-mono text-xs text-ink">{totalVersions} ver · {totalFiles} arch</span>
-            </div>
-          </div>
-        </div>
-      </section>
+      <div className="px-3 pt-4 sm:px-4 lg:px-5">
+        <Tabs
+          label="Formalia"
+          size="sm"
+          tabs={[
+            { id: 'studio', label: 'Lienzo' },
+            { id: 'archive', label: 'Archivo', count: scopedSessions.length }
+          ]}
+          value={portalMode}
+          onChange={(mode) => {
+            setPortalMode(mode);
+            if (mode === 'archive') loadSessions();
+          }}
+        />
+      </div>
 
       {/* Banner post-materialización hacia vistas del Portal */}
       {lastPromotion && (
@@ -343,12 +259,7 @@ export default function FormalIAPortalView({
         </div>
       )}
 
-      {/* ══════════════════════════════════════════
-          MODO 1: ESTUDIO EN VIVO INTEGRADO EN EL PORTAL
-      ══════════════════════════════════════════ */}
-      {/* ══════════════════════════════════════════
-          MODO 1: ESTUDIO EN VIVO INTEGRADO EN EL PORTAL (mantener montado para preservar espacio/lienzo)
-      ══════════════════════════════════════════ */}
+      {/* Se oculta en vez de desmontarse para no perder el lienzo abierto. */}
       <div className={portalMode === 'studio' ? 'w-full px-3 sm:px-4 lg:px-5 py-4 sm:py-5' : 'hidden'}>
         <FormalIAWorkspace
           isPortalEmbedded
@@ -364,9 +275,6 @@ export default function FormalIAPortalView({
         />
       </div>
 
-      {/* ══════════════════════════════════════════
-          MODO 2: ARCHIVO HISTÓRICO & HANDOFF SDD
-      ══════════════════════════════════════════ */}
       {portalMode === 'archive' && (
         <div className="w-full px-3 sm:px-4 lg:px-5 py-4 sm:py-5 flex flex-col gap-5">
           {/* Barra de Búsqueda + Filtro por Espacio Adaptativa */}
@@ -433,20 +341,10 @@ export default function FormalIAPortalView({
               Cargando chats, archivos y versiones recopiladas de FORMALIA...
             </div>
           ) : filteredSessions.length === 0 ? (
-            <div className="bg-surface-container-low border border-outline-variant rounded-2xl p-12 text-center flex flex-col items-center gap-3">
-              <Icon name="auto_awesome" className="text-[36px] text-primary" />
-              <h3 className="font-space text-base font-bold text-ink">No hay sesiones FORMALIA recopiladas aún</h3>
-              <p className="font-jakarta text-xs text-on-surface-variant max-w-md">
-                Usa la pestaña <strong>Estudio en Vivo</strong> arriba para diagramar un flujo ahora mismo o conversar desde la portada pública.
-              </p>
-              <button
-                type="button"
-                onClick={() => setPortalMode('studio')}
-                className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-space font-semibold cursor-pointer"
-              >
-                Abrir Estudio en Vivo
-              </button>
-            </div>
+            <EmptyState
+              title={scopedSessions.length === 0 ? 'Este proyecto aún no tiene lienzos con contenido' : 'Ningún lienzo coincide'}
+              description={scopedSessions.length === 0 ? 'Cuéntale a Formalia cómo trabajan y aparecerá aquí.' : 'Prueba con otra búsqueda o quita los filtros.'}
+            />
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
               {/* Columna Izquierda: Lista de Sesiones */}

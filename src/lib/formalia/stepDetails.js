@@ -12,6 +12,16 @@ export const NOTE_KINDS = {
   pendiente: 'Por definir'
 };
 
+export const NOTE_KIND_PLURALS = {
+  regla: 'Reglas o condiciones',
+  dato: 'Datos o cifras',
+  plazo: 'Plazos o frecuencias',
+  dolor: 'Problemas actuales',
+  meta: 'Metas',
+  requisito: 'Requisitos del software',
+  pendiente: 'Temas por definir'
+};
+
 export const cleanText = (value) => String(value ?? '').replace(/\s+/g, ' ').trim();
 
 export const foldText = (value) =>
@@ -120,6 +130,12 @@ function isCovered(sentence, texts) {
     const hits = words.filter((word) => text.includes(word)).length;
     return words.length === 0 ? numbers.length > 0 : hits / words.length >= 0.5;
   });
+}
+
+/** Notas de un mismo tipo para lo que el usuario pidió y todavía no aparece en el grafo. */
+export function uncoveredNotePatches(kind, sentences, graph) {
+  const texts = graphTexts(graph);
+  return sentences.filter((text) => !isCovered(text, texts)).map((text) => ({ op: 'add_note', note: normalizeNote({ kind, text }) }));
 }
 
 /**

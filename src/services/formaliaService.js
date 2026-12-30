@@ -434,12 +434,22 @@ export async function startFormaliaSession(options = {}) {
     return session;
   }
 
+  const session = createBlankFormaliaSession({ workspaceMeta, currentUser });
+  if (currentUser) {
+    saveFormaliaSessionToAccount(session, { userId, email: userEmail, name: userName }).catch(() => {});
+  }
+  return session;
+}
+
+/** Lienzo en blanco solo en este navegador: abrir un proyecto no debe dejar un lienzo vacío en la cuenta. */
+export function createBlankFormaliaSession({ workspaceMeta = null, currentUser = null } = {}) {
   const sessionId = generateFormaliaSessionId();
   const graph = createInitialProcessGraph(sessionId, workspaceMeta);
   const welcome = createWelcomeMessage();
-  if (workspaceMeta && workspaceMeta.canvas_title && workspaceMeta.canvas_title !== 'Lienzo principal') {
+  if (workspaceMeta?.canvas_title && workspaceMeta.canvas_title !== 'Lienzo principal') {
     welcome.content = `Hola, soy FORMALIA. Abrimos el lienzo "${workspaceMeta.canvas_title}" dentro de "${workspaceMeta.workspace_name}". Cuéntame qué flujo o subproceso vas a mapear aquí para ir construyéndolo juntos paso a paso.`;
   }
+  const userName = currentUser?.name || currentUser?.full_name || null;
   const session = normalizeSessionWorkspace({
     session_id: sessionId,
     process_graph: graph,
@@ -447,18 +457,14 @@ export async function startFormaliaSession(options = {}) {
     versions: [],
     generated_files: [],
     turns_count: 0,
-    max_turns: defaultLimit,
+    max_turns: getAiDailyLimitForRole(currentUser?.role, Boolean(currentUser)),
     ...(workspaceMeta || {}),
-    ...(userId ? { user_id: userId } : {}),
-    ...(userEmail ? { user_email: userEmail } : {}),
+    ...(currentUser?.id && UUID_REGEX.test(String(currentUser.id)) ? { user_id: String(currentUser.id) } : {}),
+    ...(currentUser?.email ? { user_email: String(currentUser.email).trim().toLowerCase() } : {}),
     ...(userName ? { user_name: userName } : {}),
-    ...(currentUser ? { saved_to_account: true } : {}),
     created_at: new Date().toISOString()
   });
   saveLocalFormaliaSession(session);
-  if (currentUser) {
-    saveFormaliaSessionToAccount(session, { userId, email: userEmail, name: userName }).catch(() => {});
-  }
   return session;
 }
 
@@ -543,6 +549,7 @@ export async function sendFormaliaMessage({
         content: extraction.assistant_message,
         quick_replies: extraction.quick_replies,
         ...(proposal ? { proposal } : {}),
+        ...(extraction.ai_unavailable ? { ai_unavailable: true } : {}),
         suggested_subprocesses: extraction.suggested_subprocesses || [],
         phase: currentGraph?.phase,
         timestamp: new Date().toISOString()
@@ -570,7 +577,8 @@ export async function sendFormaliaMessage({
     phase: currentGraph?.phase,
     turns_count: nextTurn,
     max_turns: effectiveMax,
-    engine_source: extraction.engine_source
+    engine_source: extraction.engine_source,
+    ai_unavailable: Boolean(extraction.ai_unavailable)
   };
 }
 

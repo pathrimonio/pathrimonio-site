@@ -92,6 +92,12 @@ export function createFlow({ projectId, kind = 'business', flows = [], author = 
   });
 }
 
+// El código ya se muestra aparte: «PN-01: Modelado de datos» se lee «Modelado de datos».
+const withoutCodePrefix = (name) => {
+  const clean = String(name || '').trim();
+  return clean.replace(/^(?:PN|FS|RN)-\d{1,4}\s*[:·–—-]\s*/i, '') || clean;
+};
+
 export function normalizeFlow(flow = {}) {
   const kind = FLOW_KINDS[flow.kind] ? flow.kind : 'business';
   return {
@@ -99,7 +105,7 @@ export function normalizeFlow(flow = {}) {
     projectId: flow.projectId ? String(flow.projectId) : null,
     code: String(flow.code || ''),
     kind,
-    name: String(flow.name || '').trim(),
+    name: withoutCodePrefix(flow.name),
     objective: String(flow.objective || ''),
     module: String(flow.module || 'General'),
     triggerEvent: String(flow.triggerEvent || ''),
@@ -131,7 +137,7 @@ export function normalizeRule(rule = {}) {
     id: String(rule.id || uid('RULE')),
     projectId: rule.projectId ? String(rule.projectId) : null,
     code: String(rule.code || ''),
-    name: String(rule.name || '').trim(),
+    name: withoutCodePrefix(rule.name),
     statement: String(rule.statement || ''),
     category: RULE_CATEGORIES[rule.category] ? rule.category : 'validation',
     status: RULE_STATUSES[rule.status] ? rule.status : 'active',

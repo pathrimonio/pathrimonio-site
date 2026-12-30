@@ -126,7 +126,7 @@ export default function ChangeProposalCard({ message, session, busy = false, dis
         </h4>
       </header>
 
-      <ChangeList lines={describeDiff(contrast.process)} />
+      <ChangeList lines={describeDiff(contrast.process, { groupNotes: true })} />
       {applied && <RegistryStatus proposal={proposal} busy={busy} onRetry={onRetryRegistry} />}
 
       {applied && (

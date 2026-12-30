@@ -35,6 +35,13 @@ export function rulesNarration(rules, usage = new Map()) {
 
 export function traceabilityNarration(analysis, labels) {
   const { coverage, trace } = analysis;
+  // Una cobertura nula significa que no había nada que medir: leerla sería «null %».
+  const measured = [
+    [coverage.businessImplementedPct, 'procesos implementados'],
+    [coverage.storiesCoveragePct, 'historias cubiertas'],
+    [coverage.rulesUsagePct, 'reglas aplicadas'],
+    [coverage.structuralPct, 'flujos consistentes']
+  ].filter(([value]) => value !== null);
   const missing = trace.filter((row) => !row.implementations.length).map((row) => row.flow.name || row.flow.code);
   const nameOf = (item) => [item.code, item.name].filter(Boolean).join(', ');
   const gaps = [
@@ -51,16 +58,13 @@ export function traceabilityNarration(analysis, labels) {
       {
         id: 'coverage',
         label: 'Cobertura',
-        text: `${coverage.businessImplementedPct}% de procesos implementados, ${coverage.storiesCoveragePct}% de historias cubiertas, ${coverage.rulesUsagePct}% de reglas aplicadas y ${coverage.structuralPct}% de flujos consistentes`
+        text: joinNames(measured.map(([value, label]) => `${value}% de ${label}`))
       },
       { id: 'missing', label: 'Sin software', text: missing.length ? joinNames(missing, 3) : trace.length ? 'Ninguno: todos los procesos tienen un flujo' : 'Aún no hay procesos de negocio' },
       { id: 'gaps', label: 'Por enlazar', text: gaps.length ? capitalize(joinNames(gaps.map(([title, items]) => `${title.toLowerCase()}: ${items.length}`))) : 'Nada pendiente' }
     ],
     full: [
-      `Procesos implementados: ${coverage.businessImplementedPct}%`,
-      `Historias cubiertas: ${coverage.storiesCoveragePct}%`,
-      `Reglas aplicadas: ${coverage.rulesUsagePct}%`,
-      `Flujos consistentes: ${coverage.structuralPct}%`,
+      ...measured.map(([value, label]) => `${capitalize(label)}: ${value}%`),
       ...trace.map((row) =>
         row.implementations.length
           ? `${row.flow.name || row.flow.code}: lo implementa ${joinNames(row.implementations.map((f) => f.name || f.code))}`

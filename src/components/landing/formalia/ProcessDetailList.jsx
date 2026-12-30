@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { processView } from '../../../lib/formalia/changeProposal';
+import { groupByNoteKind, processView } from '../../../lib/formalia/changeProposal';
 
 const SUMMARY_KEYS = new Set(['description', 'business_rules', 'exceptions', 'systems', 'data_fields', 'duration', 'system_action']);
 const asText = (value) => (Array.isArray(value) ? value.join(' · ') : value);
@@ -39,8 +39,17 @@ export default function ProcessDetailList({ graph }) {
         {detailed.map((s) => (
           <Item key={s.id} title={s.title} fields={s.fields} />
         ))}
-        {notes.map((n) => (
-          <Item key={n.id} title={n.title} fields={n.fields} />
+        {groupByNoteKind(notes).map(({ label, items }) => (
+          <li key={label} className="rounded-lg border border-outline-variant bg-surface-container p-3">
+            <p className="text-[13px] font-semibold text-ink">
+              {label} <span className="font-mono text-xs font-medium text-on-surface-variant">{items.length}</span>
+            </p>
+            <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs leading-snug text-on-surface-variant">
+              {items.map((n) => (
+                <li key={n.id} className="break-words">{n.title}</li>
+              ))}
+            </ul>
+          </li>
         ))}
       </ul>
     </section>

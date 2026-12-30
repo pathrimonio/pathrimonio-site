@@ -15,7 +15,8 @@ const objectiveLines = (flow) =>
     .map(clean)
     .filter((line) => line && !IMPORT_FILLER.test(line));
 
-const shortPurpose = (flow) => firstSentence(objectiveLines(flow)[0]);
+// Formalia guarda los pedidos de mejora en el objetivo como «Requisito: …»: no dicen para qué sirve el proceso.
+const shortPurpose = (flow) => firstSentence(objectiveLines(flow).find((line) => !line.startsWith('Requisito: ')));
 
 function participants(flow, actors) {
   const names = flow.steps.map((step) => actors.get(step.actorId)?.name).filter(Boolean);

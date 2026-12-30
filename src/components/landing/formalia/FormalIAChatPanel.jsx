@@ -45,7 +45,23 @@ function summarizePatches(patches = []) {
   return chips;
 }
 
+const LONG_MESSAGE = 420;
+
+function MessageText({ text = '' }) {
+  const [expanded, setExpanded] = useState(false);
+  if (text.length <= LONG_MESSAGE) return text;
+  return (
+    <>
+      {expanded ? text : `${text.slice(0, LONG_MESSAGE).replace(/\s+\S*$/, '')}…`}{' '}
+      <button type="button" onClick={() => setExpanded((v) => !v)} aria-expanded={expanded} className="font-semibold underline cursor-pointer">
+        {expanded ? 'Ver menos' : 'Ver todo'}
+      </button>
+    </>
+  );
+}
+
 export default function FormalIAChatPanel({
+  compact = false,
   messages = [],
   session,
   busyProposalId = null,
@@ -71,6 +87,7 @@ export default function FormalIAChatPanel({
 }) {
   const [inputText, setInputText] = useState('');
   const scrollContainerRef = useRef(null);
+  const inputRef = useRef(null);
 
   useEffect(() => {
     const container = scrollContainerRef.current;
@@ -94,6 +111,21 @@ export default function FormalIAChatPanel({
       : (turnsCount || 0);
   const isAuthenticatedQuota = Boolean(quota?.is_authenticated || isSavedToAccount);
   const isLimitReached = remainingTurns <= 0;
+  const showQuota = !compact || remainingTurns <= Math.max(3, effectiveLimit * 0.1);
+  const showExample = !compact || (session?.process_graph?.steps || []).length === 0;
+
+  // Un campo de una línea borra los saltos al pegar un chat o una lista; crece con el texto hasta un tope.
+  useEffect(() => {
+    const field = inputRef.current;
+    if (!field) return;
+    field.style.height = 'auto';
+    field.style.height = `${Math.min(field.scrollHeight + 2, 160)}px`;
+  }, [inputText]);
+
+  const handleInputKeyDown = (e) => {
+    if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
+    handleSubmit(e);
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -124,9 +156,9 @@ export default function FormalIAChatPanel({
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h3 className="text-sm font-semibold text-[var(--text-primary)] tracking-tight truncate">
-                  Entrevistador FORMALIA
+                  {compact ? 'Formalia' : 'Entrevistador FORMALIA'}
                 </h3>
-                <span
+                {showQuota && <span
                   title={
                     isAuthenticatedQuota
                       ? `Cuota diaria de IA (${effectiveLimit}/día · se reinicia a las 00:00 UTC). Edición manual ilimitada.`
@@ -139,16 +171,18 @@ export default function FormalIAChatPanel({
                   }`}
                 >
                   {remainingTurns}/{effectiveLimit} IA disp.
-                </span>
+                </span>}
               </div>
-              <p className="text-[11px] text-[var(--text-secondary)] truncate">
-                Conversa sobre tu negocio; tú decides qué cambios se aplican
-              </p>
+              {!compact && (
+                <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                  Conversa sobre tu negocio; tú decides qué cambios se aplican
+                </p>
+              )}
             </div>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <button
+            {showExample && <button
               type="button"
               onClick={onLoadExample}
               disabled={isExtracting}
@@ -156,8 +190,8 @@ export default function FormalIAChatPanel({
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:border-[#FFC93C] text-[11px] font-medium text-[var(--text-primary)] transition-colors cursor-pointer"
             >
               <Wand2 size={12} className="text-[var(--accent-text)]" />
-              <span className="hidden sm:inline">Ejemplo SDD</span>
-            </button>
+              <span className="hidden sm:inline">{compact ? 'Ver un ejemplo' : 'Ejemplo SDD'}</span>
+            </button>}
 
             {/* Guardar conversación / Estado guardado */}
             {onSaveSession && (
@@ -190,6 +224,7 @@ export default function FormalIAChatPanel({
               onClick={onResetSession}
               disabled={isExtracting}
               title="Reiniciar conversación y lienzo"
+              aria-label="Reiniciar conversación y lienzo"
               className="p-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
             >
               <RotateCcw size={13} />
@@ -215,7 +250,7 @@ export default function FormalIAChatPanel({
           </div>
 
           {/* Indicador de fases de la máquina de estados */}
-          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pt-1">
+          <div className={compact ? 'hidden' : 'flex items-center gap-1 overflow-x-auto no-scrollbar pt-1'}>
             {PHASE_LABELS.map((phase) => {
               const isActive = currentPhase === phase.id;
               const phaseIdx = PHASE_LABELS.findIndex((p) => p.id === phase.id);
@@ -269,13 +304,13 @@ export default function FormalIAChatPanel({
 
               <div className={`flex min-w-0 flex-col gap-1.5 ${hasOpenCard ? 'flex-1' : 'max-w-[85%]'} ${isUser ? 'items-end' : 'items-start'}`}>
                 <div
-                  className={`px-3.5 py-2.5 rounded-[10px] text-[13px] leading-relaxed border ${
+                  className={`px-3.5 py-2.5 rounded-[10px] text-[13px] leading-relaxed border whitespace-pre-line break-words ${
                     isUser
                       ? 'bg-[var(--bg-silver)] text-[var(--text-on-silver)] border-[var(--border-silver)] font-medium'
                       : 'bg-[var(--bg-page)] text-[var(--text-primary)] border-[var(--border-subtle)]'
                   }`}
                 >
-                  {msg.content}
+                  <MessageText text={msg.content} />
                 </div>
 
                 {patchChips.length > 0 && (
@@ -290,6 +325,13 @@ export default function FormalIAChatPanel({
                       </span>
                     ))}
                   </div>
+                )}
+
+                {msg.ai_unavailable && (
+                  <p className="flex items-start gap-1.5 text-xs leading-snug text-warn" role="status">
+                    <AlertTriangle size={12} className="mt-0.5 shrink-0" aria-hidden="true" />
+                    <span>La IA no respondió. Esto lo armaron reglas básicas: revísalo antes de aplicar.</span>
+                  </p>
                 )}
 
                 {msg.proposal && (
@@ -441,20 +483,23 @@ export default function FormalIAChatPanel({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="flex items-center gap-2">
-          <input
-            type="text"
+        <form onSubmit={handleSubmit} className="flex items-end gap-2">
+          <textarea
+            ref={inputRef}
+            rows={1}
+            aria-label="Mensaje para Formalia"
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
+            onKeyDown={handleInputKeyDown}
             disabled={isExtracting || isLimitReached}
             placeholder={
               isLimitReached
                 ? isAuthenticatedQuota
                   ? 'Turnos de IA de hoy agotados — usa las herramientas manuales sin límite'
                   : '5 turnos gratuitos usados — inicia sesión para 15/día o edita manualmente'
-                : 'Cuéntame qué proceso quieres graficar o detalla un rol, paso o cambio...'
+                : 'Cuenta un paso, un cambio o pega tus observaciones'
             }
-            className="flex-1 min-w-0 h-10 px-3.5 rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[#FFC93C] transition-colors disabled:opacity-60"
+            className="flex-1 min-w-0 min-h-10 resize-none px-3.5 py-2.5 rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[#FFC93C] transition-colors disabled:opacity-60"
           />
           <button
             type="submit"

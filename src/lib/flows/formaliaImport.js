@@ -176,6 +176,9 @@ function mergeWithExisting(flow, existing, { stepIds, labels, objectives, rulePr
   };
 }
 
+const requirementLines = (notes, stepIds) =>
+  notes.filter((n) => n.kind === 'requisito' && (!n.step_id || !stepIds.has(n.step_id))).map((n) => `Requisito: ${n.text}`);
+
 /**
  * Convierte un lienzo de Formalia (carriles por rol, pasos y transiciones) en un proceso de negocio (PN) del
  * modelo único de Procesos y Flujos. Los roles se enlazan con los actores del proyecto por nombre.
@@ -212,11 +215,13 @@ export function formaliaSessionToFlow(session, { projectId, flows = [], actors =
   );
 
   const context = graph.business_context || {};
-  const generalNotes = notes.filter((n) => !n.step_id || !sourceIds.has(n.step_id)).map((n) => n.text);
+  const generalNotes = notes.filter((n) => n.kind !== 'requisito' && (!n.step_id || !sourceIds.has(n.step_id))).map((n) => n.text);
+  // Los requisitos son del software: si el lienzo no tiene pasos de sistema no hay FS donde guardarlos.
+  const requirements = sourceSteps.some((s) => isSoftwareStep(s, formaliaActors.get(s.actor_id))) ? [] : requirementLines(notes, sourceIds);
   const base = context.objective || (context.company_name ? `Proceso de ${context.company_name} mapeado en Formalia.` : 'Proceso mapeado en Formalia.');
   const parentTitle = graph.parent_link?.parent_title;
   const objectiveOf = (text) =>
-    [parentTitle ? `Subproceso de «${parentTitle}».` : '', text, generalNotes.length ? `Notas: ${generalNotes.join(' · ')}` : '']
+    [parentTitle ? `Subproceso de «${parentTitle}».` : '', text, generalNotes.length ? `Notas: ${generalNotes.join(' · ')}` : '', ...requirements]
       .filter(Boolean)
       .join('\n');
   const history = canvasHistory(session);
@@ -240,9 +245,9 @@ export function formaliaSessionToFlow(session, { projectId, flows = [], actors =
       rulePrefix: formaliaRulePrefix(session.session_id),
       stepIds: new Set(history.flatMap((g) => (g.steps || []).map((s) => String(s.id)))),
       labels: new Set([...history.flatMap((g) => (g.steps || []).map((s) => normalizeName(s.label))), 'inicio', 'fin']),
-      // Las notas se añaden al objetivo: un objetivo con «Notas:» salió de Formalia, no de una persona.
+      // Las notas y requisitos se añaden al objetivo: si los trae, salió de Formalia, no de una persona.
       objectives: {
-        has: (value) => /(^|\s)notas: |^subproceso de «/.test(value) || history.some((g) => normalizeName(g.business_context?.objective) === value)
+        has: (value) => /(^|\s)(notas|requisito): |^subproceso de «/.test(value) || history.some((g) => normalizeName(g.business_context?.objective) === value)
       }
     })
   );
@@ -361,7 +366,8 @@ export function formaliaSessionToSoftwareFlow(session, { projectId, flows = [], 
     objective: [
       `Implementa el proceso «${name}» mapeado en Formalia.`,
       entities.length ? `Entidades: ${entities.join(', ')}.` : '',
-      apis.length ? `Integraciones: ${apis.join(', ')}.` : ''
+      apis.length ? `Integraciones: ${apis.join(', ')}.` : '',
+      ...requirementLines(notes, kept)
     ]
       .filter(Boolean)
       .join('\n'),
