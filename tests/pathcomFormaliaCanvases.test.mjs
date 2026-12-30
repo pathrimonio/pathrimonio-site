@@ -128,7 +128,7 @@ test('la herramienta está declarada para el modelo', () => {
 // --- Agrupar lienzos: el cambio solo existe si una herramienta lo guardó y se relee ---
 
 import { createMemoryPathcomRepo } from '../api/_lib/pathcomStore.js';
-import { guardUnappliedClaims } from '../src/lib/pathcom/agent/replyFormatters.js';
+import { guardUnappliedClaims } from '../src/lib/pathcom/agent/replyGuard.js';
 import { isAppliedChange } from '../src/lib/pathcom/workspaceChanges.js';
 
 const editor = { ...owner, roleCode: 'user', userName: 'Dueño' };
@@ -197,7 +197,8 @@ test('se descarta la respuesta que afirma una reorganización que no ocurrió', 
   assert.match(guarded, /No tienes cambios esperando confirmación/);
 
   const fakeConfirm = guardUnappliedClaims('Estado: PENDIENTE DE CONFIRMACIÓN. Responde "Confirmo" para aplicar.', []);
-  assert.match(fakeConfirm, /no hay ningún cambio registrado esperando confirmación/);
+  assert.doesNotMatch(fakeConfirm, /Confirmo|PENDIENTE DE CONFIRMACIÓN/);
+  assert.match(fakeConfirm, /todavía no preparé ningún cambio/);
 });
 
 // --- Confirmación repetida e historias de usuario ---

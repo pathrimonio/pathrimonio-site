@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { executePathcomTool } from '../src/lib/pathcom/toolExecutor.js';
 import { findFlowByRef } from '../src/lib/pathcom/flowRef.js';
-import { guardUnappliedClaims } from '../src/lib/pathcom/agent/replyFormatters.js';
+import { guardUnappliedClaims } from '../src/lib/pathcom/agent/replyGuard.js';
 import { describeWorkspaceChanges, isAppliedChange } from '../src/lib/pathcom/workspaceChanges.js';
 
 function repoWith() {

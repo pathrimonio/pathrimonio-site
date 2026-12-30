@@ -9,6 +9,7 @@ import {
   normalizeRule
 } from '../flows/flowModel.js';
 import { findFlowByRef } from './flowRef.js';
+import { planRoleReassignment } from './flowRoles.js';
 
 const TOOL = 'flows_tool';
 const MAX_STEPS = 40;
@@ -217,6 +218,7 @@ export async function handleFlowsTool({ actor, operation, args = {}, repo }) {
     };
     const business = flows.filter((f) => f.kind === 'business');
     const software = flows.filter((f) => f.kind === 'software');
+    const roleNames = new Map((workspace.actors || []).map((a) => [String(a.id), a.name]));
     return {
       ok: true,
       tool_name: TOOL,
@@ -235,7 +237,7 @@ export async function handleFlowsTool({ actor, operation, args = {}, repo }) {
           name: f.name,
           status: f.status,
           implements: f.implementsFlowId ? byId.get(f.implementsFlowId)?.code || null : null,
-          steps: (f.steps || []).map((s) => `${STEP_TYPES[s.type]?.label || s.type}: ${s.label}`)
+          steps: (f.steps || []).map((s) => `${STEP_TYPES[s.type]?.label || s.type}: ${s.label}${roleNames.has(String(s.actorId)) ? ` (rol: ${roleNames.get(String(s.actorId))})` : ''}`)
         })),
         rules: rules.map((r) => ({ code: r.code, name: r.name, statement: r.statement, category: r.category })),
         catalog: summarizeCatalog(workspace, projectId)
@@ -280,6 +282,21 @@ export async function handleFlowsTool({ actor, operation, args = {}, repo }) {
         operation,
         summary: `${built.updated ? 'Actualicé' : 'Registré'} la regla ${built.rule.code} «${built.rule.name}» (${RULE_CATEGORIES[built.rule.category]}).`,
         data: { project_id: projectId, rule: { id: built.rule.id, code: built.rule.code, name: built.rule.name } }
+      };
+    }
+    if (operation === 'reassign_role') {
+      if (!repo?.upsertBusinessFlow) return fail(operation, 'UNSUPPORTED_REPO', 'Este entorno no puede guardar procesos ni flujos.');
+      const plan = planRoleReassignment({ workspace, projectId, args });
+      if (!plan.updated) return fail(operation, 'CHANGE_NOT_POSSIBLE', plan.error || 'Hay varios procesos con ese nombre: indica el código.');
+      const saved = await repo.upsertBusinessFlow(normalizeFlow(plan.updated), actor);
+      if (saved?.rbac_denied) return { ...fail(operation, 'RBAC_FORBIDDEN', saved.error), rbac_denied: true };
+      const steps = plan.changedSteps.map((s) => `${s.number}. ${s.label}`);
+      return {
+        ok: true,
+        tool_name: TOOL,
+        operation,
+        summary: `En ${flowLabel(plan.flow)} puse a «${plan.to.name}»${plan.fromName ? ` en lugar de «${plan.fromName}»` : ''}${steps.length ? ` en ${steps.length} paso(s): ${steps.join('; ')}` : ' como responsable del proceso'}.`,
+        data: { project_id: projectId, flow: { id: plan.flow.id, code: plan.flow.code, name: plan.flow.name }, role: plan.to.name, changed_steps: plan.changedSteps }
       };
     }
     if (operation === 'delete_flow' || operation === 'move_flow') {

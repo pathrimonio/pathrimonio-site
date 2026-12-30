@@ -118,7 +118,7 @@ export const GEMINI_FUNCTION_DECLARATIONS = [
   {
     name: 'sdd_intelligence_tool',
     description:
-      'Analiza y gestiona roles/actores, detecta redundancias entre vistas UI, identifica datos importantes ocultos sin mostrarse en interfaces, diagnostica mejoras al modelado de datos y sintetiza KPIs de Inteligencia de Negocios.',
+      'Analiza y gestiona roles/actores, detecta redundancias entre vistas UI, identifica datos importantes ocultos sin mostrarse en interfaces, diagnostica mejoras al modelado de datos y sintetiza KPIs de Inteligencia de Negocios. merge_duplicate_actors une en una sola las fichas repetidas de un rol (mismo nombre): deja un cambio esperando «confirmo».',
     parameters: {
       type: 'OBJECT',
       properties: {
@@ -127,6 +127,7 @@ export const GEMINI_FUNCTION_DECLARATIONS = [
           enum: [
             'analyze_workspace_intelligence',
             'register_missing_actor',
+            'merge_duplicate_actors',
             'bind_data_to_interface',
             'apply_data_model_fix',
             'cleanup_redundant_tables'
@@ -141,6 +142,8 @@ export const GEMINI_FUNCTION_DECLARATIONS = [
           enum: ['all', 'roles', 'views', 'data_visibility', 'data_model', 'bi'],
           description: 'Enfoque específico del diagnóstico.'
         },
+        names: { type: 'ARRAY', items: { type: 'STRING' }, description: 'merge_duplicate_actors: nombres de los roles repetidos. Todos en una sola llamada; vacío = todos los repetidos del proyecto.' },
+        keep_ids: { type: 'ARRAY', items: { type: 'STRING' }, description: 'merge_duplicate_actors: ids de las fichas que deben quedar, solo si la persona los eligió.' },
         name: { type: 'STRING', description: 'Nombre del rol/actor a registrar formalmente.' },
         category: { type: 'STRING', description: 'Categoría del rol (Operativo, Directivo, etc.).' },
         kind: {
@@ -246,14 +249,17 @@ export const GEMINI_FUNCTION_DECLARATIONS = [
   {
     name: 'flows_tool',
     description:
-      'Procesos de negocio (PN, cómo opera la empresa), flujos de software (FS, cómo lo resuelve el sistema) y reglas de negocio (RN) del proyecto. list_flows muestra lo existente y el catálogo de roles, pantallas y tablas; create_flow crea o refina un proceso o flujo con sus pasos; create_rule registra una regla; delete_flow elimina un proceso o flujo; move_flow lo mueve a otro proyecto (ambos quedan esperando confirmación del usuario).',
+      'Procesos de negocio (PN, cómo opera la empresa), flujos de software (FS, cómo lo resuelve el sistema) y reglas de negocio (RN) del proyecto. list_flows muestra lo existente y el catálogo de roles, pantallas y tablas; create_flow crea o refina un proceso o flujo con sus pasos; create_rule registra una regla; delete_flow elimina un proceso o flujo; move_flow lo mueve a otro proyecto; reassign_role cambia qué rol hace los pasos de un proceso (los tres quedan esperando confirmación del usuario).',
     parameters: {
       type: 'OBJECT',
       properties: {
-        operation: { type: 'STRING', enum: ['list_flows', 'create_flow', 'create_rule', 'delete_flow', 'move_flow'] },
+        operation: { type: 'STRING', enum: ['list_flows', 'create_flow', 'create_rule', 'delete_flow', 'move_flow', 'reassign_role'] },
         project_id: { type: 'STRING', description: 'Proyecto donde está hoy el proceso o flujo.' },
         offset: { type: 'NUMBER', description: 'list_flows: desde qué posición seguir (next_offset del resultado anterior).' },
-        flow: { type: 'STRING', description: 'delete_flow/move_flow: código del proceso o flujo (PN-003, FS-001). Usa el código: los nombres se repiten.' },
+        from_role: { type: 'STRING', description: 'reassign_role: rol que se reemplaza, aunque solo aparezca en el texto de los pasos.' },
+        to_role: { type: 'STRING', description: 'reassign_role: rol que queda (nombre exacto de una ficha existente).' },
+        step_numbers: { type: 'ARRAY', items: { type: 'NUMBER' }, description: 'reassign_role: solo estos pasos (1 = primero de list_flows).' },
+        flow: { type: 'STRING', description: 'delete_flow/move_flow/reassign_role: código del proceso o flujo (PN-003, FS-001). Usa el código: los nombres se repiten.' },
         target_project_id: { type: 'STRING', description: 'move_flow: proyecto destino.' },
         kind: { type: 'STRING', enum: ['business', 'software'], description: 'create_flow: business = proceso de negocio; software = flujo del sistema.' },
         name: { type: 'STRING', description: 'Nombre del proceso, flujo o regla. Repetir un nombre existente lo actualiza.' },

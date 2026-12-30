@@ -95,6 +95,9 @@ export function parseRiskConfirmation(text) {
   if (/^(no[,\s]+)?(cancela(r|lo)?|descarta(r|lo)?|no\s+lo\s+apliques|mejor\s+no|anula(r|lo)?)\b/i.test(body)) {
     return { operation: 'cancel_change', decisionId };
   }
+  if (/^(s[ií][,\s]+)?(lo\s+)?confirmo\s+(todos?|todas|ambos|ambas|(los|las)\s+(dos|tres))(\s+los\s+cambios)?[\s.!]*$/i.test(body)) {
+    return { operation: 'confirm_change', decisionId, all: !decisionId };
+  }
   if (/^(s[ií][,\s]+)?(confirmo|confirmado|confirmar|lo\s+confirmo|confirma(lo)?|adelante|procede|apl[ií]ca(lo)?|hazlo)\b[\s.!]*(el\s+cambio)?[\s.!]*$/i.test(body)) {
     return { operation: 'confirm_change', decisionId };
   }

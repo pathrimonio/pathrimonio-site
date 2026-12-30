@@ -1,44 +1,5 @@
 import { describeRiskForReply } from '../risk/riskGate.js';
-import { isAppliedChange } from '../workspaceChanges.js';
-
-// Frases con que el modelo da por hecho un cambio («He eliminado…», «ha sido procesada», «He consolidado…»).
-const APPLIED_VERBS =
-  'eliminad|borrad|retirad|movid|trasladad|migrad|depurad|aplicad|actualizad|cread|registrad|vinculad|enlazad|limpiad|guardad|corregid|consolidad|reorganizad|agrupad|integrad|unificad|procesad|ejecutad|completad|marcad';
-const CLAIMS_APPLIED_CHANGE = new RegExp(
-  [
-    `\\b(he|hemos)\\s+(${APPLIED_VERBS.replace(/d(?=\||$)/g, 'do')})\\b`,
-    `\\b(he|hemos)\\s+iniciado\\s+la\\s+(reorganizaci|consolidaci|agrupaci|migraci)`,
-    `\\b(ha|han)\\s+(quedado|sido)\\s+(\\w+\\s+)?(${APPLIED_VERBS})\\w*`,
-    `\\b(ahora|ya)\\s+(cuelgan|dependen|quedan|est[aá]n)\\s+(vinculad|agrupad|integrad|como subproceso)`
-  ].join('|'),
-  'i'
-);
-// El modelo a veces imita la confirmación del control de riesgo sin que ninguna herramienta la haya pedido.
-const ASKS_FOR_CONFIRMATION = /responde\s+[«"']?\s*confirmo|pendiente\s+de\s+confirmaci[oó]n|¿\s*confirmas/i;
-
-/**
- * El modelo a veces afirma haber aplicado un cambio que ninguna herramienta ejecutó (por ejemplo tras un
- * confirm_change sin nada pendiente). Ese texto no se muestra: se reemplaza por lo que realmente pasó en el turno.
- * Si pide «confirmo» sin una decisión pendiente real, se avisa de que confirmar no hará nada.
- */
-export function guardUnappliedClaims(text, toolExecutions = []) {
-  // «Ya estaba aplicado» respalda la afirmación: el estado pedido existe y quedó verificado al releer.
-  const applied = toolExecutions.some((t) => isAppliedChange(t) || (t.ok && t.data?.already_applied));
-  const pending = toolExecutions.some((t) => t.pending_confirmation);
-  const failures = toolExecutions.filter((t) => !t.ok && t.error).map((t) => `• ${t.tool_name} · ${t.operation}: ${t.error}`);
-
-  if (CLAIMS_APPLIED_CHANGE.test(text) && !applied) {
-    return [
-      'Aviso del sistema: en este turno no se aplicó ningún cambio en el portal. Descarté la respuesta del asistente porque afirmaba un cambio que ninguna herramienta ejecutó.',
-      pending ? 'El cambio sigue esperando tu confirmación.' : 'Vuelve a pedirlo para que se ejecute con la herramienta correspondiente.',
-      ...failures
-    ].join('\n');
-  }
-  if (ASKS_FOR_CONFIRMATION.test(text) && !pending && !applied) {
-    return `${text}\n\nAviso del sistema: no hay ningún cambio registrado esperando confirmación; responder «confirmo» no aplicará nada. Pide el cambio de nuevo para que la herramienta lo prepare.`;
-  }
-  return text;
-}
+import { guardUnappliedClaims } from './replyGuard.js';
 
 function buildFormaliaDetailReply(toolResult) {
   const d = toolResult?.data || {};
@@ -384,7 +345,16 @@ export function compactToolResultForLlm(execResult) {
   return compact;
 }
 
-export function finalizeReplyText(rawText, toolExecutions, actor) {
+// Con varios cambios preparados en el turno, un «confirmo» solo no dice cuál: se muestran los códigos.
+function describePendingStep(text, toolExecutions) {
+  const pending = toolExecutions.filter((t) => t.pending_confirmation);
+  if (!pending.length) return '';
+  if (pending.length === 1) return /confirmo/i.test(text) ? '' : 'Responde «confirmo» para aplicarlo o «cancelar» para descartarlo.';
+  const list = pending.map((t) => `• ${t.data?.decision_id}: ${t.data?.risk_assessment?.change?.label} «${t.data?.risk_assessment?.change?.targetLabel || ''}»`);
+  return `Hay ${pending.length} cambios listos para confirmar:\n${list.join('\n')}\nResponde «confirmo todos», o «confirmo» y el código para aplicar solo uno.`;
+}
+
+export function finalizeReplyText(rawText, toolExecutions, actor, { pendingDecisions = [] } = {}) {
   const hasDenied = toolExecutions.some((t) => t.rbac_denied);
   const deniedItem = toolExecutions.find((t) => t.rbac_denied);
   const cleanText = String(rawText || '').trim();
@@ -398,9 +368,9 @@ export function finalizeReplyText(rawText, toolExecutions, actor) {
   }
 
   if (!cleanText) return summarizeToolExecutions(toolExecutions, actor);
-  const checkedText = guardUnappliedClaims(cleanText, toolExecutions);
+  const checkedText = guardUnappliedClaims(cleanText, toolExecutions, pendingDecisions);
   // Si el modelo omitió los riesgos de un cambio, se agregan: el usuario siempre debe verlos.
   const riskBlocks = toolExecutions.map(describeRiskForReply).filter(Boolean);
-  if (riskBlocks.length && !/riesgo/i.test(cleanText)) return [checkedText, ...riskBlocks].join('\n\n');
-  return checkedText;
+  const withRisks = riskBlocks.length && !/riesgo/i.test(cleanText) ? [checkedText, ...riskBlocks].join('\n\n') : checkedText;
+  return [withRisks, describePendingStep(withRisks, toolExecutions)].filter(Boolean).join('\n\n');
 }

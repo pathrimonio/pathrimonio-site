@@ -54,6 +54,12 @@ export function parseDeterministicIntent(message = '', clientTimezone = 'America
     };
   }
 
+  // Una pregunta («¿qué roles están duplicados?») pide el diagnóstico, no el cambio.
+  const asksQuestion = /[?¿]|^\s*(qu[eé]|c[oó]mo|cu[aá]l|cu[aá]nt|d[oó]nde|por\s+qu[eé])/i.test(text);
+  if (actor?.userId && !asksQuestion && /\b(roles?|actores?|fichas?)\b/i.test(lower) && !/\b(tablas?|vistas?|pantallas?|no\s+(unifi|fusion|elimin|borr|toques))/i.test(lower) && /(duplicad|repetid)/i.test(lower) && /(limpi|depur|elimin|borr|quit|consolid|unific|fusion|junta)/i.test(lower)) {
+    return { toolName: 'sdd_intelligence_tool', operation: 'merge_duplicate_actors', args: { project_id: argsProjectMatch(text, contextProjectId) } };
+  }
+
   const mentionsTables = /\b(tablas?|entidades|modelo\s+de\s+datos|esquema)\b/i.test(lower);
   const mentionsRedundancy = /(redundan|duplicad|repetid|sobrant|innecesari|obsolet|consolid)/i.test(lower);
   const wantsCleanup = /(limpi|depur|elimin|borr|retir|quit|archiv|consolid|unific|fusion)/i.test(lower);

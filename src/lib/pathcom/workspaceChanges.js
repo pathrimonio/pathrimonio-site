@@ -5,9 +5,10 @@
 export const WORKSPACE_CHANGED_EVENT = 'pathrimonio:workspace-changed';
 
 const MUTATIONS = {
-  flows_tool: { create_flow: ['flows'], create_rule: ['rules'], delete_flow: ['flows'], move_flow: ['flows'] },
+  flows_tool: { create_flow: ['flows'], create_rule: ['rules'], delete_flow: ['flows'], move_flow: ['flows'], reassign_role: ['flows'] },
   sdd_intelligence_tool: {
     register_missing_actor: ['actors'],
+    merge_duplicate_actors: ['actors', 'flows', 'interfaces'],
     bind_data_to_interface: ['interfaces'],
     apply_data_model_fix: ['dataModels'],
     cleanup_redundant_tables: ['dataModels']
@@ -21,7 +22,8 @@ const MUTATIONS = {
 };
 
 export function entitiesChangedBy(execution) {
-  if (!execution?.ok || execution.pending_confirmation) return [];
+  if (!execution?.ok || execution.pending_confirmation || execution.data?.already_applied) return [];
+  if (Array.isArray(execution.data?.results)) return [...new Set(execution.data.results.flatMap(entitiesChangedBy))];
   const entities = MUTATIONS[execution.tool_name]?.[execution.operation] || [];
   // cleanup_redundant_tables informa en data.applied las tablas que de verdad retiró; vacío = solo propuso o encoló.
   if (execution.operation === 'cleanup_redundant_tables' && Array.isArray(execution.data?.applied) && !execution.data.applied.length) return [];
@@ -32,6 +34,10 @@ export function entitiesChangedBy(execution) {
 
 export const isAppliedChange = (execution) => entitiesChangedBy(execution).length > 0;
 
+/** «confirmo todos» aplica varios cambios en una sola ejecución: se listan las operaciones que de verdad cambiaron algo. */
+export const appliedOperations = (execution) =>
+  Array.isArray(execution?.data?.results) ? execution.data.results.flatMap(appliedOperations) : isAppliedChange(execution) ? [execution.operation] : [];
+
 /** Resume los cambios reales de un turno: qué entidades y en qué proyectos. */
 export function describeWorkspaceChanges(toolExecutions = [], contextProjectId = null) {
   const entities = new Set();
@@ -41,6 +47,7 @@ export function describeWorkspaceChanges(toolExecutions = [], contextProjectId =
     if (!changed.length) continue;
     changed.forEach((e) => entities.add(e));
     const data = execution.data || {};
+    (data.results || []).forEach((r) => r.data?.target_project_id && projectIds.add(String(r.data.target_project_id)));
     [data.project_id, data.target_project_id, contextProjectId].filter((p) => p && p !== 'all').forEach((p) => projectIds.add(String(p)));
   }
   return { changed: entities.size > 0, entities: [...entities], projectIds: [...projectIds] };

@@ -28,6 +28,26 @@ export async function listDecisions(repo, query = {}) {
     .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
 }
 
+const PENDING_LOOKUP_LIMIT = 50;
+
+/** Decisiones vigentes que un «confirmo» de esta persona aplicaría en el proyecto. */
+export async function listActiveDecisions({ repo, actor, projectId = null }) {
+  if (!actor?.userId) return [];
+  const pending = await listDecisions(repo, { userId: actor.userId, status: 'pending_confirmation', limit: PENDING_LOOKUP_LIMIT });
+  const scope = projectId && projectId !== 'all' ? String(projectId) : null;
+  return pending.filter((d) => !isExpired(d) && (!scope || !d.project_id || d.project_id === scope));
+}
+
+// Pedir otra vez el mismo cambio reemplaza al anterior: si no, un «confirmo» encontraría dos iguales y no sabría cuál.
+async function supersedeSameDecision({ repo, actor, decision }) {
+  const same = (await listActiveDecisions({ repo, actor, projectId: decision.project_id })).filter(
+    (d) => d.id !== decision.id && d.tool_name === decision.tool_name && d.operation === decision.operation && d.target_label === decision.target_label
+  );
+  for (const d of same) {
+    await saveDecision(repo, { ...d, status: 'cancelled', decided_at: new Date().toISOString(), result_summary: `Reemplazada por ${decision.id}` });
+  }
+}
+
 async function loadWorkspace({ repo, actor, projectId }) {
   if (!repo?.listPortalWorkspaceSnapshot) return {};
   try {
@@ -67,11 +87,16 @@ export async function runWithRiskGate({ actor, toolName, operation, args, repo, 
     return { ok: false, code: 'AMBIGUOUS_TARGET', tool_name: toolName, operation, error: `No apliqué el cambio. ${assessment.summary}` };
   }
 
+  if (assessment.blockedReason && !confirmedDecision) {
+    return { ok: false, code: 'CHANGE_NOT_POSSIBLE', tool_name: toolName, operation, error: `No preparé ningún cambio. ${assessment.blockedReason}` };
+  }
+
   const decisionId = confirmedDecision?.id || makeDecisionId();
   const base = { id: decisionId, actor, assessment, toolName, operation, args, source };
 
   if (assessment.requiresConfirmation && !confirmedDecision) {
     const decision = await saveDecision(repo, buildDecisionRecord({ ...base, status: 'pending_confirmation' }));
+    await supersedeSameDecision({ repo, actor, decision });
     userTurn?.createdDecisionIds?.add(decisionId);
     return {
       ok: true,
@@ -109,6 +134,16 @@ async function findPendingDecision({ repo, actor, userCode, modelCode, projectId
   return { decision: active[0] || pending[0] || null };
 }
 
+async function confirmAll({ decisions, executeTool, projectId }) {
+  const results = [];
+  for (const d of [...decisions].reverse()) {
+    results.push(await executeTool({ toolName: d.tool_name, operation: d.operation, args: d.args || {}, confirmedDecision: d }));
+  }
+  const text = results.map((r) => (r.ok ? r.summary : `No se aplicó ${r.operation}: ${r.error}`)).join(' ');
+  const ok = results.some((r) => r.ok);
+  return { ok, tool_name: 'change_risk_tool', operation: 'confirm_change', ...(ok ? { summary: text } : { code: 'CONFIRM_FAILED', error: text }), data: { project_id: projectId, results } };
+}
+
 export async function handleChangeRiskTool({ actor, operation, args, repo, executeTool, userTurn = null, scopeProjectId = null }) {
   const tool = 'change_risk_tool';
   if (!actor?.userId) {
@@ -139,17 +174,22 @@ export async function handleChangeRiskTool({ actor, operation, args, repo, execu
     if (operation === 'confirm_change' && userDecision?.operation !== 'confirm_change') {
       return { ok: false, code: 'USER_CONFIRMATION_REQUIRED', tool_name: tool, operation, error: 'No apliqué nada: el último mensaje no es una confirmación. Si hay un cambio pendiente, se aplica cuando la persona responde «confirmo».' };
     }
+    const pendingScope = scopeProjectId && scopeProjectId !== 'all' ? String(scopeProjectId) : projectId;
+    if (operation === 'confirm_change' && userDecision.all) {
+      const decisions = (await listActiveDecisions({ repo, actor, projectId: pendingScope })).filter((d) => !userTurn?.createdDecisionIds?.has(d.id));
+      if (decisions.length) return confirmAll({ decisions, executeTool, projectId: pendingScope });
+    }
     const { decision, candidates } = await findPendingDecision({
       repo,
       actor,
       userCode: userDecision?.decisionId || null,
       modelCode: args.decision_id || null,
-      projectId: scopeProjectId && scopeProjectId !== 'all' ? String(scopeProjectId) : projectId
+      projectId: pendingScope
     });
     if (candidates) {
       const verb = operation === 'confirm_change' ? 'confirmo' : 'cancelar';
       const list = candidates.map((d) => `${d.id} (${d.change_label} «${d.target_label || ''}»)`).join('; ');
-      return { ok: false, code: 'AMBIGUOUS_DECISION', tool_name: tool, operation, error: `Tienes ${candidates.length} cambios esperando confirmación: ${list}. Responde «${verb}» seguido del código, por ejemplo «${verb} ${candidates[0].id}».` };
+      return { ok: false, code: 'AMBIGUOUS_DECISION', tool_name: tool, operation, error: `Tienes ${candidates.length} cambios esperando confirmación: ${list}. Responde «${verb}» seguido del código, por ejemplo «${verb} ${candidates[0].id}»${operation === 'confirm_change' ? ', o «confirmo todos»' : ''}.` };
     }
     if (operation === 'confirm_change' && userTurn?.createdDecisionIds?.has(decision?.id)) {
       return { ok: false, code: 'USER_CONFIRMATION_REQUIRED', tool_name: tool, operation, error: `La decisión ${decision.id} se creó en este mismo mensaje: la persona debe ver sus riesgos y responder «confirmo».` };
@@ -159,7 +199,7 @@ export async function handleChangeRiskTool({ actor, operation, args, repo, execu
       const prior = decision
         ? ` La decisión ${decision.id} ya está en estado «${decision.status}»${decision.result_summary ? `: ${decision.result_summary}` : ''}.`
         : '';
-      return { ok: false, code: 'NO_PENDING_DECISION', tool_name: tool, operation, error: `No tienes cambios esperando confirmación.${prior}`, data: decision ? { decision_status: decision.status, result_summary: decision.result_summary || null } : undefined };
+      return { ok: false, code: 'NO_PENDING_DECISION', tool_name: tool, operation, error: `No tienes cambios esperando confirmación.${prior}`, data: { ...(decision ? { decision_status: decision.status, result_summary: decision.result_summary || null } : {}), next_step: 'Si la persona confirma un cambio que describiste antes, llama ahora a la herramienta que lo prepara y muéstrale el resultado. No le pidas que vuelva a escribir «confirmo» sin haberlo preparado.' } };
     }
     if (decision.user_id !== actor.userId) {
       return { ok: false, rbac_denied: true, code: 'RBAC_FORBIDDEN', tool_name: tool, operation, error: 'Solo quien pidió el cambio puede confirmarlo o cancelarlo.' };

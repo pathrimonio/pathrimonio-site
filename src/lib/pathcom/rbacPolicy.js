@@ -180,6 +180,11 @@ export const PATHCOM_TOOL_REGISTRY = {
         description:
           'Crea la ficha formal en Actores & Roles para un rol detectado en interfaces o historias.'
       },
+      merge_duplicate_actors: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Unifica fichas repetidas de un mismo rol tras la confirmación del usuario.'
+      },
       bind_data_to_interface: {
         allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
         requiresApproval: false,
@@ -260,6 +265,11 @@ export const PATHCOM_TOOL_REGISTRY = {
         allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
         requiresApproval: false,
         description: 'Mueve un proceso o flujo a otro proyecto tras la confirmación del usuario.'
+      },
+      reassign_role: {
+        allowedRoles: ['user', 'partner', 'collaborator', 'admin'],
+        requiresApproval: false,
+        description: 'Cambia el rol responsable de los pasos de un proceso tras la confirmación del usuario.'
       }
     }
   },

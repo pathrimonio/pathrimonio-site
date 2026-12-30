@@ -2,6 +2,8 @@ import { DEFAULT_PATHCOM_MODULE_FLAGS } from './rbacPolicy.js';
 import { executePathcomTool } from './toolExecutor.js';
 import { parseDeterministicIntent } from './agent/intentRouter.js';
 import { compactToolResultForLlm, finalizeReplyText, summarizeToolExecutions } from './agent/replyFormatters.js';
+import { buildCorrectionMessage, findReplyProblem } from './agent/replyGuard.js';
+import { listActiveDecisions } from './risk/riskGate.js';
 import { PROMPT_VERSION, buildSystemPrompt } from './agent/systemPrompt.js';
 import { geminiModelChain } from './agent/geminiModels.js';
 import { INCOMPLETE_REPLY_NOTICE, UNUSABLE_LABELS, readGeminiResponse, readOpenAiResponse } from './agent/llmResponse.js';
@@ -25,6 +27,9 @@ const READ_ONLY_OPERATION = /^(list|get|search|read|analyze|assess)_/;
 const isMutatingExecution = (t) => !READ_ONLY_OPERATION.test(String(t?.operation || ''));
 // Una consulta que el router reconoce le sirve al modelo como dato: la respuesta la redacta él, no la herramienta.
 const canGroundReply = (t) => !isMutatingExecution(t) && !t.rbac_denied && !t.data?.risk_assessment;
+// Una respuesta que se contradice con lo que hicieron las herramientas se devuelve una vez al modelo: alcanza para que
+// llame a la que falta y vuelva a redactar.
+const CORRECTION_HOPS = 2;
 const maxToolHops = (repo, toolExecutions = []) =>
   repo?.localRepos || toolExecutions.some((t) => t?.tool_name === 'flows_tool') ? MAX_TOOL_HOPS_EXTENDED : MAX_TOOL_HOPS;
 
@@ -290,6 +295,14 @@ async function requestUsableResponse({ send, read, creds, model, budget, attempt
   return { response: partial };
 }
 
+async function reviewReply({ text, toolExecutions, repo, actor, contextProjectId }) {
+  const problem = findReplyProblem(text, toolExecutions);
+  if (problem !== 'asks_confirmation') return { problem, pendingDecisions: [] };
+  // El cambio pudo quedar preparado en un mensaje anterior: ahí pedir «confirmo» sí es correcto.
+  const pendingDecisions = await listActiveDecisions({ repo, actor, projectId: contextProjectId }).catch(() => []);
+  return { problem: findReplyProblem(text, toolExecutions, pendingDecisions), pendingDecisions };
+}
+
 // Un turno LLM puede encadenar hasta MAX_TOOL_HOPS llamadas a herramientas antes de responder.
 // Si el modelo no pide herramientas en el primer salto, se prueba el router determinista para no
 // perder intenciones claras (p. ej. "limpia tablas redundantes") por una respuesta solo de texto.
@@ -318,7 +331,8 @@ async function runGeminiToolTurn({ message, actor, repo, featureFlags, clientTim
         budget.timeoutFor(timeoutMs)
       );
 
-    for (let hop = 0; hop < maxToolHops(repo, toolExecutions); hop++) {
+    let draft = null;
+    for (let hop = 0; hop < maxToolHops(repo, toolExecutions) + (draft ? CORRECTION_HOPS : 0); hop++) {
       const { response, log, credentialRejected } = await requestUsableResponse({
         send,
         read: readGeminiResponse,
@@ -366,8 +380,16 @@ async function runGeminiToolTurn({ message, actor, repo, featureFlags, clientTim
         }
       }
 
-      return finish(finalizeReplyText(response.text, toolExecutions, actor));
+      const { problem, pendingDecisions } = await reviewReply({ text: response.text, toolExecutions, repo, actor, contextProjectId });
+      if (problem && !draft && !response.incomplete && budget.canCall()) {
+        draft = response.text;
+        contents.push({ role: 'model', parts: response.parts });
+        contents.push({ role: 'user', parts: [{ text: buildCorrectionMessage(problem) }] });
+        continue;
+      }
+      return finish(finalizeReplyText(response.text, toolExecutions, actor, { pendingDecisions }));
     }
+    if (draft) return finish(finalizeReplyText(draft, toolExecutions, actor));
 
     // Con cambios ya aplicados no se prueba otro modelo: repetiría mutaciones reales. Si solo hubo consultas,
     // otro modelo puede rehacerlas y completar el pedido.
@@ -424,7 +446,8 @@ async function runOpenAiCompatibleToolTurn({ message, actor, repo, featureFlags,
       budget.timeoutFor(OPENAI_TIMEOUT_MS)
     );
 
-  for (let hop = 0; hop < maxToolHops(repo, toolExecutions); hop++) {
+  let draft = null;
+  for (let hop = 0; hop < maxToolHops(repo, toolExecutions) + (draft ? CORRECTION_HOPS : 0); hop++) {
     const { response, log } = await requestUsableResponse({
       send,
       read: readOpenAiResponse,
@@ -471,8 +494,15 @@ async function runOpenAiCompatibleToolTurn({ message, actor, repo, featureFlags,
       }
     }
 
-    return finish(finalizeReplyText(response.text, toolExecutions, actor));
+    const { problem, pendingDecisions } = await reviewReply({ text: response.text, toolExecutions, repo, actor, contextProjectId });
+    if (problem && !draft && !response.incomplete && budget.canCall()) {
+      draft = response.text;
+      messages.push({ role: 'assistant', content: response.text }, { role: 'user', content: buildCorrectionMessage(problem) });
+      continue;
+    }
+    return finish(finalizeReplyText(response.text, toolExecutions, actor, { pendingDecisions }));
   }
+  if (draft) return finish(finalizeReplyText(draft, toolExecutions, actor));
 
   if (toolExecutions.some(isMutatingExecution)) {
     return finish(summarizeToolExecutions(toolExecutions, actor), buildUnfinishedNotice());
