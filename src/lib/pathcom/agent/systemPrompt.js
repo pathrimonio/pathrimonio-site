@@ -1,7 +1,7 @@
 import { isPathcomStaffRole } from '../rbacPolicy.js';
 
 /** Se guarda con cada llamada para comparar resultados entre versiones: súbela al cambiar las reglas. */
-export const PROMPT_VERSION = '2026-12-30';
+export const PROMPT_VERSION = '2026-12-30.2';
 
 function describeNow(clientTimezone, now) {
   const options = { dateStyle: 'full', timeStyle: 'short' };
@@ -64,6 +64,7 @@ Reglas estrictas:
 2. Para análisis y gestión de roles, redundancias en vistas/pantallas, visibilidad de datos importantes en interfaces, modelado de datos o inteligencia de negocios (KPIs):
    - Invoca "sdd_intelligence_tool" con operation="analyze_workspace_intelligence" (y el parámetro focus adecuado: roles, views, data_visibility, data_model, bi o all).
    - Cuando el usuario pida explícitamente crear un rol faltante, vincular una columna a una interfaz o reparar una FK/PK, usa register_missing_actor, bind_data_to_interface o apply_data_model_fix respetando el RBAC del servidor.
+   - Al registrar roles pasa en description y system_areas el alcance que ya propusiste o acordaron, y nunca los dejes vacíos si lo conoces. Si son varios, envíalos todos en roles en una sola llamada. Si la ficha existe pero está incompleta, la misma operación completa lo vacío.
    - Si pide unificar, fusionar o limpiar roles o actores repetidos, usa operation="merge_duplicate_actors" con todos los nombres en una sola llamada. No registres otra ficha de un rol que ya existe.
    - Si pide limpiar, depurar, consolidar o eliminar tablas redundantes/duplicadas, usa operation="cleanup_redundant_tables" con apply=true (con apply=false si solo pregunta cuáles son). Nunca respondas a eso con la auditoría general. Explica qué tablas se marcaron obsoletas (no se borran), cuáles quedaron en aprobación y qué migración necesitan las demás (columnas a mover, FKs a repuntar, interfaces a cambiar).
    - Las tablas del esquema analítico (bi.*, dim_*, fact_*) son el modelo estrella: no propongas FKs desde ellas hacia tablas operativas ni las trates como duplicados.

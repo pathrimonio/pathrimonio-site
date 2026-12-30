@@ -152,6 +152,24 @@ export const GEMINI_FUNCTION_DECLARATIONS = [
           description: 'business = actor del negocio; software_role = rol de usuario del software (perfil de acceso).'
         },
         permission_level: { type: 'STRING', description: 'Nivel de permiso del rol.' },
+        description: { type: 'STRING', description: 'register_missing_actor: alcance del rol, con lo ya conversado (qué puede y qué no puede hacer).' },
+        system_areas: { type: 'ARRAY', items: { type: 'STRING' }, description: 'register_missing_actor: áreas o acciones del sistema que puede usar.' },
+        roles: {
+          type: 'ARRAY',
+          description: 'register_missing_actor: para registrar o completar varios roles, todos aquí en UNA sola llamada.',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              name: { type: 'STRING' },
+              kind: { type: 'STRING', enum: ['business', 'software_role'] },
+              category: { type: 'STRING' },
+              permission_level: { type: 'STRING' },
+              description: { type: 'STRING' },
+              system_areas: { type: 'ARRAY', items: { type: 'STRING' } }
+            },
+            required: ['name']
+          }
+        },
         interface_id: { type: 'STRING', description: 'ID de la interfaz destino para bind_data_to_interface.' },
         data_model_id: { type: 'STRING', description: 'ID del modelo de datos para fix o vinculación.' },
         table_name: { type: 'STRING', description: 'Nombre técnico de la tabla SQL.' },

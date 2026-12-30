@@ -39,12 +39,28 @@ function makeResolver(items, keys) {
   return (name) => index.get(norm(name)) || null;
 }
 
+const bareTableName = (value) => norm(value).split('.').pop();
+
+// El modelo escribe «users» aunque la tabla esté registrada como «sihay.users». Si dos esquemas la comparten no se adivina.
+function makeTableResolver(models) {
+  const exact = makeResolver(models, ['tableName', 'name', 'id']);
+  return (name) => {
+    const found = exact(name);
+    if (found) return found;
+    const candidates = models.filter((m) => bareTableName(m.tableName) === bareTableName(name));
+    return candidates.length === 1 ? candidates[0] : null;
+  };
+}
+
+// El propio software no es un rol: que ejecute un paso no significa que falte una ficha.
+const isTheSystem = (name) => /^(el\s+|la\s+)?(sistema|software|aplicacion|app|plataforma|backend|servidor)(\s|$)/.test(norm(name));
+
 function buildResolvers(workspace, projectId) {
   const inProject = (item) => !item?.projectId || String(item.projectId) === String(projectId);
   return {
     actor: makeResolver((workspace.actors || []).filter(inProject), ['name', 'id']),
     iface: makeResolver((workspace.interfaces || []).filter(inProject), ['title', 'name', 'id']),
-    table: makeResolver((workspace.dataModels || []).filter(inProject), ['tableName', 'name', 'id']),
+    table: makeTableResolver((workspace.dataModels || []).filter(inProject)),
     rule: makeResolver((workspace.businessRules || []).filter(inProject), ['code', 'name', 'id', 'statement']),
     flow: makeResolver((workspace.businessFlows || []).filter(inProject), ['code', 'name', 'id'])
   };
@@ -70,7 +86,7 @@ export function buildFlowFromSpec({ spec = {}, projectId, workspace = {}, author
   const lookup = (resolver, bucket, value) => {
     if (!value) return null;
     const found = resolver(value);
-    if (!found) bucket.add(String(value).trim());
+    if (!found && !(bucket === unresolved.actors && isTheSystem(value))) bucket.add(String(value).trim());
     return found?.id ? String(found.id) : null;
   };
 
@@ -180,11 +196,11 @@ function describeUnresolved(unresolved) {
 
 function summarizeCatalog(workspace, projectId) {
   const inProject = (item) => String(item?.projectId) === String(projectId);
-  const pick = (list, key) => (list || []).filter(inProject).map((x) => x[key]).filter(Boolean).slice(0, 60);
+  const pick = (list, key, limit = 60) => (list || []).filter(inProject).map((x) => x[key]).filter(Boolean).slice(0, limit);
   return {
     actors: pick(workspace.actors, 'name'),
     interfaces: pick(workspace.interfaces, 'title'),
-    tables: pick(workspace.dataModels, 'tableName'),
+    tables: pick(workspace.dataModels, 'tableName', 250),
     rules: (workspace.businessRules || []).filter(inProject).map((r) => `${r.code} ${r.name}`).slice(0, 60)
   };
 }

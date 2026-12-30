@@ -202,7 +202,7 @@ function assessActorCreate(ws, change, c) {
   const sameKind = ws.actors.filter((a) => getActorKind(a) === kind);
   const exact = sameKind.find((a) => norm(a.name) === norm(name));
   if (exact) {
-    c.add('medio', 'calidad_modelo', `Ya existe «${exact.name}»`, 'Registrarlo otra vez crea una ficha duplicada que divide historias y pantallas.', 'Edita la ficha existente en lugar de crear otra.');
+    c.add('bajo', 'calidad_modelo', `Ya existe «${exact.name}»`, 'No se crea otra ficha: solo se completa lo que tenga vacío.', 'Para cambiar datos ya escritos, edita la ficha en Actores & Roles.');
     return { found: exact };
   }
   const similar = sameKind.filter((a) => jaccard(new Set(tokenize(a.name)), new Set(tokenize(name))) >= 0.65);
